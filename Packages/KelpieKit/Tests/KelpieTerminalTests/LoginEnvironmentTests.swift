@@ -1,0 +1,53 @@
+import Foundation
+@testable import KelpieTerminal
+import Testing
+
+struct LoginEnvironmentTests {
+    private static func zsh(zshrc: String) throws -> [String: String] {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("kelpie-zdot-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try zshrc.write(to: folder.appendingPathComponent(".zshrc"), atomically: true, encoding: .utf8)
+        return ["HOME": folder.path, "ZDOTDIR": folder.path, "PATH": "/usr/bin:/bin"]
+    }
+
+    @Test func interactiveShellConfigReachesTerminalsSoAgentCLIsAreOnPath() async throws {
+        let environment = try Self.zsh(zshrc: "echo Welcome back\nexport KELPIE_PROBE=1\nexport PATH=/opt/agents/bin:$PATH\n")
+
+        let login = try #require(await LoginEnvironment.resolve(shell: "/bin/zsh", environment: environment))
+
+        #expect(login["KELPIE_PROBE"] == "1")
+        #expect(login["PATH"]?.hasPrefix("/opt/agents/bin:") == true)
+    }
+
+    @Test func aSlowShellIsAbandonedSoTerminalsStillOpen() async throws {
+        let environment = try Self.zsh(zshrc: "sleep 5\n")
+        let started = ContinuousClock.now
+
+        let login = await LoginEnvironment.resolve(shell: "/bin/zsh", environment: environment, timeout: .milliseconds(500))
+
+        #expect(login == nil)
+        #expect(started.duration(to: .now) < .seconds(1))
+    }
+
+    @Test func aMissingShellGivesNothing() async {
+        #expect(await LoginEnvironment.resolve(shell: "/no/such/shell", environment: [:]) == nil)
+    }
+
+    @Test func launchValuesWinAndShellStateIsDropped() {
+        let login = ["PATH": "/login", "FOO": "login", "PWD": "/somewhere", "TERM": "dumb", "SHLVL": "2"]
+
+        let child = LoginEnvironment.childEnvironment(login: login, launch: ["FOO": "launch"])
+
+        #expect(child == ["PATH": "/login", "FOO": "launch", "KELPIE_SOCKET": ""])
+    }
+
+    @Test func childrenNeverInheritTheHostSocketSoTheyCannotQuitTheirOwnApp() {
+        let child = LoginEnvironment.childEnvironment(login: nil, launch: ["KELPIE_SOCKET": "/tmp/host.sock"])
+
+        #expect(child == ["KELPIE_SOCKET": ""])
+    }
+
+    @Test func theUserShellComesFromTheAccountDatabase() {
+        #expect(FileManager.default.isExecutableFile(atPath: LoginEnvironment.userShell))
+    }
+}
