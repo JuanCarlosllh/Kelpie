@@ -1,5 +1,6 @@
 import Darwin
 import KelpieControl
+import KelpieCore
 
 struct CLIFailure: Error, Equatable, Encodable {
     let status: ExitReason
@@ -42,6 +43,8 @@ struct CLIFailure: Error, Equatable, Encodable {
         case let .malformedRequest(detail): "Kelpie rejected the request: \(detail)."
         case .noWindow: "Kelpie has no visible window to capture."
         case .expired: "Kelpie was too busy and dropped the request. Check scripts/debug.sh sample."
+        case .noTerminal: "Kelpie has no terminal to read. Open one with kelpie invoke terminal.new."
+        case let .unknownTerminal(id): "Kelpie has no terminal \(id.rawValue). List them with kelpie state."
         }
         return CLIFailure(status: .appFailure, kind: "app", message: message)
     }

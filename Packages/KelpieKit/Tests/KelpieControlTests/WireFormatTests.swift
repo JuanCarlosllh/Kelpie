@@ -7,6 +7,7 @@ struct WireFormatTests {
     private static let snapshot = AppSnapshot(
         version: "0.1 (1)",
         windows: [WindowSnapshot(number: 42, title: "Kelpie", isKey: true, frame: CGRect(x: 10, y: 20, width: 800, height: 600))],
+        terminals: [TerminalSnapshot(id: TerminalID(rawValue: 2), window: 42, title: "zsh", workingDirectory: "/tmp", exitCode: 3, isFocused: true)],
     )
 
     static let requests: [ControlRequest] = [
@@ -16,6 +17,8 @@ struct WireFormatTests {
         .invoke(id: "window.new", arguments: ["focus": "true"]),
         .screenshot(window: nil),
         .screenshot(window: 42),
+        .terminalText(terminal: nil, lines: nil),
+        .terminalText(terminal: TerminalID(rawValue: 2), lines: 50),
     ]
 
     static let responses: [ControlResponse] = [
@@ -30,6 +33,9 @@ struct WireFormatTests {
         .failure(reason: .malformedRequest(reason: "not JSON")),
         .failure(reason: .noWindow),
         .failure(reason: .expired),
+        .terminalText(text: "line 1\nline 2", truncated: true),
+        .failure(reason: .noTerminal),
+        .failure(reason: .unknownTerminal(id: TerminalID(rawValue: 99))),
     ]
 
     @Test(arguments: requests)
@@ -50,6 +56,14 @@ struct WireFormatTests {
         let request = try LineCodec.decode(ControlRequest.self, from: line, maxBytes: LineCodec.maxRequestBytes)
 
         #expect(request == .invoke(id: "window.new", arguments: ["focus": "true"]))
+    }
+
+    @Test func pinnedTerminalTextRequestStillDecodes() throws {
+        let line = Data(#"{"terminalText":{"lines":50,"terminal":2}}"#.utf8)
+
+        let request = try LineCodec.decode(ControlRequest.self, from: line, maxBytes: LineCodec.maxRequestBytes)
+
+        #expect(request == .terminalText(terminal: TerminalID(rawValue: 2), lines: 50))
     }
 
     @Test func responsesEncodeToPinnedJSON() throws {

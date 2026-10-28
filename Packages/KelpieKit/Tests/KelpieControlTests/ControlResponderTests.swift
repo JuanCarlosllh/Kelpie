@@ -21,14 +21,37 @@ private final class StubCapture: WindowCapturing {
 }
 
 @MainActor
+private final class FixedTerminals: TerminalHosting {
+    var texts: [TerminalID: String] = [:]
+
+    func open(_: TerminalLaunch) async throws(TerminalError) -> TerminalID {
+        throw .unavailable
+    }
+
+    func close(_ id: TerminalID?) throws(TerminalError) {
+        _ = try text(of: id)
+    }
+
+    func text(of id: TerminalID?) throws(TerminalError) -> String {
+        guard let id else {
+            guard let first = texts.keys.min() else { throw .noTerminal }
+            return texts[first] ?? ""
+        }
+        guard let text = texts[id] else { throw .unknown(id) }
+        return text
+    }
+}
+
+@MainActor
 struct ControlResponderTests {
     private let registry = CommandRegistry()
     private let state = FixedState()
     private let capture = StubCapture()
+    private let terminals = FixedTerminals()
     private let identity = AppIdentity(version: "1.0 (7)", pid: 99, bundlePath: "/Apps/Kelpie.app")
 
     private var responder: ControlResponder {
-        ControlResponder(registry: registry, state: state, capture: capture, identity: identity)
+        ControlResponder(registry: registry, state: state, capture: capture, terminals: terminals, identity: identity)
     }
 
     private func respond(_ request: ControlRequest, age: Duration = .zero) async -> ControlResponse {
@@ -90,5 +113,44 @@ struct ControlResponderTests {
 
         #expect(await respond(.state) == .state(snapshot: state.value))
         #expect(await respond(.commands) == .commands(descriptors: [CommandDescriptor(id: "window.new", title: "New Window")]))
+    }
+
+    @Test func readingWithoutAnyTerminalIsReported() async {
+        #expect(await respond(.terminalText(terminal: nil, lines: nil)) == .failure(reason: .noTerminal))
+    }
+
+    @Test func readingAnUnknownTerminalNamesIt() async {
+        terminals.texts = [TerminalID(rawValue: 1): "ok"]
+
+        #expect(await respond(.terminalText(terminal: TerminalID(rawValue: 9), lines: nil)) == .failure(reason: .unknownTerminal(id: TerminalID(rawValue: 9))))
+    }
+
+    @Test func readingReturnsOnlyTheRequestedTail() async {
+        terminals.texts = [TerminalID(rawValue: 1): "one\ntwo\nthree"]
+
+        #expect(await respond(.terminalText(terminal: nil, lines: 2)) == .terminalText(text: "two\nthree", truncated: false))
+    }
+
+    @Test func aLineCountBelowOneIsRejected() async {
+        terminals.texts = [TerminalID(rawValue: 1): "ok"]
+
+        #expect(await respond(.terminalText(terminal: nil, lines: 0)) == .failure(reason: .invalidArguments(reason: "lines must be at least 1")))
+    }
+
+    @Test func terminalErrorsFromCommandsKeepTheirMeaning() async {
+        registry.register(CommandDescriptor(id: "terminal.close", title: "Close Terminal")) { [terminals] _ in
+            try terminals.close(TerminalID(rawValue: 4))
+        }
+
+        #expect(await respond(.invoke(id: "terminal.close", arguments: [:])) == .failure(reason: .unknownTerminal(id: TerminalID(rawValue: 4))))
+    }
+
+    @Test func anUnavailableEngineGivesAClearReason() async {
+        registry.register(CommandDescriptor(id: "terminal.new", title: "New Terminal")) { [terminals] _ in
+            _ = try await terminals.open(TerminalLaunch(command: nil, workingDirectory: "/", environment: [:]))
+        }
+
+        #expect(await respond(.invoke(id: "terminal.new", arguments: [:])) ==
+            .failure(reason: .commandFailed(reason: "the terminal engine is unavailable, see scripts/logs.sh")))
     }
 }

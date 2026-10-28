@@ -47,3 +47,17 @@ public final class MainWindows: NSObject, NSWindowDelegate, AppStateReporting, W
         return try WindowRender.png(of: frameView)
     }
 }
+
+extension MainWindows: TerminalHosting {
+    public func open(_: TerminalLaunch) async throws(TerminalError) -> TerminalID {
+        throw .unavailable
+    }
+
+    public func close(_ id: TerminalID?) throws(TerminalError) {
+        throw id.map(TerminalError.unknown) ?? .noTerminal
+    }
+
+    public func text(of id: TerminalID?) throws(TerminalError) -> String {
+        throw id.map(TerminalError.unknown) ?? .noTerminal
+    }
+}

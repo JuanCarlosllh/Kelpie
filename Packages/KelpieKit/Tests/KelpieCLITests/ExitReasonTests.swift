@@ -2,6 +2,7 @@ import ArgumentParser
 import Darwin
 @testable import KelpieCLI
 import KelpieControl
+import KelpieCore
 import Testing
 
 struct ExitReasonTests {
@@ -22,6 +23,8 @@ struct ExitReasonTests {
         .malformedRequest(reason: "r"),
         .noWindow,
         .expired,
+        .noTerminal,
+        .unknownTerminal(id: TerminalID(rawValue: 2)),
     ])
     func appFailuresExitWithOne(reason: ControlFailure) {
         #expect(CLIFailure.app(reason).status == .appFailure)
@@ -40,6 +43,16 @@ struct ExitReasonTests {
         #expect(CLIFailure.client(.unreachable(errno: ENOENT), socket: "/tmp/k.sock", timeout: 5).message.contains("make run"))
         #expect(CLIFailure.client(.timeout, socket: "/tmp/k.sock", timeout: 5).message.contains("scripts/debug.sh sample"))
         #expect(CLIFailure.app(.unknownCommand(id: "x")).message.contains("kelpie commands"))
+        #expect(CLIFailure.app(.noTerminal).message.contains("terminal.new"))
+        #expect(CLIFailure.app(.unknownTerminal(id: TerminalID(rawValue: 2))).message.contains("kelpie state"))
+    }
+
+    @Test(arguments: ["0", "-3"])
+    func textNeedsAPositiveLineCount(lines: String) throws {
+        let error = #expect(throws: (any Error).self) {
+            try Kelpie.parseAsRoot(["text", "--lines", lines])
+        }
+        #expect(try Kelpie.exitCode(for: #require(error)).rawValue == 64)
     }
 
     @Test(arguments: [("a=b", "a", "b"), ("url=http://x?y=1", "url", "http://x?y=1")])

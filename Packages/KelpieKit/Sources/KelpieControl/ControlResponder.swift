@@ -7,12 +7,20 @@ public final class ControlResponder: ControlResponding {
     private let registry: CommandRegistry
     private let state: any AppStateReporting
     private let capture: any WindowCapturing
+    private let terminals: any TerminalHosting
     private let identity: AppIdentity
 
-    public init(registry: CommandRegistry, state: any AppStateReporting, capture: any WindowCapturing, identity: AppIdentity) {
+    public init(
+        registry: CommandRegistry,
+        state: any AppStateReporting,
+        capture: any WindowCapturing,
+        terminals: any TerminalHosting,
+        identity: AppIdentity,
+    ) {
         self.registry = registry
         self.state = state
         self.capture = capture
+        self.terminals = terminals
         self.identity = identity
     }
 
@@ -36,6 +44,8 @@ public final class ControlResponder: ControlResponding {
             return await invoke(id, arguments: arguments)
         case let .screenshot(window):
             return screenshot(window)
+        case let .terminalText(terminal, lines):
+            return terminalText(terminal, lines: lines)
         }
     }
 
@@ -48,6 +58,8 @@ public final class ControlResponder: ControlResponding {
             return .failure(reason: .unknownCommand(id: id))
         } catch let CommandError.invalidArguments(reason) {
             return .failure(reason: .invalidArguments(reason: reason))
+        } catch let error as TerminalError {
+            return .failure(reason: ControlFailure(error))
         } catch {
             Log.commands.error("\(id.rawValue, privacy: .public) failed: \(String(describing: error), privacy: .public)")
             return .failure(reason: .commandFailed(reason: String(describing: error)))
@@ -62,6 +74,16 @@ public final class ControlResponder: ControlResponding {
             case .noWindow: return .failure(reason: .noWindow)
             case .renderFailed: return .failure(reason: .commandFailed(reason: "the window could not be rendered"))
             }
+        }
+    }
+
+    private func terminalText(_ terminal: TerminalID?, lines: Int?) -> ControlResponse {
+        if let lines, lines < 1 { return .failure(reason: .invalidArguments(reason: "lines must be at least 1")) }
+        do throws(TerminalError) {
+            let text = try TerminalText(terminals.text(of: terminal), lines: lines)
+            return .terminalText(text: text.text, truncated: text.truncated)
+        } catch {
+            return .failure(reason: ControlFailure(error))
         }
     }
 }

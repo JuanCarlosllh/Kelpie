@@ -44,7 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func startControlServer() -> ControlServer? {
         let identity = AppIdentity(version: Self.version, pid: ProcessInfo.processInfo.processIdentifier, bundlePath: Bundle.main.bundlePath)
-        let responder = ControlResponder(registry: registry, state: windows, capture: windows, identity: identity)
+        let responder = ControlResponder(registry: registry, state: windows, capture: windows, terminals: windows, identity: identity)
         do {
             let environment = ProcessInfo.processInfo.environment
             let path = try SocketPath.resolve(environment: environment, home: NSHomeDirectory(), variant: Self.variant)

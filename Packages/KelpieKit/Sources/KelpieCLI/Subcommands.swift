@@ -80,3 +80,25 @@ struct Screenshot: ParsableCommand {
         Output.print(["path": url.path, "bytes": String(png.count)])
     }
 }
+
+struct Text: ParsableCommand {
+    static let configuration = CommandConfiguration(abstract: "Print the text of a terminal, scrollback included.")
+
+    @Option(help: "Terminal ID from kelpie state. Defaults to the terminal in the frontmost window.")
+    var terminal: Int?
+
+    @Option(help: "Print only the last N lines.")
+    var lines: Int?
+
+    @OptionGroup var connection: Connection
+
+    func validate() throws {
+        if let lines, lines < 1 { throw ValidationError("--lines must be at least 1.") }
+    }
+
+    func run() {
+        let response = connection.send(.terminalText(terminal: terminal.map(TerminalID.init(rawValue:)), lines: lines))
+        guard case let .terminalText(text, truncated) = response else { unexpected(response) }
+        Output.print(TerminalText(text: text, truncated: truncated))
+    }
+}
