@@ -142,10 +142,16 @@ public final class ControlServer: @unchecked Sendable {
         let fd = socket(AF_UNIX, SOCK_STREAM, 0)
         guard fd >= 0 else { throw .system(operation: "socket", errno: errno) }
         var address = POSIXSocket.address(for: path)
-        guard POSIXSocket.bind(fd, to: &address) == 0, chmod(path.value, 0o600) == 0, Darwin.listen(fd, 16) == 0 else {
+        guard POSIXSocket.bind(fd, to: &address) == 0 else {
             let error = errno
             close(fd)
             throw .system(operation: "bind \(path.value)", errno: error)
+        }
+        guard chmod(path.value, 0o600) == 0, Darwin.listen(fd, 16) == 0 else {
+            let error = errno
+            close(fd)
+            unlink(path.value)
+            throw .system(operation: "listen \(path.value)", errno: error)
         }
         _ = fcntl(fd, F_SETFD, FD_CLOEXEC)
         _ = fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK)

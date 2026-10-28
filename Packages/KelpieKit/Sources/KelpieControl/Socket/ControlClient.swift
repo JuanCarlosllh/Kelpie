@@ -23,6 +23,7 @@ public struct ControlClient: Sendable {
         POSIXSocket.configure(fd, timeout: timeout)
         var address = POSIXSocket.address(for: path)
         guard POSIXSocket.connect(fd, to: &address) == 0 else { throw .unreachable(errno: errno) }
+        guard POSIXSocket.isSameUser(fd) else { throw .unreachable(errno: EPERM) }
 
         do {
             try POSIXSocket.writeAll(fd, LineCodec.encode(request))

@@ -144,6 +144,17 @@ final class ControlTransportTests {
         #expect(!FileManager.default.fileExists(atPath: path.value))
     }
 
+    @Test func releasedServerStopsListeningInsteadOfSpinning() async throws {
+        var server: ControlServer? = try ControlServer.start(at: path, responder: pongResponder)
+        #expect(server != nil)
+        server = nil
+
+        for _ in 0..<50 where POSIXSocket.probe(path) == .listening {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(POSIXSocket.probe(path) == .refused)
+    }
+
     @Test func missingSocketIsReportedAsUnreachable() async {
         #expect(await send(.ping) == .failure(.unreachable(errno: ENOENT)))
     }
