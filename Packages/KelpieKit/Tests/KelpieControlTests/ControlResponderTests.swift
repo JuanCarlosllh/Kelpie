@@ -1,0 +1,94 @@
+import Foundation
+import KelpieCore
+import Testing
+@testable import KelpieControl
+
+@MainActor
+private final class FixedState: AppStateReporting {
+    let value = AppSnapshot(version: "1.0 (7)", windows: [])
+    func snapshot() -> AppSnapshot { value }
+}
+
+@MainActor
+private final class StubCapture: WindowCapturing {
+    var result: Result<Data, CaptureError> = .success(Data([0x89, 0x50]))
+    private(set) var requestedWindow: Int??
+
+    func capture(window: Int?) throws(CaptureError) -> Data {
+        requestedWindow = window
+        return try result.get()
+    }
+}
+
+@MainActor
+struct ControlResponderTests {
+    private let registry = CommandRegistry()
+    private let state = FixedState()
+    private let capture = StubCapture()
+    private let identity = AppIdentity(version: "1.0 (7)", pid: 99, bundlePath: "/Apps/Kelpie.app")
+
+    private var responder: ControlResponder {
+        ControlResponder(registry: registry, state: state, capture: capture, identity: identity)
+    }
+
+    private func respond(_ request: ControlRequest, age: Duration = .zero) async -> ControlResponse {
+        await responder.respond(to: request, receivedAt: .now.advanced(by: .zero - age))
+    }
+
+    @Test func invokeRunsTheCommandWithItsArguments() async {
+        var received: [String: String]?
+        registry.register(CommandDescriptor(id: "window.new", title: "New Window")) { received = $0 }
+
+        #expect(await respond(.invoke(id: "window.new", arguments: ["focus": "true"])) == .invoked(id: "window.new"))
+        #expect(received == ["focus": "true"])
+    }
+
+    @Test func unknownCommandsAreReportedNotIgnored() async {
+        #expect(await respond(.invoke(id: "nope", arguments: [:])) == .failure(reason: .unknownCommand(id: "nope")))
+    }
+
+    @Test func handlersCanRejectTheirArguments() async {
+        registry.register(CommandDescriptor(id: "window.focus", title: "Focus")) { _ in
+            throw CommandError.invalidArguments("missing number")
+        }
+
+        #expect(await respond(.invoke(id: "window.focus", arguments: [:])) == .failure(reason: .invalidArguments(reason: "missing number")))
+    }
+
+    @Test func handlerFailuresSurfaceTheirDescription() async {
+        struct DiskFull: Error, CustomStringConvertible { var description: String { "disk full" } }
+        registry.register(CommandDescriptor(id: "app.save", title: "Save")) { _ in throw DiskFull() }
+
+        #expect(await respond(.invoke(id: "app.save", arguments: [:])) == .failure(reason: .commandFailed(reason: "disk full")))
+    }
+
+    @Test func expiredRequestsAreDroppedSoARetryNeverRunsTwice() async {
+        var runs = 0
+        registry.register(CommandDescriptor(id: "window.new", title: "New Window")) { _ in runs += 1 }
+
+        #expect(await respond(.invoke(id: "window.new", arguments: [:]), age: .seconds(5)) == .failure(reason: .expired))
+        #expect(runs == 0)
+    }
+
+    @Test func screenshotReturnsTheCapturedWindow() async {
+        #expect(await respond(.screenshot(window: 7)) == .screenshot(png: Data([0x89, 0x50])))
+        #expect(capture.requestedWindow == .some(7))
+    }
+
+    @Test func missingWindowIsReported() async {
+        capture.result = .failure(.noWindow)
+
+        #expect(await respond(.screenshot(window: nil)) == .failure(reason: .noWindow))
+    }
+
+    @Test func pingIdentifiesTheRunningApp() async {
+        #expect(await respond(.ping) == .pong(version: "1.0 (7)", pid: 99, bundlePath: "/Apps/Kelpie.app"))
+    }
+
+    @Test func stateAndCommandsReflectTheLiveApp() async {
+        registry.register(CommandDescriptor(id: "window.new", title: "New Window")) { _ in }
+
+        #expect(await respond(.state) == .state(snapshot: state.value))
+        #expect(await respond(.commands) == .commands(descriptors: [CommandDescriptor(id: "window.new", title: "New Window")]))
+    }
+}
