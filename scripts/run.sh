@@ -6,6 +6,7 @@ app="$(cd "$1" && pwd -P)"
 socket="$(scripts/socket-path.sh)"
 
 scripts/stop.sh "$app"
+launched="$(date +%s)"
 open -n --env "KELPIE_SOCKET=$socket" "$app"
 
 for _ in $(seq 100); do
@@ -22,6 +23,7 @@ for _ in $(seq 100); do
     sleep 0.2
 done
 
-jq -cn '{error: {kind: "launch", message: "Kelpie did not answer within 20 s. Recent logs follow."}}' >&2
-/usr/bin/log show --last 1m --info --debug --style compact --predicate 'subsystem == "dev.kelpie"' >&2 || true
+jq -cn '{error: {kind: "launch", message: "Kelpie did not answer within 20 s. Recent logs and any crash report follow."}}' >&2
+scripts/logs.sh --last 1m >&2 || true
+scripts/crash.sh --since "$launched" --wait 10 >&2 || true
 exit 1
