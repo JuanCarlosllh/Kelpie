@@ -1,14 +1,18 @@
 SHELL := /bin/bash
-.SHELLFLAGS := -eu -o pipefail -c
-.DEFAULT_GOAL := test
+.DEFAULT_GOAL := run
 
 PACKAGE := Packages/KelpieKit
 BREW_TOOLS := xcodegen xcbeautify swiftlint swiftformat
+DERIVED := build/DerivedData
+APP := $(DERIVED)/Build/Products/Debug/Kelpie.app
+XCODEBUILD := xcodebuild -project Kelpie.xcodeproj -scheme Kelpie -configuration Debug \
+	-derivedDataPath $(DERIVED) -destination 'platform=macOS,arch=arm64'
 
-.PHONY: bootstrap test cli
+.PHONY: bootstrap test cli generate build run stop smoke clean
 
 bootstrap:
 	@xcodebuild -version | grep -q '^Xcode 27' || { echo "Kelpie needs Xcode 27, select it with xcode-select" >&2; exit 1; }
+	@xcodebuild -checkFirstLaunchStatus || { echo "Xcode setup is incomplete, run: sudo xcodebuild -runFirstLaunch" >&2; exit 1; }
 	brew install --quiet $(BREW_TOOLS)
 
 test:
@@ -16,3 +20,21 @@ test:
 
 cli:
 	swift build --package-path $(PACKAGE) --product kelpie
+
+generate:
+	xcodegen generate --use-cache --quiet
+
+build: generate
+	set -o pipefail; $(XCODEBUILD) build | xcbeautify --quiet
+
+run: build cli
+	scripts/run.sh $(APP)
+
+stop:
+	scripts/stop.sh $(APP)
+
+smoke:
+	scripts/smoke.sh
+
+clean: stop
+	rm -rf build Kelpie.xcodeproj $(PACKAGE)/.build

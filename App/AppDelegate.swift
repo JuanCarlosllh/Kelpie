@@ -1,0 +1,72 @@
+import AppKit
+import KelpieControl
+import KelpieCore
+import KelpieUI
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    let registry = CommandRegistry()
+    let windows = MainWindows(version: AppDelegate.version)
+    private var server: ControlServer?
+    private var activity: NSObjectProtocol?
+
+    func applicationDidFinishLaunching(_: Notification) {
+        AppCommands.register(in: registry, windows: windows)
+        windows.open()
+        #if DEBUG
+            activity = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "Kelpie control channel")
+        #endif
+        server = startControlServer()
+    }
+
+    func applicationShouldTerminate(_: NSApplication) -> NSApplication.TerminateReply {
+        guard let server else { return .terminateNow }
+        self.server = nil
+        // terminate(_:) may be running inside a main-queue job, so the reply must not need the main queue.
+        Task.detached {
+            await server.shutdown()
+            CFRunLoopPerformBlock(CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue) {
+                MainActor.assumeIsolated { NSApp.reply(toApplicationShouldTerminate: true) }
+            }
+            CFRunLoopWakeUp(CFRunLoopGetMain())
+        }
+        return .terminateLater
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_: NSApplication) -> Bool {
+        false
+    }
+
+    func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        if !hasVisibleWindows { windows.open() }
+        return true
+    }
+
+    private func startControlServer() -> ControlServer? {
+        let identity = AppIdentity(version: Self.version, pid: ProcessInfo.processInfo.processIdentifier, bundlePath: Bundle.main.bundlePath)
+        let responder = ControlResponder(registry: registry, state: windows, capture: windows, identity: identity)
+        do {
+            let environment = ProcessInfo.processInfo.environment
+            let path = try SocketPath.resolve(environment: environment, home: NSHomeDirectory(), variant: Self.variant)
+            return try ControlServer.start(at: path, responder: responder)
+        } catch {
+            Log.control.fault("control server not started: \(String(describing: error), privacy: .public)")
+            return nil
+        }
+    }
+
+    private static var version: String {
+        let info = Bundle.main.infoDictionary ?? [:]
+        let marketing = info["CFBundleShortVersionString"] as? String ?? "?"
+        let build = info["CFBundleVersion"] as? String ?? "?"
+        return "\(marketing) (\(build))"
+    }
+
+    private static var variant: BuildVariant {
+        #if DEBUG
+            .debug
+        #else
+            .release
+        #endif
+    }
+}

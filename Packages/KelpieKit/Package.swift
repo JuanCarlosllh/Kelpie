@@ -7,6 +7,7 @@ let package = Package(
     products: [
         .library(name: "KelpieCore", targets: ["KelpieCore"]),
         .library(name: "KelpieControl", targets: ["KelpieControl"]),
+        .library(name: "KelpieUI", targets: ["KelpieUI"]),
         .executable(name: "kelpie", targets: ["KelpieCLI"]),
     ],
     dependencies: [
@@ -15,6 +16,7 @@ let package = Package(
     targets: [
         .target(name: "KelpieCore"),
         .target(name: "KelpieControl", dependencies: ["KelpieCore"]),
+        .target(name: "KelpieUI", dependencies: ["KelpieCore"]),
         .executableTarget(name: "KelpieCLI", dependencies: [
             "KelpieControl",
             .product(name: "ArgumentParser", package: "swift-argument-parser"),
