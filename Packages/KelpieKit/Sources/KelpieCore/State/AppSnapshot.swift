@@ -3,10 +3,12 @@ import CoreGraphics
 public struct AppSnapshot: Codable, Sendable, Equatable {
     public let version: String
     public let windows: [WindowSnapshot]
+    public let terminals: [TerminalSnapshot]
 
-    public init(version: String, windows: [WindowSnapshot]) {
+    public init(version: String, windows: [WindowSnapshot], terminals: [TerminalSnapshot] = []) {
         self.version = version
         self.windows = windows
+        self.terminals = terminals.sorted { $0.id < $1.id }
     }
 }
 
