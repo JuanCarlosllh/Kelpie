@@ -8,6 +8,7 @@ let package = Package(
         .library(name: "KelpieCore", targets: ["KelpieCore"]),
         .library(name: "KelpieControl", targets: ["KelpieControl"]),
         .library(name: "KelpieUI", targets: ["KelpieUI"]),
+        .library(name: "KelpieTerminal", targets: ["KelpieTerminal"]),
         .executable(name: "kelpie", targets: ["KelpieCLI"]),
     ],
     dependencies: [
@@ -17,6 +18,12 @@ let package = Package(
         .target(name: "KelpieCore"),
         .target(name: "KelpieControl", dependencies: ["KelpieCore"]),
         .target(name: "KelpieUI", dependencies: ["KelpieCore"]),
+        .binaryTarget(name: "GhosttyKit", path: "Frameworks/GhosttyKit.xcframework"),
+        .target(
+            name: "KelpieTerminal",
+            dependencies: ["KelpieCore", "GhosttyKit"],
+            linkerSettings: ["Carbon", "CoreVideo", "IOSurface", "Metal", "QuartzCore"].map { .linkedFramework($0) } + [.linkedLibrary("c++")],
+        ),
         .executableTarget(name: "KelpieCLI", dependencies: [
             "KelpieControl",
             .product(name: "ArgumentParser", package: "swift-argument-parser"),
@@ -24,5 +31,6 @@ let package = Package(
         .testTarget(name: "KelpieCoreTests", dependencies: ["KelpieCore"]),
         .testTarget(name: "KelpieControlTests", dependencies: ["KelpieControl"]),
         .testTarget(name: "KelpieCLITests", dependencies: ["KelpieCLI"]),
+        .testTarget(name: "KelpieTerminalTests", dependencies: ["KelpieTerminal"]),
     ],
 )

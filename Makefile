@@ -8,20 +8,28 @@ APP := $(DERIVED)/Build/Products/Debug/Kelpie.app
 XCODEBUILD := xcodebuild -project Kelpie.xcodeproj -scheme Kelpie -configuration Debug \
 	-derivedDataPath $(DERIVED) -destination 'platform=macOS,arch=arm64'
 
-.PHONY: bootstrap test cli generate build run stop smoke lint format check clean
+.PHONY: bootstrap ghostty test cli generate build run stop smoke lint format check clean
 
 bootstrap:
 	@xcodebuild -version | grep -q '^Xcode 27' || { echo "Kelpie needs Xcode 27, select it with xcode-select" >&2; exit 1; }
 	@xcodebuild -checkFirstLaunchStatus || { echo "Xcode setup is incomplete, run: sudo xcodebuild -runFirstLaunch" >&2; exit 1; }
 	brew install --quiet $(BREW_TOOLS)
+	@xcrun -sdk macosx metal --version >/dev/null 2>&1 || xcodebuild -downloadComponent MetalToolchain
+	$(MAKE) ghostty
+
+ghostty:
+	scripts/ghostty.sh
 
 test:
+	@scripts/ghostty.sh --check
 	swift test --package-path $(PACKAGE)
 
 cli:
+	@scripts/ghostty.sh --check
 	swift build --package-path $(PACKAGE) --product kelpie
 
 generate:
+	@scripts/ghostty.sh --check
 	xcodegen generate --use-cache --quiet
 
 build: generate

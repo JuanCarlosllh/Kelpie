@@ -15,10 +15,17 @@ targets:
   Kelpie:
     type: application
     platform: macOS
-    sources: [App]
+    sources:
+      - App
+      - path: build/ghostty/resources/terminfo
+        type: folder
+        buildPhase: resources
+      - path: build/ghostty/resources/ghostty
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: KelpieKit
-        products: [KelpieCore, KelpieControl, KelpieUI]
+        products: [KelpieCore, KelpieControl, KelpieUI, KelpieTerminal]
     settings:
       base:
         PRODUCT_NAME: Kelpie
