@@ -22,6 +22,7 @@ let package = Package(
         .target(
             name: "KelpieTerminal",
             dependencies: ["KelpieCore", "GhosttyKit"],
+            resources: [.copy("Resources/kelpie.ghostty")],
             linkerSettings: ["Carbon", "CoreVideo", "IOSurface", "Metal", "QuartzCore"].map { .linkedFramework($0) } + [.linkedLibrary("c++")],
         ),
         .executableTarget(name: "KelpieCLI", dependencies: [
@@ -31,6 +32,6 @@ let package = Package(
         .testTarget(name: "KelpieCoreTests", dependencies: ["KelpieCore"]),
         .testTarget(name: "KelpieControlTests", dependencies: ["KelpieControl"]),
         .testTarget(name: "KelpieCLITests", dependencies: ["KelpieCLI"]),
-        .testTarget(name: "KelpieTerminalTests", dependencies: ["KelpieTerminal"]),
+        .testTarget(name: "KelpieTerminalTests", dependencies: ["KelpieTerminal", "GhosttyKit"]),
     ],
 )
