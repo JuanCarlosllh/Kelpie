@@ -1,0 +1,45 @@
+import ArgumentParser
+import Foundation
+import KelpieControl
+
+struct Connection: ParsableArguments {
+    @Option(help: "Control socket path. Defaults to KELPIE_SOCKET, then the per-variant path.")
+    var socket: String?
+
+    @Option(help: "Seconds to wait for a reply.")
+    var timeout: Double = 5
+
+    func send(_ request: ControlRequest) -> ControlResponse {
+        let path = resolvePath()
+        let client = ControlClient(path: path, timeout: .milliseconds(Int(timeout * 1000)))
+        let response: ControlResponse
+        do {
+            response = try client.send(request)
+        } catch {
+            Output.fail(.client(error, socket: path.value, timeout: timeout))
+        }
+        if case let .failure(reason) = response { Output.fail(.app(reason)) }
+        return response
+    }
+
+    private func resolvePath() -> SocketPath {
+        do {
+            if let socket { return try SocketPath(socket) }
+            return try SocketPath.resolve(environment: ProcessInfo.processInfo.environment, home: NSHomeDirectory(), variant: Self.variant)
+        } catch {
+            Output.fail(CLIFailure(status: .unreachable, kind: "socketPath", message: "The socket path is too long for macOS: \(error)."))
+        }
+    }
+
+    private static var variant: BuildVariant {
+        #if DEBUG
+            .debug
+        #else
+            .release
+        #endif
+    }
+}
+
+func unexpected(_ response: ControlResponse) -> Never {
+    Output.fail(.client(.protocolViolation("unexpected \(response)"), socket: "", timeout: 0))
+}

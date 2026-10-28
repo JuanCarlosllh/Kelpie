@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+root="$(cd "$(dirname "$0")/.." && pwd -P)"
+binary="$root/Packages/KelpieKit/.build/debug/kelpie"
+[ -x "$binary" ] || { echo '{"error":{"kind":"usage","message":"kelpie is not built. Run make cli."}}' >&2; exit 64; }
+KELPIE_SOCKET="${KELPIE_SOCKET:-$("$root/scripts/socket-path.sh")}" exec "$binary" "$@"
