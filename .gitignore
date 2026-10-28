@@ -7,3 +7,4 @@ build/
 .claude/*.json
 !.claude/settings.json
 .claude/kit-claude.md
+.claude/yagni/
