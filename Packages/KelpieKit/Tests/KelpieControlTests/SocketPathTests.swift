@@ -1,5 +1,5 @@
-import Testing
 @testable import KelpieControl
+import Testing
 
 struct SocketPathTests {
     private let home = "/Users/someone"

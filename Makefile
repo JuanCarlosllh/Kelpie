@@ -8,7 +8,7 @@ APP := $(DERIVED)/Build/Products/Debug/Kelpie.app
 XCODEBUILD := xcodebuild -project Kelpie.xcodeproj -scheme Kelpie -configuration Debug \
 	-derivedDataPath $(DERIVED) -destination 'platform=macOS,arch=arm64'
 
-.PHONY: bootstrap test cli generate build run stop smoke clean
+.PHONY: bootstrap test cli generate build run stop smoke lint format check clean
 
 bootstrap:
 	@xcodebuild -version | grep -q '^Xcode 27' || { echo "Kelpie needs Xcode 27, select it with xcode-select" >&2; exit 1; }
@@ -35,6 +35,18 @@ stop:
 
 smoke:
 	scripts/smoke.sh
+
+lint:
+	swiftformat --lint --quiet .
+	swiftlint lint --quiet --strict
+
+format:
+	swiftformat --quiet .
+
+check:
+	$(MAKE) test
+	$(MAKE) lint
+	$(MAKE) smoke
 
 clean: stop
 	rm -rf build Kelpie.xcodeproj $(PACKAGE)/.build

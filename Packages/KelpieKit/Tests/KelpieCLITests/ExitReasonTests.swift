@@ -1,8 +1,8 @@
 import ArgumentParser
 import Darwin
+@testable import KelpieCLI
 import KelpieControl
 import Testing
-@testable import KelpieCLI
 
 struct ExitReasonTests {
     @Test(arguments: [
@@ -55,6 +55,6 @@ struct ExitReasonTests {
         let error = #expect(throws: (any Error).self) {
             try Kelpie.parseAsRoot(["invoke", "window.new", raw])
         }
-        #expect(Kelpie.exitCode(for: try #require(error)).rawValue == 64)
+        #expect(try Kelpie.exitCode(for: #require(error)).rawValue == 64)
     }
 }

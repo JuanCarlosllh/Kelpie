@@ -1,0 +1,6 @@
+--swiftversion 6.2
+--exclude build,Packages/KelpieKit/.build,Kelpie.xcodeproj
+--maxwidth 160
+--wraparguments before-first
+--wrapcollections before-first
+--disable swiftTestingTestCaseNames,wrapIfStatementBodies,wrapPropertyBodies,wrapIfExpressionBodies,wrapLoopBodies,wrapFunctionBodies

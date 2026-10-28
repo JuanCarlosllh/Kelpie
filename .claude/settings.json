@@ -1,0 +1,16 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(make:*)",
+      "Bash(bin/kelpie:*)",
+      "Bash(scripts/run.sh:*)",
+      "Bash(scripts/stop.sh:*)",
+      "Bash(scripts/smoke.sh:*)",
+      "Bash(scripts/logs.sh:*)",
+      "Bash(scripts/debug.sh:*)",
+      "Bash(scripts/crash.sh:*)",
+      "Bash(scripts/screenshot.sh:*)",
+      "Bash(scripts/socket-path.sh:*)"
+    ]
+  }
+}

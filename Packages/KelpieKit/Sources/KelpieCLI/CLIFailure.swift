@@ -14,11 +14,23 @@ struct CLIFailure: Error, Equatable, Encodable {
     static func client(_ error: ControlClientError, socket: String, timeout: Double) -> CLIFailure {
         switch error {
         case let .unreachable(code):
-            CLIFailure(status: .unreachable, kind: "unreachable", message: "Kelpie is not reachable at \(socket) (\(String(cString: strerror(code)))). Start it with make run.")
+            CLIFailure(
+                status: .unreachable,
+                kind: "unreachable",
+                message: "Kelpie is not reachable at \(socket) (\(String(cString: strerror(code)))). Start it with make run.",
+            )
         case .timeout:
-            CLIFailure(status: .timeout, kind: "timeout", message: "Kelpie did not answer within \(timeout) s. Its main thread may be blocked, run scripts/debug.sh sample.")
+            CLIFailure(
+                status: .timeout,
+                kind: "timeout",
+                message: "Kelpie did not answer within \(timeout) s. Its main thread may be blocked, run scripts/debug.sh sample.",
+            )
         case let .protocolViolation(detail):
-            CLIFailure(status: .protocolViolation, kind: "protocol", message: "Unexpected reply from Kelpie: \(detail). Rebuild with make run so the app and CLI match.")
+            CLIFailure(
+                status: .protocolViolation,
+                kind: "protocol",
+                message: "Unexpected reply from Kelpie: \(detail). Rebuild with make run so the app and CLI match.",
+            )
         }
     }
 

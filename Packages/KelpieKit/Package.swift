@@ -24,5 +24,5 @@ let package = Package(
         .testTarget(name: "KelpieCoreTests", dependencies: ["KelpieCore"]),
         .testTarget(name: "KelpieControlTests", dependencies: ["KelpieControl"]),
         .testTarget(name: "KelpieCLITests", dependencies: ["KelpieCLI"]),
-    ]
+    ],
 )

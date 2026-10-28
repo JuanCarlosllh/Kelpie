@@ -12,7 +12,7 @@ struct MainView: View {
             ContentUnavailableView(
                 "Nothing Selected",
                 systemImage: "pawprint",
-                description: Text("Worktrees and their agents will appear here.")
+                description: Text("Worktrees and their agents will appear here."),
             )
         }
         .frame(minWidth: 720, minHeight: 440)

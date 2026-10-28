@@ -1,5 +1,5 @@
-import Testing
 @testable import KelpieCore
+import Testing
 
 @MainActor
 struct CommandRegistryTests {

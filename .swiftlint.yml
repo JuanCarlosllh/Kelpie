@@ -1,0 +1,14 @@
+included:
+  - App
+  - Packages/KelpieKit/Sources
+  - Packages/KelpieKit/Tests
+excluded:
+  - build
+  - Packages/KelpieKit/.build
+line_length:
+  warning: 160
+  error: 200
+identifier_name:
+  excluded: [id, fd, ok]
+disabled_rules:
+  - trailing_comma

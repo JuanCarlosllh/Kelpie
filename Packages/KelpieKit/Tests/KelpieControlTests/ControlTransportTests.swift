@@ -1,7 +1,7 @@
 import Darwin
 import Foundation
-import Testing
 @testable import KelpieControl
+import Testing
 
 private struct ClosureResponder: ControlResponding {
     let body: @Sendable (ControlRequest) async -> ControlResponse
@@ -17,7 +17,11 @@ private let pongResponder = ClosureResponder { _ in pong }
 @Suite(.serialized)
 final class ControlTransportTests {
     private let directory = "/tmp/kelpie-test-\(UUID().uuidString.prefix(8))"
-    private var path: SocketPath { try! SocketPath(directory + "/c.sock") }
+    private let path: SocketPath
+
+    init() throws {
+        path = try SocketPath(directory + "/c.sock")
+    }
 
     deinit {
         try? FileManager.default.removeItem(atPath: directory)
@@ -27,7 +31,11 @@ final class ControlTransportTests {
         await Self.send(request, to: path, timeout: timeout)
     }
 
-    private static func send(_ request: ControlRequest, to path: SocketPath, timeout: Duration = .seconds(2)) async -> Result<ControlResponse, ControlClientError> {
+    private static func send(
+        _ request: ControlRequest,
+        to path: SocketPath,
+        timeout: Duration = .seconds(2),
+    ) async -> Result<ControlResponse, ControlClientError> {
         let client = ControlClient(path: path, timeout: timeout)
         return await withCheckedContinuation { continuation in
             DispatchQueue.global().async {
@@ -135,7 +143,7 @@ final class ControlTransportTests {
             return pong
         })
 
-        let path = self.path
+        let path = path
         async let reply = Self.send(.ping, to: path)
         for await _ in started { break }
         await server.shutdown()
@@ -149,7 +157,7 @@ final class ControlTransportTests {
         #expect(server != nil)
         server = nil
 
-        for _ in 0..<50 where POSIXSocket.probe(path) == .listening {
+        for _ in 0 ..< 50 where POSIXSocket.probe(path) == .listening {
             try await Task.sleep(for: .milliseconds(10))
         }
         #expect(POSIXSocket.probe(path) == .refused)

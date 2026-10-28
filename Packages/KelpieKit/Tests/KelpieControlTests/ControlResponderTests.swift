@@ -1,7 +1,7 @@
 import Foundation
+@testable import KelpieControl
 import KelpieCore
 import Testing
-@testable import KelpieControl
 
 @MainActor
 private final class FixedState: AppStateReporting {

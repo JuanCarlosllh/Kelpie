@@ -1,12 +1,12 @@
 import Foundation
+@testable import KelpieControl
 import KelpieCore
 import Testing
-@testable import KelpieControl
 
 struct WireFormatTests {
     private static let snapshot = AppSnapshot(
         version: "0.1 (1)",
-        windows: [WindowSnapshot(number: 42, title: "Kelpie", isKey: true, frame: CGRect(x: 10, y: 20, width: 800, height: 600))]
+        windows: [WindowSnapshot(number: 42, title: "Kelpie", isKey: true, frame: CGRect(x: 10, y: 20, width: 800, height: 600))],
     )
 
     static let requests: [ControlRequest] = [
@@ -55,7 +55,7 @@ struct WireFormatTests {
     @Test func responsesEncodeToPinnedJSON() throws {
         let line = try LineCodec.encode(ControlResponse.invoked(id: "window.new"))
 
-        #expect(String(decoding: line, as: UTF8.self) == #"{"invoked":{"id":"window.new"}}"# + "\n")
+        #expect(String(bytes: line, encoding: .utf8) == #"{"invoked":{"id":"window.new"}}"# + "\n")
     }
 
     @Test func binaryPayloadsNeverBreakLineFraming() throws {
