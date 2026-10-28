@@ -6,9 +6,12 @@ let package = Package(
     platforms: [.macOS(.v26)],
     products: [
         .library(name: "KelpieCore", targets: ["KelpieCore"]),
+        .library(name: "KelpieControl", targets: ["KelpieControl"]),
     ],
     targets: [
         .target(name: "KelpieCore"),
+        .target(name: "KelpieControl", dependencies: ["KelpieCore"]),
         .testTarget(name: "KelpieCoreTests", dependencies: ["KelpieCore"]),
+        .testTarget(name: "KelpieControlTests", dependencies: ["KelpieControl"]),
     ]
 )
