@@ -73,7 +73,7 @@ scripts/crash.sh [--since EPOCH] [--wait N]   summary of the newest Kelpie crash
 
 - `App/` is the thin app target. `KelpieApp` is a SwiftUI App with only a Settings scene plus menu commands. `AppDelegate` is the composition root and owns graceful quit.
 - `Packages/KelpieKit` holds everything else:
-  - `KelpieCore` is the domain: `CommandRegistry`, `AppSnapshot`, `Workspace`, the ports `AppStateReporting`, `WindowCapturing`, `TerminalHosting` and `ProjectStoring`, and `Log`. It never imports AppKit or SwiftUI.
+  - `KelpieCore` is the domain: `CommandRegistry`, `AppSnapshot`, `Workspace`, `PaneLayout` with its tree rules and geometry, the ports `AppStateReporting`, `WindowCapturing`, `TerminalHosting` and `ProjectStoring`, and `Log`. It never imports AppKit or SwiftUI.
   - `KelpieControl` holds the wire format, `SocketPath`, the POSIX `ControlServer` and `ControlClient`, and `ControlResponder`.
   - `KelpieTerminal` is the only module that imports GhosttyKit: `GhosttyRuntime`, `GhosttyTerminals`, the ported `SurfaceView` and `LoginEnvironment`.
   - `KelpieStore` holds `ProjectFile`, the JSON adapter for `ProjectStoring`.
@@ -101,7 +101,7 @@ Every user action is a command in `CommandRegistry`. Menus, shortcuts and the so
 - Ghostty's own crash handler catches crashes, so `scripts/crash.sh` finds nothing. Files land in `~/.local/state/ghostty/crash/`. Attach lldb for a backtrace.
 - C callbacks for Ghostty must be built outside `@MainActor` code, or Swift 6 traps when Ghostty calls them from its renderer thread.
 - Ghostty starts commands through `/usr/bin/login`, which always exits 0. `ExitReporting` sends the real status as OSC 133;D.
-- Ghostty never moves a surface view between windows. `TerminalStack` keeps every surface view in the window and hides inactive ones, and `SurfaceView` sets occlusion from `viewDidHide`.
+- Ghostty never moves a surface view between windows. `TerminalStack` keeps every surface view as its direct subview, sets pane frames from `PaneLayout.frames(in:)` and hides inactive tabs, so a split never reparents a surface. `SurfaceView` sets occlusion from `viewDidHide`.
 - `NSWindow(contentViewController:)` builds the SwiftUI body inside `MainWindow.init`, before `model.window` is set. Views call `WorkspaceModel` methods, never closures stored on the model, or a button keeps a stale action.
 - SwiftFormat removes `self.` inside `Logger` interpolations, and Swift 6 then fails to compile. Read the property into a local first.
 - Terminals get an empty `KELPIE_SOCKET` and `KELPIE_PROJECTS`. Still, `make run`, `make stop` or `make smoke` from a Kelpie terminal of the same checkout stops the host app. Dogfood from another worktree.
