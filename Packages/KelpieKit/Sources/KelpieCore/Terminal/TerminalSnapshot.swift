@@ -5,13 +5,23 @@ public struct TerminalSnapshot: Codable, Sendable, Equatable {
     public let workingDirectory: String
     public let exitCode: UInt32?
     public let isFocused: Bool
+    public let pane: PaneID?
 
-    public init(id: TerminalID, project: ProjectID?, title: String, workingDirectory: String, exitCode: UInt32?, isFocused: Bool) {
+    public init(
+        id: TerminalID,
+        project: ProjectID?,
+        title: String,
+        workingDirectory: String,
+        exitCode: UInt32?,
+        isFocused: Bool,
+        pane: PaneID? = nil,
+    ) {
         self.id = id
         self.project = project
         self.title = title
         self.workingDirectory = workingDirectory
         self.exitCode = exitCode
         self.isFocused = isFocused
+        self.pane = pane
     }
 }

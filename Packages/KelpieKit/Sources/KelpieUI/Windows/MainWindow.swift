@@ -121,7 +121,8 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         let focused = workspace.focusedTerminal
         let spaces = [Space.scratchpad] + workspace.projects.map { Space.project($0.id) }
         let terminalSnapshots = spaces.flatMap { space in
-            workspace.terminals(in: space).compactMap { id -> TerminalSnapshot? in
+            let layout = workspace.layout(of: space)
+            return layout.terminals.compactMap { id -> TerminalSnapshot? in
                 guard let status = terminals.status(of: id) else { return nil }
                 return TerminalSnapshot(
                     id: id,
@@ -130,6 +131,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
                     workingDirectory: status.workingDirectory,
                     exitCode: status.exitCode,
                     isFocused: id == focused,
+                    pane: layout.pane(of: id)?.id,
                 )
             }
         }
@@ -142,6 +144,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
             projects: workspace.projects,
             selectedProject: workspace.selected.projectID,
             terminals: terminalSnapshots,
+            layouts: spaces.map { LayoutSnapshot(space: $0, layout: workspace.layout(of: $0)) },
         )
     }
 

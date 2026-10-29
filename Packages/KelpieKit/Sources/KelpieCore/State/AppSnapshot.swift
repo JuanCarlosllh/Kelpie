@@ -6,6 +6,7 @@ public struct AppSnapshot: Codable, Sendable, Equatable {
     public let projects: [Project]
     public let selectedProject: ProjectID?
     public let terminals: [TerminalSnapshot]
+    public let layouts: [LayoutSnapshot]
 
     public init(
         version: String,
@@ -13,12 +14,14 @@ public struct AppSnapshot: Codable, Sendable, Equatable {
         projects: [Project] = [],
         selectedProject: ProjectID? = nil,
         terminals: [TerminalSnapshot] = [],
+        layouts: [LayoutSnapshot] = [],
     ) {
         self.version = version
         self.windows = windows
         self.projects = projects
         self.selectedProject = selectedProject
         self.terminals = terminals.sorted { $0.id < $1.id }
+        self.layouts = layouts
     }
 }
 

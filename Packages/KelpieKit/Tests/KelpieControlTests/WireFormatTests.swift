@@ -16,7 +16,22 @@ struct WireFormatTests {
             workingDirectory: "/tmp",
             exitCode: 3,
             isFocused: true,
+            pane: PaneID(rawValue: 4),
         )],
+        layouts: [
+            LayoutSnapshot(project: nil, root: nil, focusedPane: nil, zoomedPane: nil),
+            LayoutSnapshot(
+                project: ProjectID(rawValue: 1),
+                root: .split(
+                    .down,
+                    ratio: 0.25,
+                    first: .pane(Pane(id: PaneID(rawValue: 4), tabs: [TerminalID(rawValue: 2), TerminalID(rawValue: 5)], selected: TerminalID(rawValue: 2))),
+                    second: .pane(Pane(id: PaneID(rawValue: 6), tabs: [TerminalID(rawValue: 7)], selected: TerminalID(rawValue: 7))),
+                ),
+                focusedPane: PaneID(rawValue: 4),
+                zoomedPane: PaneID(rawValue: 4),
+            ),
+        ],
     )
 
     static let requests: [ControlRequest] = [
@@ -102,9 +117,39 @@ struct WireFormatTests {
 
         let line = try LineCodec.encode(ControlResponse.state(snapshot: snapshot))
 
-        #expect(String(bytes: line, encoding: .utf8) == #"{"state":{"snapshot":{"projects":[{"folder":"/work/kelpie","id":1,"name":"kelpie"}],"#
+        #expect(String(bytes: line, encoding: .utf8) == #"{"state":{"snapshot":{"layouts":[],"projects":[{"folder":"/work/kelpie","id":1,"name":"kelpie"}],"#
             + #""terminals":[{"exitCode":3,"id":2,"isFocused":false,"project":1,"title":"zsh","workingDirectory":"/work/kelpie"},"#
             + #"{"id":3,"isFocused":true,"title":"sh","workingDirectory":"/"}],"version":"1","windows":[]}}}"# + "\n")
+    }
+
+    @Test func layoutsEncodeToPinnedJSONSoScriptsCanWalkThePaneTree() throws {
+        let tabs = { (ids: [Int]) in ids.map { TerminalID(rawValue: $0) } }
+        let layout = LayoutSnapshot(
+            project: ProjectID(rawValue: 1),
+            root: .split(
+                .right,
+                ratio: 0.5,
+                first: .pane(Pane(id: PaneID(rawValue: 1), tabs: tabs([2, 4]), selected: TerminalID(rawValue: 4))),
+                second: .pane(Pane(id: PaneID(rawValue: 3), tabs: tabs([5]), selected: TerminalID(rawValue: 5))),
+            ),
+            focusedPane: PaneID(rawValue: 3),
+            zoomedPane: nil,
+        )
+        let terminal = TerminalSnapshot(
+            id: TerminalID(rawValue: 5),
+            project: ProjectID(rawValue: 1),
+            title: "sh",
+            workingDirectory: "/",
+            exitCode: nil,
+            isFocused: true,
+            pane: PaneID(rawValue: 3),
+        )
+
+        let line = try LineCodec.encode(AppSnapshot(version: "1", windows: [], terminals: [terminal], layouts: [layout]))
+
+        #expect(String(bytes: line, encoding: .utf8) == #"{"layouts":[{"focusedPane":3,"project":1,"root":{"first":{"pane":1,"selected":4,"tabs":[2,4]},"#
+            + #""ratio":0.5,"second":{"pane":3,"selected":5,"tabs":[5]},"split":"right"}}],"projects":[],"#
+            + #""terminals":[{"id":5,"isFocused":true,"pane":3,"project":1,"title":"sh","workingDirectory":"/"}],"version":"1","windows":[]}"# + "\n")
     }
 
     @Test func binaryPayloadsNeverBreakLineFraming() throws {
