@@ -2,26 +2,24 @@ import KelpieCore
 import SwiftUI
 
 public struct RegistryCommands: Commands {
-    private let registry: CommandRegistry
+    private let window: @MainActor () -> MainWindow
 
-    public init(registry: CommandRegistry) {
-        self.registry = registry
+    public init(window: @escaping @MainActor () -> MainWindow) {
+        self.window = window
     }
 
     public var body: some Commands {
         CommandGroup(replacing: .newItem) {
-            Button(CommandDescriptor.newTerminal.title) { run(.newTerminal) }
+            Button(CommandDescriptor.newTerminal.title) { window().run(.newTerminal) }
                 .keyboardShortcut("t")
+            Button(CommandDescriptor.addProject.title) { window().chooseProject() }
+                .keyboardShortcut("o")
         }
-    }
-
-    private func run(_ descriptor: CommandDescriptor) {
-        Task {
-            do {
-                try await registry.run(descriptor.id)
-            } catch {
-                Log.commands.error("\(descriptor.id.rawValue, privacy: .public) failed from the menu: \(String(describing: error), privacy: .public)")
-            }
+        CommandGroup(replacing: .saveItem) {
+            Button(CommandDescriptor.closeTerminal.title) { window().closeFromMenu(terminal: true) }
+                .keyboardShortcut("w")
+            Button(CommandDescriptor.closeWindow.title) { window().closeFromMenu(terminal: false) }
+                .keyboardShortcut("w", modifiers: [.command, .shift])
         }
     }
 }

@@ -6,3 +6,16 @@ public enum TerminalError: Error, Equatable {
     case terminating
     case spaceRemoved
 }
+
+extension TerminalError: CustomStringConvertible {
+    public var description: String {
+        switch self {
+        case let .unknown(id): "no terminal \(id.rawValue)"
+        case .noTerminal: "no terminal is selected"
+        case .launchFailed: "the terminal could not be started, see scripts/logs.sh"
+        case .unavailable: "the terminal engine is unavailable, see scripts/logs.sh"
+        case .terminating: "Kelpie is quitting"
+        case .spaceRemoved: "the project was removed"
+        }
+    }
+}

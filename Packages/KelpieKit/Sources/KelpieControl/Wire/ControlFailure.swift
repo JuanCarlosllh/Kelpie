@@ -16,10 +16,7 @@ public extension ControlFailure {
         self = switch error {
         case let .unknown(id): .unknownTerminal(id: id)
         case .noTerminal: .noTerminal
-        case .launchFailed: .commandFailed(reason: "the terminal could not be started, see scripts/logs.sh")
-        case .unavailable: .commandFailed(reason: "the terminal engine is unavailable, see scripts/logs.sh")
-        case .terminating: .commandFailed(reason: "Kelpie is quitting")
-        case .spaceRemoved: .commandFailed(reason: "the project was removed")
+        case .launchFailed, .unavailable, .terminating, .spaceRemoved: .commandFailed(reason: error.description)
         }
     }
 }

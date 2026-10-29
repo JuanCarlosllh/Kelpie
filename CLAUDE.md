@@ -10,7 +10,7 @@ make ghostty     build GhosttyKit from the commit and Zig in ghostty.pin, once p
 make test        swift test on Packages/KelpieKit, no app needed
 make run         build, launch this checkout's app, return once it answers; prints the ping JSON
 make stop        quit this checkout's app: app.quit, then TERM, then KILL
-make smoke       end to end: windows, real terminals, text reads, exit codes, close, quit
+make smoke       end to end: the window, real terminals, projects, text reads, exit codes, relaunch, quit
 make lint        swiftformat --lint and swiftlint --strict
 make format      apply swiftformat
 make check       test, lint, smoke; run before every commit
@@ -25,14 +25,18 @@ make clean       stop, then delete build/, the generated project and .build
 
 ```
 bin/kelpie ping                              version, pid, bundlePath
-bin/kelpie state                             visible windows: number, title, isKey, frame
+bin/kelpie state                             the visible window, projects, the selected project, terminals
 bin/kelpie commands                          registered command ids and titles
-bin/kelpie invoke window.new [key=value ...] run a command exactly as its menu item would
+bin/kelpie invoke terminal.new [key=value]   run a command exactly as its menu item would
 bin/kelpie screenshot out.png [--window N]   in-process PNG render, no permission needed
 bin/kelpie text [--terminal N] [--lines N]  terminal text with scrollback, capped at 8 MiB
 ```
 
-Terminals: `invoke terminal.new [command=...] [cwd=/abs/path] [env.NAME=value]`, `invoke terminal.close [terminal=N]` and `invoke window.close [window=N]`. Terminal IDs and exit codes are in `state`.
+Kelpie has one main window. The sidebar holds the Scratchpad and the projects. Each space owns its terminals, which show as tabs. Closing the window hides it, and its terminals keep running.
+
+Terminals: `invoke terminal.new [command=...] [cwd=/abs/path] [env.NAME=value]`, `invoke terminal.close [terminal=N]` and `invoke terminal.select terminal=N`. A new terminal starts in the folder of the selected space, or in home for the Scratchpad. Terminal IDs and exit codes are in `state`.
+
+Projects: `invoke project.add path=/abs/folder`, `invoke project.remove [project=N]` and `invoke space.select space=scratchpad|N`. `scripts/run.sh` passes `KELPIE_PROJECTS`, a projects file for each checkout next to its socket. `make smoke` uses a temporary file.
 
 | Exit | Meaning | Next step |
 |---|---|---|
@@ -67,12 +71,13 @@ scripts/crash.sh [--since EPOCH] [--wait N]   summary of the newest Kelpie crash
 
 - `App/` is the thin app target. `KelpieApp` is a SwiftUI App with only a Settings scene plus menu commands. `AppDelegate` is the composition root and owns graceful quit.
 - `Packages/KelpieKit` holds everything else:
-  - `KelpieCore` is the domain: `CommandRegistry`, `AppSnapshot`, the ports `AppStateReporting` and `WindowCapturing`, and `Log`. It never imports AppKit or SwiftUI.
+  - `KelpieCore` is the domain: `CommandRegistry`, `AppSnapshot`, `Workspace`, the ports `AppStateReporting`, `WindowCapturing`, `TerminalHosting` and `ProjectStoring`, and `Log`. It never imports AppKit or SwiftUI.
   - `KelpieControl` holds the wire format, `SocketPath`, the POSIX `ControlServer` and `ControlClient`, and `ControlResponder`.
   - `KelpieTerminal` is the only module that imports GhosttyKit: `GhosttyRuntime`, `GhosttyTerminals`, the ported `SurfaceView` and `LoginEnvironment`.
-  - `KelpieUI` holds `MainWindows`, which owns the AppKit windows hosting SwiftUI and implements the ports `AppStateReporting`, `WindowCapturing` and `TerminalHosting`, plus views and menu commands.
+  - `KelpieStore` holds `ProjectFile`, the JSON adapter for `ProjectStoring`.
+  - `KelpieUI` holds `MainWindow`, which owns the one AppKit window hosting SwiftUI and implements the ports `AppStateReporting`, `WindowCapturing` and `TerminalHosting`, plus views and menu commands.
   - `KelpieCLI` is the `kelpie` executable.
-- Ports live in KelpieCore, adapters in KelpieUI and KelpieControl, and wiring only in `AppDelegate`.
+- Ports live in KelpieCore, adapters in KelpieUI, KelpieControl and KelpieStore, and wiring only in `AppDelegate`.
 
 Every user action is a command in `CommandRegistry`. Menus, shortcuts and the socket all call `registry.run`, so never add a second path for the same action. A new command needs a descriptor in `KelpieCore/Commands/BuiltInCommands.swift`, a handler in `KelpieUI/Commands/AppCommands.swift`, and a menu entry in `RegistryCommands` if it belongs in a menu.
 
@@ -88,10 +93,12 @@ Every user action is a command in `CommandRegistry`. Menus, shortcuts and the so
 - macOS ships GNU Make 3.81, which ignores `.SHELLFLAGS`. Put `set -o pipefail;` inside piped recipes.
 - zsh has a builtin `log`. Use `/usr/bin/log` in ad-hoc commands.
 - `NSApp.terminate` runs a nested run loop until `applicationShouldTerminate` replies, and blocks the main queue when called from a main-queue job. The quit reply therefore goes through `CFRunLoopPerformBlock`, and `app.quit` defers `terminate` so its socket reply is written first.
-- `NSHostingController` title bridging did not update the window title, so `MainWindows` sets titles itself.
+- `NSHostingController` title bridging did not update the window title, so `MainWindow` sets titles itself.
 - Debug ad-hoc signatures carry `get-task-allow` but not the hardened-runtime flag. Recheck this when release signing lands.
 - xcodebuild exits 70 until `sudo xcodebuild -runFirstLaunch` has run on the machine.
 - Ghostty's own crash handler catches crashes, so `scripts/crash.sh` finds nothing. Files land in `~/.local/state/ghostty/crash/`. Attach lldb for a backtrace.
 - C callbacks for Ghostty must be built outside `@MainActor` code, or Swift 6 traps when Ghostty calls them from its renderer thread.
 - Ghostty starts commands through `/usr/bin/login`, which always exits 0. `ExitReporting` sends the real status as OSC 133;D.
-- Terminals get an empty `KELPIE_SOCKET`. Still, `make run`, `make stop` or `make smoke` from a Kelpie terminal of the same checkout stops the host app. Dogfood from another worktree.
+- Ghostty never moves a surface view between windows. `TerminalStack` keeps every surface view in the window and hides inactive ones, and `SurfaceView` sets occlusion from `viewDidHide`.
+- SwiftFormat removes `self.` inside `Logger` interpolations, and Swift 6 then fails to compile. Read the property into a local first.
+- Terminals get an empty `KELPIE_SOCKET` and `KELPIE_PROJECTS`. Still, `make run`, `make stop` or `make smoke` from a Kelpie terminal of the same checkout stops the host app. Dogfood from another worktree.

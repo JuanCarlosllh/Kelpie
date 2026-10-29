@@ -8,9 +8,10 @@ import KelpieUI
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let registry = CommandRegistry()
-    private lazy var window = MainWindow(
+    lazy var window = MainWindow(
         version: Self.version,
         home: NSHomeDirectory(),
+        registry: registry,
         terminals: GhosttyTerminals(),
         store: ProjectFile.resolve(environment: ProcessInfo.processInfo.environment, home: NSHomeDirectory(), variant: Self.variant.rawValue),
     )

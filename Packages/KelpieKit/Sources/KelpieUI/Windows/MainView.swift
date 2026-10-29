@@ -2,10 +2,22 @@ import KelpieCore
 import Observation
 import SwiftUI
 
+struct TerminalTab: Identifiable, Equatable {
+    let id: TerminalID
+    let title: String
+    let hasExited: Bool
+}
+
 @MainActor
 @Observable
 final class WorkspaceModel {
-    var workspace = Workspace()
+    var projects: [Project] = []
+    var selected = Space.scratchpad
+    var missing: Set<ProjectID> = []
+    var tabs: [TerminalTab] = []
+    var selectedTab: TerminalID?
+    @ObservationIgnored var run: (CommandDescriptor, [String: String]) -> Void = { _, _ in }
+    @ObservationIgnored var addProject: () -> Void = {}
 }
 
 struct MainView: View {
@@ -14,22 +26,25 @@ struct MainView: View {
 
     var body: some View {
         NavigationSplitView {
-            List {}
-                .overlay {
-                    ContentUnavailableView("No Worktrees", systemImage: "arrow.triangle.branch")
-                }
+            Sidebar(model: model)
                 .navigationSplitViewColumnWidth(min: 200, ideal: 240)
         } detail: {
-            TerminalStackPane(stack: stack)
-                .overlay {
-                    if model.workspace.focusedTerminal == nil {
-                        ContentUnavailableView(
-                            "No Terminals",
-                            systemImage: "pawprint",
-                            description: Text("Open a terminal here with Command-T."),
-                        )
-                    }
+            VStack(spacing: 0) {
+                if !model.tabs.isEmpty {
+                    TerminalTabs(model: model)
+                    Divider()
                 }
+                TerminalStackPane(stack: stack)
+                    .overlay {
+                        if model.tabs.isEmpty {
+                            ContentUnavailableView(
+                                "No Terminals",
+                                systemImage: "pawprint",
+                                description: Text("Open a terminal here with Command-T."),
+                            )
+                        }
+                    }
+            }
         }
         .frame(minWidth: 720, minHeight: 440)
     }

@@ -7,16 +7,19 @@ import SwiftUI
 public final class MainWindow: AppStateReporting, WindowCapturing {
     private let version: String
     private let home: String
+    private let registry: CommandRegistry
     private let terminals: GhosttyTerminals
     private let store: any ProjectStoring
     private let model = WorkspaceModel()
     private let stack = TerminalStack()
     private let window: NSWindow
     private var workspace: Workspace
+    private var keyObserver: NSObjectProtocol?
 
-    public init(version: String, home: String, terminals: GhosttyTerminals, store: any ProjectStoring) {
+    public init(version: String, home: String, registry: CommandRegistry, terminals: GhosttyTerminals, store: any ProjectStoring) {
         self.version = version
         self.home = home
+        self.registry = registry
         self.terminals = terminals
         self.store = store
         workspace = Workspace(saved: store.load())
@@ -29,6 +32,12 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         window.center()
         terminals.onChange = { [weak self] _ in self?.sync() }
         terminals.onCloseRequest = { [weak self] id in try? self?.close(id) }
+        model.run = { [weak self] descriptor, arguments in self?.run(descriptor, arguments) }
+        model.addProject = { [weak self] in self?.chooseProject() }
+        let center = NotificationCenter.default
+        keyObserver = center.addObserver(forName: NSWindow.didBecomeKeyNotification, object: window, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.sync() }
+        }
         sync()
     }
 
@@ -38,6 +47,34 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
 
     public func show() {
         window.makeKeyAndOrderFront(nil)
+    }
+
+    public func run(_ descriptor: CommandDescriptor, _ arguments: [String: String] = [:]) {
+        Task {
+            do {
+                try await registry.run(descriptor.id, arguments: arguments)
+            } catch {
+                Log.commands.error("\(descriptor.id.rawValue, privacy: .public) failed from the window: \(String(describing: error), privacy: .public)")
+                present(error, from: descriptor)
+            }
+        }
+    }
+
+    public func chooseProject() {
+        show()
+        Task {
+            guard let path = await ProjectPicker.choose(in: window) else { return }
+            run(.addProject, ["path": path])
+        }
+    }
+
+    public func closeFromMenu(terminal: Bool) {
+        if let key = NSApp.keyWindow, key !== window {
+            key.performClose(nil)
+            return
+        }
+        guard window.isVisible else { return }
+        run(terminal && workspace.focusedTerminal != nil ? .closeTerminal : .closeWindow)
     }
 
     public func close(window number: Int?) throws(CommandError) {
@@ -127,6 +164,22 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         show()
     }
 
+    private func present(_ error: any Error, from descriptor: CommandDescriptor) {
+        let reason = switch error {
+        case let CommandError.invalidArguments(reason): reason
+        case let error as CustomStringConvertible: error.description
+        default: String(describing: error)
+        }
+        let alert = NSAlert()
+        alert.messageText = "\(descriptor.title.trimmingCharacters(in: ["…"])) failed"
+        alert.informativeText = reason.prefix(1).uppercased() + reason.dropFirst() + "."
+        if window.isVisible {
+            alert.beginSheetModal(for: window)
+        } else {
+            alert.runModal()
+        }
+    }
+
     private func end(_ id: TerminalID) throws(TerminalError) {
         try terminals.close(id)
         workspace.detach(id)
@@ -149,7 +202,14 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         case let .project(id): workspace.project(id)?.name ?? "Scratchpad"
         }
         window.subtitle = focused.flatMap { terminals.status(of: $0)?.title } ?? ""
-        model.workspace = workspace
+        model.projects = workspace.projects
+        model.selected = workspace.selected
+        model.missing = Set(workspace.projects.filter { !Folder.exists($0.folder) }.map(\.id))
+        model.tabs = workspace.terminals(in: workspace.selected).map { id in
+            let status = terminals.status(of: id)
+            return TerminalTab(id: id, title: status?.title ?? "Terminal", hasExited: status?.exitCode != nil)
+        }
+        model.selectedTab = focused
     }
 }
 
