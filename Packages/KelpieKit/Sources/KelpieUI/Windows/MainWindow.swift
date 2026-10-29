@@ -239,6 +239,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         window.title = switch workspace.selected {
         case .scratchpad: "Scratchpad"
         case let .project(id): workspace.project(id)?.name ?? "Scratchpad"
+        case let .worktree(path): URL(fileURLWithPath: path).lastPathComponent
         }
         window.subtitle = focused.flatMap { terminals.status(of: $0)?.title } ?? ""
         model.projects = workspace.projects

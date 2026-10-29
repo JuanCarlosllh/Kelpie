@@ -1,6 +1,7 @@
 public enum Space: Hashable, Sendable {
     case scratchpad
     case project(ProjectID)
+    case worktree(String)
 
     private static let scratchpadArgument = "scratchpad"
 
@@ -9,8 +10,12 @@ public enum Space: Hashable, Sendable {
             self = .scratchpad
             return
         }
+        if argument.hasPrefix("/") {
+            self = .worktree(argument)
+            return
+        }
         guard let number = Int(argument), number > 0 else {
-            throw .invalidArguments("space must be scratchpad or a project ID from kelpie state")
+            throw .invalidArguments("space must be scratchpad, a project ID or a worktree path from kelpie state")
         }
         self = .project(ProjectID(rawValue: number))
     }
@@ -23,12 +28,16 @@ public enum Space: Hashable, Sendable {
         switch self {
         case .scratchpad: Self.scratchpadArgument
         case let .project(id): String(id.rawValue)
+        case let .worktree(path): path
         }
     }
 
     public static func target(in arguments: [String: String]) throws(CommandError) -> Space {
         try arguments.rejectUnknown(allowing: "space")
         guard let value = arguments["space"] else { throw .invalidArguments("space is required") }
-        return try Space(argument: value)
+        let space = try Space(argument: value)
+        // Git reports real paths, so /tmp must match /private/tmp.
+        guard case let .worktree(path) = space, let real = Folder.realPath(path) else { return space }
+        return .worktree(real)
     }
 }

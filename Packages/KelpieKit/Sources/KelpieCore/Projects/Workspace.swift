@@ -32,6 +32,7 @@ public struct Workspace: Sendable, Equatable {
         switch space {
         case .scratchpad: true
         case let .project(id): project(id) != nil
+        case .worktree: false
         }
     }
 
@@ -59,6 +60,7 @@ public struct Workspace: Sendable, Equatable {
         switch space {
         case .scratchpad: home
         case let .project(id): project(id)?.folder ?? home
+        case let .worktree(path): path
         }
     }
 

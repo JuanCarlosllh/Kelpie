@@ -9,7 +9,12 @@ public enum Folder {
 
     public static func canonical(_ path: String, home: String) throws(CommandError) -> String {
         let folder = try existing(path, home: home, argument: "path")
-        guard let resolved = realpath(folder, nil) else { throw .invalidArguments("path is not an existing folder") }
+        guard let real = realPath(folder) else { throw .invalidArguments("path is not an existing folder") }
+        return real
+    }
+
+    public static func realPath(_ path: String) -> String? {
+        guard let resolved = realpath(path, nil) else { return nil }
         defer { free(resolved) }
         return String(cString: resolved)
     }
