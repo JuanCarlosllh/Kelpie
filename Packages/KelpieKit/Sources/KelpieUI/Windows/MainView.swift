@@ -62,6 +62,8 @@ final class WorkspaceModel {
 }
 
 struct MainView: View {
+    private static let sidebarMargin = 8.0
+
     let model: WorkspaceModel
     let stack: TerminalStack
 
@@ -71,6 +73,7 @@ struct MainView: View {
                 .navigationSplitViewColumnWidth(min: 200, ideal: 240)
         } detail: {
             TerminalStackPane(stack: stack)
+                .padding(.leading, Self.sidebarMargin)
                 .overlay {
                     if model.panes.isEmpty {
                         ContentUnavailableView(

@@ -96,7 +96,7 @@ final class TerminalStack: NSView {
             let key = DividerKey(pane: divider.pane, direction: divider.direction)
             let view = dividers[key] ?? makeDivider()
             view.divider = divider
-            view.frame = divider.hitRect
+            view.frame = backingAlignedRect(divider.line, options: .alignAllEdgesNearest)
             kept[key] = view
         }
         for (key, view) in dividers where kept[key] == nil {

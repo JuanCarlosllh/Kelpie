@@ -28,8 +28,8 @@ public extension SplitDivider {
 
     func ratio(at point: CGPoint) -> Double {
         switch direction {
-        case .right: (point.x - container.minX) / max(container.width - PaneLayout.gap, 1)
-        case .down: (point.y - container.minY) / max(container.height - PaneLayout.gap, 1)
+        case .right: (point.x - container.minX - line.width / 2) / max(container.width - line.width, 1)
+        case .down: (point.y - container.minY - line.height / 2) / max(container.height - line.height, 1)
         }
     }
 }
@@ -40,7 +40,7 @@ public struct PaneFrames: Equatable, Sendable {
 }
 
 public extension PaneLayout {
-    static let gap = 1.0
+    static let gap = 9.0
     static let ratioRange = 0.1 ... 0.9
 
     /// Rects use a top-left origin and are not rounded.

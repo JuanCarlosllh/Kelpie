@@ -27,7 +27,7 @@ struct PaneGeometryTests {
     @Test func framesTileTheBoundsWithAOnePointGapAndOneDividerPerSplit() {
         let layout = PaneLayout(root: split(.right, leaf(1), split(.down, leaf(2), leaf(3))), focused: pane(1))
 
-        let frames = layout.frames(in: CGRect(x: 0, y: 0, width: 201, height: 101))
+        let frames = layout.frames(in: CGRect(x: 0, y: 0, width: 201, height: 101), gap: 1)
 
         #expect(frames.panes == [
             pane(1): CGRect(x: 0, y: 0, width: 100, height: 101),
@@ -119,14 +119,14 @@ struct PaneGeometryTests {
     func resizingMovesTheDividerOnThatEdgeElseTheOppositeOne(from: Int, toward: Side, ratio: Double) throws {
         var layout = PaneLayout(root: split(.right, leaf(1), leaf(2)), focused: pane(1))
 
-        try layout.resize(pane(from), toward: toward, points: 50, in: CGRect(x: 0, y: 0, width: 201, height: 100))
+        try layout.resize(pane(from), toward: toward, points: 50, in: CGRect(x: 0, y: 0, width: 200 + PaneLayout.gap, height: 100))
 
         #expect(self.ratio(of: layout.root) == ratio)
     }
 
     @Test func resizingClampsTheRatioAndIgnoresTheOtherAxis() throws {
         var layout = PaneLayout(root: split(.right, leaf(1), leaf(2)), focused: pane(1))
-        let bounds = CGRect(x: 0, y: 0, width: 201, height: 100)
+        let bounds = CGRect(x: 0, y: 0, width: 200 + PaneLayout.gap, height: 100)
 
         try layout.resize(nil, toward: .down, points: 50, in: bounds)
         #expect(ratio(of: layout.root) == 0.5)
@@ -151,11 +151,32 @@ struct PaneGeometryTests {
         }
     }
 
-    @Test func aDividerDragGivesTheRatioOfThePointerInItsSplit() {
-        let across = SplitDivider(pane: pane(1), direction: .right, line: .zero, container: CGRect(x: 0, y: 0, width: 201, height: 101))
-        let down = SplitDivider(pane: pane(2), direction: .down, line: .zero, container: CGRect(x: 101, y: 0, width: 100, height: 101))
+    @Test func panesSitNinePointsApartSoTheLineBetweenThemHasRoom() throws {
+        let layout = PaneLayout(root: split(.right, leaf(1), leaf(2)), focused: pane(1))
 
-        #expect(across.ratio(at: CGPoint(x: 150, y: 7)) == 0.75)
-        #expect(down.ratio(at: CGPoint(x: 400, y: 25)) == 0.25)
+        let frames = layout.frames(in: CGRect(x: 0, y: 0, width: 209, height: 100))
+
+        #expect(PaneLayout.gap == 9)
+        #expect(try #require(frames.panes[pane(2)]?.minX) - #require(frames.panes[pane(1)]?.maxX) == 9)
+        #expect(frames.dividers.map(\.line) == [CGRect(x: 100, y: 0, width: 9, height: 100)])
+    }
+
+    @Test func aDividerDragKeepsTheDividerCentredUnderThePointer() {
+        let across = SplitDivider(
+            pane: pane(1),
+            direction: .right,
+            line: CGRect(x: 100, y: 0, width: 9, height: 101),
+            container: CGRect(x: 0, y: 0, width: 209, height: 101),
+        )
+        let down = SplitDivider(
+            pane: pane(2),
+            direction: .down,
+            line: CGRect(x: 0, y: 100, width: 100, height: 9),
+            container: CGRect(x: 0, y: 0, width: 100, height: 209),
+        )
+
+        #expect(across.ratio(at: CGPoint(x: 104.5, y: 7)) == 0.5)
+        #expect(across.ratio(at: CGPoint(x: 154.5, y: 7)) == 0.75)
+        #expect(down.ratio(at: CGPoint(x: 400, y: 54.5)) == 0.25)
     }
 }

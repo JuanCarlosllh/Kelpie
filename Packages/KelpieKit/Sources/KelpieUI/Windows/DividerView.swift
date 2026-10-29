@@ -1,17 +1,32 @@
 import AppKit
 import KelpieCore
 
+/// Fills the gap between two panes, draws the line in its centre and takes the drag.
 final class DividerView: NSView {
-    static let reach = 3.0
-
     var divider: SplitDivider? {
         didSet {
-            if oldValue?.direction != divider?.direction { window?.invalidateCursorRects(for: self) }
+            guard oldValue?.direction != divider?.direction else { return }
+            window?.invalidateCursorRects(for: self)
+            needsDisplay = true
         }
     }
 
     var onDrag: ((SplitDivider, Double) -> Void)?
     var onDoubleClick: (() -> Void)?
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        needsDisplay = true
+    }
+
+    override func draw(_: NSRect) {
+        guard let divider else { return }
+        let line = divider.direction == .right
+            ? NSRect(x: bounds.midX - 0.5, y: bounds.minY, width: 1, height: bounds.height)
+            : NSRect(x: bounds.minX, y: bounds.midY - 0.5, width: bounds.width, height: 1)
+        NSColor.tertiaryLabelColor.setFill()
+        backingAlignedRect(line, options: .alignAllEdgesNearest).fill()
+    }
 
     override func resetCursorRects() {
         guard let divider else { return }
@@ -25,11 +40,5 @@ final class DividerView: NSView {
     override func mouseDragged(with event: NSEvent) {
         guard let divider, let superview else { return }
         onDrag?(divider, divider.ratio(at: superview.convert(event.locationInWindow, from: nil)))
-    }
-}
-
-extension SplitDivider {
-    var hitRect: CGRect {
-        direction == .right ? line.insetBy(dx: -DividerView.reach, dy: 0) : line.insetBy(dx: 0, dy: -DividerView.reach)
     }
 }
