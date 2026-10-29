@@ -65,7 +65,7 @@ public extension PaneLayout {
     mutating func resize(_ pane: PaneID?, toward side: Side, ratio: Double) throws(CommandError) {
         let target = try existing(pane ?? focused)
         guard let node = root?.adjusting(target, edge: side, in: .zero, change: { _, _ in ratio }) else {
-            throw .invalidArguments("pane \(target.rawValue) has no divider on the \(side.rawValue)")
+            throw .invalidArguments("pane \(target.rawValue) has no divider at its \(side.edge)")
         }
         replaceRoot(node)
     }
@@ -91,6 +91,14 @@ public extension PaneLayout {
 }
 
 extension Side {
+    var edge: String {
+        switch self {
+        case .left, .right: rawValue
+        case .up: "top"
+        case .down: "bottom"
+        }
+    }
+
     var opposite: Side {
         switch self {
         case .left: .right

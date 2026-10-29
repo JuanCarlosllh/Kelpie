@@ -146,7 +146,7 @@ struct PaneGeometryTests {
     @Test func anExactRatioNeedsADividerOnThatEdge() {
         var layout = PaneLayout(root: split(.right, leaf(1), leaf(2)), focused: pane(1))
 
-        #expect(throws: CommandError.invalidArguments("pane 1 has no divider on the left")) {
+        #expect(throws: CommandError.invalidArguments("pane 1 has no divider at its left")) {
             try layout.resize(pane(1), toward: .left, ratio: 0.3)
         }
     }

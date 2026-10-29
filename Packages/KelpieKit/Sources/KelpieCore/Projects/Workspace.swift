@@ -1,7 +1,9 @@
+import CoreGraphics
+
 public struct Workspace: Sendable, Equatable {
     public private(set) var saved: SavedWorkspace
-    private var tabs: [Space: [TerminalID]] = [:]
-    private var selectedTabs: [Space: TerminalID] = [:]
+    private var layouts: [Space: PaneLayout] = [:]
+    private var lastPaneID = 0
 
     public init(saved: SavedWorkspace = SavedWorkspace()) {
         self.saved = saved
@@ -19,7 +21,7 @@ public struct Workspace: Sendable, Equatable {
     }
 
     public var focusedTerminal: TerminalID? {
-        selectedTabs[selected]
+        layout(of: selected).focusedTerminal
     }
 
     public func project(_ id: ProjectID) -> Project? {
@@ -33,16 +35,24 @@ public struct Workspace: Sendable, Equatable {
         }
     }
 
+    public func layout(of space: Space) -> PaneLayout {
+        layouts[space] ?? PaneLayout()
+    }
+
     public func terminals(in space: Space) -> [TerminalID] {
-        tabs[space] ?? []
+        layout(of: space).terminals
     }
 
     public func selectedTerminal(in space: Space) -> TerminalID? {
-        selectedTabs[space]
+        layout(of: space).focusedTerminal
     }
 
     public func space(of terminal: TerminalID) -> Space? {
-        tabs.first { $0.value.contains(terminal) }?.key
+        layouts.first { $0.value.pane(of: terminal) != nil }?.key
+    }
+
+    public func space(of pane: PaneID) -> Space? {
+        layouts.first { $0.value.pane(pane) != nil }?.key
     }
 
     public func startFolder(of space: Space, home: String) -> String {
@@ -75,8 +85,7 @@ public struct Workspace: Sendable, Equatable {
         if saved.selectedProject == target {
             saved.selectedProject = nil
         }
-        selectedTabs[.project(target)] = nil
-        return tabs.removeValue(forKey: .project(target)) ?? []
+        return layouts.removeValue(forKey: .project(target))?.terminals ?? []
     }
 
     public mutating func select(_ space: Space) throws(CommandError) {
@@ -85,22 +94,88 @@ public struct Workspace: Sendable, Equatable {
     }
 
     public mutating func attach(_ terminal: TerminalID, to space: Space) {
-        tabs[space, default: []].append(terminal)
-        selectedTabs[space] = terminal
+        try? edit(space) { layout, newPane throws(CommandError) in try layout.open(terminal, newPane: newPane) }
+    }
+
+    public mutating func focus(_ target: FocusTarget) {
+        edit(selected) { layout, _ in layout.focus(target) }
+    }
+
+    public mutating func selectTab(offset: Int) {
+        edit(selected) { layout, _ in layout.selectTab(offset: offset) }
+    }
+
+    public mutating func equalize() {
+        edit(selected) { layout, _ in layout.equalize() }
+    }
+
+    public mutating func toggleZoom(_ pane: PaneID?) throws(CommandError) {
+        try edit(space(for: pane)) { layout, _ throws(CommandError) in try layout.toggleZoom(pane) }
+    }
+
+    public mutating func resize(_ pane: PaneID?, toward side: Side, points: Double, in bounds: CGRect) throws(CommandError) {
+        try edit(space(for: pane)) { layout, _ throws(CommandError) in try layout.resize(pane, toward: side, points: points, in: bounds) }
+    }
+
+    public mutating func resize(_ pane: PaneID?, toward side: Side, ratio: Double) throws(CommandError) {
+        try edit(space(for: pane)) { layout, _ throws(CommandError) in try layout.resize(pane, toward: side, ratio: ratio) }
+    }
+
+    public mutating func open(_ terminal: TerminalID, in pane: PaneID) throws(CommandError) {
+        try edit(space(holding: pane)) { layout, newPane throws(CommandError) in try layout.open(terminal, in: pane, newPane: newPane) }
     }
 
     public mutating func detach(_ terminal: TerminalID) {
-        guard let space = space(of: terminal), var siblings = tabs[space], let index = siblings.firstIndex(of: terminal) else { return }
-        siblings.remove(at: index)
-        tabs[space] = siblings.isEmpty ? nil : siblings
-        if selectedTabs[space] == terminal {
-            selectedTabs[space] = siblings.isEmpty ? nil : siblings[min(index, siblings.count - 1)]
-        }
+        guard let space = space(of: terminal) else { return }
+        edit(space) { layout, _ in layout.remove(terminal) }
     }
 
     public mutating func selectTerminal(_ terminal: TerminalID) throws(TerminalError) {
         guard let space = space(of: terminal) else { throw .unknown(terminal) }
-        selectedTabs[space] = terminal
+        try? edit(space) { layout, _ throws(CommandError) in try layout.select(terminal) }
         saved.selectedProject = space.projectID
+    }
+
+    /// Without a pane, splits the focused pane of the selected space.
+    public mutating func split(_ pane: PaneID?, side: Side, with terminal: TerminalID) throws(CommandError) {
+        let space = try pane.map { pane throws(CommandError) in try space(holding: pane, with: terminal) } ?? selected
+        try edit(space) { layout, newPane throws(CommandError) in try layout.split(pane, side: side, with: terminal, newPane: newPane) }
+    }
+
+    public mutating func move(_ terminal: TerminalID, to pane: PaneID, index: Int?) throws(CommandError) {
+        let space = try space(holding: pane, with: terminal)
+        guard self.space(of: terminal) != nil else { throw .invalidArguments("no terminal \(terminal.rawValue)") }
+        try edit(space) { layout, _ throws(CommandError) in try layout.move(terminal, to: pane, index: index) }
+    }
+
+    private func space(for pane: PaneID?) throws(CommandError) -> Space {
+        guard let pane else { return selected }
+        return try space(holding: pane)
+    }
+
+    private func space(holding pane: PaneID) throws(CommandError) -> Space {
+        guard let space = space(of: pane) else { throw .invalidArguments("no pane \(pane.rawValue)") }
+        return space
+    }
+
+    private func space(holding pane: PaneID, with terminal: TerminalID) throws(CommandError) -> Space {
+        let space = try space(holding: pane)
+        if let other = self.space(of: terminal), other != space {
+            throw .invalidArguments("terminal \(terminal.rawValue) and pane \(pane.rawValue) are in different spaces")
+        }
+        return space
+    }
+
+    private mutating func edit<T, Failure: Error>(
+        _ space: Space,
+        _ body: (inout PaneLayout, () -> PaneID) throws(Failure) -> T,
+    ) throws(Failure) -> T {
+        var layout = layout(of: space)
+        let result = try body(&layout) {
+            lastPaneID += 1
+            return PaneID(rawValue: lastPaneID)
+        }
+        layouts[space] = layout.root == nil ? nil : layout
+        return result
     }
 }

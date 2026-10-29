@@ -1,3 +1,4 @@
+import CoreGraphics
 @testable import KelpieCore
 import Testing
 
@@ -139,5 +140,99 @@ struct WorkspaceTests {
         #expect(workspace.selected == .project(id))
         #expect(workspace.focusedTerminal == one)
         #expect(throws: TerminalError.unknown(TerminalID(rawValue: 9))) { try workspace.selectTerminal(TerminalID(rawValue: 9)) }
+    }
+
+    @Test func selectingATerminalFocusesItsPaneAndItsSpace() throws {
+        var workspace = Workspace()
+        let id = workspace.add(folder: "/a")
+        workspace.attach(one, to: .project(id))
+        try workspace.split(nil, side: .right, with: two)
+        try workspace.select(.scratchpad)
+
+        try workspace.selectTerminal(one)
+
+        #expect(workspace.selected == .project(id))
+        #expect(workspace.layout(of: .project(id)).focused == PaneID(rawValue: 1))
+        #expect(workspace.focusedTerminal == one)
+    }
+
+    @Test func paneIDsAreUniqueAcrossSpacesSoAPaneArgumentNamesOnePane() {
+        var workspace = Workspace()
+        let id = workspace.add(folder: "/a")
+        workspace.attach(one, to: .scratchpad)
+        workspace.attach(two, to: .project(id))
+
+        #expect(workspace.layout(of: .scratchpad).panes.map(\.id) == [PaneID(rawValue: 1)])
+        #expect(workspace.layout(of: .project(id)).panes.map(\.id) == [PaneID(rawValue: 2)])
+        #expect(workspace.space(of: PaneID(rawValue: 2)) == .project(id))
+    }
+
+    @Test func aPaneArgumentWorksInAHiddenSpaceWithoutSwitchingToIt() throws {
+        var workspace = Workspace()
+        let id = workspace.add(folder: "/a")
+        workspace.attach(one, to: .project(id))
+        try workspace.select(.scratchpad)
+
+        try workspace.open(two, in: PaneID(rawValue: 1))
+        try workspace.split(PaneID(rawValue: 1), side: .down, with: three)
+
+        #expect(workspace.selected == .scratchpad)
+        #expect(workspace.terminals(in: .project(id)) == [one, two, three])
+    }
+
+    @Test func terminalsFollowLeafOrderAndRemovingAProjectHandsBackEveryPane() throws {
+        var workspace = Workspace()
+        let id = workspace.add(folder: "/a")
+        workspace.attach(one, to: .project(id))
+        try workspace.split(nil, side: .left, with: two)
+        workspace.attach(three, to: .project(id))
+
+        #expect(workspace.terminals(in: .project(id)) == [two, three, one])
+        #expect(try workspace.remove(id) == [two, three, one])
+        #expect(workspace.layout(of: .project(id)).root == nil)
+    }
+
+    @Test func aSplitOrMoveCannotCrossSpaces() throws {
+        var workspace = Workspace()
+        let id = workspace.add(folder: "/a")
+        workspace.attach(one, to: .project(id))
+        workspace.attach(two, to: .scratchpad)
+        let scratchPane = try #require(workspace.layout(of: .scratchpad).focused)
+
+        let message = CommandError.invalidArguments("terminal 1 and pane \(scratchPane.rawValue) are in different spaces")
+        #expect(throws: message) { try workspace.move(one, to: scratchPane, index: nil) }
+        #expect(throws: message) { try workspace.split(scratchPane, side: .right, with: one) }
+        #expect(throws: CommandError.invalidArguments("no pane 9")) { try workspace.move(one, to: PaneID(rawValue: 9), index: nil) }
+    }
+
+    @Test func closingTheLastTerminalOfASpaceEmptiesItsLayout() {
+        var workspace = Workspace()
+        workspace.attach(one, to: .scratchpad)
+
+        workspace.detach(one)
+
+        #expect(workspace.layout(of: .scratchpad) == PaneLayout())
+    }
+
+    @Test func paneCommandsWithoutAPaneActOnTheSelectedSpaceOnly() throws {
+        var workspace = Workspace()
+        workspace.attach(one, to: .scratchpad)
+        try workspace.split(nil, side: .right, with: two)
+        let id = workspace.add(folder: "/a")
+        workspace.attach(three, to: .project(id))
+        try workspace.split(nil, side: .down, with: TerminalID(rawValue: 4))
+        let scratchpad = workspace.layout(of: .scratchpad)
+
+        workspace.focus(.previous)
+        workspace.selectTab(offset: 1)
+        workspace.equalize()
+        try workspace.resize(nil, toward: .down, ratio: 0.3)
+        try workspace.resize(nil, toward: .up, points: 0, in: CGRect(x: 0, y: 0, width: 100, height: 100))
+        try workspace.toggleZoom(nil)
+
+        #expect(workspace.layout(of: .scratchpad) == scratchpad)
+        #expect(workspace.focusedTerminal == three)
+        #expect(workspace.layout(of: .project(id)).zoomed == PaneID(rawValue: 3))
+        #expect(throws: CommandError.invalidArguments("no pane 9")) { try workspace.toggleZoom(PaneID(rawValue: 9)) }
     }
 }
