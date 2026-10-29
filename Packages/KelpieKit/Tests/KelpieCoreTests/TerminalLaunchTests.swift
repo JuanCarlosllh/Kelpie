@@ -17,12 +17,22 @@ struct TerminalLaunchTests {
         FileManager.default.createFile(atPath: file, contents: Data())
     }
 
-    private func launch(_ arguments: [String: String]) throws(CommandError) -> TerminalLaunch {
-        try TerminalLaunch(arguments: arguments, home: home)
+    private func launch(_ arguments: [String: String], in start: String? = nil) throws(CommandError) -> TerminalLaunch {
+        try TerminalLaunch(arguments: arguments, home: home, folder: start ?? home)
     }
 
-    @Test func noArgumentsOpenTheLoginShellInTheHomeFolder() throws {
+    @Test func noArgumentsOpenTheLoginShellInTheStartFolder() throws {
         #expect(try launch([:]) == TerminalLaunch(command: nil, workingDirectory: home, environment: [:]))
+        #expect(try launch([:], in: folder).workingDirectory == folder)
+    }
+
+    @Test func aMissingProjectFolderFailsUnlessCwdNamesAnotherFolder() throws {
+        #expect(throws: CommandError.invalidArguments("the project folder is missing")) { try launch([:], in: "/no/such/project") }
+        #expect(try launch(["cwd": folder], in: "/no/such/project").workingDirectory == folder)
+    }
+
+    @Test func tildeStillMeansHomeInsideAProject() throws {
+        #expect(try launch(["cwd": "~"], in: folder).workingDirectory == home)
     }
 
     @Test func commandsAreKeptExactlySoShellQuotingSurvives() throws {

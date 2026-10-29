@@ -15,9 +15,9 @@ public struct TerminalLaunch: Sendable, Equatable {
 public extension TerminalLaunch {
     static let environmentPrefix = "env."
 
-    init(arguments: [String: String], home: String) throws(CommandError) {
+    init(arguments: [String: String], home: String, folder: String) throws(CommandError) {
         var command: String?
-        var workingDirectory = home
+        var workingDirectory: String?
         var environment: [String: String] = [:]
         for (key, value) in arguments {
             switch key {
@@ -25,24 +25,17 @@ public extension TerminalLaunch {
                 guard !value.isEmpty else { throw .invalidArguments("command is empty") }
                 command = value
             case "cwd":
-                workingDirectory = try Self.folder(value, home: home)
+                workingDirectory = try Folder.existing(value, home: home, argument: "cwd")
             case _ where key.hasPrefix(Self.environmentPrefix):
                 try environment[Self.variableName(key)] = value
             default:
                 throw .invalidArguments("unknown argument \(key)")
             }
         }
-        self.init(command: command, workingDirectory: workingDirectory, environment: environment)
-    }
-
-    private static func folder(_ path: String, home: String) throws(CommandError) -> String {
-        let expanded = path == "~" ? home : path.hasPrefix("~/") ? home + path.dropFirst() : path
-        guard expanded.hasPrefix("/") else { throw .invalidArguments("cwd must be an absolute path") }
-        var isFolder: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: expanded, isDirectory: &isFolder), isFolder.boolValue else {
-            throw .invalidArguments("cwd is not an existing folder")
+        if workingDirectory == nil, !Folder.exists(folder) {
+            throw .invalidArguments("the project folder is missing")
         }
-        return expanded
+        self.init(command: command, workingDirectory: workingDirectory ?? folder, environment: environment)
     }
 
     private static func variableName(_ key: String) throws(CommandError) -> String {

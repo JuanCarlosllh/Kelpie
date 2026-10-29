@@ -1,0 +1,40 @@
+@testable import KelpieCore
+import Testing
+
+struct SpaceArgumentsTests {
+    @Test func spacesRoundTripThroughTheirArgument() throws {
+        for space in [Space.scratchpad, .project(ProjectID(rawValue: 3))] {
+            #expect(try Space(argument: space.argument) == space)
+        }
+        #expect(try Space(argument: "3") == .project(ProjectID(rawValue: 3)))
+    }
+
+    @Test(arguments: ["0", "-1", "x", "", "Scratchpad"])
+    func anythingElseIsNotASpace(argument: String) {
+        #expect(throws: CommandError.invalidArguments("space must be scratchpad or a project ID from kelpie state")) {
+            try Space(argument: argument)
+        }
+    }
+
+    @Test func spaceSelectNeedsExactlyASpace() throws {
+        #expect(try Space.target(in: ["space": "scratchpad"]) == .scratchpad)
+        #expect(throws: CommandError.invalidArguments("space is required")) { try Space.target(in: [:]) }
+        #expect(throws: CommandError.invalidArguments("unknown argument project")) {
+            try Space.target(in: ["space": "1", "project": "1"])
+        }
+    }
+
+    @Test func noProjectArgumentMeansTheSelectedProject() throws {
+        #expect(try ProjectID.target(in: [:]) == nil)
+        #expect(try ProjectID.target(in: ["project": "2"]) == ProjectID(rawValue: 2))
+    }
+
+    @Test(arguments: [
+        (["project": "abc"], "project must be a project ID from kelpie state"),
+        (["project": "0"], "project must be a project ID from kelpie state"),
+        (["space": "1"], "unknown argument space"),
+    ])
+    func badProjectTargetsAreRejected(arguments: [String: String], reason: String) {
+        #expect(throws: CommandError.invalidArguments(reason)) { try ProjectID.target(in: arguments) }
+    }
+}

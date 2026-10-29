@@ -14,7 +14,7 @@ public enum AppCommands {
             try windows.close(window: number)
         }
         registry.register(.newTerminal) { arguments in
-            let launch = try TerminalLaunch(arguments: arguments, home: NSHomeDirectory())
+            let launch = try TerminalLaunch(arguments: arguments, home: NSHomeDirectory(), folder: NSHomeDirectory())
             _ = try await windows.open(launch)
         }
         registry.register(.closeTerminal) { arguments in
