@@ -121,19 +121,22 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
 
     public func snapshot() -> AppSnapshot {
         let focused = workspace.focusedTerminal
-        let spaces = [Space.scratchpad] + workspace.projects.map { Space.project($0.id) }
+        let spaces = [Space.scratchpad] + workspace.projects.flatMap { project in
+            [Space.project(project.id)] + ownedWorktrees(of: project.id).map { Space.worktree($0.path) }
+        }
         let terminalSnapshots = spaces.flatMap { space in
             let layout = workspace.layout(of: space)
             return layout.terminals.compactMap { id -> TerminalSnapshot? in
                 guard let status = terminals.status(of: id) else { return nil }
                 return TerminalSnapshot(
                     id: id,
-                    project: space.projectID,
+                    project: workspace.project(of: space),
                     title: status.title,
                     workingDirectory: status.workingDirectory,
                     exitCode: status.exitCode,
                     isFocused: id == focused,
                     pane: layout.pane(of: id)?.id,
+                    worktree: space.worktreePath,
                 )
             }
         }
@@ -144,10 +147,24 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
             version: version,
             windows: windows,
             projects: workspace.projects,
-            selectedProject: workspace.selected.projectID,
+            selectedProject: workspace.project(of: workspace.selected),
+            selectedWorktree: workspace.selected.worktreePath,
             terminals: terminalSnapshots,
-            layouts: spaces.map { LayoutSnapshot(space: $0, layout: workspace.layout(of: $0)) },
+            layouts: spaces.map { LayoutSnapshot(space: $0, project: workspace.project(of: $0), layout: workspace.layout(of: $0)) },
+            worktrees: workspace.projects.flatMap(worktreeSnapshots),
         )
+    }
+
+    private func worktreeSnapshots(of project: Project) -> [WorktreeSnapshot] {
+        let base = workspace.base(of: project.id)
+        return ((base.map { [$0] } ?? []) + ownedWorktrees(of: project.id)).map { worktree in
+            WorktreeSnapshot(project: project.id, worktree: worktree, isBase: worktree == base, isMissing: worktree.isPrunable || !Folder.exists(worktree.path))
+        }
+    }
+
+    /// Two projects of one repository can list the same worktree, and its space belongs to only one of them.
+    private func ownedWorktrees(of id: ProjectID) -> [Worktree] {
+        workspace.worktrees(of: id).filter { workspace.project(of: .worktree($0.path)) == id }
     }
 
     public func capture(window number: Int?) throws(CaptureError) -> Data {

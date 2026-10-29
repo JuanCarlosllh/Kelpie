@@ -1,0 +1,19 @@
+public struct WorktreeSnapshot: Codable, Sendable, Equatable {
+    public let project: ProjectID
+    public let path: String
+    public let name: String
+    public let branch: String?
+    public let head: String
+    public let isBase: Bool
+    public let isMissing: Bool
+
+    public init(project: ProjectID, worktree: Worktree, isBase: Bool, isMissing: Bool) {
+        self.project = project
+        path = worktree.path
+        name = worktree.path.split(separator: "/").last.map(String.init) ?? "/"
+        branch = worktree.branch
+        head = worktree.head
+        self.isBase = isBase
+        self.isMissing = isMissing
+    }
+}

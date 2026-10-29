@@ -5,23 +5,29 @@ public struct AppSnapshot: Codable, Sendable, Equatable {
     public let windows: [WindowSnapshot]
     public let projects: [Project]
     public let selectedProject: ProjectID?
+    public let selectedWorktree: String?
     public let terminals: [TerminalSnapshot]
     public let layouts: [LayoutSnapshot]
+    public let worktrees: [WorktreeSnapshot]
 
     public init(
         version: String,
         windows: [WindowSnapshot],
         projects: [Project] = [],
         selectedProject: ProjectID? = nil,
+        selectedWorktree: String? = nil,
         terminals: [TerminalSnapshot] = [],
         layouts: [LayoutSnapshot] = [],
+        worktrees: [WorktreeSnapshot] = [],
     ) {
         self.version = version
         self.windows = windows
         self.projects = projects
         self.selectedProject = selectedProject
+        self.selectedWorktree = selectedWorktree
         self.terminals = terminals.sorted { $0.id < $1.id }
         self.layouts = layouts
+        self.worktrees = worktrees
     }
 }
 

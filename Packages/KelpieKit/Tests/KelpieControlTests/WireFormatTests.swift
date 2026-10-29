@@ -119,7 +119,7 @@ struct WireFormatTests {
 
         #expect(String(bytes: line, encoding: .utf8) == #"{"state":{"snapshot":{"layouts":[],"projects":[{"folder":"/work/kelpie","id":1,"name":"kelpie"}],"#
             + #""terminals":[{"exitCode":3,"id":2,"isFocused":false,"project":1,"title":"zsh","workingDirectory":"/work/kelpie"},"#
-            + #"{"id":3,"isFocused":true,"title":"sh","workingDirectory":"/"}],"version":"1","windows":[]}}}"# + "\n")
+            + #"{"id":3,"isFocused":true,"title":"sh","workingDirectory":"/"}],"version":"1","windows":[],"worktrees":[]}}}"# + "\n")
     }
 
     @Test func layoutsEncodeToPinnedJSONSoScriptsCanWalkThePaneTree() throws {
@@ -149,7 +149,46 @@ struct WireFormatTests {
 
         #expect(String(bytes: line, encoding: .utf8) == #"{"layouts":[{"focusedPane":3,"project":1,"root":{"first":{"pane":1,"selected":4,"tabs":[2,4]},"#
             + #""ratio":0.5,"second":{"pane":3,"selected":5,"tabs":[5]},"split":"right"}}],"projects":[],"#
-            + #""terminals":[{"id":5,"isFocused":true,"pane":3,"project":1,"title":"sh","workingDirectory":"/"}],"version":"1","windows":[]}"# + "\n")
+            + #""terminals":[{"id":5,"isFocused":true,"pane":3,"project":1,"title":"sh","workingDirectory":"/"}],"version":"1","windows":[],"worktrees":[]}"# +
+            "\n")
+    }
+
+    @Test func worktreesEncodeToPinnedJSONSoScriptsCanFindTheirSpacesAndTerminals() throws {
+        let app = ProjectID(rawValue: 1)
+        let path = "/w/app/acme-1-try-it"
+        let snapshot = AppSnapshot(
+            version: "1",
+            windows: [],
+            selectedProject: app,
+            selectedWorktree: path,
+            terminals: [TerminalSnapshot(
+                id: TerminalID(rawValue: 5),
+                project: app,
+                title: "sh",
+                workingDirectory: path,
+                exitCode: nil,
+                isFocused: true,
+                worktree: path,
+            )],
+            layouts: [LayoutSnapshot(space: .worktree(path), project: app, layout: PaneLayout())],
+            worktrees: [
+                WorktreeSnapshot(
+                    project: app,
+                    worktree: Worktree(path: "/work/app", head: "abc", branch: "main", isPrunable: false),
+                    isBase: true,
+                    isMissing: false,
+                ),
+                WorktreeSnapshot(project: app, worktree: Worktree(path: path, head: "def", branch: nil, isPrunable: false), isBase: false, isMissing: true),
+            ],
+        )
+
+        let line = try LineCodec.encode(snapshot)
+
+        #expect(String(bytes: line, encoding: .utf8) == #"{"layouts":[{"project":1,"worktree":"/w/app/acme-1-try-it"}],"projects":[],"selectedProject":1,"#
+            + #""selectedWorktree":"/w/app/acme-1-try-it","terminals":[{"id":5,"isFocused":true,"project":1,"title":"sh","#
+            + #""workingDirectory":"/w/app/acme-1-try-it","worktree":"/w/app/acme-1-try-it"}],"version":"1","windows":[],"worktrees":["#
+            + #"{"branch":"main","head":"abc","isBase":true,"isMissing":false,"name":"app","path":"/work/app","project":1},"#
+            + #"{"head":"def","isBase":false,"isMissing":true,"name":"acme-1-try-it","path":"/w/app/acme-1-try-it","project":1}]}"# + "\n")
     }
 
     @Test func binaryPayloadsNeverBreakLineFraming() throws {

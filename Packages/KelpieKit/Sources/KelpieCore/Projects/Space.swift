@@ -24,6 +24,10 @@ public enum Space: Hashable, Sendable {
         if case let .project(id) = self { id } else { nil }
     }
 
+    public var worktreePath: String? {
+        if case let .worktree(path) = self { path } else { nil }
+    }
+
     public var argument: String {
         switch self {
         case .scratchpad: Self.scratchpadArgument
