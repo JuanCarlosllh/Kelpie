@@ -5,6 +5,12 @@ public struct PaneLayout: Equatable, Sendable {
 
     public init() {}
 
+    init(root: PaneNode?, focused: PaneID?, zoomed: PaneID? = nil) {
+        self.root = root
+        self.focused = focused
+        self.zoomed = zoomed
+    }
+
     public var panes: [Pane] {
         root?.panes ?? []
     }
@@ -30,12 +36,12 @@ public struct PaneLayout: Equatable, Sendable {
             if let pane { throw .invalidArguments("no pane \(pane.rawValue)") }
             let first = Pane(id: newPane(), terminal: terminal)
             root = .pane(first)
-            focus(first.id)
+            moveFocus(to: first.id)
             return
         }
         let target = try existing(pane ?? focused)
         self.root = root.updating(target) { $0.insert(terminal, at: nil) }
-        focus(target)
+        moveFocus(to: target)
     }
 
     public mutating func split(_ pane: PaneID?, side: Side, with terminal: TerminalID, newPane: () -> PaneID) throws(CommandError) {
@@ -54,7 +60,7 @@ public struct PaneLayout: Equatable, Sendable {
             .split(side.direction, ratio: 0.5, first: side.comesFirst ? .pane(added) : .pane(old), second: side.comesFirst ? .pane(old) : .pane(added))
         }
         zoomed = nil
-        focus(added.id)
+        moveFocus(to: added.id)
     }
 
     public mutating func move(_ terminal: TerminalID, to pane: PaneID, index: Int?) throws(CommandError) {
@@ -62,7 +68,7 @@ public struct PaneLayout: Equatable, Sendable {
         let target = try existing(pane)
         if source.id != target { remove(terminal) }
         root = root?.updating(target) { $0.insert(terminal, at: index) }
-        focus(target)
+        moveFocus(to: target)
     }
 
     public mutating func remove(_ terminal: TerminalID) {
@@ -80,7 +86,7 @@ public struct PaneLayout: Equatable, Sendable {
     public mutating func select(_ terminal: TerminalID) throws(CommandError) {
         guard let source = pane(of: terminal) else { throw .invalidArguments("no terminal \(terminal.rawValue)") }
         root = root?.updating(source.id) { $0.select(terminal) }
-        focus(source.id)
+        moveFocus(to: source.id)
     }
 
     public mutating func selectTab(offset: Int) {
@@ -105,12 +111,16 @@ public struct PaneLayout: Equatable, Sendable {
         root = root?.equalized()
     }
 
-    private mutating func focus(_ id: PaneID) {
+    mutating func replaceRoot(_ node: PaneNode) {
+        root = node
+    }
+
+    mutating func moveFocus(to id: PaneID) {
         if zoomed != id { zoomed = nil }
         focused = id
     }
 
-    private func existing(_ id: PaneID?) throws(CommandError) -> PaneID {
+    func existing(_ id: PaneID?) throws(CommandError) -> PaneID {
         guard let id else { throw .invalidArguments("there is no pane") }
         guard pane(id) != nil else { throw .invalidArguments("no pane \(id.rawValue)") }
         return id
