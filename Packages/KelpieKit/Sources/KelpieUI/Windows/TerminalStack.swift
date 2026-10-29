@@ -12,6 +12,7 @@ final class TerminalStack: NSView {
     private var views: [TerminalID: NSView] = [:]
     private var strips: [PaneID: NSHostingView<PaneTabs>] = [:]
     private var dividers: [DividerKey: DividerView] = [:]
+    private let overlay = DropOverlay()
     private weak var selected: NSView?
 
     private struct DividerKey: Hashable {
@@ -22,6 +23,8 @@ final class TerminalStack: NSView {
     init(model: WorkspaceModel) {
         self.model = model
         super.init(frame: .zero)
+        addSubview(overlay)
+        registerForDraggedTypes([TerminalDrag.pasteboardType])
     }
 
     @available(*, unavailable)
@@ -108,6 +111,82 @@ final class TerminalStack: NSView {
         view.onDoubleClick = { [weak model] in model?.run(.equalizePanes) }
         addSubview(view)
         return view
+    }
+}
+
+extension TerminalStack {
+    private struct Drop {
+        let pane: PaneID
+        let side: Side?
+        let highlight: CGRect
+    }
+
+    override func draggingEntered(_ info: NSDraggingInfo) -> NSDragOperation {
+        draggingUpdated(info)
+    }
+
+    override func draggingUpdated(_ info: NSDraggingInfo) -> NSDragOperation {
+        guard let drop = drop(at: convert(info.draggingLocation, from: nil)) else {
+            overlay.isHidden = true
+            return []
+        }
+        overlay.frame = drop.highlight
+        overlay.isHidden = false
+        addSubview(overlay, positioned: .above, relativeTo: nil)
+        return .move
+    }
+
+    override func draggingExited(_: NSDraggingInfo?) {
+        overlay.isHidden = true
+    }
+
+    override func draggingEnded(_: NSDraggingInfo) {
+        overlay.isHidden = true
+    }
+
+    override func performDragOperation(_ info: NSDraggingInfo) -> Bool {
+        overlay.isHidden = true
+        guard let drop = drop(at: convert(info.draggingLocation, from: nil)) else { return false }
+        model.drop(info.draggingPasteboard.data(forType: TerminalDrag.pasteboardType), onto: drop.pane, side: drop.side)
+        return true
+    }
+
+    private func drop(at point: CGPoint) -> Drop? {
+        guard let (pane, rect) = panes.frames(in: bounds).panes.first(where: { $0.value.contains(point) }) else { return nil }
+        let body = rect.divided(atDistance: min(Self.stripHeight, rect.height), from: .minYEdge).remainder
+        let side = PaneLayout.dropZone(at: point, in: body)
+        guard model.canDrop(on: pane, side: side) else { return nil }
+        return Drop(pane: pane, side: side, highlight: body.half(toward: side))
+    }
+}
+
+private final class DropOverlay: NSView {
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        layer?.backgroundColor = NSColor.controlAccentColor.withAlphaComponent(0.3).cgColor
+        isHidden = true
+    }
+
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) {
+        nil
+    }
+
+    override func hitTest(_: NSPoint) -> NSView? {
+        nil
+    }
+}
+
+private extension CGRect {
+    func half(toward side: Side?) -> CGRect {
+        switch side {
+        case nil: self
+        case .left: divided(atDistance: width / 2, from: .minXEdge).slice
+        case .right: divided(atDistance: width / 2, from: .maxXEdge).slice
+        case .up: divided(atDistance: height / 2, from: .minYEdge).slice
+        case .down: divided(atDistance: height / 2, from: .maxYEdge).slice
+        }
     }
 }
 

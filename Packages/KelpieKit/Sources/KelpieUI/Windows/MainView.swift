@@ -1,3 +1,4 @@
+import Foundation
 import KelpieCore
 import Observation
 import SwiftUI
@@ -21,6 +22,7 @@ final class WorkspaceModel {
     var selected = Space.scratchpad
     var missing: Set<ProjectID> = []
     var panes: [PaneID: PaneStrip] = [:]
+    @ObservationIgnored var dragging: TerminalID?
     @ObservationIgnored weak var window: MainWindow?
 
     func run(_ descriptor: CommandDescriptor, _ arguments: [String: String] = [:]) {
@@ -29,6 +31,29 @@ final class WorkspaceModel {
 
     func addProject() {
         window?.chooseProject()
+    }
+
+    func canDrop(on pane: PaneID, side: Side?) -> Bool {
+        guard let dragging, let window else { return false }
+        return window.canDrop(dragging, on: pane, side: side)
+    }
+
+    /// A drop on a strip moves the tab to that slot of the pane.
+    func drop(_ data: Data?, into pane: PaneID, slot: Int) {
+        dragging = nil
+        guard let terminal = TerminalDrag.terminal(in: data), let tabs = panes[pane]?.tabs.map(\.id) else { return }
+        let index = TerminalDrag.index(slot: slot, dragging: terminal, in: tabs)
+        run(.moveTerminal, ["terminal": String(terminal.rawValue), "pane": String(pane.rawValue), "index": String(index)])
+    }
+
+    /// A drop on a pane edge splits it, and a drop on its centre moves the tab in.
+    func drop(_ data: Data?, onto pane: PaneID, side: Side?) {
+        dragging = nil
+        guard let terminal = TerminalDrag.terminal(in: data) else { return }
+        var arguments = ["terminal": String(terminal.rawValue), "pane": String(pane.rawValue)]
+        guard let side else { return run(.moveTerminal, arguments) }
+        arguments["direction"] = side.rawValue
+        run(.splitPane, arguments)
     }
 
     func resize(_ divider: SplitDivider, ratio: Double) {

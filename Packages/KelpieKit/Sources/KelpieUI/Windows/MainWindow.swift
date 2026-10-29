@@ -333,3 +333,13 @@ public extension MainWindow {
         sync()
     }
 }
+
+extension MainWindow {
+    /// A dry run of the same workspace change, so the drop highlight never promises what the command refuses.
+    func canDrop(_ terminal: TerminalID, on pane: PaneID, side: Side?) -> Bool {
+        var copy = workspace
+        if let side { return (try? copy.split(pane, side: side, with: terminal)) != nil }
+        guard copy.layout(of: copy.selected).pane(of: terminal)?.id != pane else { return false }
+        return (try? copy.move(terminal, to: pane, index: nil)) != nil
+    }
+}

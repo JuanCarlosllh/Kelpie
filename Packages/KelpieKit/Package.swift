@@ -36,5 +36,6 @@ let package = Package(
         .testTarget(name: "KelpieCLITests", dependencies: ["KelpieCLI"]),
         .testTarget(name: "KelpieTerminalTests", dependencies: ["KelpieTerminal", "GhosttyKit"]),
         .testTarget(name: "KelpieStoreTests", dependencies: ["KelpieStore", "KelpieCore"]),
+        .testTarget(name: "KelpieUITests", dependencies: ["KelpieUI", "KelpieCore"]),
     ],
 )
