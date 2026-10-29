@@ -9,6 +9,6 @@ line_length:
   warning: 160
   error: 200
 identifier_name:
-  excluded: [id, fd, ok]
+  excluded: [id, fd, ok, up]
 disabled_rules:
   - trailing_comma
