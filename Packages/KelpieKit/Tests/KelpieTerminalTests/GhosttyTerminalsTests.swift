@@ -16,6 +16,15 @@ struct GhosttyTerminalsTests {
         #expect(requested == [TerminalID(rawValue: 2)])
     }
 
+    @Test func aTerminalRefusedAfterTheLoginWaitIsNeverSpawnedSoARemovedProjectRunsNothing() async {
+        await #expect(throws: TerminalError.spaceRemoved) {
+            try await terminals.open(TerminalLaunch(command: "touch /tmp/never", workingDirectory: "/", environment: [:])) { () throws(TerminalError) in
+                throw .spaceRemoved
+            }
+        }
+        #expect(terminals.status(of: TerminalID(rawValue: 1)) == nil)
+    }
+
     @Test func nothingOpensAfterShutdownSoQuitCannotRaceANewAgent() async {
         terminals.shutdown()
 

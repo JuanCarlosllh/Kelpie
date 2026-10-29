@@ -1,19 +1,25 @@
 import AppKit
 import KelpieControl
 import KelpieCore
+import KelpieStore
 import KelpieTerminal
 import KelpieUI
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let registry = CommandRegistry()
-    let windows = MainWindows(version: AppDelegate.version, terminals: GhosttyTerminals())
+    private lazy var window = MainWindow(
+        version: Self.version,
+        home: NSHomeDirectory(),
+        terminals: GhosttyTerminals(),
+        store: ProjectFile.resolve(environment: ProcessInfo.processInfo.environment, home: NSHomeDirectory(), variant: Self.variant.rawValue),
+    )
     private var server: ControlServer?
     private var activity: NSObjectProtocol?
 
     func applicationDidFinishLaunching(_: Notification) {
-        AppCommands.register(in: registry, windows: windows)
-        windows.open()
+        AppCommands.register(in: registry, window: window)
+        window.show()
         #if DEBUG
             activity = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "Kelpie control channel")
         #endif
@@ -21,7 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminate(_: NSApplication) -> NSApplication.TerminateReply {
-        windows.shutdownTerminals()
+        window.shutdownTerminals()
         guard let server else { return .terminateNow }
         self.server = nil
         // terminate(_:) may be running inside a main-queue job, so the reply must not need the main queue.
@@ -40,13 +46,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        if !hasVisibleWindows { windows.open() }
+        if !hasVisibleWindows { window.show() }
         return true
     }
 
     private func startControlServer() -> ControlServer? {
         let identity = AppIdentity(version: Self.version, pid: ProcessInfo.processInfo.processIdentifier, bundlePath: Bundle.main.bundlePath)
-        let responder = ControlResponder(registry: registry, state: windows, capture: windows, terminals: windows, identity: identity)
+        let responder = ControlResponder(registry: registry, state: window, capture: window, terminals: window, identity: identity)
         do {
             let environment = ProcessInfo.processInfo.environment
             let path = try SocketPath.resolve(environment: environment, home: NSHomeDirectory(), variant: Self.variant)

@@ -113,6 +113,7 @@ final class SurfaceView: NSView {
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         removeWindowObservers()
+        updateOcclusion()
         guard let window else { return }
         let center = NotificationCenter.default
         windowObservers = [
@@ -127,7 +128,6 @@ final class SurfaceView: NSView {
             },
         ]
         updateDisplay()
-        updateOcclusion()
         viewDidChangeBackingProperties()
     }
 
@@ -136,9 +136,19 @@ final class SurfaceView: NSView {
         windowObservers = []
     }
 
+    override func viewDidHide() {
+        super.viewDidHide()
+        updateOcclusion()
+    }
+
+    override func viewDidUnhide() {
+        super.viewDidUnhide()
+        updateOcclusion()
+    }
+
     private func updateOcclusion() {
-        guard let surface, let window else { return }
-        ghostty_surface_set_occlusion(surface, window.occlusionState.contains(.visible))
+        guard let surface else { return }
+        ghostty_surface_set_occlusion(surface, window?.occlusionState.contains(.visible) == true && !isHiddenOrHasHiddenAncestor)
     }
 
     private func updateDisplay() {

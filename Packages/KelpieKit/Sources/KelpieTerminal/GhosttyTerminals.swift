@@ -28,11 +28,15 @@ public final class GhosttyTerminals {
         runtime?.events = self
     }
 
-    public func open(_ launch: TerminalLaunch) async throws(TerminalError) -> (id: TerminalID, view: NSView) {
+    public func open(
+        _ launch: TerminalLaunch,
+        admit: () throws(TerminalError) -> Void = {},
+    ) async throws(TerminalError) -> (id: TerminalID, view: NSView) {
         guard !terminating else { throw .terminating }
         guard let runtime else { throw .unavailable }
         let environment = await LoginEnvironment.childEnvironment(login: login.value, launch: launch.environment)
         guard !terminating else { throw .terminating }
+        try admit()
         lastID += 1
         let id = TerminalID(rawValue: lastID)
         let view = SurfaceView(id: id)
