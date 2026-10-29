@@ -71,13 +71,16 @@ public enum AppCommands {
 
     private static func registerProjects(in registry: CommandRegistry, window: MainWindow) {
         registry.register(.addProject) { arguments in
-            try window.addProject(folder: Folder.target(in: arguments, home: NSHomeDirectory()))
+            try await window.addProject(folder: Folder.target(in: arguments, home: NSHomeDirectory()))
         }
         registry.register(.removeProject) { arguments in
             try window.removeProject(ProjectID.target(in: arguments))
         }
         registry.register(.selectSpace) { arguments in
-            try window.select(Space.target(in: arguments))
+            try await window.select(Space.target(in: arguments))
+        }
+        registry.register(.createWorktree) { arguments in
+            try await window.createWorktree(WorktreeRequest(arguments: arguments))
         }
     }
 }

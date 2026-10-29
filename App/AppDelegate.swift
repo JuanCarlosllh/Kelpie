@@ -1,6 +1,7 @@
 import AppKit
 import KelpieControl
 import KelpieCore
+import KelpieGit
 import KelpieStore
 import KelpieTerminal
 import KelpieUI
@@ -8,12 +9,15 @@ import KelpieUI
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let registry = CommandRegistry()
+    lazy var terminals = GhosttyTerminals()
     lazy var window = MainWindow(
         version: Self.version,
         home: NSHomeDirectory(),
         registry: registry,
-        terminals: GhosttyTerminals(),
+        terminals: terminals,
         store: ProjectFile.resolve(environment: ProcessInfo.processInfo.environment, home: NSHomeDirectory(), variant: Self.variant.rawValue),
+        worktrees: GitWorktrees { [terminals] in await terminals.shellEnvironment() },
+        workspacesRoot: GitWorktrees.root(environment: ProcessInfo.processInfo.environment, home: NSHomeDirectory()),
     )
     private var server: ControlServer?
     private var activity: NSObjectProtocol?
@@ -21,6 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_: Notification) {
         AppCommands.register(in: registry, window: window)
         window.show()
+        Task { await window.refreshWorktrees() }
         #if DEBUG
             activity = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "Kelpie control channel")
         #endif

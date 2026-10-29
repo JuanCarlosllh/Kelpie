@@ -13,6 +13,8 @@ trap 'scripts/stop.sh >/dev/null 2>&1 || true' EXIT
 export KELPIE_GHOSTTY_USER_CONFIG=off
 KELPIE_PROJECTS="$(mktemp -d)/projects.json"
 export KELPIE_PROJECTS
+KELPIE_WORKSPACES="$(mktemp -d)/workspaces"
+export KELPIE_WORKSPACES
 make -s run >/dev/null
 state() { bin/kelpie state | jq -r "$1"; }
 windows() { state '.windows | length'; }
@@ -167,6 +169,61 @@ bin/kelpie invoke pane.focus direction=right >/dev/null || fail "pane.focus dire
 must_fail pane.split direction=north
 must_fail pane.split direction=down "pane=$(pane_of "$far")" "terminal=$far"
 must_fail terminal.move "terminal=$far" "pane=$scratch_pane"
+
+repo_git() { GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -c user.name=Kelpie -c user.email=kelpie@example.invalid -C "$repo" "$@"; }
+wait_state() {
+    for _ in $(seq 50); do
+        [[ "$(state "$1")" == "$2" ]] && return 0
+        sleep 0.2
+    done
+    fail "$3"
+}
+repo="$(mktemp -d)/app"
+mkdir "$repo"
+repo_git init -q -b main
+repo_git commit -q --allow-empty -m first
+bin/kelpie invoke project.add "path=$repo" >/dev/null || fail "project.add of a git repository failed"
+repo_project="$(state '.selectedProject')"
+[[ "$(state "[.worktrees[] | select(.project == $repo_project)] | map([.isBase, .branch]) | tojson")" == '[[true,"main"]]' ]] || fail "a git project does not report its base on main"
+bin/kelpie invoke --timeout 60 worktree.create name=ACME-1/Try-It >/dev/null || fail "worktree.create failed"
+created="$(cd "$KELPIE_WORKSPACES/app/acme-1-try-it" && pwd -P)" || fail "worktree.create made no acme-1-try-it folder"
+[[ "$(git -C "$created" rev-parse HEAD)" == "$(repo_git rev-parse main)" ]] || fail "the new worktree is not at the commit of main"
+! git -C "$created" symbolic-ref -q HEAD >/dev/null || fail "the new worktree is on a branch"
+[[ "$(state .selectedWorktree)" == "$created" && "$(state '.windows[0].title')" == app/acme-1-try-it ]] || fail "worktree.create did not select the new worktree"
+[[ "$(state "[.terminals[] | select(.worktree == \"$created\")] | length")" == 1 ]] || fail "worktree.create did not open one terminal in the worktree"
+check_terminal "$created" command='pwd -P'
+
+must_fail --timeout 60 worktree.create name=ACME-1/Try-It
+must_fail worktree.create name=///
+must_fail --timeout 60 worktree.create "project=$panes_project" name=outside-git
+printf '#!/bin/sh\nsleep 2\n' >"$repo/.git/hooks/post-checkout"
+chmod +x "$repo/.git/hooks/post-checkout"
+bin/kelpie invoke --timeout 60 worktree.create name=slow >/dev/null &
+slow=$!
+sleep 1
+must_fail --timeout 60 worktree.create name=while-busy
+wait "$slow" || fail "the slow worktree.create failed"
+rm "$repo/.git/hooks/post-checkout"
+[[ "$(repo_git worktree list | wc -l | tr -d ' ')" == 3 && ! -e "$KELPIE_WORKSPACES/app/while-busy" ]] || fail "a failed worktree.create added a worktree"
+
+outside="$(mktemp -d)/outside"
+repo_git worktree add -q --detach "$outside" main
+outside="$(cd "$outside" && pwd -P)"
+bin/kelpie invoke space.select "space=$outside" >/dev/null || fail "space.select of a worktree made outside Kelpie failed"
+[[ "$(state .selectedWorktree)" == "$outside" ]] || fail "space.select did not select the outside worktree"
+outside_terminal="$(open_terminal command='exec sleep 300')"
+repo_git worktree remove --force "$outside"
+bin/kelpie invoke space.select "space=$repo_project" >/dev/null || fail "space.select of the repository failed"
+[[ "$(state "[.worktrees[] | select(.path == \"$outside\")][0].isMissing")" == true ]] || fail "a worktree removed outside Kelpie lost its row while its terminal runs"
+has_terminal "$outside_terminal" || fail "removing a worktree outside Kelpie ended its terminal"
+
+bin/kelpie invoke space.select "space=$created" >/dev/null || fail "space.select of the new worktree failed"
+make -s run >/dev/null
+wait_state .selectedWorktree "$created" "the selected worktree did not survive a relaunch"
+worktree_terminal="$(open_terminal command='exec sleep 300')"
+bin/kelpie invoke project.remove "project=$repo_project" >/dev/null || fail "project.remove of the repository failed"
+! has_terminal "$worktree_terminal" || fail "project.remove left a worktree terminal running"
+[[ -d "$created" ]] || fail "project.remove deleted a worktree folder"
 
 child_terminal="$(open_terminal command="sh -c 'echo child-\$\$; exec sleep 300'")"
 wait_text "$child_terminal" child-

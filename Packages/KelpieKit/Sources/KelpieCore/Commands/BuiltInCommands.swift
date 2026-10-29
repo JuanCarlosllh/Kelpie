@@ -7,6 +7,7 @@ public extension CommandDescriptor {
     static let addProject = CommandDescriptor(id: "project.add", title: "Add Project…")
     static let removeProject = CommandDescriptor(id: "project.remove", title: "Remove Project")
     static let selectSpace = CommandDescriptor(id: "space.select", title: "Select Space")
+    static let createWorktree = CommandDescriptor(id: "worktree.create", title: "New Worktree…")
     static let splitPane = CommandDescriptor(id: "pane.split", title: "Split Pane")
     static let moveTerminal = CommandDescriptor(id: "terminal.move", title: "Move Terminal")
     static let focusPane = CommandDescriptor(id: "pane.focus", title: "Focus Pane")

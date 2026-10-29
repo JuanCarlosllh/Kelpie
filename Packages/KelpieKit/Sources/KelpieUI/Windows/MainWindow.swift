@@ -5,23 +5,35 @@ import SwiftUI
 
 @MainActor
 public final class MainWindow: AppStateReporting, WindowCapturing {
-    private let version: String
+    let version: String
     private let home: String
     private let registry: CommandRegistry
-    private let terminals: GhosttyTerminals
+    let terminals: GhosttyTerminals
     private let store: any ProjectStoring
+    private let worktreeTasks: WorktreeTasks
+    private let workspacesRoot: String
     private let model = WorkspaceModel()
     private let stack: TerminalStack
-    private let window: NSWindow
-    private var workspace: Workspace
+    let window: NSWindow
+    private(set) var workspace: Workspace
     private var keyObserver: NSObjectProtocol?
 
-    public init(version: String, home: String, registry: CommandRegistry, terminals: GhosttyTerminals, store: any ProjectStoring) {
+    public init(
+        version: String,
+        home: String,
+        registry: CommandRegistry,
+        terminals: GhosttyTerminals,
+        store: any ProjectStoring,
+        worktrees: any WorktreeManaging,
+        workspacesRoot: String,
+    ) {
         self.version = version
         self.home = home
         self.registry = registry
         self.terminals = terminals
         self.store = store
+        worktreeTasks = WorktreeTasks(worktrees: worktrees)
+        self.workspacesRoot = workspacesRoot
         workspace = Workspace(saved: store.load())
         stack = TerminalStack(model: model)
         let host = NSHostingController(rootView: MainView(model: model, stack: stack))
@@ -37,7 +49,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         model.window = self
         let center = NotificationCenter.default
         keyObserver = center.addObserver(forName: NSWindow.didBecomeKeyNotification, object: window, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.sync() }
+            MainActor.assumeIsolated { self?.becameKey() }
         }
         sync()
     }
@@ -89,12 +101,13 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         terminals.shutdown()
     }
 
-    public func addProject(folder: String) throws(ProjectStoreError) {
+    public func addProject(folder: String) async throws(ProjectStoreError) {
         var next = workspace
-        next.add(folder: folder)
+        let id = next.add(folder: folder)
         try store.commit(next, to: &workspace)
         sync()
         show()
+        await refreshWorktrees(of: [id])
     }
 
     public func removeProject(_ id: ProjectID?) throws {
@@ -107,10 +120,15 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         sync()
     }
 
-    public func select(_ space: Space) throws(CommandError) {
-        var next = workspace
-        try next.select(space)
-        apply(selection: next)
+    /// A known space switches at once. The reply waits for the refresh, so a script sees what git lists.
+    public func select(_ space: Space) async throws(CommandError) {
+        if workspace.contains(space) {
+            try choose(space)
+        }
+        await refreshWorktrees(of: workspace.project(of: space).map { [$0] })
+        if workspace.selected != space {
+            try choose(space)
+        }
     }
 
     public func select(terminal id: TerminalID) throws(TerminalError) {
@@ -119,52 +137,22 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         apply(selection: next)
     }
 
-    public func snapshot() -> AppSnapshot {
-        let focused = workspace.focusedTerminal
-        let spaces = [Space.scratchpad] + workspace.projects.flatMap { project in
-            [Space.project(project.id)] + ownedWorktrees(of: project.id).map { Space.worktree($0.path) }
-        }
-        let terminalSnapshots = spaces.flatMap { space in
-            let layout = workspace.layout(of: space)
-            return layout.terminals.compactMap { id -> TerminalSnapshot? in
-                guard let status = terminals.status(of: id) else { return nil }
-                return TerminalSnapshot(
-                    id: id,
-                    project: workspace.project(of: space),
-                    title: status.title,
-                    workingDirectory: status.workingDirectory,
-                    exitCode: status.exitCode,
-                    isFocused: id == focused,
-                    pane: layout.pane(of: id)?.id,
-                    worktree: space.worktreePath,
-                )
-            }
-        }
-        let windows = window.isVisible
-            ? [WindowSnapshot(number: window.windowNumber, title: window.title, isKey: window.isKeyWindow, frame: window.frame)]
-            : []
-        return AppSnapshot(
-            version: version,
-            windows: windows,
-            projects: workspace.projects,
-            selectedProject: workspace.project(of: workspace.selected),
-            selectedWorktree: workspace.selected.worktreePath,
-            terminals: terminalSnapshots,
-            layouts: spaces.map { LayoutSnapshot(space: $0, project: workspace.project(of: $0), layout: workspace.layout(of: $0)) },
-            worktrees: workspace.projects.flatMap(worktreeSnapshots),
-        )
+    public func createWorktree(_ request: WorktreeRequest) async throws {
+        let project = try workspace.targetProject(request.project)
+        let path = "\(workspacesRoot)/\(project.name)/\(request.name.folder)"
+        try await worktreeTasks.add(at: path, in: project)
+        await refreshWorktrees(of: [project.id])
+        try choose(.worktree(Folder.realPath(path) ?? path))
+        _ = try await open(TerminalLaunch(command: nil, workingDirectory: path, environment: [:]))
     }
 
-    private func worktreeSnapshots(of project: Project) -> [WorktreeSnapshot] {
-        let base = workspace.base(of: project.id)
-        return ((base.map { [$0] } ?? []) + ownedWorktrees(of: project.id)).map { worktree in
-            WorktreeSnapshot(project: project.id, worktree: worktree, isBase: worktree == base, isMissing: worktree.isPrunable || !Folder.exists(worktree.path))
+    public func refreshWorktrees(of ids: [ProjectID]? = nil) async {
+        await worktreeTasks.refresh(workspace.projects.filter { ids?.contains($0.id) ?? true }) { id, list in
+            var next = workspace
+            next.update(list, of: id)
+            save(next)
+            sync()
         }
-    }
-
-    /// Two projects of one repository can list the same worktree, and its space belongs to only one of them.
-    private func ownedWorktrees(of id: ProjectID) -> [Worktree] {
-        workspace.worktrees(of: id).filter { workspace.project(of: .worktree($0.path)) == id }
     }
 
     public func capture(window number: Int?) throws(CaptureError) -> Data {
@@ -174,15 +162,39 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         return try WindowRender.png(of: frameView)
     }
 
+    private func choose(_ space: Space) throws(CommandError) {
+        var next = workspace
+        try next.select(space)
+        apply(selection: next)
+    }
+
     private func apply(selection next: Workspace) {
+        save(next)
+        sync()
+        show()
+    }
+
+    private func save(_ next: Workspace) {
         do {
             try store.commit(next, to: &workspace)
         } catch {
             Log.projects.error("selection not saved: \(String(describing: error), privacy: .public)")
             workspace = next
         }
+    }
+
+    private func becameKey() {
         sync()
-        show()
+        Task { await refreshWorktrees() }
+    }
+
+    private func title(of space: Space) -> String {
+        let project = workspace.project(of: space).flatMap { workspace.project($0) }
+        return switch space {
+        case .scratchpad: "Scratchpad"
+        case .project: project?.name ?? "Scratchpad"
+        case let .worktree(path): "\(project?.name ?? "")/\(URL(fileURLWithPath: path).lastPathComponent)"
+        }
     }
 
     private func present(_ error: any Error, from descriptor: CommandDescriptor) {
@@ -253,11 +265,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         let focused = workspace.focusedTerminal
         let layout = workspace.layout(of: workspace.selected)
         stack.show(layout, views: layout.terminals.reduce(into: [:]) { views, id in views[id] = terminals.view(of: id) })
-        window.title = switch workspace.selected {
-        case .scratchpad: "Scratchpad"
-        case let .project(id): workspace.project(id)?.name ?? "Scratchpad"
-        case let .worktree(path): URL(fileURLWithPath: path).lastPathComponent
-        }
+        window.title = title(of: workspace.selected)
         window.subtitle = focused.flatMap { terminals.status(of: $0)?.title } ?? ""
         model.projects = workspace.projects
         model.selected = workspace.selected

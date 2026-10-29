@@ -43,4 +43,19 @@ struct WorktreeTests {
     @Test func emptyOutputHasNoWorktrees() {
         #expect(WorktreeList.parse("").isEmpty)
     }
+
+    @Test func aCreateRequestNamesTheWorktreeAndOptionallyTheProject() throws {
+        #expect(try WorktreeRequest(arguments: ["name": "ACME-1/x"]) == WorktreeRequest(project: nil, name: WorktreeName("ACME-1/x")))
+        #expect(try WorktreeRequest(arguments: ["name": "x", "project": "2"]).project == ProjectID(rawValue: 2))
+    }
+
+    @Test(arguments: [
+        ([:], "name is required"),
+        (["name": "x", "branch": "main"], "unknown argument branch"),
+        (["name": "x", "project": "two"], "project must be a project ID from kelpie state"),
+        (["name": "///"], "the name needs a letter or a digit"),
+    ])
+    func badCreateRequestsAreRejected(arguments: [String: String], reason: String) {
+        #expect(throws: CommandError.invalidArguments(reason)) { try WorktreeRequest(arguments: arguments) }
+    }
 }

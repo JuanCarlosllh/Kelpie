@@ -1,0 +1,56 @@
+import KelpieCore
+
+@MainActor
+final class WorktreeTasks {
+    private let worktrees: any WorktreeManaging
+    private(set) var creating: Set<ProjectID> = []
+    private var refreshes = 0
+    private var applied: [ProjectID: Int] = [:]
+
+    init(worktrees: any WorktreeManaging) {
+        self.worktrees = worktrees
+    }
+
+    /// Git takes lock files in the repository, so one project runs one create at a time.
+    func add(at path: String, in project: Project) async throws(WorktreeError) {
+        guard creating.insert(project.id).inserted else { throw .busy }
+        defer { creating.remove(project.id) }
+        try await worktrees.add(at: path, in: project.folder)
+    }
+
+    /// Projects are listed in parallel, and an older refresh that finishes late never replaces a newer list.
+    func refresh(_ projects: [Project], apply: (ProjectID, [Worktree]?) -> Void) async {
+        refreshes += 1
+        let refresh = refreshes
+        let worktrees = worktrees
+        await withTaskGroup(of: (ProjectID, WorktreeListing).self) { group in
+            for project in projects {
+                group.addTask { await (project.id, WorktreeListing(worktrees, folder: project.folder)) }
+            }
+            for await (id, listing) in group where refresh > applied[id, default: 0] {
+                switch listing {
+                case let .listed(list):
+                    applied[id] = refresh
+                    apply(id, list)
+                case let .failed(error):
+                    Log.git.error("worktrees of project \(id.rawValue, privacy: .public) not listed: \(error.description, privacy: .public)")
+                }
+            }
+        }
+    }
+}
+
+private enum WorktreeListing: Sendable {
+    case listed([Worktree]?)
+    case failed(WorktreeError)
+
+    init(_ worktrees: any WorktreeManaging, folder: String) async {
+        do throws(WorktreeError) {
+            self = try await .listed(worktrees.list(in: folder))
+        } catch .notRepository {
+            self = .listed(nil)
+        } catch {
+            self = .failed(error)
+        }
+    }
+}
