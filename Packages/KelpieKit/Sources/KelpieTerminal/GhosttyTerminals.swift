@@ -1,0 +1,156 @@
+import AppKit
+import GhosttyKit
+import KelpieCore
+
+@MainActor
+public final class GhosttyTerminals {
+    public struct Status: Equatable, Sendable {
+        public var title: String
+        public var workingDirectory: String
+        public var exitCode: UInt32?
+    }
+
+    public var onChange: ((TerminalID) -> Void)?
+    public var onCloseRequest: ((TerminalID) -> Void)?
+
+    private let runtime: GhosttyRuntime?
+    private let login: Task<[String: String]?, Never>
+    private var views: [TerminalID: SurfaceView] = [:]
+    private var statuses: [TerminalID: Status] = [:]
+    private var commandExits: [TerminalID: UInt32] = [:]
+    private var lastID = 0
+    private var terminating = false
+
+    public init(environment: [String: String] = ProcessInfo.processInfo.environment) {
+        runtime = try? GhosttyRuntime.start(user: UserConfig(environment: environment), kelpie: GhosttyConfig.bundled)
+        let shell = LoginEnvironment.userShell
+        login = Task.detached { await LoginEnvironment.resolve(shell: shell) }
+        runtime?.events = self
+    }
+
+    public func open(_ launch: TerminalLaunch) async throws(TerminalError) -> (id: TerminalID, view: NSView) {
+        guard !terminating else { throw .terminating }
+        guard let runtime else { throw .unavailable }
+        let environment = await LoginEnvironment.childEnvironment(login: login.value, launch: launch.environment)
+        guard !terminating else { throw .terminating }
+        lastID += 1
+        let id = TerminalID(rawValue: lastID)
+        let view = SurfaceView(id: id)
+        guard let surface = Self.makeSurface(runtime.app, view: view, launch: launch, environment: environment) else {
+            Log.terminal.error("Ghostty could not create terminal \(id.rawValue, privacy: .public)")
+            throw .launchFailed
+        }
+        view.attach(surface)
+        views[id] = view
+        statuses[id] = Status(title: "Terminal", workingDirectory: launch.workingDirectory, exitCode: nil)
+        return (id, view)
+    }
+
+    public func close(_ id: TerminalID) throws(TerminalError) {
+        guard let view = views.removeValue(forKey: id) else { throw .unknown(id) }
+        statuses[id] = nil
+        commandExits[id] = nil
+        view.removeFromSuperview()
+        view.detach()
+    }
+
+    public func shutdown() {
+        guard !terminating else { return }
+        terminating = true
+        for id in views.keys.sorted() {
+            try? close(id)
+        }
+        runtime?.shutdown()
+    }
+
+    public func text(of id: TerminalID) throws(TerminalError) -> String {
+        guard let view = views[id] else { throw .unknown(id) }
+        return view.readText() ?? ""
+    }
+
+    public func status(of id: TerminalID) -> Status? {
+        statuses[id]
+    }
+
+    public func view(of id: TerminalID) -> NSView? {
+        views[id]
+    }
+
+    private static func makeSurface(
+        _ app: ghostty_app_t,
+        view: SurfaceView,
+        launch: TerminalLaunch,
+        environment: [String: String],
+    ) -> ghostty_surface_t? {
+        var strings: [UnsafeMutablePointer<CChar>] = []
+        defer { strings.forEach { free($0) } }
+        func copy(_ value: String) -> UnsafePointer<CChar>? {
+            guard let pointer = strdup(value) else { return nil }
+            strings.append(pointer)
+            return UnsafePointer(pointer)
+        }
+
+        var config = ghostty_surface_config_new()
+        config.platform_tag = GHOSTTY_PLATFORM_MACOS
+        config.platform = ghostty_platform_u(macos: ghostty_platform_macos_s(nsview: Unmanaged.passUnretained(view).toOpaque()))
+        config.userdata = view.id.userdata
+        config.scale_factor = Double(NSScreen.main?.backingScaleFactor ?? 2)
+        config.working_directory = copy(launch.workingDirectory)
+        config.command = launch.command.map(ExitReporting.wrap).flatMap(copy)
+        config.wait_after_command = true
+        config.context = GHOSTTY_SURFACE_CONTEXT_WINDOW
+        var variables = environment.map { ghostty_env_var_s(key: copy($0.key), value: copy($0.value)) }
+        return variables.withUnsafeMutableBufferPointer { buffer in
+            config.env_vars = buffer.baseAddress
+            config.env_var_count = buffer.count
+            return ghostty_surface_new(app, &config)
+        }
+    }
+}
+
+extension GhosttyTerminals: GhosttyEvents {
+    func surface(for id: TerminalID) -> ghostty_surface_t? {
+        views[id]?.surface
+    }
+
+    func handle(_ event: SurfaceEvent, from id: TerminalID) {
+        guard var status = statuses[id] else { return }
+        switch event {
+        case let .title(title): status.title = title
+        case let .workingDirectory(path): status.workingDirectory = path
+        case let .childExited(code): status.exitCode = commandExits[id] ?? code
+        case let .commandFinished(code): commandExits[id] = code
+        case .bell: NSSound.beep()
+        }
+        statuses[id] = status
+        onChange?(id)
+    }
+
+    func requestClose(_ id: TerminalID, processAlive: Bool) {
+        guard !processAlive else {
+            Log.terminal.notice("ignored a close request for running terminal \(id.rawValue, privacy: .public)")
+            return
+        }
+        onCloseRequest?(id)
+    }
+
+    func confirmPaste(_ id: TerminalID, contents: [ClipboardContent], state: ClipboardState) {
+        guard let view = views[id], let window = view.window else {
+            if let surface = views[id]?.surface { ghostty_surface_deny_clipboard_request(surface, state.raw) }
+            return
+        }
+        let alert = NSAlert()
+        alert.messageText = "Paste text that may run commands?"
+        alert.informativeText = "The clipboard holds line breaks or control characters, so the terminal may run it at once."
+        alert.addButton(withTitle: "Paste")
+        alert.addButton(withTitle: "Cancel")
+        alert.beginSheetModal(for: window) { [weak view] response in
+            guard let surface = view?.surface else { return }
+            if response == .alertFirstButtonReturn {
+                Clipboard.complete(surface, contents: contents, available: [], state: state, confirmed: true)
+            } else {
+                ghostty_surface_deny_clipboard_request(surface, state.raw)
+            }
+        }
+    }
+}

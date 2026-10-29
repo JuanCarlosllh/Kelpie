@@ -1,12 +1,13 @@
 import AppKit
 import KelpieControl
 import KelpieCore
+import KelpieTerminal
 import KelpieUI
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let registry = CommandRegistry()
-    let windows = MainWindows(version: AppDelegate.version)
+    let windows = MainWindows(version: AppDelegate.version, terminals: GhosttyTerminals())
     private var server: ControlServer?
     private var activity: NSObjectProtocol?
 
@@ -20,6 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminate(_: NSApplication) -> NSApplication.TerminateReply {
+        windows.shutdownTerminals()
         guard let server else { return .terminateNow }
         self.server = nil
         // terminate(_:) may be running inside a main-queue job, so the reply must not need the main queue.

@@ -17,7 +17,7 @@ let package = Package(
     targets: [
         .target(name: "KelpieCore"),
         .target(name: "KelpieControl", dependencies: ["KelpieCore"]),
-        .target(name: "KelpieUI", dependencies: ["KelpieCore"]),
+        .target(name: "KelpieUI", dependencies: ["KelpieCore", "KelpieTerminal"]),
         .binaryTarget(name: "GhosttyKit", path: "Frameworks/GhosttyKit.xcframework"),
         .target(
             name: "KelpieTerminal",

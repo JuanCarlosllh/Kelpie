@@ -1,5 +1,6 @@
 shell-integration = none
 clipboard-read = deny
+abnormal-command-exit-runtime = 0
 keybind = super+n=unbind
 keybind = super+t=unbind
 keybind = super+d=unbind

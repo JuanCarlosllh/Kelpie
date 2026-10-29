@@ -1,15 +1,55 @@
-import Foundation
+// Callback handling adapted from Ghostty (https://github.com/ghostty-org/ghostty), MIT licence. See THIRD_PARTY_NOTICES.md.
+import AppKit
 import GhosttyKit
 import KelpieCore
+import Synchronization
+
+enum SurfaceEvent: Sendable {
+    case title(String)
+    case workingDirectory(String)
+    case childExited(UInt32)
+    case commandFinished(UInt32)
+    case bell
+}
+
+@MainActor
+protocol GhosttyEvents: AnyObject {
+    func surface(for id: TerminalID) -> ghostty_surface_t?
+    func handle(_ event: SurfaceEvent, from id: TerminalID)
+    func requestClose(_ id: TerminalID, processAlive: Bool)
+    func confirmPaste(_ id: TerminalID, contents: [ClipboardContent], state: ClipboardState)
+}
+
+extension TerminalID {
+    init?(userdata: UnsafeMutableRawPointer?) {
+        guard let userdata else { return nil }
+        self.init(rawValue: Int(bitPattern: userdata))
+    }
+
+    init?(surface: ghostty_surface_t?) {
+        guard let surface else { return nil }
+        self.init(userdata: ghostty_surface_userdata(surface))
+    }
+
+    var userdata: UnsafeMutableRawPointer? {
+        UnsafeMutableRawPointer(bitPattern: rawValue)
+    }
+}
 
 @MainActor
 final class GhosttyRuntime {
     let app: ghostty_app_t
+    weak var events: GhosttyEvents?
     private let config: GhosttyConfig
+    private var observers: [NSObjectProtocol] = []
+    private var freed = false
 
     var diagnostics: [String] {
         config.diagnostics
     }
+
+    private nonisolated static let shared = Holder()
+    private nonisolated static let threadReported = Mutex(false)
 
     private init(app: ghostty_app_t, config: GhosttyConfig) {
         self.app = app
@@ -22,43 +62,180 @@ final class GhosttyRuntime {
             throw .unavailable
         }
         let config = try GhosttyConfig(user: user, kelpie: kelpie)
-        let holder = Holder()
-        var callbacks = ghostty_runtime_config_s(
-            userdata: Unmanaged.passUnretained(holder).toOpaque(),
-            supports_selection_clipboard: false,
-            wakeup_cb: { userdata in GhosttyRuntime.wakeup(userdata) },
-            action_cb: { _, _, _ in false },
-            read_clipboard_cb: { _, _, _, _, _, _ in GHOSTTY_CLIPBOARD_READ_UNSUPPORTED },
-            confirm_read_clipboard_cb: { _, _, _, _ in },
-            write_clipboard_cb: { _, _, _, _, _ in },
-            close_surface_cb: { _, _ in },
-        )
+        var callbacks = runtimeCallbacks()
         guard let app = ghostty_app_new(&callbacks, config.raw) else {
             Log.terminal.fault("ghostty_app_new failed")
             throw .unavailable
         }
         let runtime = GhosttyRuntime(app: app, config: config)
-        holder.runtime = runtime
-        retained.append(holder)
+        shared.runtime = runtime
+        runtime.observeApplication()
         return runtime
     }
 
+    /// Ghostty calls these from its own threads, so they must not inherit main-actor isolation.
+    private nonisolated static func runtimeCallbacks() -> ghostty_runtime_config_s {
+        ghostty_runtime_config_s(
+            userdata: nil,
+            supports_selection_clipboard: false,
+            wakeup_cb: { _ in GhosttyRuntime.wakeup() },
+            action_cb: { _, target, action in GhosttyRuntime.action(target: target, action: action) },
+            read_clipboard_cb: { userdata, location, state, mimes, count, _ in
+                GhosttyRuntime.readClipboard(userdata, location: location, state: state, mimes: mimes, count: count)
+            },
+            confirm_read_clipboard_cb: { userdata, confirm, state, request in
+                GhosttyRuntime.confirmReadClipboard(userdata, confirm: confirm, state: state, request: request)
+            },
+            write_clipboard_cb: { _, location, content, count, confirm in
+                GhosttyRuntime.writeClipboard(location: location, content: content, count: count, confirm: confirm)
+            },
+            close_surface_cb: { userdata, processAlive in GhosttyRuntime.closeSurface(userdata, processAlive: processAlive) },
+        )
+    }
+
     func tick() {
+        guard !freed else { return }
         ghostty_app_tick(app)
     }
 
-    private nonisolated static func wakeup(_ userdata: UnsafeMutableRawPointer?) {
-        guard let userdata else { return }
-        let holder = Unmanaged<Holder>.fromOpaque(userdata).takeUnretainedValue()
-        DispatchQueue.main.async {
-            MainActor.assumeIsolated { holder.runtime?.tick() }
+    func shutdown() {
+        guard !freed else { return }
+        freed = true
+        observers.forEach(NotificationCenter.default.removeObserver)
+        observers = []
+        if Self.shared.runtime === self { Self.shared.runtime = nil }
+        ghostty_app_free(app)
+    }
+
+    private func observeApplication() {
+        ghostty_app_set_focus(app, NSApp?.isActive ?? false)
+        let center = NotificationCenter.default
+        observers = [
+            center.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self.map { ghostty_app_set_focus($0.app, true) } }
+            },
+            center.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self.map { ghostty_app_set_focus($0.app, false) } }
+            },
+            center.addObserver(forName: NSTextInputContext.keyboardSelectionDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self.map { ghostty_app_keyboard_changed($0.app) } }
+            },
+        ]
+    }
+
+    private nonisolated static func onMain(_ body: @escaping @MainActor @Sendable (GhosttyRuntime) -> Void) {
+        if Thread.isMainThread {
+            MainActor.assumeIsolated { shared.runtime.map(body) }
+        } else {
+            DispatchQueue.main.async { MainActor.assumeIsolated { shared.runtime.map(body) } }
         }
     }
 
-    private static var retained: [Holder] = []
+    private nonisolated static func wakeup() {
+        DispatchQueue.main.async { MainActor.assumeIsolated { shared.runtime?.tick() } }
+    }
+
+    private nonisolated static func action(target: ghostty_target_s, action: ghostty_action_s) -> Bool {
+        if threadReported.withLock({ reported in defer { reported = true }; return !reported }) {
+            Log.terminal.info("Ghostty actions arrive on the main thread: \(Thread.isMainThread, privacy: .public)")
+        }
+        guard target.tag == GHOSTTY_TARGET_SURFACE, let id = TerminalID(surface: target.target.surface),
+              let event = surfaceEvent(action) else { return false }
+        onMain { $0.events?.handle(event, from: id) }
+        // Returning false for a child exit lets Ghostty print its own exit message in the terminal.
+        if case .childExited = event { return false }
+        return true
+    }
+
+    private nonisolated static func surfaceEvent(_ action: ghostty_action_s) -> SurfaceEvent? {
+        switch action.tag {
+        case GHOSTTY_ACTION_SET_TITLE:
+            action.action.set_title.title.map { .title(String(cString: $0)) }
+        case GHOSTTY_ACTION_PWD:
+            action.action.pwd.pwd.map { .workingDirectory(String(cString: $0)) }
+        case GHOSTTY_ACTION_RING_BELL:
+            .bell
+        case GHOSTTY_ACTION_COMMAND_FINISHED:
+            action.action.command_finished.exit_code >= 0 ? .commandFinished(UInt32(action.action.command_finished.exit_code)) : nil
+        case GHOSTTY_ACTION_SHOW_CHILD_EXITED:
+            .childExited(action.action.child_exited.exit_code)
+        default:
+            nil
+        }
+    }
+
+    private nonisolated static func readClipboard(
+        _ userdata: UnsafeMutableRawPointer?,
+        location: ghostty_clipboard_e,
+        state: UnsafeMutableRawPointer?,
+        mimes: UnsafePointer<UnsafePointer<CChar>?>?,
+        count: Int,
+    ) -> ghostty_clipboard_read_result_e {
+        guard Thread.isMainThread, location == GHOSTTY_CLIPBOARD_STANDARD, let id = TerminalID(userdata: userdata) else {
+            return GHOSTTY_CLIPBOARD_READ_UNSUPPORTED
+        }
+        let requested = (0 ..< count).compactMap { index in mimes?[index].map { String(cString: $0) } }
+        let state = ClipboardState(raw: state)
+        let started = MainActor.assumeIsolated { () -> Bool? in
+            guard let surface = shared.runtime?.events?.surface(for: id) else { return nil }
+            let contents = Clipboard.read(requested)
+            guard !contents.isEmpty else { return false }
+            Clipboard.complete(surface, contents: contents, available: Clipboard.available(), state: state)
+            return true
+        }
+        return switch started {
+        case nil: GHOSTTY_CLIPBOARD_READ_UNSUPPORTED
+        case false: GHOSTTY_CLIPBOARD_READ_UNAVAILABLE
+        case true: GHOSTTY_CLIPBOARD_READ_STARTED
+        }
+    }
+
+    private nonisolated static func confirmReadClipboard(
+        _ userdata: UnsafeMutableRawPointer?,
+        confirm: UnsafePointer<ghostty_clipboard_confirm_s>?,
+        state: UnsafeMutableRawPointer?,
+        request: ghostty_clipboard_request_e,
+    ) {
+        guard let id = TerminalID(userdata: userdata) else { return }
+        let contents = confirm.map { ClipboardContent.copy($0.pointee.contents, count: $0.pointee.contents_len) } ?? []
+        let state = ClipboardState(raw: state)
+        let paste = request == GHOSTTY_CLIPBOARD_REQUEST_PASTE
+        onMain { runtime in
+            guard let surface = runtime.events?.surface(for: id) else { return }
+            if paste {
+                runtime.events?.confirmPaste(id, contents: contents, state: state)
+            } else {
+                ghostty_surface_deny_clipboard_request(surface, state.raw)
+            }
+        }
+    }
+
+    private nonisolated static func writeClipboard(
+        location: ghostty_clipboard_e,
+        content: UnsafePointer<ghostty_clipboard_content_s>?,
+        count: Int,
+        confirm: Bool,
+    ) {
+        guard location == GHOSTTY_CLIPBOARD_STANDARD else { return }
+        let contents = ClipboardContent.copy(content, count: count)
+        onMain { _ in
+            guard !confirm else {
+                Log.terminal.notice("dropped a clipboard write that needs confirmation")
+                return
+            }
+            Clipboard.write(contents)
+        }
+    }
+
+    private nonisolated static func closeSurface(_ userdata: UnsafeMutableRawPointer?, processAlive: Bool) {
+        guard let id = TerminalID(userdata: userdata) else { return }
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated { shared.runtime?.events?.requestClose(id, processAlive: processAlive) }
+        }
+    }
 
     private final class Holder: @unchecked Sendable {
-        /// Written once on the main actor before Ghostty can call back, and read only on the main actor.
+        /// Written and read only on the main actor.
         weak var runtime: GhosttyRuntime?
     }
 }

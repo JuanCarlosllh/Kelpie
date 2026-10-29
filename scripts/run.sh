@@ -7,7 +7,7 @@ socket="$(scripts/socket-path.sh)"
 
 scripts/stop.sh "$app"
 launched="$(date +%s)"
-open -n --env "KELPIE_SOCKET=$socket" "$app"
+open -n --env "KELPIE_SOCKET=$socket" --env "KELPIE_GHOSTTY_USER_CONFIG=${KELPIE_GHOSTTY_USER_CONFIG:-on}" "$app"
 
 for _ in $(seq 100); do
     if reply="$(bin/kelpie ping --timeout 1 2>/dev/null)"; then

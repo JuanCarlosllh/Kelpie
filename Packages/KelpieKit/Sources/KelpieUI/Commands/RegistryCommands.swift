@@ -12,6 +12,8 @@ public struct RegistryCommands: Commands {
         CommandGroup(replacing: .newItem) {
             Button(CommandDescriptor.newWindow.title) { run(.newWindow) }
                 .keyboardShortcut("n")
+            Button(CommandDescriptor.newTerminal.title) { run(.newTerminal) }
+                .keyboardShortcut("t")
         }
     }
 

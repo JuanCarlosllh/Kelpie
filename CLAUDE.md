@@ -5,11 +5,12 @@ Native macOS ADE (agentic development environment) in Swift 6, SwiftUI and AppKi
 ## Commands
 
 ```
-make bootstrap   install xcodegen, xcbeautify, swiftlint, swiftformat; checks Xcode 27 and its first-launch setup
+make bootstrap   install xcodegen, xcbeautify, swiftlint, swiftformat and the Metal Toolchain; checks Xcode 27; runs make ghostty
+make ghostty     build GhosttyKit from the commit and Zig in ghostty.pin, once per pin, about 3 minutes cold
 make test        swift test on Packages/KelpieKit, no app needed
 make run         build, launch this checkout's app, return once it answers; prints the ping JSON
 make stop        quit this checkout's app: app.quit, then TERM, then KILL
-make smoke       end to end: launch, state, window.new, screenshot, quit
+make smoke       end to end: windows, real terminals, text reads, exit codes, close, quit
 make lint        swiftformat --lint and swiftlint --strict
 make format      apply swiftformat
 make check       test, lint, smoke; run before every commit
@@ -28,7 +29,10 @@ bin/kelpie state                             visible windows: number, title, isK
 bin/kelpie commands                          registered command ids and titles
 bin/kelpie invoke window.new [key=value ...] run a command exactly as its menu item would
 bin/kelpie screenshot out.png [--window N]   in-process PNG render, no permission needed
+bin/kelpie text [--terminal N] [--lines N]  terminal text with scrollback, capped at 8 MiB
 ```
+
+Terminals: `invoke terminal.new [command=...] [cwd=/abs/path] [env.NAME=value]`, `invoke terminal.close [terminal=N]` and `invoke window.close [window=N]`. Terminal IDs and exit codes are in `state`.
 
 | Exit | Meaning | Next step |
 |---|---|---|
@@ -46,7 +50,7 @@ bin/kelpie screenshot out.png [--window N]   in-process PNG render, no permissio
 3. `bin/kelpie screenshot build/check/shot.png`, then Read the PNG.
 4. `make check` before committing.
 
-In-process screenshots render Liquid Glass, vibrancy and Metal-backed views flat or blank. For real pixels run `scripts/screenshot.sh build/check/real.png`. It needs Screen Recording permission for the terminal app, which is Orca here. If it fails, ask the user to check materials and glass by eye.
+In-process screenshots render Liquid Glass, vibrancy and Metal-backed views flat or blank, and Ghostty terminals are Metal. Check terminal content with `bin/kelpie text`. For real pixels run `scripts/screenshot.sh build/check/real.png`. It needs Screen Recording permission for the terminal app, which is Orca here. If it fails, ask the user to check materials and glass by eye.
 
 ## Debugging
 
@@ -65,7 +69,8 @@ scripts/crash.sh [--since EPOCH] [--wait N]   summary of the newest Kelpie crash
 - `Packages/KelpieKit` holds everything else:
   - `KelpieCore` is the domain: `CommandRegistry`, `AppSnapshot`, the ports `AppStateReporting` and `WindowCapturing`, and `Log`. It never imports AppKit or SwiftUI.
   - `KelpieControl` holds the wire format, `SocketPath`, the POSIX `ControlServer` and `ControlClient`, and `ControlResponder`.
-  - `KelpieUI` holds `MainWindows`, which owns the AppKit windows hosting SwiftUI and implements both ports, plus views and menu commands.
+  - `KelpieTerminal` is the only module that imports GhosttyKit: `GhosttyRuntime`, `GhosttyTerminals`, the ported `SurfaceView` and `LoginEnvironment`.
+  - `KelpieUI` holds `MainWindows`, which owns the AppKit windows hosting SwiftUI and implements the ports `AppStateReporting`, `WindowCapturing` and `TerminalHosting`, plus views and menu commands.
   - `KelpieCLI` is the `kelpie` executable.
 - Ports live in KelpieCore, adapters in KelpieUI and KelpieControl, and wiring only in `AppDelegate`.
 
@@ -86,3 +91,7 @@ Every user action is a command in `CommandRegistry`. Menus, shortcuts and the so
 - `NSHostingController` title bridging did not update the window title, so `MainWindows` sets titles itself.
 - Debug ad-hoc signatures carry `get-task-allow` but not the hardened-runtime flag. Recheck this when release signing lands.
 - xcodebuild exits 70 until `sudo xcodebuild -runFirstLaunch` has run on the machine.
+- Ghostty's own crash handler catches crashes, so `scripts/crash.sh` finds nothing. Files land in `~/.local/state/ghostty/crash/`. Attach lldb for a backtrace.
+- C callbacks for Ghostty must be built outside `@MainActor` code, or Swift 6 traps when Ghostty calls them from its renderer thread.
+- Ghostty starts commands through `/usr/bin/login`, which always exits 0. `ExitReporting` sends the real status as OSC 133;D.
+- Terminals get an empty `KELPIE_SOCKET`. Still, `make run`, `make stop` or `make smoke` from a Kelpie terminal of the same checkout stops the host app. Dogfood from another worktree.
