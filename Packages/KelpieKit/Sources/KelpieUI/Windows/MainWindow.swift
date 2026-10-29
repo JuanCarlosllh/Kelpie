@@ -187,6 +187,34 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         workspace.detach(id)
     }
 
+    private func space(holding pane: PaneID) throws(CommandError) -> Space {
+        guard let space = workspace.space(of: pane) else { throw .invalidArguments("no pane \(pane.rawValue)") }
+        return space
+    }
+
+    /// The admit check runs after the login-environment await, so a pane closed meanwhile gets no child.
+    private func start(
+        _ launch: TerminalLaunch,
+        in space: Space,
+        pane: PaneID?,
+        place: (TerminalID) throws(TerminalError) -> Void,
+    ) async throws(TerminalError) -> TerminalID {
+        let terminal = try await terminals.open(launch) { () throws(TerminalError) in
+            guard workspace.contains(space) else { throw .spaceRemoved }
+            if let pane, workspace.space(of: pane) != space { throw .paneRemoved }
+        }
+        stack.add(terminal.view)
+        do throws(TerminalError) {
+            try place(terminal.id)
+        } catch {
+            try? terminals.close(terminal.id)
+            throw error
+        }
+        sync()
+        show()
+        return terminal.id
+    }
+
     private func resolve(_ id: TerminalID?) throws(TerminalError) -> TerminalID {
         guard let id else {
             guard let focused = workspace.focusedTerminal else { throw .noTerminal }
@@ -198,7 +226,8 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
 
     private func sync() {
         let focused = workspace.focusedTerminal
-        stack.select(focused.flatMap(terminals.view(of:)))
+        let layout = workspace.layout(of: workspace.selected)
+        stack.show(layout, views: layout.terminals.reduce(into: [:]) { views, id in views[id] = terminals.view(of: id) })
         window.title = switch workspace.selected {
         case .scratchpad: "Scratchpad"
         case let .project(id): workspace.project(id)?.name ?? "Scratchpad"
@@ -207,7 +236,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         model.projects = workspace.projects
         model.selected = workspace.selected
         model.missing = Set(workspace.projects.filter { !Folder.exists($0.folder) }.map(\.id))
-        model.tabs = workspace.terminals(in: workspace.selected).map { id in
+        model.tabs = (layout.focused.flatMap(layout.pane)?.tabs ?? []).map { id in
             let status = terminals.status(of: id)
             return TerminalTab(id: id, title: status?.title ?? "Terminal", hasExited: status?.exitCode != nil)
         }
@@ -218,14 +247,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
 extension MainWindow: TerminalHosting {
     public func open(_ launch: TerminalLaunch) async throws(TerminalError) -> TerminalID {
         let space = workspace.selected
-        let terminal = try await terminals.open(launch) { () throws(TerminalError) in
-            guard workspace.contains(space) else { throw .spaceRemoved }
-        }
-        workspace.attach(terminal.id, to: space)
-        stack.add(terminal.view)
-        sync()
-        show()
-        return terminal.id
+        return try await start(launch, in: space, pane: nil) { id in workspace.attach(id, to: space) }
     }
 
     public func close(_ id: TerminalID?) throws(TerminalError) {
@@ -235,5 +257,65 @@ extension MainWindow: TerminalHosting {
 
     public func text(of id: TerminalID?) throws(TerminalError) -> String {
         try terminals.text(of: resolve(id))
+    }
+}
+
+public extension MainWindow {
+    func startFolder(for pane: PaneID?) throws(CommandError) -> String {
+        guard let pane else { return startFolder }
+        return try workspace.startFolder(of: space(holding: pane), home: home)
+    }
+
+    func open(_ launch: TerminalLaunch, in pane: PaneID) async throws -> TerminalID {
+        let space = try space(holding: pane)
+        return try await start(launch, in: space, pane: pane) { id throws(TerminalError) in
+            do { try workspace.open(id, in: pane) } catch { throw .paneRemoved }
+        }
+    }
+
+    func split(_ pane: PaneID?, side: Side, launching launch: TerminalLaunch) async throws {
+        let space = try pane.map { pane throws(CommandError) in try space(holding: pane) } ?? workspace.selected
+        _ = try await start(launch, in: space, pane: pane) { id throws(TerminalError) in
+            guard let target = pane ?? workspace.layout(of: space).focused else { return workspace.attach(id, to: space) }
+            do { try workspace.split(target, side: side, with: id) } catch { throw .paneRemoved }
+        }
+    }
+
+    func split(_ pane: PaneID?, side: Side, moving terminal: TerminalID) throws(CommandError) {
+        try workspace.split(pane, side: side, with: terminal)
+        sync()
+    }
+
+    func move(_ request: MoveRequest) throws(CommandError) {
+        try workspace.move(request.terminal, to: request.pane, index: request.index)
+        sync()
+    }
+
+    func selectTab(offset: Int) {
+        workspace.selectTab(offset: offset)
+        sync()
+    }
+
+    func focus(_ target: FocusTarget) {
+        workspace.focus(target)
+        sync()
+    }
+
+    func resize(_ request: ResizeRequest) throws(CommandError) {
+        switch request.change {
+        case let .points(points): try workspace.resize(request.pane, toward: request.side, points: points, in: stack.bounds)
+        case let .ratio(ratio): try workspace.resize(request.pane, toward: request.side, ratio: ratio)
+        }
+        sync()
+    }
+
+    func equalize() {
+        workspace.equalize()
+        sync()
+    }
+
+    func toggleZoom(_ pane: PaneID?) throws(CommandError) {
+        try workspace.toggleZoom(pane)
+        sync()
     }
 }

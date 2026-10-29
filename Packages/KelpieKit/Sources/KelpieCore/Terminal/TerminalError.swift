@@ -5,6 +5,7 @@ public enum TerminalError: Error, Equatable {
     case unavailable
     case terminating
     case spaceRemoved
+    case paneRemoved
 }
 
 extension TerminalError: CustomStringConvertible {
@@ -16,6 +17,7 @@ extension TerminalError: CustomStringConvertible {
         case .unavailable: "the terminal engine is unavailable, see scripts/logs.sh"
         case .terminating: "Kelpie is quitting"
         case .spaceRemoved: "the project was removed"
+        case .paneRemoved: "the pane was closed"
         }
     }
 }

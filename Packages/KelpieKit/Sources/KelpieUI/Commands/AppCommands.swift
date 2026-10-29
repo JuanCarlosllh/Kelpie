@@ -10,17 +10,66 @@ public enum AppCommands {
             guard let number = Int(value) else { throw CommandError.invalidArguments("window must be a window number from kelpie state") }
             try window.close(window: number)
         }
+        registerTerminals(in: registry, window: window)
+        registerPanes(in: registry, window: window)
+        registerProjects(in: registry, window: window)
+        registry.register(.quit) { _ in
+            // Deferred so the control reply for app.quit is written before the quit drain starts.
+            DispatchQueue.main.async { NSApp.terminate(nil) }
+        }
+    }
+
+    private static func registerTerminals(in registry: CommandRegistry, window: MainWindow) {
         registry.register(.newTerminal) { arguments in
-            let launch = try TerminalLaunch(arguments: arguments, home: NSHomeDirectory(), folder: window.startFolder)
-            _ = try await window.open(launch)
+            let request = try NewTerminalRequest(arguments: arguments)
+            let launch = try TerminalLaunch(arguments: request.launchArguments, home: NSHomeDirectory(), folder: window.startFolder(for: request.pane))
+            if let pane = request.pane {
+                _ = try await window.open(launch, in: pane)
+            } else {
+                _ = try await window.open(launch)
+            }
         }
         registry.register(.closeTerminal) { arguments in
             try window.close(TerminalID.target(in: arguments))
         }
         registry.register(.selectTerminal) { arguments in
-            guard let id = try TerminalID.target(in: arguments) else { throw CommandError.invalidArguments("terminal is required") }
-            try window.select(terminal: id)
+            switch try TerminalSelection(arguments: arguments) {
+            case let .terminal(id): try window.select(terminal: id)
+            case let .offset(offset): window.selectTab(offset: offset)
+            }
         }
+    }
+
+    private static func registerPanes(in registry: CommandRegistry, window: MainWindow) {
+        registry.register(.splitPane) { arguments in
+            let request = try SplitRequest(arguments: arguments)
+            switch request.content {
+            case let .existing(terminal):
+                try window.split(request.pane, side: request.side, moving: terminal)
+            case let .launch(launchArguments):
+                let launch = try TerminalLaunch(arguments: launchArguments, home: NSHomeDirectory(), folder: window.startFolder(for: request.pane))
+                try await window.split(request.pane, side: request.side, launching: launch)
+            }
+        }
+        registry.register(.moveTerminal) { arguments in
+            try window.move(MoveRequest(arguments: arguments))
+        }
+        registry.register(.focusPane) { arguments in
+            try window.focus(FocusTarget(arguments: arguments))
+        }
+        registry.register(.resizePane) { arguments in
+            try window.resize(ResizeRequest(arguments: arguments))
+        }
+        registry.register(.equalizePanes) { arguments in
+            try arguments.rejectUnknown()
+            window.equalize()
+        }
+        registry.register(.zoomPane) { arguments in
+            try window.toggleZoom(PaneID.target(in: arguments))
+        }
+    }
+
+    private static func registerProjects(in registry: CommandRegistry, window: MainWindow) {
         registry.register(.addProject) { arguments in
             try window.addProject(folder: Folder.target(in: arguments, home: NSHomeDirectory()))
         }
@@ -29,10 +78,6 @@ public enum AppCommands {
         }
         registry.register(.selectSpace) { arguments in
             try window.select(Space.target(in: arguments))
-        }
-        registry.register(.quit) { _ in
-            // Deferred so the control reply for app.quit is written before the quit drain starts.
-            DispatchQueue.main.async { NSApp.terminate(nil) }
         }
     }
 }

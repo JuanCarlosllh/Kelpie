@@ -235,4 +235,16 @@ struct WorkspaceTests {
         #expect(workspace.layout(of: .project(id)).zoomed == PaneID(rawValue: 3))
         #expect(throws: CommandError.invalidArguments("no pane 9")) { try workspace.toggleZoom(PaneID(rawValue: 9)) }
     }
+
+    @Test func aSplitWithoutAPaneCannotPullATerminalFromAnotherSpace() throws {
+        var workspace = Workspace()
+        workspace.attach(one, to: .scratchpad)
+        let id = workspace.add(folder: "/a")
+        workspace.attach(two, to: .project(id))
+
+        #expect(throws: CommandError.invalidArguments("terminal 1 is not in the selected space")) {
+            try workspace.split(nil, side: .right, with: one)
+        }
+        #expect(workspace.terminals(in: .project(id)) == [two])
+    }
 }

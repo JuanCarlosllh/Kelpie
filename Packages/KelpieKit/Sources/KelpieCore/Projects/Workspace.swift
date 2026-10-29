@@ -139,6 +139,9 @@ public struct Workspace: Sendable, Equatable {
     /// Without a pane, splits the focused pane of the selected space.
     public mutating func split(_ pane: PaneID?, side: Side, with terminal: TerminalID) throws(CommandError) {
         let space = try pane.map { pane throws(CommandError) in try space(holding: pane, with: terminal) } ?? selected
+        if let other = self.space(of: terminal), other != space {
+            throw .invalidArguments("terminal \(terminal.rawValue) is not in the selected space")
+        }
         try edit(space) { layout, newPane throws(CommandError) in try layout.split(pane, side: side, with: terminal, newPane: newPane) }
     }
 

@@ -38,6 +38,8 @@ Terminals: `invoke terminal.new [command=...] [cwd=/abs/path] [env.NAME=value]`,
 
 Projects: `invoke project.add path=/abs/folder`, `invoke project.remove [project=N]` and `invoke space.select space=scratchpad|N`. `scripts/run.sh` passes `KELPIE_PROJECTS`, a projects file for each checkout next to its socket. `make smoke` uses a temporary file.
 
+Panes: each space holds a tree of panes, and each pane holds tabs. `invoke pane.split direction=right|down|left|up [pane=P] [terminal=N | launch arguments]`, `invoke terminal.move terminal=N pane=P [index=K]`, `invoke pane.focus direction=left|right|up|down|previous|next`, `invoke pane.resize direction=… [pane=P] [amount=points | ratio=0.1…0.9]`, `invoke pane.equalize` and `invoke pane.zoom [pane=P]`. `terminal.new` takes `pane=P`, and `terminal.select` takes `direction=previous|next`. `state` reports `layouts`, one per space, and the `pane` of each terminal.
+
 | Exit | Meaning | Next step |
 |---|---|---|
 | 1 | The app returned a failure | Read the message |

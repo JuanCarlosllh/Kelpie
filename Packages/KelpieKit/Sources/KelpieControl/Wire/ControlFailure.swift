@@ -16,7 +16,7 @@ public extension ControlFailure {
         self = switch error {
         case let .unknown(id): .unknownTerminal(id: id)
         case .noTerminal: .noTerminal
-        case .launchFailed, .unavailable, .terminating, .spaceRemoved: .commandFailed(reason: error.description)
+        case .launchFailed, .unavailable, .terminating, .spaceRemoved, .paneRemoved: .commandFailed(reason: error.description)
         }
     }
 }

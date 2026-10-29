@@ -110,6 +110,64 @@ make -s run >/dev/null
 [[ "$(state '.projects | length')" == 0 ]] || fail "a corrupt project list did not load empty"
 compgen -G "$KELPIE_PROJECTS.corrupt-*" >/dev/null || fail "the corrupt project list was not kept aside"
 
+bin/kelpie invoke space.select space=scratchpad >/dev/null || fail "space.select before the pane checks failed"
+open_terminal command='exec sleep 300' >/dev/null
+scratch_pane="$(state '[.terminals[] | select(.project == null)][0].pane')"
+panes_folder="$(mktemp -d)"
+bin/kelpie invoke project.add "path=$panes_folder" >/dev/null || fail "project.add for the pane checks failed"
+panes_project="$(state '.selectedProject')"
+space_layout() { state ".layouts[] | select(.project == $panes_project) | $1"; }
+pane_of() { terminal "$1" .pane; }
+newest() { state '.terminals | max_by(.id) | .id'; }
+must_fail() { if bin/kelpie invoke "$@" >/dev/null 2>&1; then fail "invoke $* did not fail"; fi; }
+
+left="$(open_terminal command='printf pane-left; exec sleep 300')"
+bin/kelpie invoke pane.split direction=right command='printf pane-right; pwd -P; exec sleep 300' >/dev/null || fail "pane.split failed"
+right="$(newest)"
+[[ "$(space_layout .root.split)" == right && "$(pane_of "$left")" != "$(pane_of "$right")" ]] || fail "pane.split did not split right"
+[[ "$(terminal "$right" .isFocused)" == true ]] || fail "the new pane did not get focus"
+wait_text "$left" pane-left
+wait_text "$right" "pane-right$(cd "$panes_folder" && pwd -P)"
+
+bin/kelpie invoke pane.split direction=down command='exec sleep 300' >/dev/null || fail "pane.split direction=down failed"
+lower="$(newest)"
+lower_pane="$(pane_of "$lower")"
+[[ "$(space_layout .root.second.split)" == down ]] || fail "pane.split direction=down did not nest under the right pane"
+bin/kelpie invoke pane.split direction=left "pane=$lower_pane" "terminal=$left" >/dev/null || fail "pane.split terminal= failed"
+[[ "$(space_layout .root.split)" == down && "$(space_layout '.root.second.first.tabs[0]')" == "$left" ]] || fail "a split with an existing terminal did not collapse its old pane"
+
+bin/kelpie invoke terminal.new "pane=$lower_pane" command='exec sleep 300' >/dev/null || fail "terminal.new pane= failed"
+extra="$(newest)"
+bin/kelpie invoke terminal.move "terminal=$extra" "pane=$lower_pane" index=0 >/dev/null || fail "terminal.move index=0 failed"
+[[ "$(space_layout '.root.second.second.tabs | tojson')" == "[$extra,$lower]" ]] || fail "terminal.move index=0 did not reorder"
+bin/kelpie invoke terminal.move "terminal=$right" "pane=$lower_pane" >/dev/null || fail "terminal.move into a pane failed"
+[[ "$(space_layout .root.split)" == right && "$(space_layout '.root.second.tabs | tojson')" == "[$extra,$lower,$right]" ]] || fail "terminal.move did not collapse the emptied pane"
+
+bin/kelpie invoke terminal.select "terminal=$left" >/dev/null || fail "terminal.select before the close failed"
+bin/kelpie invoke terminal.close "terminal=$left" >/dev/null || fail "terminal.close of a pane's last tab failed"
+[[ "$(space_layout .root.pane)" == "$lower_pane" && "$(space_layout .focusedPane)" == "$lower_pane" ]] || fail "closing the last tab of a pane did not hand its place and focus to the sibling"
+
+bin/kelpie invoke pane.split direction=right command='exec sleep 300' >/dev/null || fail "pane.split for the key checks failed"
+far="$(newest)"
+bin/kelpie invoke pane.focus direction=left >/dev/null || fail "pane.focus failed"
+[[ "$(space_layout .focusedPane)" == "$lower_pane" ]] || fail "pane.focus direction=left did not focus the left pane"
+bin/kelpie invoke terminal.select direction=next >/dev/null || fail "terminal.select direction=next failed"
+[[ "$(terminal "$extra" .isFocused)" == true ]] || fail "terminal.select direction=next did not wrap to the first tab"
+bin/kelpie invoke pane.resize direction=right amount=50 >/dev/null || fail "pane.resize amount= failed"
+[[ "$(space_layout '.root.ratio > 0.5')" == true ]] || fail "pane.resize did not move the divider right"
+bin/kelpie invoke pane.resize direction=right ratio=0.3 >/dev/null || fail "pane.resize ratio= failed"
+[[ "$(space_layout .root.ratio)" == 0.3 ]] || fail "pane.resize ratio=0.3 did not set the ratio"
+bin/kelpie invoke pane.equalize >/dev/null || fail "pane.equalize failed"
+[[ "$(space_layout .root.ratio)" == 0.5 ]] || fail "pane.equalize did not reset the ratio"
+bin/kelpie invoke pane.zoom >/dev/null || fail "pane.zoom failed"
+[[ "$(space_layout .zoomedPane)" == "$lower_pane" ]] || fail "pane.zoom did not zoom the focused pane"
+bin/kelpie invoke pane.focus direction=right >/dev/null || fail "pane.focus direction=right failed"
+[[ "$(space_layout .zoomedPane)" == null && "$(terminal "$far" .isFocused)" == true ]] || fail "moving focus to another pane did not end the zoom"
+
+must_fail pane.split direction=north
+must_fail pane.split direction=down "pane=$(pane_of "$far")" "terminal=$far"
+must_fail terminal.move "terminal=$far" "pane=$scratch_pane"
+
 child_terminal="$(open_terminal command="sh -c 'echo child-\$\$; exec sleep 300'")"
 wait_text "$child_terminal" child-
 child="$(bin/kelpie text --terminal "$child_terminal" | jq -r .text | grep -Eo 'child-[0-9]+' | head -n 1 | cut -d- -f2)"
