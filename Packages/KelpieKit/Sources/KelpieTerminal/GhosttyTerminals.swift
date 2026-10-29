@@ -29,6 +29,11 @@ public final class GhosttyTerminals {
         runtime?.events = self
     }
 
+    /// The login environment a terminal gets, so tools such as git find what the user's shell finds.
+    public func shellEnvironment() async -> [String: String] {
+        await LoginEnvironment.childEnvironment(login: login.value, launch: [:])
+    }
+
     public func open(
         _ launch: TerminalLaunch,
         admit: () throws(TerminalError) -> Void = {},

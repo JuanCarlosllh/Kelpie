@@ -60,6 +60,7 @@ enum LoginEnvironment {
         var environment = (login ?? [:]).filter { !shellState.contains($0.key) }.merging(launch) { _, new in new }
         environment["KELPIE_SOCKET"] = ""
         environment["KELPIE_PROJECTS"] = ""
+        environment["KELPIE_WORKSPACES"] = ""
         return environment
     }
 
