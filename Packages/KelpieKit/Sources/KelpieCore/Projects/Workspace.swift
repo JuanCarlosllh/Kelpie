@@ -3,12 +3,14 @@ import CoreGraphics
 public struct Workspace: Sendable, Equatable {
     public private(set) var saved: SavedWorkspace
     private var layouts: [Space: PaneLayout] = [:]
+    private var lists: [ProjectID: [Worktree]] = [:]
     private var lastPaneID = 0
 
     public init(saved: SavedWorkspace = SavedWorkspace()) {
         self.saved = saved
         if let id = saved.selectedProject, project(id) == nil {
             self.saved.selectedProject = nil
+            self.saved.selectedWorktree = nil
         }
     }
 
@@ -16,8 +18,12 @@ public struct Workspace: Sendable, Equatable {
         saved.projects
     }
 
+    /// A saved worktree stays selected only while git lists it for the selected project.
     public var selected: Space {
-        saved.selectedProject.map(Space.project) ?? .scratchpad
+        if let path = saved.selectedWorktree, let id = saved.selectedProject, project(holding: path) == id {
+            return .worktree(path)
+        }
+        return saved.selectedProject.map(Space.project) ?? .scratchpad
     }
 
     public var focusedTerminal: TerminalID? {
@@ -32,8 +38,39 @@ public struct Workspace: Sendable, Equatable {
         switch space {
         case .scratchpad: true
         case let .project(id): project(id) != nil
-        case .worktree: false
+        case let .worktree(path): project(holding: path) != nil
         }
+    }
+
+    public func project(of space: Space) -> ProjectID? {
+        switch space {
+        case .scratchpad: nil
+        case let .project(id): id
+        case let .worktree(path): project(holding: path)
+        }
+    }
+
+    /// The listed worktree that holds the project folder, which is a subfolder of it in a monorepo.
+    public func base(of id: ProjectID) -> Worktree? {
+        guard let folder = project(id)?.folder else { return nil }
+        return lists[id]?
+            .filter { folder == $0.path || folder.hasPrefix($0.path + "/") }
+            .max { $0.path.count < $1.path.count }
+    }
+
+    public func worktrees(of id: ProjectID) -> [Worktree] {
+        let base = base(of: id)?.path
+        return (lists[id] ?? []).filter { worktree in
+            worktree.path != base && (!worktree.isPrunable || !terminals(in: .worktree(worktree.path)).isEmpty)
+        }
+    }
+
+    public func targetProject(_ id: ProjectID?) throws(CommandError) -> Project {
+        guard let target = id ?? saved.selectedProject else {
+            throw .invalidArguments("the Scratchpad is selected, so pass project=N")
+        }
+        guard let project = project(target) else { throw .invalidArguments("no project \(target.rawValue)") }
+        return project
     }
 
     public func layout(of space: Space) -> PaneLayout {
@@ -79,20 +116,34 @@ public struct Workspace: Sendable, Equatable {
     }
 
     public mutating func remove(_ id: ProjectID?) throws(CommandError) -> [TerminalID] {
-        guard let target = id ?? saved.selectedProject else {
-            throw .invalidArguments("the Scratchpad is selected, so pass project=N")
-        }
-        guard project(target) != nil else { throw .invalidArguments("no project \(target.rawValue)") }
+        let target = try targetProject(id).id
+        let spaces = [Space.project(target)] + worktrees(of: target).map { Space.worktree($0.path) }.filter { project(of: $0) == target }
         saved.projects.removeAll { $0.id == target }
+        lists[target] = nil
         if saved.selectedProject == target {
-            saved.selectedProject = nil
+            choose(.scratchpad)
         }
-        return layouts.removeValue(forKey: .project(target))?.terminals ?? []
+        return spaces.flatMap { layouts.removeValue(forKey: $0)?.terminals ?? [] }
     }
 
     public mutating func select(_ space: Space) throws(CommandError) {
-        guard contains(space) else { throw .invalidArguments("no project \(space.argument)") }
-        saved.selectedProject = space.projectID
+        guard contains(space) else {
+            if case .worktree = space { throw .invalidArguments("no worktree with this path") }
+            throw .invalidArguments("no project \(space.argument)")
+        }
+        choose(space)
+    }
+
+    /// Without a list, the project is not a git repository. Worktrees that git dropped stay while they hold terminals.
+    public mutating func update(_ list: [Worktree]?, of id: ProjectID) {
+        guard project(id) != nil else { return }
+        let kept = (lists[id] ?? []).filter { old in
+            list?.contains { $0.path == old.path } != true && !terminals(in: .worktree(old.path)).isEmpty
+        }
+        lists[id] = list.map { $0 + kept } ?? (kept.isEmpty ? nil : kept)
+        if let path = saved.selectedWorktree, saved.selectedProject == id, project(holding: path) == nil {
+            saved.selectedWorktree = nil
+        }
     }
 
     public mutating func attach(_ terminal: TerminalID, to space: Space) {
@@ -135,7 +186,7 @@ public struct Workspace: Sendable, Equatable {
     public mutating func selectTerminal(_ terminal: TerminalID) throws(TerminalError) {
         guard let space = space(of: terminal) else { throw .unknown(terminal) }
         try? edit(space) { layout, _ throws(CommandError) in try layout.select(terminal) }
-        saved.selectedProject = space.projectID
+        choose(space)
     }
 
     /// Without a pane, splits the focused pane of the selected space.
@@ -151,6 +202,15 @@ public struct Workspace: Sendable, Equatable {
         let space = try space(holding: pane, with: terminal)
         guard self.space(of: terminal) != nil else { throw .invalidArguments("no terminal \(terminal.rawValue)") }
         try edit(space) { layout, _ throws(CommandError) in try layout.move(terminal, to: pane, index: index) }
+    }
+
+    private func project(holding path: String) -> ProjectID? {
+        saved.projects.first { project in worktrees(of: project.id).contains { $0.path == path } }?.id
+    }
+
+    private mutating func choose(_ space: Space) {
+        saved.selectedProject = project(of: space)
+        saved.selectedWorktree = if case let .worktree(path) = space { path } else { nil }
     }
 
     private func space(for pane: PaneID?) throws(CommandError) -> Space {

@@ -14,10 +14,12 @@ public struct SavedWorkspace: Codable, Sendable, Equatable {
     public var lastProjectID: Int
     public var projects: [Project]
     public var selectedProject: ProjectID?
+    public var selectedWorktree: String?
 
-    public init(lastProjectID: Int = 0, projects: [Project] = [], selectedProject: ProjectID? = nil) {
+    public init(lastProjectID: Int = 0, projects: [Project] = [], selectedProject: ProjectID? = nil, selectedWorktree: String? = nil) {
         self.lastProjectID = lastProjectID
         self.projects = projects
         self.selectedProject = selectedProject
+        self.selectedWorktree = selectedWorktree
     }
 }

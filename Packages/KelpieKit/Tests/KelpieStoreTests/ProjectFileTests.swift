@@ -35,6 +35,13 @@ struct ProjectFileTests {
         #expect(ProjectFile(url: url).load() == SavedWorkspace())
     }
 
+    @Test func aProjectListSavedBeforeWorktreesStillLoads() throws {
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(#"{"lastProjectID":2,"projects":[{"folder":"/work/kelpie","id":2,"name":"kelpie"}],"selectedProject":2}"#.utf8).write(to: url)
+
+        #expect(ProjectFile(url: url).load() == saved)
+    }
+
     @Test func aCorruptFileIsKeptAsideSoTheUserCanRecoverIt() throws {
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data("not json".utf8).write(to: url)
