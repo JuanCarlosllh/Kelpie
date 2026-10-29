@@ -10,6 +10,7 @@ final class SurfaceView: NSView {
     var keyTextAccumulator: [String]?
     var lastPerformKeyEvent: TimeInterval?
     private(set) var focused = false
+    var onFocus: (() -> Void)?
     private var windowObservers: [NSObjectProtocol] = []
 
     init(id: TerminalID) {
@@ -67,7 +68,10 @@ final class SurfaceView: NSView {
 
     override func becomeFirstResponder() -> Bool {
         let result = super.becomeFirstResponder()
-        if result { setFocus(true) }
+        if result {
+            setFocus(true)
+            onFocus?()
+        }
         return result
     }
 

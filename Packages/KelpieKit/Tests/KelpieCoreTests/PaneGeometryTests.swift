@@ -150,4 +150,12 @@ struct PaneGeometryTests {
             try layout.resize(pane(1), toward: .left, ratio: 0.3)
         }
     }
+
+    @Test func aDividerDragGivesTheRatioOfThePointerInItsSplit() {
+        let across = SplitDivider(pane: pane(1), direction: .right, line: .zero, container: CGRect(x: 0, y: 0, width: 201, height: 101))
+        let down = SplitDivider(pane: pane(2), direction: .down, line: .zero, container: CGRect(x: 101, y: 0, width: 100, height: 101))
+
+        #expect(across.ratio(at: CGPoint(x: 150, y: 7)) == 0.75)
+        #expect(down.ratio(at: CGPoint(x: 400, y: 25)) == 0.25)
+    }
 }

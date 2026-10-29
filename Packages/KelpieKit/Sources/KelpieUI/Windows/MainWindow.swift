@@ -11,7 +11,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
     private let terminals: GhosttyTerminals
     private let store: any ProjectStoring
     private let model = WorkspaceModel()
-    private let stack = TerminalStack()
+    private let stack: TerminalStack
     private let window: NSWindow
     private var workspace: Workspace
     private var keyObserver: NSObjectProtocol?
@@ -23,6 +23,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         self.terminals = terminals
         self.store = store
         workspace = Workspace(saved: store.load())
+        stack = TerminalStack(model: model)
         let host = NSHostingController(rootView: MainView(model: model, stack: stack))
         host.sceneBridgingOptions = [.toolbars]
         window = NSWindow(contentViewController: host)
@@ -32,6 +33,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         window.center()
         terminals.onChange = { [weak self] _ in self?.sync() }
         terminals.onCloseRequest = { [weak self] id in try? self?.close(id) }
+        terminals.onFocus = { [weak self] id in self?.surfaceFocused(id) }
         model.window = self
         let center = NotificationCenter.default
         keyObserver = center.addObserver(forName: NSWindow.didBecomeKeyNotification, object: window, queue: .main) { [weak self] _ in
@@ -187,6 +189,12 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         workspace.detach(id)
     }
 
+    /// A click in a terminal is a user action, so the focus change runs as a command.
+    private func surfaceFocused(_ id: TerminalID) {
+        guard workspace.focusedTerminal != id else { return }
+        run(.selectTerminal, ["terminal": String(id.rawValue)])
+    }
+
     private func space(holding pane: PaneID) throws(CommandError) -> Space {
         guard let space = workspace.space(of: pane) else { throw .invalidArguments("no pane \(pane.rawValue)") }
         return space
@@ -236,11 +244,13 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         model.projects = workspace.projects
         model.selected = workspace.selected
         model.missing = Set(workspace.projects.filter { !Folder.exists($0.folder) }.map(\.id))
-        model.tabs = (layout.focused.flatMap(layout.pane)?.tabs ?? []).map { id in
-            let status = terminals.status(of: id)
-            return TerminalTab(id: id, title: status?.title ?? "Terminal", hasExited: status?.exitCode != nil)
+        model.panes = layout.panes.reduce(into: [:]) { strips, pane in
+            let tabs = pane.tabs.map { id in
+                let status = terminals.status(of: id)
+                return TerminalTab(id: id, title: status?.title ?? "Terminal", hasExited: status?.exitCode != nil)
+            }
+            strips[pane.id] = PaneStrip(tabs: tabs, selected: pane.selected, isFocused: pane.id == layout.focused)
         }
-        model.selectedTab = focused
     }
 }
 
@@ -312,6 +322,10 @@ public extension MainWindow {
     func equalize() {
         workspace.equalize()
         sync()
+    }
+
+    func resize(pane: PaneID, toward side: Side, ratio: Double) {
+        try? resize(ResizeRequest(pane: pane, side: side, change: .ratio(ratio)))
     }
 
     func toggleZoom(_ pane: PaneID?) throws(CommandError) {

@@ -20,6 +20,20 @@ public struct SplitDivider: Equatable, Sendable {
     }
 }
 
+public extension SplitDivider {
+    /// The edge of `pane` that holds this divider.
+    var side: Side {
+        direction == .right ? .right : .down
+    }
+
+    func ratio(at point: CGPoint) -> Double {
+        switch direction {
+        case .right: (point.x - container.minX) / max(container.width - PaneLayout.gap, 1)
+        case .down: (point.y - container.minY) / max(container.height - PaneLayout.gap, 1)
+        }
+    }
+}
+
 public struct PaneFrames: Equatable, Sendable {
     public var panes: [PaneID: CGRect] = [:]
     public var dividers: [SplitDivider] = []

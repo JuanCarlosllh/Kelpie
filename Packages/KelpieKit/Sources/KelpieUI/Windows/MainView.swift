@@ -8,14 +8,19 @@ struct TerminalTab: Identifiable, Equatable {
     let hasExited: Bool
 }
 
+struct PaneStrip: Equatable {
+    let tabs: [TerminalTab]
+    let selected: TerminalID
+    let isFocused: Bool
+}
+
 @MainActor
 @Observable
 final class WorkspaceModel {
     var projects: [Project] = []
     var selected = Space.scratchpad
     var missing: Set<ProjectID> = []
-    var tabs: [TerminalTab] = []
-    var selectedTab: TerminalID?
+    var panes: [PaneID: PaneStrip] = [:]
     @ObservationIgnored weak var window: MainWindow?
 
     func run(_ descriptor: CommandDescriptor, _ arguments: [String: String] = [:]) {
@@ -24,6 +29,10 @@ final class WorkspaceModel {
 
     func addProject() {
         window?.chooseProject()
+    }
+
+    func resize(_ divider: SplitDivider, ratio: Double) {
+        window?.resize(pane: divider.pane, toward: divider.side, ratio: ratio)
     }
 }
 
@@ -36,22 +45,16 @@ struct MainView: View {
             Sidebar(model: model)
                 .navigationSplitViewColumnWidth(min: 200, ideal: 240)
         } detail: {
-            VStack(spacing: 0) {
-                if !model.tabs.isEmpty {
-                    TerminalTabs(model: model)
-                    Divider()
-                }
-                TerminalStackPane(stack: stack)
-                    .overlay {
-                        if model.tabs.isEmpty {
-                            ContentUnavailableView(
-                                "No Terminals",
-                                systemImage: "pawprint",
-                                description: Text("Open a terminal here with Command-T."),
-                            )
-                        }
+            TerminalStackPane(stack: stack)
+                .overlay {
+                    if model.panes.isEmpty {
+                        ContentUnavailableView(
+                            "No Terminals",
+                            systemImage: "pawprint",
+                            description: Text("Open a terminal here with Command-T."),
+                        )
                     }
-            }
+                }
         }
         .frame(minWidth: 720, minHeight: 440)
     }

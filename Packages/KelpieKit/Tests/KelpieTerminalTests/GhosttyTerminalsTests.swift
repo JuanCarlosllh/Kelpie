@@ -1,3 +1,4 @@
+import AppKit
 import KelpieCore
 @testable import KelpieTerminal
 import Testing
@@ -31,5 +32,18 @@ struct GhosttyTerminalsTests {
         await #expect(throws: TerminalError.terminating) {
             try await terminals.open(TerminalLaunch(command: nil, workingDirectory: "/", environment: [:]))
         }
+    }
+
+    @Test func focusingATerminalViewReportsItsIDSoAClickCanSelectThePane() async throws {
+        var focused: [TerminalID] = []
+        terminals.onFocus = { focused.append($0) }
+        let terminal = try await terminals.open(TerminalLaunch(command: "sleep 30", workingDirectory: "/", environment: [:]))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 300), styleMask: [.titled], backing: .buffered, defer: true)
+        window.contentView?.addSubview(terminal.view)
+
+        window.makeFirstResponder(terminal.view)
+
+        #expect(focused == [terminal.id])
+        terminals.shutdown()
     }
 }

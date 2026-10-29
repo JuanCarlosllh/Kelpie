@@ -12,6 +12,7 @@ public final class GhosttyTerminals {
 
     public var onChange: ((TerminalID) -> Void)?
     public var onCloseRequest: ((TerminalID) -> Void)?
+    public var onFocus: ((TerminalID) -> Void)?
 
     private let runtime: GhosttyRuntime?
     private let login: Task<[String: String]?, Never>
@@ -40,6 +41,7 @@ public final class GhosttyTerminals {
         lastID += 1
         let id = TerminalID(rawValue: lastID)
         let view = SurfaceView(id: id)
+        view.onFocus = { [weak self] in self?.onFocus?(id) }
         guard let surface = Self.makeSurface(runtime.app, view: view, launch: launch, environment: environment) else {
             Log.terminal.error("Ghostty could not create terminal \(id.rawValue, privacy: .public)")
             throw .launchFailed
