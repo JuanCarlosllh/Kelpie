@@ -15,6 +15,10 @@ public enum Space: Hashable, Sendable {
         self = .project(ProjectID(rawValue: number))
     }
 
+    public var projectID: ProjectID? {
+        if case let .project(id) = self { id } else { nil }
+    }
+
     public var argument: String {
         switch self {
         case .scratchpad: Self.scratchpadArgument

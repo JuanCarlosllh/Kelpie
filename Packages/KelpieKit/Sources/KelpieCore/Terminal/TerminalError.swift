@@ -4,4 +4,5 @@ public enum TerminalError: Error, Equatable {
     case launchFailed
     case unavailable
     case terminating
+    case spaceRemoved
 }

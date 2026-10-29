@@ -19,6 +19,7 @@ public extension ControlFailure {
         case .launchFailed: .commandFailed(reason: "the terminal could not be started, see scripts/logs.sh")
         case .unavailable: .commandFailed(reason: "the terminal engine is unavailable, see scripts/logs.sh")
         case .terminating: .commandFailed(reason: "Kelpie is quitting")
+        case .spaceRemoved: .commandFailed(reason: "the project was removed")
         }
     }
 }
