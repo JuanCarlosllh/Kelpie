@@ -12,6 +12,10 @@ public struct RegistryCommands: Commands {
         CommandGroup(replacing: .newItem) {
             Button(CommandDescriptor.newTerminal.title) { window().run(.newTerminal) }
                 .keyboardShortcut("t")
+            Button("Split Right") { window().run(.splitPane, ["direction": Side.right.rawValue]) }
+                .keyboardShortcut("d")
+            Button("Split Down") { window().run(.splitPane, ["direction": Side.down.rawValue]) }
+                .keyboardShortcut("d", modifiers: [.command, .shift])
             Button(CommandDescriptor.addProject.title) { window().chooseProject() }
                 .keyboardShortcut("o")
         }
@@ -21,5 +25,42 @@ public struct RegistryCommands: Commands {
             Button(CommandDescriptor.closeWindow.title) { window().closeFromMenu(terminal: false) }
                 .keyboardShortcut("w", modifiers: [.command, .shift])
         }
+        CommandMenu("Pane") {
+            Button("Show Previous Tab") { window().run(.selectTerminal, ["direction": "previous"]) }
+                .keyboardShortcut("[", modifiers: [.command, .shift])
+            Button("Show Next Tab") { window().run(.selectTerminal, ["direction": "next"]) }
+                .keyboardShortcut("]", modifiers: [.command, .shift])
+            Divider()
+            Button("Previous Pane") { window().run(.focusPane, ["direction": "previous"]) }
+                .keyboardShortcut("[")
+            Button("Next Pane") { window().run(.focusPane, ["direction": "next"]) }
+                .keyboardShortcut("]")
+            ForEach(Self.arrows, id: \.side) { arrow in
+                Button("Focus \(arrow.name)") { window().run(.focusPane, ["direction": arrow.side.rawValue]) }
+                    .keyboardShortcut(arrow.key, modifiers: [.command, .option])
+            }
+            Divider()
+            ForEach(Self.arrows, id: \.side) { arrow in
+                Button("Resize \(arrow.name)") { window().run(.resizePane, ["direction": arrow.side.rawValue]) }
+                    .keyboardShortcut(arrow.key, modifiers: [.command, .control])
+            }
+            Button(CommandDescriptor.equalizePanes.title) { window().run(.equalizePanes) }
+                .keyboardShortcut("=", modifiers: [.command, .control])
+            Button(CommandDescriptor.zoomPane.title) { window().run(.zoomPane) }
+                .keyboardShortcut(.return, modifiers: [.command, .shift])
+        }
     }
+
+    private struct Arrow {
+        let side: Side
+        let name: String
+        let key: KeyEquivalent
+    }
+
+    private static let arrows = [
+        Arrow(side: .left, name: "Left", key: .leftArrow),
+        Arrow(side: .right, name: "Right", key: .rightArrow),
+        Arrow(side: .up, name: "Up", key: .upArrow),
+        Arrow(side: .down, name: "Down", key: .downArrow),
+    ]
 }

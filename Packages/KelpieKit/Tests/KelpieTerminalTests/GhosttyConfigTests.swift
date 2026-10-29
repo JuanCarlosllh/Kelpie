@@ -4,6 +4,30 @@ import KelpieCore
 @testable import KelpieTerminal
 import Testing
 
+struct Shortcut: Sendable, CustomTestStringConvertible {
+    enum Modifier: Sendable { case shift, control, option }
+
+    let name: String
+    let keycode: UInt32
+    let character: String
+    let modifiers: [Modifier]
+
+    var testDescription: String {
+        name
+    }
+
+    var mods: ghostty_input_mods_e {
+        modifiers.reduce(GHOSTTY_MODS_SUPER) { mods, modifier in
+            let flag = switch modifier {
+            case .shift: GHOSTTY_MODS_SHIFT
+            case .control: GHOSTTY_MODS_CTRL
+            case .option: GHOSTTY_MODS_ALT
+            }
+            return ghostty_input_mods_e(rawValue: mods.rawValue | flag.rawValue)
+        }
+    }
+}
+
 struct GhosttyConfigTests {
     private static func fixture(_ contents: String) throws -> String {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("kelpie-\(UUID().uuidString).ghostty")
@@ -44,6 +68,53 @@ struct GhosttyConfigTests {
         #expect(!consumes(config, command: "q", keycode: 12))
         #expect(!consumes(config, command: "w", keycode: 13))
         #expect(!consumes(config, command: "t", keycode: 17))
+    }
+
+    static let paneShortcuts: [Shortcut] = [
+        Shortcut(name: "split right", keycode: 2, character: "d", modifiers: []),
+        Shortcut(name: "split down", keycode: 2, character: "d", modifiers: [.shift]),
+        Shortcut(name: "previous pane", keycode: 33, character: "[", modifiers: []),
+        Shortcut(name: "next pane", keycode: 30, character: "]", modifiers: []),
+        Shortcut(name: "previous tab", keycode: 33, character: "[", modifiers: [.shift]),
+        Shortcut(name: "next tab", keycode: 30, character: "]", modifiers: [.shift]),
+        Shortcut(name: "equalize", keycode: 24, character: "=", modifiers: [.control]),
+        Shortcut(name: "zoom", keycode: 36, character: "", modifiers: [.shift]),
+    ] + [(123, "left"), (124, "right"), (125, "down"), (126, "up")].flatMap { keycode, side in
+        [
+            Shortcut(name: "focus \(side)", keycode: UInt32(keycode), character: "", modifiers: [.option]),
+            Shortcut(name: "resize \(side)", keycode: UInt32(keycode), character: "", modifiers: [.control]),
+        ]
+    }
+
+    private func consumes(_ config: GhosttyConfig, _ shortcut: Shortcut) -> Bool {
+        shortcut.character.withCString { text in
+            let key = ghostty_input_key_s(
+                action: GHOSTTY_ACTION_PRESS,
+                mods: shortcut.mods,
+                consumed_mods: GHOSTTY_MODS_NONE,
+                keycode: shortcut.keycode,
+                text: shortcut.character.isEmpty ? nil : text,
+                unshifted_codepoint: shortcut.character.unicodeScalars.first?.value ?? 0,
+                composing: false,
+            )
+            return config.binds(key)
+        }
+    }
+
+    @Test(arguments: paneShortcuts)
+    func paneShortcutsReachKelpieMenusEvenWhenTheUserBindsThem(_ shortcut: Shortcut) throws {
+        let user = try Self.fixture("keybind = super+alt+arrow_left=goto_split:left\nkeybind = super+shift+enter=toggle_split_zoom\n")
+        let defaults = try GhosttyConfig(user: .none, kelpie: Self.kelpie())
+        let custom = try GhosttyConfig(user: .file(user), kelpie: Self.kelpie())
+
+        #expect(!consumes(defaults, shortcut))
+        #expect(!consumes(custom, shortcut))
+    }
+
+    @Test func theseKeysAreGhosttyBindingsWithoutKelpieConfig() throws {
+        let ghostty = try GhosttyConfig(user: .none, kelpie: URL(fileURLWithPath: Self.fixture("")))
+
+        #expect(Self.paneShortcuts.allSatisfy { consumes(ghostty, $0) })
     }
 
     @Test func copyStaysWithTheTerminal() throws {
