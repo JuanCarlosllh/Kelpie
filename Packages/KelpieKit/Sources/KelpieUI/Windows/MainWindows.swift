@@ -74,7 +74,7 @@ public final class MainWindows: NSObject, NSWindowDelegate, AppStateReporting, W
             guard let id = content(of: window)?.terminal, let status = terminals.status(of: id) else { return nil }
             return TerminalSnapshot(
                 id: id,
-                window: window.windowNumber,
+                project: nil,
                 title: status.title,
                 workingDirectory: status.workingDirectory,
                 exitCode: status.exitCode,

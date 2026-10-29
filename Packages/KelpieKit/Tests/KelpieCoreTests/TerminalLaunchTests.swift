@@ -68,8 +68,15 @@ struct TerminalLaunchTests {
     }
 
     @Test func snapshotsListTerminalsByIDWhateverOrderTheyArrive() {
-        let late = TerminalSnapshot(id: TerminalID(rawValue: 2), window: nil, title: "b", workingDirectory: "/", exitCode: nil, isFocused: false)
-        let early = TerminalSnapshot(id: TerminalID(rawValue: 1), window: 7, title: "a", workingDirectory: "/", exitCode: 0, isFocused: true)
+        let late = TerminalSnapshot(id: TerminalID(rawValue: 2), project: nil, title: "b", workingDirectory: "/", exitCode: nil, isFocused: false)
+        let early = TerminalSnapshot(
+            id: TerminalID(rawValue: 1),
+            project: ProjectID(rawValue: 7),
+            title: "a",
+            workingDirectory: "/",
+            exitCode: 0,
+            isFocused: true,
+        )
 
         let snapshot = AppSnapshot(version: "1", windows: [], terminals: [late, early])
 

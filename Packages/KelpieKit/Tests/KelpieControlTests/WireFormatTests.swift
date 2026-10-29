@@ -7,7 +7,16 @@ struct WireFormatTests {
     private static let snapshot = AppSnapshot(
         version: "0.1 (1)",
         windows: [WindowSnapshot(number: 42, title: "Kelpie", isKey: true, frame: CGRect(x: 10, y: 20, width: 800, height: 600))],
-        terminals: [TerminalSnapshot(id: TerminalID(rawValue: 2), window: 42, title: "zsh", workingDirectory: "/tmp", exitCode: 3, isFocused: true)],
+        projects: [Project(id: ProjectID(rawValue: 1), name: "kelpie", folder: "/work/kelpie")],
+        selectedProject: ProjectID(rawValue: 1),
+        terminals: [TerminalSnapshot(
+            id: TerminalID(rawValue: 2),
+            project: ProjectID(rawValue: 1),
+            title: "zsh",
+            workingDirectory: "/tmp",
+            exitCode: 3,
+            isFocused: true,
+        )],
     )
 
     static let requests: [ControlRequest] = [
@@ -70,6 +79,32 @@ struct WireFormatTests {
         let line = try LineCodec.encode(ControlResponse.invoked(id: "window.new"))
 
         #expect(String(bytes: line, encoding: .utf8) == #"{"invoked":{"id":"window.new"}}"# + "\n")
+    }
+
+    @Test func stateEncodesToPinnedJSONSoScriptsCanReadProjectsAndTheScratchpad() throws {
+        let snapshot = AppSnapshot(
+            version: "1",
+            windows: [],
+            projects: [Project(id: ProjectID(rawValue: 1), name: "kelpie", folder: "/work/kelpie")],
+            selectedProject: nil,
+            terminals: [
+                TerminalSnapshot(
+                    id: TerminalID(rawValue: 2),
+                    project: ProjectID(rawValue: 1),
+                    title: "zsh",
+                    workingDirectory: "/work/kelpie",
+                    exitCode: 3,
+                    isFocused: false,
+                ),
+                TerminalSnapshot(id: TerminalID(rawValue: 3), project: nil, title: "sh", workingDirectory: "/", exitCode: nil, isFocused: true),
+            ],
+        )
+
+        let line = try LineCodec.encode(ControlResponse.state(snapshot: snapshot))
+
+        #expect(String(bytes: line, encoding: .utf8) == #"{"state":{"snapshot":{"projects":[{"folder":"/work/kelpie","id":1,"name":"kelpie"}],"#
+            + #""terminals":[{"exitCode":3,"id":2,"isFocused":false,"project":1,"title":"zsh","workingDirectory":"/work/kelpie"},"#
+            + #"{"id":3,"isFocused":true,"title":"sh","workingDirectory":"/"}],"version":"1","windows":[]}}}"# + "\n")
     }
 
     @Test func binaryPayloadsNeverBreakLineFraming() throws {

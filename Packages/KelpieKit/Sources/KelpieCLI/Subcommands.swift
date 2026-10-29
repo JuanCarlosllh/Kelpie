@@ -41,7 +41,7 @@ struct Commands: ParsableCommand {
 struct Invoke: ParsableCommand {
     static let configuration = CommandConfiguration(abstract: "Run a command, exactly as the menu would.")
 
-    @Argument(help: "Command identifier, for example window.new.")
+    @Argument(help: "Command identifier, for example terminal.new.")
     var id: String
 
     @Argument(help: "Arguments as key=value pairs.")
@@ -84,7 +84,7 @@ struct Screenshot: ParsableCommand {
 struct Text: ParsableCommand {
     static let configuration = CommandConfiguration(abstract: "Print the text of a terminal, scrollback included.")
 
-    @Option(help: "Terminal ID from kelpie state. Defaults to the terminal in the frontmost window.")
+    @Option(help: "Terminal ID from kelpie state. Defaults to the selected terminal.")
     var terminal: Int?
 
     @Option(help: "Print only the last N lines.")

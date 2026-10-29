@@ -63,16 +63,15 @@ exited="$(open_terminal command="sh -c 'exit 3'")"
 wait_exit "$exited" 3
 if bin/kelpie text --terminal 99 >/dev/null 2>&1; then fail "reading terminal 99 did not fail"; fi
 
-terminal_window() { bin/kelpie state | jq --argjson id "$1" '.terminals[] | select(.id == $id) | .window'; }
-has_terminal() { [[ -n "$(terminal_window "$1")" ]]; }
+has_terminal() { [[ -n "$(bin/kelpie state | jq --argjson id "$1" '.terminals[] | select(.id == $id) | .id')" ]]; }
 first="$(open_terminal command='sleep 300')"
-second="$(open_terminal command='sleep 300')"
-[[ "$(terminal_window "$first")" != "$(terminal_window "$second")" ]] || fail "two terminals share one window"
 before="$(windows)"
+second="$(open_terminal command='sleep 300')"
+[[ "$(windows)" == "$((before + 1))" ]] || fail "two terminals share one window"
 bin/kelpie invoke terminal.close "terminal=$first" >/dev/null
 ! has_terminal "$first" || fail "terminal.close left terminal $first in state"
-[[ "$(windows)" == "$before" ]] || fail "terminal.close closed its window"
-bin/kelpie invoke window.close "window=$(terminal_window "$second")" >/dev/null
+[[ "$(windows)" == "$((before + 1))" ]] || fail "terminal.close closed its window"
+bin/kelpie invoke window.close >/dev/null
 ! has_terminal "$second" || fail "window.close left terminal $second in state"
 
 child_terminal="$(open_terminal command="sh -c 'echo child-\$\$; exec sleep 300'")"
