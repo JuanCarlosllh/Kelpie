@@ -9,6 +9,7 @@ let package = Package(
         .library(name: "KelpieControl", targets: ["KelpieControl"]),
         .library(name: "KelpieUI", targets: ["KelpieUI"]),
         .library(name: "KelpieTerminal", targets: ["KelpieTerminal"]),
+        .library(name: "KelpieStore", targets: ["KelpieStore"]),
         .executable(name: "kelpie", targets: ["KelpieCLI"]),
     ],
     dependencies: [
@@ -17,6 +18,7 @@ let package = Package(
     targets: [
         .target(name: "KelpieCore"),
         .target(name: "KelpieControl", dependencies: ["KelpieCore"]),
+        .target(name: "KelpieStore", dependencies: ["KelpieCore"]),
         .target(name: "KelpieUI", dependencies: ["KelpieCore", "KelpieTerminal"]),
         .binaryTarget(name: "GhosttyKit", path: "Frameworks/GhosttyKit.xcframework"),
         .target(
@@ -33,5 +35,6 @@ let package = Package(
         .testTarget(name: "KelpieControlTests", dependencies: ["KelpieControl"]),
         .testTarget(name: "KelpieCLITests", dependencies: ["KelpieCLI"]),
         .testTarget(name: "KelpieTerminalTests", dependencies: ["KelpieTerminal", "GhosttyKit"]),
+        .testTarget(name: "KelpieStoreTests", dependencies: ["KelpieStore", "KelpieCore"]),
     ],
 )

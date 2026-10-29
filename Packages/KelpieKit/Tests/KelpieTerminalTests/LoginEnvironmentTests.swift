@@ -38,13 +38,19 @@ struct LoginEnvironmentTests {
 
         let child = LoginEnvironment.childEnvironment(login: login, launch: ["FOO": "launch"])
 
-        #expect(child == ["PATH": "/login", "FOO": "launch", "KELPIE_SOCKET": ""])
+        #expect(child == ["PATH": "/login", "FOO": "launch", "KELPIE_SOCKET": "", "KELPIE_PROJECTS": ""])
     }
 
     @Test func childrenNeverInheritTheHostSocketSoTheyCannotQuitTheirOwnApp() {
         let child = LoginEnvironment.childEnvironment(login: nil, launch: ["KELPIE_SOCKET": "/tmp/host.sock"])
 
-        #expect(child == ["KELPIE_SOCKET": ""])
+        #expect(child["KELPIE_SOCKET"] == "")
+    }
+
+    @Test func childrenNeverInheritTheHostProjectListSoANestedRunCannotRewriteIt() {
+        let child = LoginEnvironment.childEnvironment(login: ["KELPIE_PROJECTS": "/tmp/host.json"], launch: [:])
+
+        #expect(child["KELPIE_PROJECTS"] == "")
     }
 
     @Test func theUserShellComesFromTheAccountDatabase() {

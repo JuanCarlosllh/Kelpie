@@ -25,7 +25,7 @@ targets:
         buildPhase: resources
     dependencies:
       - package: KelpieKit
-        products: [KelpieCore, KelpieControl, KelpieUI, KelpieTerminal]
+        products: [KelpieCore, KelpieControl, KelpieUI, KelpieTerminal, KelpieStore]
     settings:
       base:
         PRODUCT_NAME: Kelpie
