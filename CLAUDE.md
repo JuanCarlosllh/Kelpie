@@ -100,5 +100,6 @@ Every user action is a command in `CommandRegistry`. Menus, shortcuts and the so
 - C callbacks for Ghostty must be built outside `@MainActor` code, or Swift 6 traps when Ghostty calls them from its renderer thread.
 - Ghostty starts commands through `/usr/bin/login`, which always exits 0. `ExitReporting` sends the real status as OSC 133;D.
 - Ghostty never moves a surface view between windows. `TerminalStack` keeps every surface view in the window and hides inactive ones, and `SurfaceView` sets occlusion from `viewDidHide`.
+- `NSWindow(contentViewController:)` builds the SwiftUI body inside `MainWindow.init`, before `model.window` is set. Views call `WorkspaceModel` methods, never closures stored on the model, or a button keeps a stale action.
 - SwiftFormat removes `self.` inside `Logger` interpolations, and Swift 6 then fails to compile. Read the property into a local first.
 - Terminals get an empty `KELPIE_SOCKET` and `KELPIE_PROJECTS`. Still, `make run`, `make stop` or `make smoke` from a Kelpie terminal of the same checkout stops the host app. Dogfood from another worktree.

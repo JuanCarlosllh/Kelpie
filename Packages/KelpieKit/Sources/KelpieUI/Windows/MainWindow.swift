@@ -32,8 +32,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         window.center()
         terminals.onChange = { [weak self] _ in self?.sync() }
         terminals.onCloseRequest = { [weak self] id in try? self?.close(id) }
-        model.run = { [weak self] descriptor, arguments in self?.run(descriptor, arguments) }
-        model.addProject = { [weak self] in self?.chooseProject() }
+        model.window = self
         let center = NotificationCenter.default
         keyObserver = center.addObserver(forName: NSWindow.didBecomeKeyNotification, object: window, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.sync() }

@@ -16,8 +16,15 @@ final class WorkspaceModel {
     var missing: Set<ProjectID> = []
     var tabs: [TerminalTab] = []
     var selectedTab: TerminalID?
-    @ObservationIgnored var run: (CommandDescriptor, [String: String]) -> Void = { _, _ in }
-    @ObservationIgnored var addProject: () -> Void = {}
+    @ObservationIgnored weak var window: MainWindow?
+
+    func run(_ descriptor: CommandDescriptor, _ arguments: [String: String] = [:]) {
+        window?.run(descriptor, arguments)
+    }
+
+    func addProject() {
+        window?.chooseProject()
+    }
 }
 
 struct MainView: View {
