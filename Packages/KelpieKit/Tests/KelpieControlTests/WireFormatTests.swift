@@ -6,7 +6,7 @@ import Testing
 struct WireFormatTests {
     private static let snapshot = AppSnapshot(
         version: "0.1 (1)",
-        windows: [WindowSnapshot(number: 42, title: "Kelpie", isKey: true, frame: CGRect(x: 10, y: 20, width: 800, height: 600))],
+        windows: [WindowSnapshot(number: 42, title: "Kelpie", subtitle: "main", isKey: true, frame: CGRect(x: 10, y: 20, width: 800, height: 600))],
         projects: [Project(id: ProjectID(rawValue: 1), name: "kelpie", folder: "/work/kelpie")],
         selectedProject: ProjectID(rawValue: 1),
         terminals: [TerminalSnapshot(

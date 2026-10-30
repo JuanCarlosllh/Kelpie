@@ -13,8 +13,14 @@ struct WorktreeRow: Identifiable, Equatable {
     init(_ worktree: Worktree, isMissing: Bool) {
         path = worktree.path
         name = worktree.path.split(separator: "/").last.map(String.init) ?? "/"
-        detail = worktree.branch ?? "detached at \(worktree.head.prefix(7))"
+        detail = worktree.checkout
         self.isMissing = isMissing
+    }
+}
+
+extension Worktree {
+    var checkout: String {
+        branch ?? "detached at \(head.prefix(7))"
     }
 }
 

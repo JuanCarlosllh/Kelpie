@@ -27,6 +27,7 @@ extension MainWindow {
             ? [WindowSnapshot(
                 number: window.windowNumber,
                 title: window.title,
+                subtitle: window.subtitle,
                 isKey: window.isKeyWindow,
                 frame: window.frame,
                 isSidebarVisible: model.isSidebarVisible,

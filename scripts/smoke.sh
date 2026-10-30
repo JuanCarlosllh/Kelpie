@@ -22,6 +22,7 @@ windows() { state '.windows | length'; }
 [[ "$(windows)" == 1 ]] || fail "expected 1 window after launch, got $(windows)"
 [[ "$(state '.projects | length')" == 0 && "$(state '.selectedProject')" == null ]] || fail "a fresh launch must show the Scratchpad and no projects"
 [[ "$(state '.windows[0].title')" == Scratchpad ]] || fail "the window title is not Scratchpad"
+[[ "$(state '.windows[0].subtitle')" == "" ]] || fail "the Scratchpad shows a branch line"
 
 shot="$(mktemp -d)/smoke.png"
 bin/kelpie screenshot "$shot" >/dev/null
@@ -221,11 +222,13 @@ repo_git commit -q --allow-empty -m first
 bin/kelpie invoke project.add "path=$repo" >/dev/null || fail "project.add of a git repository failed"
 repo_project="$(state '.selectedProject')"
 [[ "$(state "[.worktrees[] | select(.project == $repo_project)] | map([.isBase, .branch]) | tojson")" == '[[true,"main"]]' ]] || fail "a git project does not report its base on main"
+[[ "$(state '.windows[0].subtitle')" == main ]] || fail "the title bar does not show the branch of the git project"
 bin/kelpie invoke --timeout 60 worktree.create name=ACME-1/Try-It >/dev/null || fail "worktree.create failed"
 created="$(cd "$KELPIE_WORKSPACES/app/acme-1-try-it" && pwd -P)" || fail "worktree.create made no acme-1-try-it folder"
 [[ "$(git -C "$created" rev-parse HEAD)" == "$(repo_git rev-parse main)" ]] || fail "the new worktree is not at the commit of main"
 ! git -C "$created" symbolic-ref -q HEAD >/dev/null || fail "the new worktree is on a branch"
 [[ "$(state .selectedWorktree)" == "$created" && "$(state '.windows[0].title')" == app/acme-1-try-it ]] || fail "worktree.create did not select the new worktree"
+[[ "$(state '.windows[0].subtitle')" == "detached at $(repo_git rev-parse --short=7 main)" ]] || fail "the title bar does not show the commit of the detached worktree"
 [[ "$(state "[.terminals[] | select(.worktree == \"$created\")] | length")" == 1 ]] || fail "worktree.create did not open one terminal in the worktree"
 check_terminal "$created" command='pwd -P'
 

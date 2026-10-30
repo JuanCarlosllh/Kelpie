@@ -34,14 +34,24 @@ public struct AppSnapshot: Codable, Sendable, Equatable {
 public struct WindowSnapshot: Codable, Sendable, Equatable {
     public let number: Int
     public let title: String
+    public let subtitle: String
     public let isKey: Bool
     public let frame: CGRect
     public let isSidebarVisible: Bool
     public let isSidebarFocused: Bool
 
-    public init(number: Int, title: String, isKey: Bool, frame: CGRect, isSidebarVisible: Bool = true, isSidebarFocused: Bool = false) {
+    public init(
+        number: Int,
+        title: String,
+        subtitle: String = "",
+        isKey: Bool,
+        frame: CGRect,
+        isSidebarVisible: Bool = true,
+        isSidebarFocused: Bool = false,
+    ) {
         self.number = number
         self.title = title
+        self.subtitle = subtitle
         self.isKey = isKey
         self.frame = frame
         self.isSidebarVisible = isSidebarVisible

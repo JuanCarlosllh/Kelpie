@@ -38,6 +38,25 @@ struct WindowChromeTests {
         #expect(abs(window.frame.height - window.contentLayoutRect.maxY - 2 * centre) < 0.5)
     }
 
+    @Test func theTitleShowsInTheTitleBarBesideTheSidebar() {
+        let window = WindowChrome.window(hosting: Titled(title: "Scratchpad"), toolbar: WindowToolbar())
+
+        #expect(window.titleVisibility == .visible)
+    }
+
+    /// A taller title bar would push the tabs and the sidebar rows down whenever the space has a branch.
+    @Test func theBranchLineKeepsTheTitleBarHeight() throws {
+        let window = WindowChrome.window(hosting: Titled(title: "Scratchpad"), toolbar: WindowToolbar())
+        window.setContentSize(NSSize(width: 800, height: 500))
+        let titleBar = { window.frame.height - window.contentLayoutRect.maxY }
+        let oneLine = titleBar()
+
+        window.subtitle = "ACME-1/try-it"
+        try #require(window.contentView?.superview).layoutSubtreeIfNeeded()
+
+        #expect(titleBar() == oneLine)
+    }
+
     /// Items before the tracking separator sit above the sidebar and stay beside the window buttons when it hides.
     @Test func theSidebarToggleSitsInTheTitleBarAboveTheSidebar() throws {
         let toolbar = WindowToolbar()

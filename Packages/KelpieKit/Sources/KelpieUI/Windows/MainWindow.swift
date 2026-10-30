@@ -175,15 +175,6 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         Task { await refreshWorktrees() }
     }
 
-    private func title(of space: Space) -> String {
-        let project = workspace.project(of: space).flatMap { workspace.project($0) }
-        return switch space {
-        case .scratchpad: "Scratchpad"
-        case .project: project?.name ?? "Scratchpad"
-        case let .worktree(path): "\(project?.name ?? "")/\(URL(fileURLWithPath: path).lastPathComponent)"
-        }
-    }
-
     private func present(_ error: any Error, from descriptor: CommandDescriptor) {
         let reason = switch error {
         case let CommandError.invalidArguments(reason): reason
@@ -253,7 +244,9 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         let layout = workspace.layout(of: workspace.selected)
         let keepsSidebarFocus = model.sidebarHasFocus && workspace.selected != model.selected
         stack.show(layout, views: layout.terminals.reduce(into: [:]) { views, id in views[id] = terminals.view(of: id) }, takesFocus: !keepsSidebarFocus)
-        window.title = title(of: workspace.selected)
+        let title = WindowTitle(of: workspace.selected, in: workspace)
+        window.title = title.title
+        window.subtitle = title.subtitle
         model.projects = workspace.projects
         model.selected = workspace.selected
         model.missing = Set(workspace.projects.filter { !Folder.exists($0.folder) }.map(\.id))
