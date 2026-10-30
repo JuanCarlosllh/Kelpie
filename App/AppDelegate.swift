@@ -2,6 +2,7 @@ import AppKit
 import KelpieControl
 import KelpieCore
 import KelpieGit
+import KelpieSession
 import KelpieStore
 import KelpieTerminal
 import KelpieUI
@@ -11,12 +12,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let registry = CommandRegistry()
     let model = WorkspaceModel()
     lazy var terminals = GhosttyTerminals()
+    private var sessions: SessionHosts?
     lazy var window = MainWindow(
         version: Self.version,
         home: NSHomeDirectory(),
         registry: registry,
         terminals: terminals,
+        sessions: sessions ?? Self.sessionsOrQuit(),
         store: ProjectFile.resolve(environment: ProcessInfo.processInfo.environment, home: NSHomeDirectory(), variant: Self.variant.rawValue),
+        layoutStore: LayoutFile.resolve(environment: ProcessInfo.processInfo.environment, home: NSHomeDirectory(), variant: Self.variant.rawValue),
         worktrees: GitWorktrees { [terminals] in await terminals.shellEnvironment() },
         workspacesRoot: GitWorktrees.root(environment: ProcessInfo.processInfo.environment, home: NSHomeDirectory()),
         model: model,
@@ -25,16 +29,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var activity: NSObjectProtocol?
 
     func applicationDidFinishLaunching(_: Notification) {
+        do {
+            sessions = try Self.resolveSessions()
+        } catch {
+            Log.sessions.fault("Kelpie cannot start: \(String(describing: error), privacy: .public)")
+            let alert = NSAlert()
+            alert.messageText = "Kelpie cannot start"
+            alert.informativeText = error.description.prefix(1).uppercased() + error.description.dropFirst() + "."
+            alert.runModal()
+            NSApp.terminate(nil)
+            return
+        }
         AppCommands.register(in: registry, window: window)
         window.show()
-        Task { await window.refreshWorktrees() }
         #if DEBUG
             activity = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "Kelpie control channel")
         #endif
-        server = startControlServer()
+        Task {
+            await window.restore()
+            server = startControlServer()
+            await window.refreshWorktrees()
+        }
     }
 
     func applicationShouldTerminate(_: NSApplication) -> NSApplication.TerminateReply {
+        guard sessions != nil else { return .terminateNow }
         window.shutdownTerminals()
         guard let server else { return .terminateNow }
         self.server = nil
@@ -69,6 +88,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Log.control.fault("control server not started: \(String(describing: error), privacy: .public)")
             return nil
         }
+    }
+
+    private static func resolveSessions() throws(SessionHostsError) -> SessionHosts {
+        let helper = Bundle.main.url(forAuxiliaryExecutable: "kelpie-session")?.path ?? Bundle.main.bundlePath + "/Contents/MacOS/kelpie-session"
+        return try SessionHosts.resolve(
+            environment: ProcessInfo.processInfo.environment,
+            home: NSHomeDirectory(),
+            variant: variant.rawValue,
+            executable: helper,
+        )
+    }
+
+    /// The window is only built after the sessions folder is ours, so reaching this means a programming error.
+    private static func sessionsOrQuit() -> SessionHosts {
+        preconditionFailure("the main window was built before the sessions adapter")
     }
 
     private static var version: String {

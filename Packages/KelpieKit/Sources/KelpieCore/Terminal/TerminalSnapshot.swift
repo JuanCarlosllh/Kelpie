@@ -8,6 +8,7 @@ public struct TerminalSnapshot: Codable, Sendable, Equatable {
     public let pane: PaneID?
     public let worktree: String?
     public let hasActivity: Bool
+    public let session: SessionID?
 
     public init(
         id: TerminalID,
@@ -19,6 +20,7 @@ public struct TerminalSnapshot: Codable, Sendable, Equatable {
         hasActivity: Bool = false,
         pane: PaneID? = nil,
         worktree: String? = nil,
+        session: SessionID? = nil,
     ) {
         self.id = id
         self.project = project
@@ -29,5 +31,6 @@ public struct TerminalSnapshot: Codable, Sendable, Equatable {
         self.hasActivity = hasActivity
         self.pane = pane
         self.worktree = worktree
+        self.session = session
     }
 }

@@ -54,6 +54,12 @@ final class TerminalStack: NSView {
         arrange(takesFocus: true)
     }
 
+    /// The frame a surface in `pane` would get, also for a space that is not on screen.
+    func frame(for pane: PaneID, in layout: PaneLayout) -> CGRect? {
+        guard !bounds.isEmpty, let rect = layout.frames(in: bounds).panes[pane] else { return nil }
+        return backingAlignedRect(split(rect).rest, options: .alignAllEdgesNearest)
+    }
+
     private func arrange(takesFocus: Bool) {
         let frames = panes.frames(in: bounds)
         var shown: [NSView] = []

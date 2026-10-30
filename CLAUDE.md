@@ -9,12 +9,12 @@ make bootstrap   install xcodegen, xcbeautify, swiftlint, swiftformat and the Me
 make ghostty     build GhosttyKit from the commit and Zig in ghostty.pin, once per pin, about 3 minutes cold
 make test        swift test on Packages/KelpieKit, no app needed
 make run         build, launch this checkout's app, return once it answers; prints the ping JSON
-make stop        quit this checkout's app: app.quit, then TERM, then KILL
+make stop        quit this checkout's app: app.quit, then TERM, then KILL; the session hosts and their programs keep running
 make smoke       end to end: the window, real terminals, projects, text reads, exit codes, relaunch, quit
 make lint        swiftformat --lint and swiftlint --strict
 make format      apply swiftformat
 make check       test, lint, smoke; run before every commit
-make clean       stop, then delete build/, the generated project and .build
+make clean       stop, end this checkout's session hosts, then delete build/, the generated project and .build
 ```
 
 `Kelpie.xcodeproj` is generated from `project.yml` by XcodeGen and is gitignored. Edit `project.yml`, never the project.
@@ -39,6 +39,8 @@ Terminals: `invoke terminal.new [command=...] [cwd=/abs/path] [env.NAME=value]`,
 Sidebar: `invoke sidebar.toggle` hides or shows the sidebar, as the toolbar button and View > Hide Sidebar do. `invoke sidebar.focus` shows the sidebar and gives it the keys, as View > Focus Sidebar does. Up and down then select spaces, left and right close and open projects, and Return, Tab or Escape give the keys to the terminal. A click on a row also gives the keys to the terminal. `state` reports `isSidebarVisible` and `isSidebarFocused` for the window.
 
 Projects: `invoke project.add path=/abs/folder`, `invoke project.remove [project=N]` and `invoke space.select space=scratchpad|N|/abs/worktree`. `scripts/run.sh` passes `KELPIE_PROJECTS`, a projects file for each checkout next to its socket. `make smoke` uses a temporary file.
+
+Sessions: each terminal runs in its own `kelpie-session host` process, which owns the program and survives quit, crash and force quit of the app. The tab runs `kelpie-session attach`, a relay that connects to the host or starts it. The app saves the layout to `KELPIE_LAYOUT` and reconnects every tab on launch. Records and sockets live in `KELPIE_SESSIONS`, one folder per checkout that `scripts/run.sh` sets next to the socket. `state` reports the `session` of each terminal. `scripts/end-sessions.sh` ends the hosts of this checkout; `make stop` keeps them. A tab whose host is gone comes back as a login shell in its folder, and a tab whose program exited is dropped. The helper is `Contents/MacOS/kelpie-session`; keep its name lowercase so `scripts/stop.sh`, which matches `Contents/MacOS/Kelpie`, never kills it.
 
 Worktrees: `invoke worktree.create [project=N] name=TEXT` adds a worktree at `<root>/<project name>/<folder>`, detached at the commit of `main`, or `master` if there is no `main`. It selects the worktree and opens a terminal in it. The folder is the name in lowercase, and other characters become `-`. The root is `~/kelpie/workspaces`, or `KELPIE_WORKSPACES`, which `scripts/run.sh` forwards and `make smoke` sets to a temporary folder. Hooks and LFS can make a checkout slower than the 5 s reply timeout, so pass `--timeout 60`. Each worktree is a space. `state` reports `worktrees`, `selectedWorktree`, and the `worktree` of terminals and layouts. For a worktree space, `project` is the owner. Git owns the list. Kelpie reads it on launch, when the window becomes key, and on `project.add`, `space.select` and `worktree.create`.
 
@@ -122,4 +124,9 @@ Every user action is a command in `CommandRegistry`. Menus, shortcuts and the so
 - Ghostty never moves a surface view between windows. `TerminalStack` keeps every surface view as its direct subview, sets pane frames from `PaneLayout.frames(in:)` and hides inactive tabs, so a split never reparents a surface. `SurfaceView` sets occlusion from `viewDidHide`.
 - `NSWindow(contentViewController:)` builds the SwiftUI body inside `MainWindow.init`, before `model.window` is set. Views call `WorkspaceModel` methods, never closures stored on the model, or a button keeps a stale action.
 - SwiftFormat removes `self.` inside `Logger` interpolations, and Swift 6 then fails to compile. Read the property into a local first.
-- Terminals get an empty `KELPIE_SOCKET`, `KELPIE_PROJECTS` and `KELPIE_WORKSPACES`. Still, `make run`, `make stop` or `make smoke` from a Kelpie terminal of the same checkout stops the host app. Dogfood from another worktree.
+- Terminals get an empty `KELPIE_SOCKET`, `KELPIE_PROJECTS`, `KELPIE_WORKSPACES`, `KELPIE_SESSIONS` and `KELPIE_LAYOUT`. Still, `make run`, `make stop` or `make smoke` from a Kelpie terminal of the same checkout stops the host app. Dogfood from another worktree.
+- `make smoke` relaunches the app three times and leaves no hosts behind, because its trap runs `scripts/end-sessions.sh` on the temporary `KELPIE_SESSIONS`. A Unix socket path is limited to 103 bytes, so that folder and the test fixtures live under `/tmp`, never under the long temporary folders of Foundation.
+- The relay reports a program exit as OSC 133;D with the code, and a lost host as "session ended" with no code. `GhosttyTerminals` takes a tab's exit code only from that OSC, so a lost session keeps its tab for the next launch while an exited program drops it.
+- A kqueue read on a pty master stays ready at EOF. The host leaves the device when the other side is gone, or it spins at 100% CPU.
+- `kevent` with `EVFILT_PROC` fails for a child that already exited, so the host checks `waitpid` with `WNOHANG` right after it registers the watch.
+- Foundation's `Process` puts its child in a new process group, so a `setsid` in that child fails. Spawn the host with `posix_spawn` and `POSIX_SPAWN_SETSID`, as the relay and the test fixtures do.

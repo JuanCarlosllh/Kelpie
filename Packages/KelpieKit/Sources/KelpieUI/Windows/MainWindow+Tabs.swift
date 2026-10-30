@@ -23,7 +23,7 @@ extension MainWindow {
 
     func closeOthers(_ id: TerminalID?) throws(TerminalError) {
         for other in try workspace.otherTabs(of: resolve(id)) {
-            try? end(other)
+            end(other)
         }
         sync()
     }

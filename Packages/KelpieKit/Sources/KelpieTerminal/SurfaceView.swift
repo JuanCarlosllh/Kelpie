@@ -29,6 +29,7 @@ final class SurfaceView: NSView {
 
     func attach(_ surface: ghostty_surface_t) {
         self.surface = surface
+        updateSurfaceSize()
         updateTrackingAreas()
     }
 

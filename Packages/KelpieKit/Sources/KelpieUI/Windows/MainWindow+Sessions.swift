@@ -1,0 +1,155 @@
+import AppKit
+import KelpieCore
+
+extension MainWindow {
+    static let layoutSaveDelay: Duration = .milliseconds(500)
+
+    /// Opens a relay for every saved tab. A host that runs is joined, a host that is gone gets a login shell in the saved folder.
+    public func restore() async {
+        window.contentView?.layoutSubtreeIfNeeded()
+        for space in allSpaces {
+            let layout = workspace.layout(of: space)
+            for pane in layout.panes {
+                for id in pane.tabs {
+                    await restore(id, pane: pane.id, layout: layout, space: space)
+                }
+            }
+        }
+        restoredTerminals = [:]
+        sync()
+        saveLayout(now: true)
+    }
+
+    private func restore(_ id: TerminalID, pane: PaneID, layout: PaneLayout, space: Space) async {
+        guard let session = workspace.session(of: id) else { return workspace.detach(id) }
+        let saved = restoredTerminals[id]
+        let folder = saved.flatMap { Folder.exists($0.folder) ? $0.folder : nil } ?? workspace.startFolder(of: space, home: home)
+        let relay = sessions.relay(TerminalLaunch(command: nil, workingDirectory: folder, environment: [:]), session: session)
+        do {
+            let view = try await terminals.open(relay, id: id, title: saved?.title ?? "Terminal", frame: stack.frame(for: pane, in: layout))
+            stack.add(view)
+        } catch {
+            Log.sessions.error("terminal \(id.rawValue, privacy: .public) was not restored: \(String(describing: error), privacy: .public)")
+            workspace.detach(id)
+        }
+    }
+
+    /// Terminal, session and tab changes are written at once. Focus, size and title changes wait half a second.
+    func saveLayout(now: Bool = false) {
+        let layout = currentLayout()
+        guard layout != lastSavedLayout else { return }
+        if now || lastSavedLayout.map({ layout.needsImmediateSave(from: $0) }) ?? true {
+            layoutSaveTask?.cancel()
+            layoutSaveTask = nil
+            write(layout)
+            return
+        }
+        guard layoutSaveTask == nil else { return }
+        layoutSaveTask = Task { [weak self] in
+            try? await Task.sleep(for: Self.layoutSaveDelay)
+            guard let self, !Task.isCancelled else { return }
+            layoutSaveTask = nil
+            flushLayout()
+        }
+    }
+
+    func flushLayout() {
+        layoutSaveTask?.cancel()
+        layoutSaveTask = nil
+        let layout = currentLayout()
+        guard layout != lastSavedLayout else { return }
+        write(layout)
+    }
+
+    private func currentLayout() -> SavedLayout {
+        workspace.layout { id in
+            let status = terminals.status(of: id)
+            let saved = restoredTerminals[id]
+            return TerminalDetails(
+                folder: status?.workingDirectory ?? saved?.folder ?? home,
+                title: status?.title ?? saved?.title ?? "Terminal",
+                hasExited: status?.exitCode != nil,
+            )
+        }
+    }
+
+    private func write(_ layout: SavedLayout) {
+        do {
+            try layoutStore.save(layout)
+            lastSavedLayout = layout
+        } catch {
+            Log.layout.error("layout not saved: \(String(describing: error), privacy: .public)")
+        }
+    }
+}
+
+extension MainWindow {
+    /// The layout is saved before the host ends, so a crash in between never loses a tab that still runs.
+    func end(_ id: TerminalID) {
+        let session = workspace.session(of: id)
+        workspace.detach(id)
+        saveLayout(now: true)
+        try? terminals.close(id)
+        if let session { sessions.end(session) }
+    }
+
+    /// The tab is placed and saved before the relay starts, so no host can run that the layout does not know.
+    func start(
+        _ launch: TerminalLaunch,
+        in space: Space,
+        pane: PaneID?,
+        place: (TerminalID) throws(TerminalError) -> Void,
+    ) async throws(TerminalError) -> TerminalID {
+        guard workspace.contains(space) else { throw .spaceRemoved }
+        if let pane, workspace.space(of: pane) != space { throw .paneRemoved }
+        let (id, session) = workspace.newTerminal()
+        do throws(TerminalError) {
+            try place(id)
+        } catch {
+            workspace.detach(id)
+            throw error
+        }
+        saveLayout(now: true)
+        let layout = workspace.layout(of: space)
+        let frame = layout.pane(of: id).flatMap { stack.frame(for: $0.id, in: layout) }
+        do {
+            let view = try await terminals.open(sessions.relay(launch, session: session), id: id, frame: frame) { () throws(TerminalError) in
+                guard workspace.space(of: id) != nil else { throw .paneRemoved }
+            }
+            stack.add(view)
+        } catch {
+            workspace.detach(id)
+            saveLayout(now: true)
+            sync()
+            throw error
+        }
+        sync()
+        show()
+        return id
+    }
+
+    func resolve(_ id: TerminalID?) throws(TerminalError) -> TerminalID {
+        guard let id else {
+            guard let focused = workspace.focusedTerminal else { throw .noTerminal }
+            return focused
+        }
+        guard workspace.space(of: id) != nil else { throw .unknown(id) }
+        return id
+    }
+}
+
+extension MainWindow: TerminalHosting {
+    public func open(_ launch: TerminalLaunch) async throws(TerminalError) -> TerminalID {
+        let space = workspace.selected
+        return try await start(launch, in: space, pane: nil) { id in workspace.attach(id, to: space) }
+    }
+
+    public func close(_ id: TerminalID?) throws(TerminalError) {
+        try end(resolve(id))
+        sync()
+    }
+
+    public func text(of id: TerminalID?) throws(TerminalError) -> String {
+        try terminals.text(of: resolve(id))
+    }
+}

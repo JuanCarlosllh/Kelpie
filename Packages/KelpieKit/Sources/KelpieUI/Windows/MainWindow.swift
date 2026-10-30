@@ -6,18 +6,23 @@ import SwiftUI
 @MainActor
 public final class MainWindow: AppStateReporting, WindowCapturing {
     let version: String
-    private let home: String
+    let home: String
     private let registry: CommandRegistry
     let terminals: GhosttyTerminals
+    let sessions: any SessionHosting
+    let layoutStore: any LayoutStoring
     private let store: any ProjectStoring
     private let worktreeTasks: WorktreeTasks
     private let workspacesRoot: String
     let model: WorkspaceModel
     private let toolbar = WindowToolbar()
-    private let stack: TerminalStack
+    let stack: TerminalStack
     let window: NSWindow
-    private(set) var workspace: Workspace
+    var workspace: Workspace
     var activity = TerminalActivity()
+    var restoredTerminals: [TerminalID: SavedTerminal]
+    var lastSavedLayout: SavedLayout?
+    var layoutSaveTask: Task<Void, Never>?
     private var keyObserver: NSObjectProtocol?
 
     public init(
@@ -25,7 +30,9 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         home: String,
         registry: CommandRegistry,
         terminals: GhosttyTerminals,
+        sessions: any SessionHosting,
         store: any ProjectStoring,
+        layoutStore: any LayoutStoring,
         worktrees: any WorktreeManaging,
         workspacesRoot: String,
         model: WorkspaceModel,
@@ -34,11 +41,16 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         self.home = home
         self.registry = registry
         self.terminals = terminals
+        self.sessions = sessions
         self.store = store
+        self.layoutStore = layoutStore
         worktreeTasks = WorktreeTasks(worktrees: worktrees)
         self.workspacesRoot = workspacesRoot
         self.model = model
-        workspace = Workspace(saved: store.load())
+        let saved = store.load()
+        let restore = layoutStore.load()?.restoring(running: sessions.running(), projects: saved.projects, home: home, folderExists: Folder.exists)
+        workspace = Workspace(saved: saved, layout: restore?.layout ?? SavedLayout())
+        restoredTerminals = Dictionary((restore?.layout.terminals ?? []).map { ($0.id, $0) }) { first, _ in first }
         stack = TerminalStack(model: model)
         window = WindowChrome.window(hosting: MainView(model: model, stack: stack), toolbar: toolbar)
         window.setContentSize(NSSize(width: 1100, height: 720))
@@ -102,7 +114,9 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         window.performClose(nil)
     }
 
+    /// Only the relays end. The hosts and their programs run on for the next launch.
     public func shutdownTerminals() {
+        flushLayout()
         terminals.shutdown()
     }
 
@@ -120,7 +134,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         let closing = try next.remove(id)
         try store.commit(next, to: &workspace)
         for terminal in closing {
-            try? end(terminal)
+            end(terminal)
         }
         sync()
     }
@@ -191,11 +205,6 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         }
     }
 
-    func end(_ id: TerminalID) throws(TerminalError) {
-        try terminals.close(id)
-        workspace.detach(id)
-    }
-
     /// A click in a terminal is a user action, so the focus change runs as a command.
     private func surfaceFocused(_ id: TerminalID) {
         guard workspace.focusedTerminal != id else { return }
@@ -205,38 +214,6 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
     private func space(holding pane: PaneID) throws(CommandError) -> Space {
         guard let space = workspace.space(of: pane) else { throw .invalidArguments("no pane \(pane.rawValue)") }
         return space
-    }
-
-    /// The admit check runs after the login-environment await, so a pane closed meanwhile gets no child.
-    private func start(
-        _ launch: TerminalLaunch,
-        in space: Space,
-        pane: PaneID?,
-        place: (TerminalID) throws(TerminalError) -> Void,
-    ) async throws(TerminalError) -> TerminalID {
-        let terminal = try await terminals.open(launch) { () throws(TerminalError) in
-            guard workspace.contains(space) else { throw .spaceRemoved }
-            if let pane, workspace.space(of: pane) != space { throw .paneRemoved }
-        }
-        stack.add(terminal.view)
-        do throws(TerminalError) {
-            try place(terminal.id)
-        } catch {
-            try? terminals.close(terminal.id)
-            throw error
-        }
-        sync()
-        show()
-        return terminal.id
-    }
-
-    func resolve(_ id: TerminalID?) throws(TerminalError) -> TerminalID {
-        guard let id else {
-            guard let focused = workspace.focusedTerminal else { throw .noTerminal }
-            return focused
-        }
-        guard terminals.status(of: id) != nil else { throw .unknown(id) }
-        return id
     }
 
     func sync() {
@@ -263,22 +240,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
             }
             strips[pane.id] = PaneStrip(tabs: tabs, selected: pane.selected, isFocused: pane.id == layout.focused)
         }
-    }
-}
-
-extension MainWindow: TerminalHosting {
-    public func open(_ launch: TerminalLaunch) async throws(TerminalError) -> TerminalID {
-        let space = workspace.selected
-        return try await start(launch, in: space, pane: nil) { id in workspace.attach(id, to: space) }
-    }
-
-    public func close(_ id: TerminalID?) throws(TerminalError) {
-        try end(resolve(id))
-        sync()
-    }
-
-    public func text(of id: TerminalID?) throws(TerminalError) -> String {
-        try terminals.text(of: resolve(id))
+        saveLayout()
     }
 }
 

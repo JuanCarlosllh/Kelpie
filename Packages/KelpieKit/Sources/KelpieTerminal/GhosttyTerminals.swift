@@ -20,7 +20,6 @@ public final class GhosttyTerminals {
     private var views: [TerminalID: SurfaceView] = [:]
     private var statuses: [TerminalID: Status] = [:]
     private var commandExits: [TerminalID: UInt32] = [:]
-    private var lastID = 0
     private var terminating = false
 
     public init(environment: [String: String] = ProcessInfo.processInfo.environment) {
@@ -35,18 +34,22 @@ public final class GhosttyTerminals {
         await LoginEnvironment.childEnvironment(login: login.value, launch: [:])
     }
 
+    /// The frame is set before the surface starts, so a program that comes back in a hidden pane sees its real size.
     public func open(
         _ launch: TerminalLaunch,
+        id: TerminalID,
+        title: String = "Terminal",
+        frame: CGRect? = nil,
         admit: () throws(TerminalError) -> Void = {},
-    ) async throws(TerminalError) -> (id: TerminalID, view: NSView) {
+    ) async throws(TerminalError) -> NSView {
         guard !terminating else { throw .terminating }
         guard let runtime else { throw .unavailable }
         let environment = await LoginEnvironment.childEnvironment(login: login.value, launch: launch.environment)
         guard !terminating else { throw .terminating }
         try admit()
-        lastID += 1
-        let id = TerminalID(rawValue: lastID)
+        guard views[id] == nil else { throw .launchFailed }
         let view = SurfaceView(id: id)
+        if let frame { view.frame = frame }
         view.onFocus = { [weak self] in self?.onFocus?(id) }
         guard let surface = Self.makeSurface(runtime.app, view: view, launch: launch, environment: environment) else {
             Log.terminal.error("Ghostty could not create terminal \(id.rawValue, privacy: .public)")
@@ -54,8 +57,8 @@ public final class GhosttyTerminals {
         }
         view.attach(surface)
         views[id] = view
-        statuses[id] = Status(title: "Terminal", workingDirectory: launch.workingDirectory, exitCode: nil)
-        return (id, view)
+        statuses[id] = Status(title: title, workingDirectory: launch.workingDirectory, exitCode: nil)
+        return view
     }
 
     public func close(_ id: TerminalID) throws(TerminalError) {
@@ -108,7 +111,7 @@ public final class GhosttyTerminals {
         config.userdata = view.id.userdata
         config.scale_factor = Double(NSScreen.main?.backingScaleFactor ?? 2)
         config.working_directory = copy(launch.workingDirectory)
-        config.command = launch.command.map(ExitReporting.wrap).flatMap(copy)
+        config.command = launch.command.flatMap(copy)
         config.wait_after_command = true
         config.context = GHOSTTY_SURFACE_CONTEXT_WINDOW
         var variables = environment.map { ghostty_env_var_s(key: copy($0.key), value: copy($0.value)) }
@@ -130,7 +133,7 @@ extension GhosttyTerminals: GhosttyEvents {
         switch event {
         case let .title(title): status.title = title
         case let .workingDirectory(path): status.workingDirectory = path
-        case let .childExited(code): status.exitCode = commandExits[id] ?? code
+        case .childExited: status.exitCode = commandExits[id]
         case let .commandFinished(code):
             commandExits[id] = code
             onActivity?(id)

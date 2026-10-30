@@ -112,7 +112,15 @@ struct WireFormatTests {
                     isFocused: false,
                     hasActivity: true,
                 ),
-                TerminalSnapshot(id: TerminalID(rawValue: 3), project: nil, title: "sh", workingDirectory: "/", exitCode: nil, isFocused: true),
+                TerminalSnapshot(
+                    id: TerminalID(rawValue: 3),
+                    project: nil,
+                    title: "sh",
+                    workingDirectory: "/",
+                    exitCode: nil,
+                    isFocused: true,
+                    session: SessionID(rawValue: "0123456789ab"),
+                ),
             ],
         )
 
@@ -120,7 +128,8 @@ struct WireFormatTests {
 
         #expect(String(bytes: line, encoding: .utf8) == #"{"state":{"snapshot":{"layouts":[],"projects":[{"folder":"/work/kelpie","id":1,"name":"kelpie"}],"#
             + #""terminals":[{"exitCode":3,"hasActivity":true,"id":2,"isFocused":false,"project":1,"title":"zsh","workingDirectory":"/work/kelpie"},"#
-            + #"{"hasActivity":false,"id":3,"isFocused":true,"title":"sh","workingDirectory":"/"}],"version":"1","windows":[],"worktrees":[]}}}"# + "\n")
+            + #"{"hasActivity":false,"id":3,"isFocused":true,"session":"0123456789ab","title":"sh","workingDirectory":"/"}],"#
+            + #""version":"1","windows":[],"worktrees":[]}}}"# + "\n")
     }
 
     @Test func layoutsEncodeToPinnedJSONSoScriptsCanWalkThePaneTree() throws {

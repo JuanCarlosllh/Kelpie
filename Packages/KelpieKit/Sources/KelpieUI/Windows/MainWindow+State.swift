@@ -1,11 +1,16 @@
 import KelpieCore
 
 extension MainWindow {
-    public func snapshot() -> AppSnapshot {
-        let focused = workspace.focusedTerminal
-        let spaces = [Space.scratchpad] + workspace.projects.flatMap { project in
+    /// The Scratchpad, then each project with the worktree spaces it owns.
+    var allSpaces: [Space] {
+        [Space.scratchpad] + workspace.projects.flatMap { project in
             [Space.project(project.id)] + ownedWorktrees(of: project.id).map { Space.worktree($0.path) }
         }
+    }
+
+    public func snapshot() -> AppSnapshot {
+        let focused = workspace.focusedTerminal
+        let spaces = allSpaces
         let terminalSnapshots = spaces.flatMap { space in
             let layout = workspace.layout(of: space)
             return layout.terminals.compactMap { id -> TerminalSnapshot? in
@@ -20,6 +25,7 @@ extension MainWindow {
                     hasActivity: activity.terminals.contains(id),
                     pane: layout.pane(of: id)?.id,
                     worktree: space.worktreePath,
+                    session: workspace.session(of: id),
                 )
             }
         }

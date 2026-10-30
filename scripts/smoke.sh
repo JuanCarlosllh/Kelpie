@@ -8,14 +8,22 @@ fail() {
 }
 
 [[ "$(launchctl managername)" == "Aqua" ]] || { jq -cn '{error: {kind: "smoke", message: "smoke needs a logged-in GUI session"}}' >&2; exit 2; }
-trap 'scripts/stop.sh >/dev/null 2>&1 || true' EXIT
+trap 'scripts/stop.sh >/dev/null 2>&1 || true; scripts/end-sessions.sh >/dev/null 2>&1 || true' EXIT
 
 export KELPIE_GHOSTTY_USER_CONFIG=off
 KELPIE_PROJECTS="$(mktemp -d)/projects.json"
 export KELPIE_PROJECTS
 KELPIE_WORKSPACES="$(mktemp -d)/workspaces"
 export KELPIE_WORKSPACES
+# A socket path is limited to 103 bytes, so the sessions folder lives under /tmp.
+KELPIE_SESSIONS="$(mktemp -d /tmp/kelpie-smoke-XXXXXX)/sessions"
+export KELPIE_SESSIONS
+KELPIE_LAYOUT="$(dirname "$KELPIE_SESSIONS")/layout.json"
+export KELPIE_LAYOUT
 make -s run >/dev/null
+helper="build/DerivedData/Build/Products/Debug/Kelpie.app/Contents/MacOS/kelpie-session"
+[[ -x "$helper" ]] || fail "$helper is missing or not executable"
+codesign -v "$helper" 2>/dev/null || fail "$helper is not signed"
 state() { bin/kelpie state | jq -r "$1"; }
 windows() { state '.windows | length'; }
 
@@ -264,20 +272,66 @@ bin/kelpie invoke project.remove "project=$repo_project" >/dev/null || fail "pro
 ! has_terminal "$worktree_terminal" || fail "project.remove left a worktree terminal running"
 [[ -d "$created" ]] || fail "project.remove deleted a worktree folder"
 
+bin/kelpie invoke space.select space=scratchpad >/dev/null || fail "space.select before the session checks failed"
 child_terminal="$(open_terminal command="sh -c 'echo child-\$\$; exec sleep 300'")"
 wait_text "$child_terminal" child-
 child="$(bin/kelpie text --terminal "$child_terminal" | jq -r .text | grep -Eo 'child-[0-9]+' | head -n 1 | cut -d- -f2)"
-open_terminal command='sleep 300' >/dev/null
-open_terminal command='sleep 300' >/dev/null
+bin/kelpie invoke pane.split direction=right command='exec sleep 300' >/dev/null || fail "pane.split before the relaunch failed"
+split_terminal="$(newest)"
+bin/kelpie invoke terminal.select "terminal=$child_terminal" >/dev/null || fail "terminal.select before the relaunch failed"
+session_of() { terminal "$1" .session; }
+record_child() { jq -r .childPID "$KELPIE_SESSIONS/$(session_of "$1").json" 2>/dev/null; }
+layout_state() {
+    bin/kelpie state | jq -c '{terminals: [.terminals[] | select(.project == null) | {id, pane, session}], layouts: [.layouts[] | select(.project == null)], focused: [.terminals[] | select(.isFocused) | .id]}'
+}
+before="$(layout_state)"
+[[ "$(record_child "$child_terminal")" == "$child" ]] || fail "the session record does not name the child of terminal $child_terminal"
+wait_for_app_exit() {
+    for _ in $(seq 50); do kill -0 "$1" 2>/dev/null || break; sleep 0.2; done
+    ! kill -0 "$1" 2>/dev/null || fail "app still running 10 s after $2"
+}
+check_relaunch() {
+    make -s run >/dev/null
+    [[ "$(layout_state)" == "$before" ]] || fail "$1 changed the terminals, panes, sessions or focus: $(layout_state)"
+    wait_text "$child_terminal" "child-$child"
+    kill -0 "$child" 2>/dev/null || fail "$1 ended the terminal child $child"
+    [[ "$(record_child "$child_terminal")" == "$child" ]] || fail "$1 did not reconnect terminal $child_terminal to its child"
+}
 
 pid="$(bin/kelpie ping | jq -r .pid)"
 quit_started="$(date +%s)"
 bin/kelpie invoke app.quit >/dev/null || fail "app.quit did not reply before the app exited"
-for _ in $(seq 50); do kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
-! kill -0 "$pid" 2>/dev/null || fail "app still running 10 s after app.quit"
+wait_for_app_exit "$pid" app.quit
 quit_seconds="$(($(date +%s) - quit_started))"
 [[ ! -e "$(scripts/socket-path.sh)" ]] || fail "socket file left behind after quit"
+kill -0 "$child" 2>/dev/null || fail "the terminal child $child did not survive app.quit"
+check_relaunch "quit and relaunch"
+
+pid="$(bin/kelpie ping | jq -r .pid)"
+kill -9 "$pid"
+wait_for_app_exit "$pid" "kill -9"
+check_relaunch "kill -9 and relaunch"
+
+split_child="$(record_child "$split_terminal")"
+split_host="$(jq -r .hostPID "$KELPIE_SESSIONS/$(session_of "$split_terminal").json")"
+# A crashed host leaves its tab with "session ended" and no exit code, so the next launch gives it a fresh shell.
+kill -9 "$split_host"
+for _ in $(seq 50); do kill -0 "$split_host" 2>/dev/null || break; sleep 0.2; done
+! kill -0 "$split_host" 2>/dev/null || fail "host $split_host did not die"
+wait_text "$split_terminal" "session ended"
+[[ "$(terminal "$split_terminal" .exitCode)" == null ]] || fail "a lost session was reported as a program exit"
+make -s run >/dev/null
+has_terminal "$split_terminal" || fail "the tab of the crashed host did not come back"
+new_split_child="$(record_child "$split_terminal")"
+[[ -n "$new_split_child" && "$new_split_child" != "$split_child" ]] || fail "the tab of the crashed host did not get a fresh shell"
+[[ "$(record_child "$child_terminal")" == "$child" ]] || fail "a host crash touched the other tab"
+kill -0 "$child" 2>/dev/null || fail "a host crash ended the child of another tab"
+
+child_session="$(session_of "$child_terminal")"
+bin/kelpie invoke terminal.close "terminal=$child_terminal" >/dev/null || fail "terminal.close of the session tab failed"
 for _ in $(seq 50); do kill -0 "$child" 2>/dev/null || break; sleep 0.2; done
-! kill -0 "$child" 2>/dev/null || fail "terminal child $child still running 10 s after quit"
+! kill -0 "$child" 2>/dev/null || fail "terminal.close left the child $child running"
+for _ in $(seq 25); do [[ -e "$KELPIE_SESSIONS/$child_session.json" ]] || break; sleep 0.2; done
+[[ ! -e "$KELPIE_SESSIONS/$child_session.json" && ! -e "$KELPIE_SESSIONS/$child_session.sock" ]] || fail "terminal.close left the session record or socket"
 
 jq -cn --arg screenshot "$shot" --argjson quit "$quit_seconds" '{smoke: "passed", screenshot: $screenshot, quitSeconds: $quit}'
