@@ -1,0 +1,21 @@
+import SwiftUI
+
+struct SidebarItem<Content: View>: View {
+    let isSelected: Bool
+    let isEmphasized: Bool
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        content
+            .lineLimit(1)
+            .padding(.horizontal, 12)
+            .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+            .foregroundStyle(isSelected && isEmphasized ? Color(nsColor: .alternateSelectedControlTextColor) : .primary)
+            .background(isSelected ? fill : .clear, in: .rect(cornerRadius: 8, style: .continuous))
+            .contentShape(.rect)
+    }
+
+    private var fill: Color {
+        Color(nsColor: isEmphasized ? .selectedContentBackgroundColor : .unemphasizedSelectedContentBackgroundColor)
+    }
+}

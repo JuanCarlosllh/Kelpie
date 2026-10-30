@@ -1,6 +1,6 @@
 import KelpieCore
 
-/// The sidebar is one flat list. A disclosure group that replaced a plain project row left an orphan row view on screen.
+/// One flat list with stable IDs, so row transitions, scrolling and keyboard stops all find the same row.
 enum SidebarRow: Identifiable, Equatable {
     case project(Project, isMissing: Bool)
     case header(Project, isExpanded: Bool, isCreating: Bool)

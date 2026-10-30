@@ -3,64 +3,94 @@ import SwiftUI
 
 struct Sidebar: View {
     private static let childIndent = 24.0
-    /// Section headers reach closer to the trailing edge than row content does.
-    private static let headerTrailingInset = 13.0
 
     let model: WorkspaceModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        List(selection: selection) {
-            Label("Scratchpad", systemImage: "note.text")
-                .tag(Space.scratchpad)
-            Section {
-                ForEach(SidebarRow.rows(for: model, collapsed: model.collapsed)) { row in
-                    rowView(row)
+        let rows = SidebarRow.rows(for: model, collapsed: model.collapsed)
+        let highlighted = SidebarRow.highlighted(model.selected, in: rows, model: model)
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    SidebarItem(isSelected: highlighted == SidebarRow.scratchpadID, isEmphasized: false) {
+                        Label("Scratchpad", systemImage: "note.text")
+                    }
+                    .onTapGesture { select(.scratchpad) }
+                    .id(SidebarRow.scratchpadID)
+                    ProjectsHeader(model: model)
+                    ForEach(rows) { row in
+                        SidebarItem(isSelected: highlighted == row.id, isEmphasized: false) { content(of: row) }
+                            .onTapGesture { tap(row) }
+                            .contextMenu { menu(for: row) }
+                            .id(row.id)
+                            .transition(.opacity.combined(with: .move(edge: .top)))
+                    }
                 }
-            } header: {
-                HStack {
-                    Text("Projects")
-                    Spacer()
-                    Button(CommandDescriptor.addProject.title, systemImage: "plus", action: model.addProject)
-                        .labelStyle(.iconOnly)
-                        .buttonStyle(.borderless)
-                }
-                .padding(.trailing, Self.headerTrailingInset)
+                .padding(.horizontal, 10)
+            }
+            .onChange(of: highlighted) { _, id in
+                if let id { proxy.scrollTo(id) }
             }
         }
     }
 
     @ViewBuilder
-    private func rowView(_ row: SidebarRow) -> some View {
+    private func content(of row: SidebarRow) -> some View {
         switch row {
         case let .project(project, isMissing):
             ProjectRow(project: project, isMissing: isMissing)
-                .tag(Space.project(project.id))
-                .contextMenu { RemoveProjectButton(project: project, model: model) }
         case let .header(project, isExpanded, isCreating):
-            ProjectHeader(project: project, isExpanded: isExpanded, isCreating: isCreating, model: model) {
-                withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { model.toggle(project.id) }
-            }
-            .selectionDisabled()
+            ProjectHeader(project: project, isExpanded: isExpanded, isCreating: isCreating, model: model) { toggle(project.id) }
         case let .base(project, label):
             Label(label, systemImage: "house")
                 .padding(.leading, Self.childIndent)
-                .tag(Space.project(project.id))
                 .help(project.folder)
         case let .worktree(worktree):
             WorktreeRowView(row: worktree)
                 .padding(.leading, Self.childIndent)
-                .tag(Space.worktree(worktree.path))
         }
     }
 
-    private var selection: Binding<Space?> {
-        Binding {
-            model.selected
-        } set: { space in
-            guard let space, space != model.selected else { return }
-            model.run(.selectSpace, ["space": space.argument])
+    @ViewBuilder
+    private func menu(for row: SidebarRow) -> some View {
+        switch row {
+        case let .project(project, _), let .header(project, _, _): RemoveProjectButton(project: project, model: model)
+        case .base, .worktree: EmptyView()
         }
+    }
+
+    private func tap(_ row: SidebarRow) {
+        if case let .header(project, _, _) = row { return toggle(project.id) }
+        if let space = row.space { select(space) }
+    }
+
+    private func toggle(_ project: ProjectID) {
+        withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { model.toggle(project) }
+    }
+
+    private func select(_ space: Space) {
+        guard space != model.selected else { return }
+        model.run(.selectSpace, ["space": space.argument])
+    }
+}
+
+private struct ProjectsHeader: View {
+    let model: WorkspaceModel
+
+    var body: some View {
+        HStack {
+            Text("Projects")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+            Spacer()
+            Button(CommandDescriptor.addProject.title, systemImage: "plus", action: model.addProject)
+                .labelStyle(.iconOnly)
+                .buttonStyle(.borderless)
+        }
+        .padding(.horizontal, 12)
+        .frame(height: 19)
+        .padding(.top, 10)
     }
 }
 
@@ -115,8 +145,6 @@ private struct ProjectHeader: View {
         }
         .contentShape(.rect)
         .onHover { isHovered = $0 }
-        .onTapGesture(perform: toggle)
-        .contextMenu { RemoveProjectButton(project: project, model: model) }
     }
 }
 
