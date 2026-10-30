@@ -8,6 +8,9 @@ struct PaneTabs: View {
     let pane: PaneID
     @State private var midpoints: [TerminalID: CGFloat] = [:]
     @State private var marker: Int?
+    @State private var hovered: TerminalID?
+    @Namespace private var selection
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let strip = model.panes[pane]
@@ -15,11 +18,24 @@ struct PaneTabs: View {
         HStack(spacing: 2) {
             ForEach(Array(tabs.enumerated()), id: \.element.id) { slot, tab in
                 if marker == slot { InsertionMarker() }
-                TerminalTabButton(tab: tab, isSelected: tab.id == strip?.selected, isFocused: strip?.isFocused == true) {
-                    model.run(.selectTerminal, ["terminal": String(tab.id.rawValue)])
-                } close: {
-                    model.run(.closeTerminal, ["terminal": String(tab.id.rawValue)])
+                TerminalTabButton(
+                    model: model,
+                    pane: pane,
+                    tab: tab,
+                    isSelected: tab.id == strip?.selected,
+                    isFocused: strip?.isFocused == true,
+                    isHovered: hovered == tab.id,
+                    showsSeparator: separates(slot, in: tabs, selected: strip?.selected),
+                    hasSiblings: tabs.count > 1,
+                    selection: selection,
+                ) { isInside in
+                    if isInside {
+                        hovered = tab.id
+                    } else if hovered == tab.id {
+                        hovered = nil
+                    }
                 }
+                .transition(.opacity)
                 .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(Self.space)).midX } action: { midpoints[tab.id] = $0 }
                 .onDrag {
                     model.dragging = tab.id
@@ -34,14 +50,28 @@ struct PaneTabs: View {
             .buttonStyle(.borderless)
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 8)
-        .frame(maxHeight: .infinity)
+        .padding(.horizontal, TerminalStack.tabMargin)
+        .padding(.bottom, TerminalStack.tabMargin)
+        .frame(maxHeight: .infinity, alignment: .bottom)
+        .background { WindowDragArea() }
         .contentShape(.rect)
         .coordinateSpace(.named(Self.space))
         .onDrop(of: [TerminalDrag.type], delegate: StripDrop(model: model, pane: pane, marker: $marker) { location in
             tabs.count { (midpoints[$0.id] ?? .infinity) < location.x }
         })
         .overlay(alignment: .bottom) { Divider() }
+        .animation(motion, value: tabs.map(\.id))
+        .animation(motion, value: strip?.selected)
+    }
+
+    private var motion: Animation? {
+        reduceMotion ? nil : .snappy(duration: 0.2)
+    }
+
+    /// A separator next to a highlighted tab would cut into its background.
+    private func separates(_ slot: Int, in tabs: [TerminalTab], selected: TerminalID?) -> Bool {
+        guard slot + 1 < tabs.count else { return false }
+        return ![tabs[slot].id, tabs[slot + 1].id].contains { $0 == selected || $0 == hovered }
     }
 }
 
@@ -74,37 +104,5 @@ private struct StripDrop: DropDelegate {
 private struct InsertionMarker: View {
     var body: some View {
         Capsule().fill(Color.accentColor).frame(width: 2, height: 20)
-    }
-}
-
-private struct TerminalTabButton: View {
-    let tab: TerminalTab
-    let isSelected: Bool
-    let isFocused: Bool
-    let select: () -> Void
-    let close: () -> Void
-
-    var body: some View {
-        HStack(spacing: 4) {
-            Button(CommandDescriptor.closeTerminal.title, systemImage: "xmark", action: close)
-                .labelStyle(.iconOnly)
-                .buttonStyle(.borderless)
-                .font(.caption2)
-            Text(tab.title)
-                .lineLimit(1)
-                .truncationMode(.middle)
-                .foregroundStyle(tab.hasExited ? .secondary : .primary)
-        }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 4)
-        .frame(maxWidth: 200, alignment: .leading)
-        .background(fill, in: .rect(cornerRadius: 6))
-        .contentShape(.rect)
-        .onTapGesture(perform: select)
-    }
-
-    private var fill: Color {
-        guard isSelected else { return .clear }
-        return isFocused ? Color.accentColor.opacity(0.25) : Color.primary.opacity(0.08)
     }
 }

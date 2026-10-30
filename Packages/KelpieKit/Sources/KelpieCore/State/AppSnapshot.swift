@@ -36,11 +36,13 @@ public struct WindowSnapshot: Codable, Sendable, Equatable {
     public let title: String
     public let isKey: Bool
     public let frame: CGRect
+    public let isSidebarVisible: Bool
 
-    public init(number: Int, title: String, isKey: Bool, frame: CGRect) {
+    public init(number: Int, title: String, isKey: Bool, frame: CGRect, isSidebarVisible: Bool = true) {
         self.number = number
         self.title = title
         self.isKey = isKey
         self.frame = frame
+        self.isSidebarVisible = isSidebarVisible
     }
 }

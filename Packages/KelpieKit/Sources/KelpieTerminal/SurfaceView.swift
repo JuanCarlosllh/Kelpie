@@ -23,6 +23,10 @@ final class SurfaceView: NSView {
         nil
     }
 
+    override var mouseDownCanMoveWindow: Bool {
+        false
+    }
+
     func attach(_ surface: ghostty_surface_t) {
         self.surface = surface
         updateTrackingAreas()

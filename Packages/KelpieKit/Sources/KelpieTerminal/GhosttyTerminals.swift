@@ -13,6 +13,7 @@ public final class GhosttyTerminals {
     public var onChange: ((TerminalID) -> Void)?
     public var onCloseRequest: ((TerminalID) -> Void)?
     public var onFocus: ((TerminalID) -> Void)?
+    public var onActivity: ((TerminalID) -> Void)?
 
     private let runtime: GhosttyRuntime?
     private let login: Task<[String: String]?, Never>
@@ -130,8 +131,12 @@ extension GhosttyTerminals: GhosttyEvents {
         case let .title(title): status.title = title
         case let .workingDirectory(path): status.workingDirectory = path
         case let .childExited(code): status.exitCode = commandExits[id] ?? code
-        case let .commandFinished(code): commandExits[id] = code
-        case .bell: NSSound.beep()
+        case let .commandFinished(code):
+            commandExits[id] = code
+            onActivity?(id)
+        case .bell:
+            NSSound.beep()
+            onActivity?(id)
         }
         statuses[id] = status
         onChange?(id)

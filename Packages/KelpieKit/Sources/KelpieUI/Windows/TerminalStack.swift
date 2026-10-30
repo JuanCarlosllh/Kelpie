@@ -4,13 +4,14 @@ import SwiftUI
 
 /// Every surface stays a direct subview for its whole life. Panes only change frames and visibility.
 final class TerminalStack: NSView {
-    static let stripHeight = 30.0
+    static let stripHeight = 36.0
+    static let tabMargin = 6.0
 
     private let model: WorkspaceModel
     private let surfaces = NSHashTable<NSView>.weakObjects()
     private var panes = PaneLayout()
     private var views: [TerminalID: NSView] = [:]
-    private var strips: [PaneID: NSHostingView<PaneTabs>] = [:]
+    private var strips: [PaneID: StripHostingView] = [:]
     private var dividers: [DividerKey: DividerView] = [:]
     private let overlay = DropOverlay()
     private weak var selected: NSView?
@@ -58,7 +59,7 @@ final class TerminalStack: NSView {
         var shown: [NSView] = []
         for pane in panes.panes {
             guard let rect = frames.panes[pane.id] else { continue }
-            let (top, rest) = rect.divided(atDistance: min(Self.stripHeight, rect.height), from: .minYEdge)
+            let (top, rest) = split(rect)
             strip(for: pane.id).frame = backingAlignedRect(top, options: .alignAllEdgesNearest)
             guard let view = views[pane.selected] else { continue }
             view.frame = backingAlignedRect(rest, options: .alignAllEdgesNearest)
@@ -80,10 +81,17 @@ final class TerminalStack: NSView {
         }
     }
 
-    private func strip(for pane: PaneID) -> NSHostingView<PaneTabs> {
+    private func split(_ pane: CGRect) -> (strip: CGRect, rest: CGRect) {
+        let height = pane.stripHeight(in: bounds)
+        let parts = pane.divided(atDistance: min(height, pane.height), from: .minYEdge)
+        return (parts.slice, parts.remainder)
+    }
+
+    private func strip(for pane: PaneID) -> StripHostingView {
         if let strip = strips[pane] { return strip }
-        let strip = NSHostingView(rootView: PaneTabs(model: model, pane: pane))
+        let strip = StripHostingView(rootView: PaneTabs(model: model, pane: pane))
         strip.sizingOptions = []
+        strip.safeAreaRegions = []
         addSubview(strip)
         strips[pane] = strip
         return strip
@@ -153,7 +161,7 @@ extension TerminalStack {
 
     private func drop(at point: CGPoint) -> Drop? {
         guard let (pane, rect) = panes.frames(in: bounds).panes.first(where: { $0.value.contains(point) }) else { return nil }
-        let body = rect.divided(atDistance: min(Self.stripHeight, rect.height), from: .minYEdge).remainder
+        let body = split(rect).rest
         let side = PaneLayout.dropZone(at: point, in: body)
         guard model.canDrop(on: pane, side: side) else { return nil }
         return Drop(pane: pane, side: side, highlight: body.half(toward: side))
@@ -178,6 +186,13 @@ private final class DropOverlay: NSView {
     }
 }
 
+extension CGRect {
+    /// The title bar already leaves room under the window buttons, and a strip below a split shares the gap above it.
+    func stripHeight(in bounds: CGRect) -> Double {
+        TerminalStack.stripHeight - (minY <= bounds.minY ? TerminalStack.tabMargin : PaneLayout.gap / 2)
+    }
+}
+
 private extension CGRect {
     func half(toward side: Side?) -> CGRect {
         switch side {
@@ -198,4 +213,16 @@ struct TerminalStackPane: NSViewRepresentable {
     }
 
     func updateNSView(_: TerminalStack, context _: Context) {}
+}
+
+/// A tab drag in the title row must move the tab, not the window.
+private final class StripHostingView: NSHostingView<PaneTabs> {
+    override var mouseDownCanMoveWindow: Bool {
+        false
+    }
+
+    override func otherMouseUp(with event: NSEvent) {
+        guard event.buttonNumber == 2, let target = MiddleClickTarget.target(under: event, in: self) else { return super.otherMouseUp(with: event) }
+        target.action()
+    }
 }

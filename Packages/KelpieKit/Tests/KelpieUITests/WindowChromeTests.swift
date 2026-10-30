@@ -1,0 +1,116 @@
+import AppKit
+@testable import KelpieUI
+import SwiftUI
+import Testing
+
+@MainActor
+struct WindowChromeTests {
+    @Test func theContentRunsUnderTheTitleBarSoTheSidebarReachesTheTop() throws {
+        let toolbar = WindowToolbar()
+        let window = WindowChrome.window(hosting: Titled(title: "Scratchpad"), toolbar: toolbar)
+        window.setContentSize(NSSize(width: 800, height: 500))
+
+        #expect(try #require(window.contentView).frame.height == window.frame.height)
+    }
+
+    /// Without a toolbar AppKit puts the buttons 9 pt from the corner, on the edge of the floating sidebar.
+    @Test func theWindowButtonsSitInsideTheSidebarLikeFinder() throws {
+        let toolbar = WindowToolbar()
+        let window = WindowChrome.window(hosting: Titled(title: "Scratchpad"), toolbar: toolbar)
+        window.setContentSize(NSSize(width: 800, height: 500))
+        let close = try #require(window.standardWindowButton(.closeButton))
+
+        let frame = close.convert(close.bounds, to: nil)
+
+        #expect(frame.minX >= 16)
+        #expect(window.frame.height - frame.maxY >= 16)
+    }
+
+    /// A toolbar that shows labels is 14 pt taller, which pushes the tabs and the sidebar rows down.
+    @Test func theTitleBarIsCentredOnTheWindowButtons() throws {
+        let toolbar = WindowToolbar()
+        let window = WindowChrome.window(hosting: Titled(title: "Scratchpad"), toolbar: toolbar)
+        window.setContentSize(NSSize(width: 800, height: 500))
+        let close = try #require(window.standardWindowButton(.closeButton))
+
+        let centre = window.frame.height - close.convert(close.bounds, to: nil).midY
+
+        #expect(abs(window.frame.height - window.contentLayoutRect.maxY - 2 * centre) < 0.5)
+    }
+
+    /// Items before the tracking separator sit above the sidebar and stay beside the window buttons when it hides.
+    @Test func theSidebarToggleSitsInTheTitleBarAboveTheSidebar() throws {
+        let toolbar = WindowToolbar()
+        let window = WindowChrome.window(hosting: Titled(title: "Scratchpad"), toolbar: toolbar)
+
+        #expect(try #require(window.toolbar).items.map(\.itemIdentifier) == [WindowToolbar.sidebarToggle, .sidebarTrackingSeparator])
+    }
+
+    @Test func theSidebarToggleRunsTheToggleAction() throws {
+        var toggles = 0
+        let toolbar = WindowToolbar()
+        toolbar.toggleSidebar = { toggles += 1 }
+        let window = WindowChrome.window(hosting: Titled(title: "Scratchpad"), toolbar: toolbar)
+        let item = try #require(window.toolbar?.items.first)
+
+        try NSApp.sendAction(#require(item.action), to: item.target, from: item)
+
+        #expect(toggles == 1)
+    }
+
+    /// The title bar is kept free for window controls, so no tab may sit in it.
+    @Test func theTabStripsStartBelowTheTitleBar() throws {
+        let model = WorkspaceModel()
+        let stack = TerminalStack(model: model)
+        let toolbar = WindowToolbar()
+        let window = WindowChrome.window(hosting: MainView(model: model, stack: stack), toolbar: toolbar)
+        window.setContentSize(NSSize(width: 800, height: 500))
+        try #require(window.contentView).layoutSubtreeIfNeeded()
+
+        #expect(stack.convert(stack.bounds, to: nil).maxY <= window.contentLayoutRect.maxY)
+    }
+
+    private nonisolated static let content = CGRect(x: 0, y: 0, width: 600, height: 400)
+
+    @Test(arguments: [
+        (CGRect(x: 0, y: 0, width: 300, height: 400), 30.0),
+        (CGRect(x: 300, y: 0, width: 300, height: 400), 30.0),
+        (CGRect(x: 0, y: 200, width: 300, height: 200), 31.5),
+    ])
+    func aTopRowStripAddsNoSpaceUnderTheTitleBarAndALowerOneSharesTheGap(pane: CGRect, height: Double) {
+        #expect(pane.stripHeight(in: Self.content) == height)
+    }
+
+    /// The window server moves the window from any title bar area that no view reports as opaque, before a tab sees the drag.
+    @Test func titleRowViewsThatTakeDragsKeepTheWindowServerFromMovingTheWindow() throws {
+        let frame = CGRect(x: 0, y: 0, width: 300, height: 52)
+        for view: NSView in [WindowDragView(frame: frame), DividerView(frame: frame)] {
+            let opaque = try #require(view.value(forKey: "_opaqueRectForWindowMoveWhenInTitlebar") as? NSValue)
+
+            #expect(opaque.rectValue == view.bounds, "\(type(of: view)) leaves the title row draggable")
+        }
+    }
+
+    @Test(arguments: [
+        (nil, TitleBarDoubleClick.zoom),
+        ("Maximize", .zoom),
+        ("Fill", .zoom),
+        ("Minimize", .minimize),
+        ("None", .ignore),
+    ] as [(String?, TitleBarDoubleClick)])
+    func aDoubleClickInTheTitleRowFollowsTheSystemSettingLikeANativeTitleBar(setting: String?, action: TitleBarDoubleClick) {
+        #expect(TitleBarDoubleClick(setting: setting) == action)
+    }
+}
+
+private struct Titled: View {
+    let title: String
+
+    var body: some View {
+        NavigationSplitView {
+            List { Text(title) }
+        } detail: {
+            Text(title).navigationTitle(title)
+        }
+    }
+}

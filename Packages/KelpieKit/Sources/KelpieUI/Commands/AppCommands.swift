@@ -32,6 +32,9 @@ public enum AppCommands {
         registry.register(.closeTerminal) { arguments in
             try window.close(TerminalID.target(in: arguments))
         }
+        registry.register(.closeOtherTerminals) { arguments in
+            try window.closeOthers(TerminalID.target(in: arguments))
+        }
         registry.register(.selectTerminal) { arguments in
             switch try TerminalSelection(arguments: arguments) {
             case let .terminal(id): try window.select(terminal: id)
@@ -66,6 +69,10 @@ public enum AppCommands {
         }
         registry.register(.zoomPane) { arguments in
             try window.toggleZoom(PaneID.target(in: arguments))
+        }
+        registry.register(.toggleSidebar) { arguments in
+            try arguments.rejectUnknown()
+            window.toggleSidebar()
         }
     }
 

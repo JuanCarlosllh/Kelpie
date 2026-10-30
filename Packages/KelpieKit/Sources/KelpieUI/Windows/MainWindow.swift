@@ -12,10 +12,12 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
     private let store: any ProjectStoring
     private let worktreeTasks: WorktreeTasks
     private let workspacesRoot: String
-    private let model = WorkspaceModel()
+    let model: WorkspaceModel
+    private let toolbar = WindowToolbar()
     private let stack: TerminalStack
     let window: NSWindow
     private(set) var workspace: Workspace
+    var activity = TerminalActivity()
     private var keyObserver: NSObjectProtocol?
 
     public init(
@@ -26,6 +28,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         store: any ProjectStoring,
         worktrees: any WorktreeManaging,
         workspacesRoot: String,
+        model: WorkspaceModel,
     ) {
         self.version = version
         self.home = home
@@ -34,11 +37,10 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         self.store = store
         worktreeTasks = WorktreeTasks(worktrees: worktrees)
         self.workspacesRoot = workspacesRoot
+        self.model = model
         workspace = Workspace(saved: store.load())
         stack = TerminalStack(model: model)
-        let host = NSHostingController(rootView: MainView(model: model, stack: stack))
-        host.sceneBridgingOptions = [.toolbars]
-        window = NSWindow(contentViewController: host)
+        window = WindowChrome.window(hosting: MainView(model: model, stack: stack), toolbar: toolbar)
         window.setContentSize(NSSize(width: 1100, height: 720))
         window.isRestorable = false
         window.isReleasedWhenClosed = false
@@ -46,6 +48,8 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         terminals.onChange = { [weak self] _ in self?.sync() }
         terminals.onCloseRequest = { [weak self] id in try? self?.close(id) }
         terminals.onFocus = { [weak self] id in self?.surfaceFocused(id) }
+        terminals.onActivity = { [weak self] id in self?.noteActivity(id) }
+        toolbar.toggleSidebar = { [weak self] in self?.run(.toggleSidebar) }
         worktreeTasks.onChange = { [weak self] in self?.sync() }
         model.window = self
         let center = NotificationCenter.default
@@ -196,7 +200,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         }
     }
 
-    private func end(_ id: TerminalID) throws(TerminalError) {
+    func end(_ id: TerminalID) throws(TerminalError) {
         try terminals.close(id)
         workspace.detach(id)
     }
@@ -235,7 +239,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         return terminal.id
     }
 
-    private func resolve(_ id: TerminalID?) throws(TerminalError) -> TerminalID {
+    func resolve(_ id: TerminalID?) throws(TerminalError) -> TerminalID {
         guard let id else {
             guard let focused = workspace.focusedTerminal else { throw .noTerminal }
             return focused
@@ -244,12 +248,11 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         return id
     }
 
-    private func sync() {
-        let focused = workspace.focusedTerminal
+    func sync() {
+        activity.forgetSeen(in: workspace)
         let layout = workspace.layout(of: workspace.selected)
         stack.show(layout, views: layout.terminals.reduce(into: [:]) { views, id in views[id] = terminals.view(of: id) })
         window.title = title(of: workspace.selected)
-        window.subtitle = focused.flatMap { terminals.status(of: $0)?.title } ?? ""
         model.projects = workspace.projects
         model.selected = workspace.selected
         model.missing = Set(workspace.projects.filter { !Folder.exists($0.folder) }.map(\.id))
@@ -262,7 +265,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         model.panes = layout.panes.reduce(into: [:]) { strips, pane in
             let tabs = pane.tabs.map { id in
                 let status = terminals.status(of: id)
-                return TerminalTab(id: id, title: status?.title ?? "Terminal", hasExited: status?.exitCode != nil)
+                return TerminalTab(id: id, title: status?.title ?? "Terminal", exitCode: status?.exitCode, hasActivity: activity.terminals.contains(id))
             }
             strips[pane.id] = PaneStrip(tabs: tabs, selected: pane.selected, isFocused: pane.id == layout.focused)
         }

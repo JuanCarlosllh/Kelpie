@@ -6,7 +6,8 @@ import SwiftUI
 struct TerminalTab: Identifiable, Equatable {
     let id: TerminalID
     let title: String
-    let hasExited: Bool
+    let exitCode: UInt32?
+    let hasActivity: Bool
 }
 
 struct PaneStrip: Equatable {
@@ -17,15 +18,22 @@ struct PaneStrip: Equatable {
 
 @MainActor
 @Observable
-final class WorkspaceModel {
+public final class WorkspaceModel {
     var projects: [Project] = []
     var selected = Space.scratchpad
     var missing: Set<ProjectID> = []
     var repositories: [ProjectID: RepositoryRows] = [:]
     var creating: Set<ProjectID> = []
     var panes: [PaneID: PaneStrip] = [:]
+    var sidebar = NavigationSplitViewVisibility.all
     @ObservationIgnored var dragging: TerminalID?
     @ObservationIgnored weak var window: MainWindow?
+
+    public init() {}
+
+    public var isSidebarVisible: Bool {
+        sidebar != .detailOnly
+    }
 
     func run(_ descriptor: CommandDescriptor, _ arguments: [String: String] = [:]) {
         window?.run(descriptor, arguments)
@@ -74,7 +82,7 @@ struct MainView: View {
     let stack: TerminalStack
 
     var body: some View {
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: Bindable(model).sidebar) {
             Sidebar(model: model)
                 .navigationSplitViewColumnWidth(min: 200, ideal: 240)
         } detail: {

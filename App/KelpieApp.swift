@@ -10,6 +10,6 @@ struct KelpieApp: App {
             Text("Kelpie has no settings yet.")
                 .padding(40)
         }
-        .commands { RegistryCommands { delegate.window } }
+        .commands { RegistryCommands(model: delegate.model) { delegate.window } }
     }
 }

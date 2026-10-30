@@ -3,6 +3,7 @@ public extension CommandDescriptor {
     static let quit = CommandDescriptor(id: "app.quit", title: "Quit Kelpie")
     static let newTerminal = CommandDescriptor(id: "terminal.new", title: "New Terminal")
     static let closeTerminal = CommandDescriptor(id: "terminal.close", title: "Close Terminal")
+    static let closeOtherTerminals = CommandDescriptor(id: "terminal.closeOthers", title: "Close Other Terminals")
     static let selectTerminal = CommandDescriptor(id: "terminal.select", title: "Select Terminal")
     static let addProject = CommandDescriptor(id: "project.add", title: "Add Project…")
     static let removeProject = CommandDescriptor(id: "project.remove", title: "Remove Project")
@@ -14,4 +15,5 @@ public extension CommandDescriptor {
     static let resizePane = CommandDescriptor(id: "pane.resize", title: "Resize Pane")
     static let equalizePanes = CommandDescriptor(id: "pane.equalize", title: "Equalize Panes")
     static let zoomPane = CommandDescriptor(id: "pane.zoom", title: "Zoom Pane")
+    static let toggleSidebar = CommandDescriptor(id: "sidebar.toggle", title: "Toggle Sidebar")
 }

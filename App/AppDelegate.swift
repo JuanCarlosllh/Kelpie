@@ -9,6 +9,7 @@ import KelpieUI
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let registry = CommandRegistry()
+    let model = WorkspaceModel()
     lazy var terminals = GhosttyTerminals()
     lazy var window = MainWindow(
         version: Self.version,
@@ -18,6 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         store: ProjectFile.resolve(environment: ProcessInfo.processInfo.environment, home: NSHomeDirectory(), variant: Self.variant.rawValue),
         worktrees: GitWorktrees { [terminals] in await terminals.shellEnvironment() },
         workspacesRoot: GitWorktrees.root(environment: ProcessInfo.processInfo.environment, home: NSHomeDirectory()),
+        model: model,
     )
     private var server: ControlServer?
     private var activity: NSObjectProtocol?

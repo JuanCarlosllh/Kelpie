@@ -3,9 +3,12 @@ import SwiftUI
 
 struct Sidebar: View {
     private static let childIndent = 24.0
+    /// Section headers reach closer to the trailing edge than row content does.
+    private static let headerTrailingInset = 13.0
 
     let model: WorkspaceModel
     @State private var collapsed: Set<ProjectID> = []
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         List(selection: selection) {
@@ -23,6 +26,7 @@ struct Sidebar: View {
                         .labelStyle(.iconOnly)
                         .buttonStyle(.borderless)
                 }
+                .padding(.trailing, Self.headerTrailingInset)
             }
         }
     }
@@ -36,10 +40,12 @@ struct Sidebar: View {
                 .contextMenu { RemoveProjectButton(project: project, model: model) }
         case let .header(project, isExpanded, isCreating):
             ProjectHeader(project: project, isExpanded: isExpanded, isCreating: isCreating, model: model) {
-                if isExpanded {
-                    collapsed.insert(project.id)
-                } else {
-                    collapsed.remove(project.id)
+                withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) {
+                    if isExpanded {
+                        collapsed.insert(project.id)
+                    } else {
+                        collapsed.remove(project.id)
+                    }
                 }
             }
             .selectionDisabled()
@@ -77,41 +83,46 @@ private struct ProjectRow: View {
 }
 
 private struct ProjectHeader: View {
-    private static let chevronWidth = 12.0
-    private static let spacing = 6.0
-
     let project: Project
     let isExpanded: Bool
     let isCreating: Bool
     let model: WorkspaceModel
     let toggle: () -> Void
+    @State private var isHovered = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(spacing: Self.spacing) {
-            Button(action: toggle) {
-                Image(systemName: "chevron.right")
-                    .rotationEffect(.degrees(isExpanded ? 90 : 0))
-                    .frame(width: Self.chevronWidth)
-            }
-            .buttonStyle(.borderless)
-            .help(isExpanded ? "Hide Worktrees" : "Show Worktrees")
+        HStack(spacing: 6) {
             Label(project.name, systemImage: "folder")
                 .help(project.folder)
             Spacer()
-            if isCreating {
-                ProgressView()
-                    .controlSize(.small)
-            } else {
-                Button(CommandDescriptor.createWorktree.title, systemImage: "plus.circle") {
-                    model.createWorktree(in: project.id)
+            HStack(spacing: 12) {
+                Button(action: toggle) {
+                    Image(systemName: "chevron.right")
+                        .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                        .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: isExpanded)
                 }
-                .labelStyle(.iconOnly)
                 .buttonStyle(.borderless)
-                .help(CommandDescriptor.createWorktree.title)
+                .help(isExpanded ? "Hide Worktrees" : "Show Worktrees")
+                .opacity(isHovered ? 1 : 0)
+                if isCreating {
+                    ProgressView()
+                        .controlSize(.small)
+                } else {
+                    Button(CommandDescriptor.createWorktree.title, systemImage: "plus.circle") {
+                        model.createWorktree(in: project.id)
+                    }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.borderless)
+                    .help(CommandDescriptor.createWorktree.title)
+                    .opacity(isHovered ? 1 : 0)
+                }
             }
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.1), value: isHovered)
         }
-        // The chevron sits in the gutter, so the folder icon lines up with the other rows.
-        .padding(.leading, -(Self.chevronWidth + Self.spacing))
+        .contentShape(.rect)
+        .onHover { isHovered = $0 }
+        .onTapGesture(perform: toggle)
         .contextMenu { RemoveProjectButton(project: project, model: model) }
     }
 }

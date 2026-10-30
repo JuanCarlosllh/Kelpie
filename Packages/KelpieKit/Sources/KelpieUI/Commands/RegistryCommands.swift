@@ -2,9 +2,11 @@ import KelpieCore
 import SwiftUI
 
 public struct RegistryCommands: Commands {
+    private let model: WorkspaceModel
     private let window: @MainActor () -> MainWindow
 
-    public init(window: @escaping @MainActor () -> MainWindow) {
+    public init(model: WorkspaceModel, window: @escaping @MainActor () -> MainWindow) {
+        self.model = model
         self.window = window
     }
 
@@ -22,8 +24,14 @@ public struct RegistryCommands: Commands {
         CommandGroup(replacing: .saveItem) {
             Button(CommandDescriptor.closeTerminal.title) { window().closeFromMenu(terminal: true) }
                 .keyboardShortcut("w")
+            Button(CommandDescriptor.closeOtherTerminals.title) { window().run(.closeOtherTerminals) }
+                .keyboardShortcut("w", modifiers: [.command, .option])
             Button(CommandDescriptor.closeWindow.title) { window().closeFromMenu(terminal: false) }
                 .keyboardShortcut("w", modifiers: [.command, .shift])
+        }
+        CommandGroup(replacing: .sidebar) {
+            Button(model.isSidebarVisible ? "Hide Sidebar" : "Show Sidebar") { window().run(.toggleSidebar) }
+                .keyboardShortcut("s", modifiers: [.command, .control])
         }
         CommandMenu("Pane") {
             Button("Show Previous Tab") { window().run(.selectTerminal, ["direction": "previous"]) }

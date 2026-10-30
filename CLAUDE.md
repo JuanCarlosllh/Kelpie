@@ -32,9 +32,11 @@ bin/kelpie screenshot out.png [--window N]   in-process PNG render, no permissio
 bin/kelpie text [--terminal N] [--lines N]  terminal text with scrollback, capped at 8 MiB
 ```
 
-Kelpie has one main window. The sidebar holds the Scratchpad and the projects. Each space owns its terminals, which show as tabs. Closing the window hides it, and its terminals keep running.
+Kelpie has one main window. The sidebar runs to the top edge, holds the window buttons, and lists the Scratchpad and the projects. The title bar above the panes is a toolbar for window controls, with the sidebar button above the sidebar, and the tab strips sit below it. Each space owns its terminals, which show as tabs. Closing the window hides it, and its terminals keep running.
 
-Terminals: `invoke terminal.new [command=...] [cwd=/abs/path] [env.NAME=value]`, `invoke terminal.close [terminal=N]` and `invoke terminal.select terminal=N`. A new terminal starts in the folder of the selected space, or in home for the Scratchpad. Terminal IDs and exit codes are in `state`.
+Terminals: `invoke terminal.new [command=...] [cwd=/abs/path] [env.NAME=value]`, `invoke terminal.close [terminal=N]`, `invoke terminal.closeOthers [terminal=N]` and `invoke terminal.select terminal=N`. A new terminal starts in the folder of the selected space, or in home for the Scratchpad. Terminal IDs and exit codes are in `state`. `hasActivity` is true after a bell or a finished command in a tab that is not on screen, until the tab shows.
+
+Sidebar: `invoke sidebar.toggle` hides or shows the sidebar, as the toolbar button and View > Hide Sidebar do. `state` reports `isSidebarVisible` for the window.
 
 Projects: `invoke project.add path=/abs/folder`, `invoke project.remove [project=N]` and `invoke space.select space=scratchpad|N|/abs/worktree`. `scripts/run.sh` passes `KELPIE_PROJECTS`, a projects file for each checkout next to its socket. `make smoke` uses a temporary file.
 
@@ -98,7 +100,12 @@ Every user action is a command in `CommandRegistry`. Menus, shortcuts and the so
 - macOS ships GNU Make 3.81, which ignores `.SHELLFLAGS`. Put `set -o pipefail;` inside piped recipes.
 - zsh has a builtin `log`. Use `/usr/bin/log` in ad-hoc commands.
 - `NSApp.terminate` runs a nested run loop until `applicationShouldTerminate` replies, and blocks the main queue when called from a main-queue job. The quit reply therefore goes through `CFRunLoopPerformBlock`, and `app.quit` defers `terminate` so its socket reply is written first.
-- `NSHostingController` title bridging did not update the window title, so `MainWindow` sets titles itself.
+- `NSHostingController` title bridging did not update the window title, so `MainWindow` sets titles itself. The title is hidden, but `state`, smoke, the Window menu and Mission Control read it.
+- In the title row, AppKit moves the window from any view whose `mouseDownCanMoveWindow` is true. Strip hosts, dividers and terminal surfaces return false, so a tab drag moves the tab and a terminal drag selects text. `WindowDragView` behind the tabs drags and zooms by hand. That alone is not enough. The window server moves the window from any title bar area that no view reports through `_opaqueRectForWindowMoveWhenInTitlebar`, and only controls and opaque views report it. `WindowDragView` and `DividerView` are therefore `NSControl`s. Read the value with `valueForKey:` in lldb or a test.
+- `WindowChrome` adds an empty unified toolbar. Without one, AppKit puts the window buttons 9 pt from the corner, on the edge of the floating sidebar. With it they sit inside the sidebar, as in Finder. The toolbar is icon only, so the title bar is 52 pt and centred on the buttons. With labels it is 66 pt. The compact style makes it 40 pt but puts the buttons outside the sidebar glass. In-process screenshots draw that glass flat, so check the buttons by eye.
+- Tabs sit 6 pt above the bottom of their strip. A top row strip adds no space under the title bar, which already leaves room under the window buttons, and a strip below a split is shorter by half the pane gap.
+- `WindowChrome` turns off scene bridging. With `.toolbars`, SwiftUI sets `titleVisibility` back to visible on any preference change, and the hidden title shows over the tabs.
+- Strip hosts sit under the hidden title bar and set `safeAreaRegions = []`. Without it, SwiftUI pushes the tabs down into the terminal.
 - `make run` without `KELPIE_WORKSPACES` creates worktrees in the real `~/kelpie/workspaces`. Set it to a temporary folder for experiments.
 - A `DisclosureGroup` that replaces a plain row in the sidebar `List` leaves an orphan row view, drawn over another row with stale text and selection. The sidebar is one flat list with stable row IDs, built by `SidebarRow.rows`. Count row views with lldb and `_subtreeDescription`: two `ListTableRowView`s at one `y` mean an orphan.
 - `MainWindow.swift` is at the SwiftLint type and file length limits. Put new behaviour in an extension or a helper type, as `MainWindow+State.swift` and `WorktreeTasks` do.

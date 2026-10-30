@@ -8,4 +8,6 @@ build/
 !.claude/settings.json
 .claude/kit-claude.md
 .claude/yagni/
+.codex/**
+.mdkb/**
 Packages/KelpieKit/Frameworks/

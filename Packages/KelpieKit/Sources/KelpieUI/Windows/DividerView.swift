@@ -2,7 +2,8 @@ import AppKit
 import KelpieCore
 
 /// Fills the gap between two panes, draws the line in its centre and takes the drag.
-final class DividerView: NSView {
+/// It is a control so its part in the title row resizes panes instead of moving the window, as `WindowDragView` explains.
+final class DividerView: NSControl {
     var divider: SplitDivider? {
         didSet {
             guard oldValue?.direction != divider?.direction else { return }
@@ -13,6 +14,10 @@ final class DividerView: NSView {
 
     var onDrag: ((SplitDivider, Double) -> Void)?
     var onDoubleClick: (() -> Void)?
+
+    override var mouseDownCanMoveWindow: Bool {
+        false
+    }
 
     override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)

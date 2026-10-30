@@ -27,6 +27,10 @@ shot="$(mktemp -d)/smoke.png"
 bin/kelpie screenshot "$shot" >/dev/null
 width="$(sips -g pixelWidth "$shot" | awk '/pixelWidth/ {print $2}')"
 [[ "${width:-0}" -gt 0 ]] || fail "screenshot at $shot has no pixels"
+bin/kelpie invoke sidebar.toggle >/dev/null || fail "sidebar.toggle failed"
+[[ "$(state '.windows[0].isSidebarVisible')" == false ]] || fail "sidebar.toggle did not hide the sidebar"
+bin/kelpie invoke sidebar.toggle >/dev/null || fail "sidebar.toggle failed the second time"
+[[ "$(state '.windows[0].isSidebarVisible')" == true ]] || fail "sidebar.toggle did not show the sidebar again"
 
 open_terminal() {
     bin/kelpie invoke terminal.new "$@" >/dev/null || fail "terminal.new failed"
@@ -122,6 +126,13 @@ space_layout() { state ".layouts[] | select(.project == $panes_project) | $1"; }
 pane_of() { terminal "$1" .pane; }
 newest() { state '.terminals | max_by(.id) | .id'; }
 must_fail() { if bin/kelpie invoke "$@" >/dev/null 2>&1; then fail "invoke $* did not fail"; fi; }
+wait_state() {
+    for _ in $(seq 50); do
+        [[ "$(state "$1")" == "$2" ]] && return 0
+        sleep 0.2
+    done
+    fail "$3"
+}
 
 left="$(open_terminal command='printf pane-left; exec sleep 300')"
 bin/kelpie invoke pane.split direction=right command='printf pane-right; pwd -P; exec sleep 300' >/dev/null || fail "pane.split failed"
@@ -170,14 +181,16 @@ must_fail pane.split direction=north
 must_fail pane.split direction=down "pane=$(pane_of "$far")" "terminal=$far"
 must_fail terminal.move "terminal=$far" "pane=$scratch_pane"
 
+noisy="$(open_terminal "pane=$lower_pane" command="sleep 1; printf '\033]133;D;0\007'; exec sleep 300")"
+bin/kelpie invoke terminal.select "terminal=$extra" >/dev/null || fail "terminal.select before the activity check failed"
+wait_state ".terminals[] | select(.id == $noisy) | .hasActivity" true "a finished command in a hidden tab did not set hasActivity"
+bin/kelpie invoke terminal.select "terminal=$noisy" >/dev/null || fail "terminal.select of the active tab failed"
+[[ "$(terminal "$noisy" .hasActivity)" == false ]] || fail "showing a tab did not clear its activity"
+bin/kelpie invoke terminal.closeOthers "terminal=$noisy" >/dev/null || fail "terminal.closeOthers failed"
+[[ "$(space_layout '.root.first.tabs | tojson')" == "[$noisy]" ]] || fail "terminal.closeOthers did not close the other tabs of the pane"
+has_terminal "$far" || fail "terminal.closeOthers closed a tab of another pane"
+
 repo_git() { GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -c user.name=Kelpie -c user.email=kelpie@example.invalid -C "$repo" "$@"; }
-wait_state() {
-    for _ in $(seq 50); do
-        [[ "$(state "$1")" == "$2" ]] && return 0
-        sleep 0.2
-    done
-    fail "$3"
-}
 repo="$(mktemp -d)/app"
 mkdir "$repo"
 repo_git init -q -b main

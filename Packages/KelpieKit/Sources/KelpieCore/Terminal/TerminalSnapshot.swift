@@ -7,6 +7,7 @@ public struct TerminalSnapshot: Codable, Sendable, Equatable {
     public let isFocused: Bool
     public let pane: PaneID?
     public let worktree: String?
+    public let hasActivity: Bool
 
     public init(
         id: TerminalID,
@@ -15,6 +16,7 @@ public struct TerminalSnapshot: Codable, Sendable, Equatable {
         workingDirectory: String,
         exitCode: UInt32?,
         isFocused: Bool,
+        hasActivity: Bool = false,
         pane: PaneID? = nil,
         worktree: String? = nil,
     ) {
@@ -24,6 +26,7 @@ public struct TerminalSnapshot: Codable, Sendable, Equatable {
         self.workingDirectory = workingDirectory
         self.exitCode = exitCode
         self.isFocused = isFocused
+        self.hasActivity = hasActivity
         self.pane = pane
         self.worktree = worktree
     }

@@ -17,13 +17,20 @@ extension MainWindow {
                     workingDirectory: status.workingDirectory,
                     exitCode: status.exitCode,
                     isFocused: id == focused,
+                    hasActivity: activity.terminals.contains(id),
                     pane: layout.pane(of: id)?.id,
                     worktree: space.worktreePath,
                 )
             }
         }
         let windows = window.isVisible
-            ? [WindowSnapshot(number: window.windowNumber, title: window.title, isKey: window.isKeyWindow, frame: window.frame)]
+            ? [WindowSnapshot(
+                number: window.windowNumber,
+                title: window.title,
+                isKey: window.isKeyWindow,
+                frame: window.frame,
+                isSidebarVisible: model.isSidebarVisible,
+            )]
             : []
         return AppSnapshot(
             version: version,

@@ -26,6 +26,10 @@ struct GhosttyTerminalsTests {
         #expect(terminals.status(of: TerminalID(rawValue: 1)) == nil)
     }
 
+    @Test func aDragAtTheTopOfATerminalUnderTheTitleBarSelectsTextInsteadOfMovingTheWindow() {
+        #expect(!SurfaceView(id: TerminalID(rawValue: 1)).mouseDownCanMoveWindow)
+    }
+
     @Test func nothingOpensAfterShutdownSoQuitCannotRaceANewAgent() async {
         terminals.shutdown()
 
