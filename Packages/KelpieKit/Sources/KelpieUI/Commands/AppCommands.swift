@@ -74,6 +74,10 @@ public enum AppCommands {
             try arguments.rejectUnknown()
             window.toggleSidebar()
         }
+        registry.register(.focusSidebar) { arguments in
+            try arguments.rejectUnknown()
+            window.focusSidebar()
+        }
     }
 
     private static func registerProjects(in registry: CommandRegistry, window: MainWindow) {

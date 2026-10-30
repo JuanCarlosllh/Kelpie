@@ -10,6 +10,17 @@ extension MainWindow {
         withAnimation { model.sidebar = model.isSidebarVisible ? .detailOnly : .all }
     }
 
+    func focusSidebar() {
+        if !model.isSidebarVisible { toggleSidebar() }
+        show()
+        model.sidebarFocusRequested = true
+    }
+
+    func focusTerminal() {
+        guard let view = workspace.focusedTerminal.flatMap(terminals.view(of:)) else { return }
+        window.makeFirstResponder(view)
+    }
+
     func closeOthers(_ id: TerminalID?) throws(TerminalError) {
         for other in try workspace.otherTabs(of: resolve(id)) {
             try? end(other)

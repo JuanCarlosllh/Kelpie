@@ -5,22 +5,23 @@ struct Sidebar: View {
     private static let childIndent = 24.0
 
     let model: WorkspaceModel
+    @FocusState private var isFocused: Bool
+    @Environment(\.appearsActive) private var appearsActive
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let rows = SidebarRow.rows(for: model, collapsed: model.collapsed)
-        let highlighted = SidebarRow.highlighted(model.selected, in: rows, model: model)
+        let highlighted = highlightedID
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    SidebarItem(isSelected: highlighted == SidebarRow.scratchpadID, isEmphasized: false) {
+                    SidebarItem(isSelected: highlighted == SidebarRow.scratchpadID, isEmphasized: isEmphasized) {
                         Label("Scratchpad", systemImage: "note.text")
                     }
-                    .onTapGesture { select(.scratchpad) }
+                    .onTapGesture { leave(to: .scratchpad) }
                     .id(SidebarRow.scratchpadID)
                     ProjectsHeader(model: model)
                     ForEach(rows) { row in
-                        SidebarItem(isSelected: highlighted == row.id, isEmphasized: false) { content(of: row) }
+                        SidebarItem(isSelected: highlighted == row.id, isEmphasized: isEmphasized) { content(of: row) }
                             .onTapGesture { tap(row) }
                             .contextMenu { menu(for: row) }
                             .id(row.id)
@@ -29,10 +30,46 @@ struct Sidebar: View {
                 }
                 .padding(.horizontal, 10)
             }
+            .focusable(interactions: .edit)
+            .focusEffectDisabled()
+            .focused($isFocused)
+            .onChange(of: isFocused) { _, focused in model.sidebarHasFocus = focused }
+            .onChange(of: model.selected) { model.sidebarHasFocus = isFocused }
+            .onChange(of: model.sidebarFocusRequested, initial: true) { _, requested in
+                guard requested else { return }
+                model.sidebarFocusRequested = false
+                isFocused = true
+            }
+            .onKeyPress(.downArrow) { move(1) }
+            .onKeyPress(.upArrow) { move(-1) }
+            .onKeyPress(.leftArrow) {
+                if let project = SidebarRow.collapsing(model.selected, in: rows, model: model) { toggle(project) }
+                return .handled
+            }
+            .onKeyPress(.rightArrow) {
+                if let project = SidebarRow.expanding(model.selected, in: rows, model: model) { toggle(project) }
+                return .handled
+            }
+            .onKeyPress(keys: [.return, .tab, .escape]) { _ in
+                leave(to: model.selected)
+                return .handled
+            }
             .onChange(of: highlighted) { _, id in
                 if let id { proxy.scrollTo(id) }
             }
         }
+    }
+
+    private var rows: [SidebarRow] {
+        SidebarRow.rows(for: model, collapsed: model.collapsed)
+    }
+
+    private var highlightedID: String? {
+        SidebarRow.highlighted(model.selected, in: rows, model: model)
+    }
+
+    private var isEmphasized: Bool {
+        isFocused && appearsActive
     }
 
     @ViewBuilder
@@ -62,15 +99,24 @@ struct Sidebar: View {
 
     private func tap(_ row: SidebarRow) {
         if case let .header(project, _, _) = row { return toggle(project.id) }
-        if let space = row.space { select(space) }
+        if let space = row.space { leave(to: space) }
     }
 
     private func toggle(_ project: ProjectID) {
         withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { model.toggle(project) }
     }
 
-    private func select(_ space: Space) {
-        guard space != model.selected else { return }
+    private func move(_ offset: Int) -> KeyPress.Result {
+        if let space = SidebarRow.moving(offset, from: model.selected, in: rows, model: model) {
+            model.run(.selectSpace, ["space": space.argument])
+        }
+        return .handled
+    }
+
+    /// Writing `isFocused = false` here would resign the terminal too, so the terminal takes the keys and SwiftUI follows.
+    private func leave(to space: Space) {
+        guard space != model.selected else { return model.focusTerminal() }
+        model.sidebarHasFocus = false
         model.run(.selectSpace, ["space": space.argument])
     }
 }

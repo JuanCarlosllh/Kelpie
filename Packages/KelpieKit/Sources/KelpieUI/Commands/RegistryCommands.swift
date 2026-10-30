@@ -32,6 +32,8 @@ public struct RegistryCommands: Commands {
         CommandGroup(replacing: .sidebar) {
             Button(model.isSidebarVisible ? "Hide Sidebar" : "Show Sidebar") { window().run(.toggleSidebar) }
                 .keyboardShortcut("s", modifiers: [.command, .control])
+            Button(CommandDescriptor.focusSidebar.title) { window().run(.focusSidebar) }
+                .keyboardShortcut("e", modifiers: [.command, .shift])
         }
         CommandMenu("Pane") {
             Button("Show Previous Tab") { window().run(.selectTerminal, ["direction": "previous"]) }

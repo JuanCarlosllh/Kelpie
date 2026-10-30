@@ -30,6 +30,7 @@ extension MainWindow {
                 isKey: window.isKeyWindow,
                 frame: window.frame,
                 isSidebarVisible: model.isSidebarVisible,
+                isSidebarFocused: model.sidebarHasFocus,
             )]
             : []
         return AppSnapshot(

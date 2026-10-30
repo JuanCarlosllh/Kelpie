@@ -16,4 +16,5 @@ public extension CommandDescriptor {
     static let equalizePanes = CommandDescriptor(id: "pane.equalize", title: "Equalize Panes")
     static let zoomPane = CommandDescriptor(id: "pane.zoom", title: "Zoom Pane")
     static let toggleSidebar = CommandDescriptor(id: "sidebar.toggle", title: "Toggle Sidebar")
+    static let focusSidebar = CommandDescriptor(id: "sidebar.focus", title: "Focus Sidebar")
 }

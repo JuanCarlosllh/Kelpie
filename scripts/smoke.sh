@@ -59,6 +59,29 @@ check_terminal() {
     bin/kelpie invoke terminal.close "terminal=$id" >/dev/null || fail "terminal.close failed for $id"
 }
 
+wait_state() {
+    for _ in $(seq 25); do
+        [[ "$(state "$1")" == "$2" ]] && return 0
+        sleep 0.2
+    done
+    fail "$3"
+}
+first="$(open_terminal)"
+wait_state '.windows[0].isSidebarFocused' false "the first terminal did not take focus"
+bin/kelpie invoke sidebar.focus >/dev/null || fail "sidebar.focus failed"
+wait_state '.windows[0].isSidebarFocused' true "sidebar.focus did not focus the sidebar"
+second="$(open_terminal)"
+wait_state '.windows[0].isSidebarFocused' false "a new terminal did not take focus from the sidebar"
+bin/kelpie invoke sidebar.toggle >/dev/null || fail "sidebar.toggle failed before sidebar.focus"
+# A focus request while the hide still animates lands, then the collapse takes it away.
+sleep 1
+bin/kelpie invoke sidebar.focus >/dev/null || fail "sidebar.focus failed on a hidden sidebar"
+wait_state '.windows[0].isSidebarVisible' true "sidebar.focus did not show the sidebar"
+wait_state '.windows[0].isSidebarFocused' true "sidebar.focus did not focus the hidden sidebar"
+for id in "$first" "$second"; do
+    bin/kelpie invoke terminal.close "terminal=$id" >/dev/null || fail "terminal.close failed for $id"
+done
+
 folder="$(mktemp -d)"
 user_shell="$(dscl . -read "/Users/$(id -un)" UserShell | awk '{print $2}')"
 login_path="$("$user_shell" -l -i -c '/usr/bin/printenv PATH' </dev/null 2>/dev/null)"

@@ -27,6 +27,7 @@ public final class WorkspaceModel {
     var collapsed: Set<ProjectID> = []
     var panes: [PaneID: PaneStrip] = [:]
     var sidebar = NavigationSplitViewVisibility.all
+    var sidebarFocusRequested = false
     @ObservationIgnored var dragging: TerminalID?
     @ObservationIgnored var sidebarHasFocus = false
     @ObservationIgnored weak var window: MainWindow?
@@ -47,6 +48,10 @@ public final class WorkspaceModel {
 
     func createWorktree(in project: ProjectID) {
         window?.chooseWorktree(in: project)
+    }
+
+    func focusTerminal() {
+        window?.focusTerminal()
     }
 
     func toggle(_ project: ProjectID) {
