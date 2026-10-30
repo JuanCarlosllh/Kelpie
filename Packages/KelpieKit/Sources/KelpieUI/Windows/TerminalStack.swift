@@ -187,9 +187,9 @@ private final class DropOverlay: NSView {
 }
 
 extension CGRect {
-    /// The title bar already leaves room under the window buttons, and a strip below a split shares the gap above it.
+    /// A strip below a split shares the gap above it.
     func stripHeight(in bounds: CGRect) -> Double {
-        TerminalStack.stripHeight - (minY <= bounds.minY ? TerminalStack.tabMargin : PaneLayout.gap / 2)
+        TerminalStack.stripHeight - (minY <= bounds.minY ? 0 : PaneLayout.gap / 2)
     }
 }
 

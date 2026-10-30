@@ -91,12 +91,13 @@ struct WindowChromeTests {
 
     private nonisolated static let content = CGRect(x: 0, y: 0, width: 600, height: 400)
 
+    /// Without the margin the tabs touch the line under the title bar.
     @Test(arguments: [
-        (CGRect(x: 0, y: 0, width: 300, height: 400), 30.0),
-        (CGRect(x: 300, y: 0, width: 300, height: 400), 30.0),
+        (CGRect(x: 0, y: 0, width: 300, height: 400), 36.0),
+        (CGRect(x: 300, y: 0, width: 300, height: 400), 36.0),
         (CGRect(x: 0, y: 200, width: 300, height: 200), 31.5),
     ])
-    func aTopRowStripAddsNoSpaceUnderTheTitleBarAndALowerOneSharesTheGap(pane: CGRect, height: Double) {
+    func aTopRowStripLeavesATabMarginUnderTheTitleBarLineAndALowerOneSharesTheGap(pane: CGRect, height: Double) {
         #expect(pane.stripHeight(in: Self.content) == height)
     }
 

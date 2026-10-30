@@ -98,6 +98,7 @@ struct MainView: View {
                 .navigationSplitViewColumnWidth(min: 200, ideal: 240)
         } detail: {
             TerminalStackPane(stack: stack)
+                .overlay(alignment: .top) { Divider().allowsHitTesting(false) }
                 .padding(.leading, Self.sidebarMargin)
                 .overlay {
                     if model.panes.isEmpty {
