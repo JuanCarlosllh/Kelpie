@@ -1,0 +1,34 @@
+import Darwin
+import Foundation
+import KelpieCore
+import KelpieSession
+import KelpieSessionHost
+
+func usage() -> Never {
+    FileHandle.standardError.write(Data("usage: kelpie-session host <folder> <id> <cols> <rows> [command] | attach <folder> <id> [command]\n".utf8))
+    exit(64)
+}
+
+let arguments = CommandLine.arguments
+guard arguments.count >= 4, let id = SessionID(rawValue: arguments[3]) else { usage() }
+let folder = arguments[2]
+switch arguments[1] {
+case "host":
+    guard arguments.count >= 6, arguments.count <= 7, let cols = UInt16(arguments[4]), let rows = UInt16(arguments[5]) else { usage() }
+    let environment = ProcessInfo.processInfo.environment
+    let options = SessionHostOptions(
+        folder: folder,
+        id: id,
+        cols: cols,
+        rows: rows,
+        command: arguments.count == 7 ? arguments[6] : nil,
+        shell: environment["SHELL"] ?? "/bin/zsh",
+    )
+    exit(SessionHost.run(options, environment: environment))
+case "attach":
+    guard arguments.count <= 5 else { usage() }
+    let executable = Bundle.main.executablePath ?? arguments[0]
+    exit(Relay.run(RelayOptions(folder: folder, id: id, command: arguments.count == 5 ? arguments[4] : nil, executable: executable)))
+default:
+    usage()
+}
