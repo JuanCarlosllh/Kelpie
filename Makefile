@@ -57,4 +57,5 @@ check:
 	$(MAKE) smoke
 
 clean: stop
+	scripts/end-sessions.sh
 	rm -rf build Kelpie.xcodeproj $(PACKAGE)/.build

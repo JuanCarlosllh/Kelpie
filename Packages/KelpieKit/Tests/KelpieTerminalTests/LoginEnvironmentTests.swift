@@ -38,7 +38,8 @@ struct LoginEnvironmentTests {
 
         let child = LoginEnvironment.childEnvironment(login: login, launch: ["FOO": "launch"])
 
-        #expect(child == ["PATH": "/login", "FOO": "launch", "KELPIE_SOCKET": "", "KELPIE_PROJECTS": "", "KELPIE_WORKSPACES": ""])
+        let blanked = ["KELPIE_SOCKET", "KELPIE_PROJECTS", "KELPIE_WORKSPACES", "KELPIE_SESSIONS", "KELPIE_LAYOUT"].map { ($0, "") }
+        #expect(child == ["PATH": "/login", "FOO": "launch"].merging(blanked) { first, _ in first })
     }
 
     @Test func childrenNeverInheritTheHostSocketSoTheyCannotQuitTheirOwnApp() {

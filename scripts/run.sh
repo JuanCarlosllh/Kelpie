@@ -7,7 +7,9 @@ socket="$(scripts/socket-path.sh)"
 
 scripts/stop.sh "$app"
 launched="$(date +%s)"
-open -n --env "KELPIE_SOCKET=$socket" --env "KELPIE_PROJECTS=${KELPIE_PROJECTS:-${socket%.sock}-projects.json}" --env "KELPIE_WORKSPACES=${KELPIE_WORKSPACES:-}" --env "KELPIE_GHOSTTY_USER_CONFIG=${KELPIE_GHOSTTY_USER_CONFIG:-on}" "$app"
+open -n --env "KELPIE_SOCKET=$socket" --env "KELPIE_PROJECTS=${KELPIE_PROJECTS:-${socket%.sock}-projects.json}" \
+    --env "KELPIE_SESSIONS=${KELPIE_SESSIONS:-${socket%.sock}}" --env "KELPIE_LAYOUT=${KELPIE_LAYOUT:-${socket%.sock}-layout.json}" \
+    --env "KELPIE_WORKSPACES=${KELPIE_WORKSPACES:-}" --env "KELPIE_GHOSTTY_USER_CONFIG=${KELPIE_GHOSTTY_USER_CONFIG:-on}" "$app"
 
 for _ in $(seq 100); do
     if reply="$(bin/kelpie ping --timeout 1 2>/dev/null)"; then

@@ -25,10 +25,15 @@ targets:
         buildPhase: resources
     dependencies:
       - package: KelpieKit
-        products: [KelpieCore, KelpieControl, KelpieUI, KelpieTerminal, KelpieStore, KelpieGit]
+        products: [KelpieCore, KelpieControl, KelpieUI, KelpieTerminal, KelpieStore, KelpieGit, KelpieSession]
+    postBuildScripts:
+      - name: Embed kelpie-session
+        script: scripts/embed-session.sh "$TARGET_BUILD_DIR/$EXECUTABLE_FOLDER_PATH"
+        basedOnDependencyAnalysis: false
     settings:
       base:
         PRODUCT_NAME: Kelpie
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: App/Info.plist
         INFOPLIST_KEY_CFBundleDisplayName: Kelpie
