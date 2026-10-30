@@ -141,25 +141,24 @@ extension TerminalStack {
 
     override func draggingUpdated(_ info: NSDraggingInfo) -> NSDragOperation {
         guard let drop = drop(at: convert(info.draggingLocation, from: nil)) else {
-            overlay.isHidden = true
+            overlay.hide()
             return []
         }
-        overlay.frame = drop.highlight
-        overlay.isHidden = false
-        addSubview(overlay, positioned: .above, relativeTo: nil)
+        if subviews.last !== overlay { addSubview(overlay, positioned: .above, relativeTo: nil) }
+        overlay.show(drop.highlight)
         return .move
     }
 
     override func draggingExited(_: NSDraggingInfo?) {
-        overlay.isHidden = true
+        overlay.hide()
     }
 
     override func draggingEnded(_: NSDraggingInfo) {
-        overlay.isHidden = true
+        overlay.hide()
     }
 
     override func performDragOperation(_ info: NSDraggingInfo) -> Bool {
-        overlay.isHidden = true
+        overlay.hide()
         guard let drop = drop(at: convert(info.draggingLocation, from: nil)) else { return false }
         model.drop(info.draggingPasteboard.data(forType: TerminalDrag.pasteboardType), onto: drop.pane, side: drop.side)
         return true
@@ -175,11 +174,13 @@ extension TerminalStack {
 }
 
 private final class DropOverlay: NSView {
+    private var target: CGRect?
+
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
         layer?.backgroundColor = NSColor.controlAccentColor.withAlphaComponent(0.3).cgColor
-        isHidden = true
+        alphaValue = 0
     }
 
     @available(*, unavailable)
@@ -189,6 +190,28 @@ private final class DropOverlay: NSView {
 
     override func hitTest(_: NSPoint) -> NSView? {
         nil
+    }
+
+    /// An overlay that is still fading out glides to the new place instead of jumping.
+    func show(_ rect: CGRect) {
+        guard rect != target else { return }
+        target = rect
+        if alphaValue <= 0 { frame = rect }
+        animate {
+            frame = rect
+            alphaValue = 1
+        }
+    }
+
+    func hide() {
+        guard target != nil else { return }
+        target = nil
+        animate { alphaValue = 0 }
+    }
+
+    private func animate(_ changes: () -> Void) {
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return changes() }
+        NSAnimationContext.animate(.snappy(duration: 0.2), changes: changes)
     }
 }
 
