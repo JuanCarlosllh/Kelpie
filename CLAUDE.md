@@ -36,7 +36,7 @@ Kelpie has one main window. The sidebar runs to the top edge, holds the window b
 
 Terminals: `invoke terminal.new [command=...] [cwd=/abs/path] [env.NAME=value]`, `invoke terminal.close [terminal=N]`, `invoke terminal.closeOthers [terminal=N]` and `invoke terminal.select terminal=N`. A new terminal starts in the folder of the selected space, or in home for the Scratchpad. Terminal IDs and exit codes are in `state`. `hasActivity` is true after a bell or a finished command in a tab that is not on screen, until the tab shows.
 
-Sidebar: `invoke sidebar.toggle` hides or shows the sidebar, as the toolbar button and View > Hide Sidebar do. `state` reports `isSidebarVisible` for the window.
+Sidebar: `invoke sidebar.toggle` hides or shows the sidebar, as the toolbar button and View > Hide Sidebar do. `invoke sidebar.focus` shows the sidebar and gives it the keys, as View > Focus Sidebar does. Up and down then select spaces, left and right close and open projects, and Return, Tab or Escape give the keys to the terminal. A click on a row also gives the keys to the terminal. `state` reports `isSidebarVisible` and `isSidebarFocused` for the window.
 
 Projects: `invoke project.add path=/abs/folder`, `invoke project.remove [project=N]` and `invoke space.select space=scratchpad|N|/abs/worktree`. `scripts/run.sh` passes `KELPIE_PROJECTS`, a projects file for each checkout next to its socket. `make smoke` uses a temporary file.
 
@@ -107,7 +107,12 @@ Every user action is a command in `CommandRegistry`. Menus, shortcuts and the so
 - `WindowChrome` turns off scene bridging. With `.toolbars`, SwiftUI sets `titleVisibility` back to visible on any preference change, and the hidden title shows over the tabs.
 - Strip hosts sit under the hidden title bar and set `safeAreaRegions = []`. Without it, SwiftUI pushes the tabs down into the terminal.
 - `make run` without `KELPIE_WORKSPACES` creates worktrees in the real `~/kelpie/workspaces`. Set it to a temporary folder for experiments.
-- A `DisclosureGroup` that replaces a plain row in the sidebar `List` leaves an orphan row view, drawn over another row with stale text and selection. The sidebar is one flat list with stable row IDs, built by `SidebarRow.rows`. Count row views with lldb and `_subtreeDescription`: two `ListTableRowView`s at one `y` mean an orphan.
+- The sidebar is our own `ScrollView` and `VStack`, not a `List`. On macOS 26 a `List` does not animate inserted or removed rows. `SidebarRow.rows` builds one flat list with stable IDs for transitions, scrolling and keyboard stops.
+- `TerminalStack` gives the keys to the focused terminal when it changes. It does not when the sidebar has focus and the space changed, so arrow keys stay in the sidebar.
+- To give the keys back from the sidebar, make the terminal first responder and let SwiftUI follow. Writing `isFocused = false` resigns the terminal too, and the window keeps the keys.
+- A sidebar focus request during the hide animation lands, then the collapse takes it away. `make smoke` waits after a hide. Showing the sidebar without animation is worse: the finished hide hides it again.
+- SwiftUI builds no accessibility tree without an assistive client, so tests cannot read the sidebar's VoiceOver contract. Check it with VoiceOver or Accessibility Inspector.
+- Drive keys and clicks in the running app with lldb: `@import AppKit`, then `sendEvent:` a `keyEventWithType:` or `mouseEventWithType:` event to `[NSApp windowWithWindowNumber:N]`. Read the first responder class the same way.
 - `MainWindow.swift` is at the SwiftLint type and file length limits. Put new behaviour in an extension or a helper type, as `MainWindow+State.swift` and `WorktreeTasks` do.
 - Debug ad-hoc signatures carry `get-task-allow` but not the hardened-runtime flag. Recheck this when release signing lands.
 - xcodebuild exits 70 until `sudo xcodebuild -runFirstLaunch` has run on the machine.
