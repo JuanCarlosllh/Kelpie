@@ -18,11 +18,15 @@ struct Sidebar: View {
                         Label("Scratchpad", systemImage: "note.text")
                     }
                     .onTapGesture { leave(to: .scratchpad) }
+                    .accessibilityAction { leave(to: .scratchpad) }
                     .id(SidebarRow.scratchpadID)
                     ProjectsHeader(model: model)
                     ForEach(rows) { row in
                         SidebarItem(isSelected: highlighted == row.id, isEmphasized: isEmphasized) { content(of: row) }
                             .onTapGesture { tap(row) }
+                            .accessibilityAction { tap(row) }
+                            .accessibilityValue(state(of: row))
+                            .accessibilityActions { actions(for: row) }
                             .contextMenu { menu(for: row) }
                             .id(row.id)
                             .transition(.opacity.combined(with: .move(edge: .top)))
@@ -94,6 +98,20 @@ struct Sidebar: View {
         switch row {
         case let .project(project, _), let .header(project, _, _): RemoveProjectButton(project: project, model: model)
         case .base, .worktree: EmptyView()
+        }
+    }
+
+    private func state(of row: SidebarRow) -> String {
+        guard case let .header(_, isExpanded, _) = row else { return "" }
+        return isExpanded ? "Expanded" : "Collapsed"
+    }
+
+    /// The hover buttons are hidden from VoiceOver, so a header offers them as actions.
+    @ViewBuilder
+    private func actions(for row: SidebarRow) -> some View {
+        if case let .header(project, _, _) = row {
+            Button(CommandDescriptor.createWorktree.title) { model.createWorktree(in: project.id) }
+            RemoveProjectButton(project: project, model: model)
         }
     }
 
@@ -174,6 +192,7 @@ private struct ProjectHeader: View {
                 .buttonStyle(.borderless)
                 .help(isExpanded ? "Hide Worktrees" : "Show Worktrees")
                 .opacity(isHovered ? 1 : 0)
+                .accessibilityHidden(true)
                 if isCreating {
                     ProgressView()
                         .controlSize(.small)
@@ -185,6 +204,7 @@ private struct ProjectHeader: View {
                     .buttonStyle(.borderless)
                     .help(CommandDescriptor.createWorktree.title)
                     .opacity(isHovered ? 1 : 0)
+                    .accessibilityHidden(true)
                 }
             }
             .animation(reduceMotion ? nil : .easeOut(duration: 0.1), value: isHovered)
