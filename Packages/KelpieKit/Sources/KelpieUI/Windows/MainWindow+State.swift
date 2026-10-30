@@ -38,6 +38,8 @@ extension MainWindow {
                 frame: window.frame,
                 isSidebarVisible: model.isSidebarVisible,
                 isSidebarFocused: model.sidebarHasFocus,
+                canGoBack: history.canGoBack,
+                canGoForward: history.canGoForward,
             )]
             : []
         return AppSnapshot(

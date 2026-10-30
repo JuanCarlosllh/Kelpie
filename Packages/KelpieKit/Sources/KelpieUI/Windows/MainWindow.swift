@@ -20,6 +20,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
     let window: NSWindow
     var workspace: Workspace
     var activity = TerminalActivity()
+    var history = TabHistory()
     var restoredTerminals: [TerminalID: SavedTerminal]
     var lastSavedLayout: SavedLayout?
     var layoutSaveTask: Task<Void, Never>?
@@ -218,6 +219,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
 
     func sync() {
         activity.forgetSeen(in: workspace)
+        followHistory()
         let layout = workspace.layout(of: workspace.selected)
         let keepsSidebarFocus = model.sidebarHasFocus && workspace.selected != model.selected
         stack.show(layout, views: layout.terminals.reduce(into: [:]) { views, id in views[id] = terminals.view(of: id) }, takesFocus: !keepsSidebarFocus)

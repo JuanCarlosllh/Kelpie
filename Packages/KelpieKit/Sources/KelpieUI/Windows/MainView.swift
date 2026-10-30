@@ -28,6 +28,8 @@ public final class WorkspaceModel {
     var panes: [PaneID: PaneStrip] = [:]
     var sidebar = NavigationSplitViewVisibility.all
     var sidebarFocusRequested = false
+    var canGoBack = false
+    var canGoForward = false
     @ObservationIgnored var dragging: TerminalID?
     @ObservationIgnored var sidebarHasFocus = false
     @ObservationIgnored weak var window: MainWindow?

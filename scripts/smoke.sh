@@ -117,11 +117,17 @@ bin/kelpie invoke project.add "path=$project/" >/dev/null || fail "adding a know
 
 agent="$(open_terminal command='sleep 300')"
 bin/kelpie invoke space.select space=scratchpad >/dev/null || fail "space.select failed"
-open_terminal command='printf scratch-marker; exec sleep 300' >/dev/null
+scratch="$(open_terminal command='printf scratch-marker; exec sleep 300')"
 wait_text "" scratch-marker
 [[ "$(terminal "$agent" .project)" == 1 && "$(terminal "$agent" .exitCode)" == null ]] || fail "the project terminal did not keep running in its hidden space"
 bin/kelpie invoke terminal.select "terminal=$agent" >/dev/null || fail "terminal.select failed"
 [[ "$(state '.selectedProject')" == 1 && "$(terminal "$agent" .isFocused)" == true ]] || fail "terminal.select did not focus the terminal and its project"
+bin/kelpie invoke history.back >/dev/null || fail "history.back failed"
+[[ "$(state '.selectedProject')" == null && "$(terminal "$scratch" .isFocused)" == true ]] || fail "history.back did not return to the Scratchpad tab"
+[[ "$(state '.windows[0].canGoForward')" == true ]] || fail "history.back left nothing to go forward to"
+bin/kelpie invoke history.forward >/dev/null || fail "history.forward failed"
+[[ "$(state '.selectedProject')" == 1 && "$(terminal "$agent" .isFocused)" == true ]] || fail "history.forward did not return to the project tab"
+[[ "$(state '.windows[0].canGoForward')" == false ]] || fail "history.forward did not reach the newest tab"
 
 missing="$(mktemp -d)"
 bin/kelpie invoke project.add "path=$missing" >/dev/null || fail "project.add of a second folder failed"

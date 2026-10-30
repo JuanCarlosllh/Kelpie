@@ -39,6 +39,8 @@ public struct WindowSnapshot: Codable, Sendable, Equatable {
     public let frame: CGRect
     public let isSidebarVisible: Bool
     public let isSidebarFocused: Bool
+    public let canGoBack: Bool
+    public let canGoForward: Bool
 
     public init(
         number: Int,
@@ -48,6 +50,8 @@ public struct WindowSnapshot: Codable, Sendable, Equatable {
         frame: CGRect,
         isSidebarVisible: Bool = true,
         isSidebarFocused: Bool = false,
+        canGoBack: Bool = false,
+        canGoForward: Bool = false,
     ) {
         self.number = number
         self.title = title
@@ -56,5 +60,7 @@ public struct WindowSnapshot: Codable, Sendable, Equatable {
         self.frame = frame
         self.isSidebarVisible = isSidebarVisible
         self.isSidebarFocused = isSidebarFocused
+        self.canGoBack = canGoBack
+        self.canGoForward = canGoForward
     }
 }

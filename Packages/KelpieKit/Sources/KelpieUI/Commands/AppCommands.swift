@@ -41,6 +41,14 @@ public enum AppCommands {
             case let .offset(offset): window.selectTab(offset: offset)
             }
         }
+        registry.register(.goBack) { arguments in
+            try arguments.rejectUnknown()
+            try window.goBack()
+        }
+        registry.register(.goForward) { arguments in
+            try arguments.rejectUnknown()
+            try window.goForward()
+        }
     }
 
     private static func registerPanes(in registry: CommandRegistry, window: MainWindow) {
