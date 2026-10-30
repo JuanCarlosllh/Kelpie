@@ -251,7 +251,8 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
     func sync() {
         activity.forgetSeen(in: workspace)
         let layout = workspace.layout(of: workspace.selected)
-        stack.show(layout, views: layout.terminals.reduce(into: [:]) { views, id in views[id] = terminals.view(of: id) })
+        let keepsSidebarFocus = model.sidebarHasFocus && workspace.selected != model.selected
+        stack.show(layout, views: layout.terminals.reduce(into: [:]) { views, id in views[id] = terminals.view(of: id) }, takesFocus: !keepsSidebarFocus)
         window.title = title(of: workspace.selected)
         model.projects = workspace.projects
         model.selected = workspace.selected

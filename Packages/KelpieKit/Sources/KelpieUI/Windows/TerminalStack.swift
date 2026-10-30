@@ -43,18 +43,18 @@ final class TerminalStack: NSView {
         addSubview(view, positioned: .below, relativeTo: nil)
     }
 
-    func show(_ layout: PaneLayout, views: [TerminalID: NSView]) {
+    func show(_ layout: PaneLayout, views: [TerminalID: NSView], takesFocus: Bool) {
         panes = layout
         self.views = views
-        arrange()
+        arrange(takesFocus: takesFocus)
     }
 
     override func layout() {
         super.layout()
-        arrange()
+        arrange(takesFocus: true)
     }
 
-    private func arrange() {
+    private func arrange(takesFocus: Bool) {
         let frames = panes.frames(in: bounds)
         var shown: [NSView] = []
         for pane in panes.panes {
@@ -74,7 +74,7 @@ final class TerminalStack: NSView {
         let focused = panes.focusedTerminal.flatMap { views[$0] }
         if focused !== selected {
             selected = focused
-            if let focused { window?.makeFirstResponder(focused) }
+            if let focused, takesFocus { window?.makeFirstResponder(focused) }
         }
         for surface in surfaces.allObjects where !shown.contains(where: { $0 === surface }) {
             surface.isHidden = true

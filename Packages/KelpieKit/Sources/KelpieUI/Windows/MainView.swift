@@ -27,6 +27,7 @@ public final class WorkspaceModel {
     var panes: [PaneID: PaneStrip] = [:]
     var sidebar = NavigationSplitViewVisibility.all
     @ObservationIgnored var dragging: TerminalID?
+    @ObservationIgnored var sidebarHasFocus = false
     @ObservationIgnored weak var window: MainWindow?
 
     public init() {}
