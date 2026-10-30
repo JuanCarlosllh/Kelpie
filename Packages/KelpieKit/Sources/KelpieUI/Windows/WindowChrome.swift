@@ -5,10 +5,11 @@ import SwiftUI
 enum WindowChrome {
     static func window(hosting root: some View, toolbar delegate: WindowToolbar) -> NSWindow {
         let host = NSHostingController(rootView: root)
-        // Scene bridging lets SwiftUI take over the title and toolbar that MainWindow and WindowToolbar set.
+        // Toolbar bridging lets SwiftUI show the hidden title again on any preference change.
         host.sceneBridgingOptions = []
         let window = NSWindow(contentViewController: host)
         window.styleMask.insert(.fullSizeContentView)
+        window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.tabbingMode = .disallowed
         // An empty toolbar is what moves the buttons into the sidebar, as in Finder.

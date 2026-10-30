@@ -247,6 +247,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         let title = WindowTitle(of: workspace.selected, in: workspace)
         window.title = title.title
         window.subtitle = title.subtitle
+        toolbar.show(title)
         model.projects = workspace.projects
         model.selected = workspace.selected
         model.missing = Set(workspace.projects.filter { !Folder.exists($0.folder) }.map(\.id))

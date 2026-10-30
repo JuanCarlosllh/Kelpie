@@ -38,20 +38,23 @@ struct WindowChromeTests {
         #expect(abs(window.frame.height - window.contentLayoutRect.maxY - 2 * centre) < 0.5)
     }
 
-    @Test func theTitleShowsInTheTitleBarBesideTheSidebar() {
+    /// AppKit has no setting for the gap under a native title, so the title item draws both lines and the native title stays hidden.
+    @Test func theTitleItemFollowsTheSidebarAndTheNativeTitleStaysHidden() throws {
         let window = WindowChrome.window(hosting: Titled(title: "Scratchpad"), toolbar: WindowToolbar())
 
-        #expect(window.titleVisibility == .visible)
+        #expect(window.titleVisibility == .hidden)
+        #expect(try #require(window.toolbar).items.map(\.itemIdentifier).suffix(2) == [.sidebarTrackingSeparator, WindowToolbar.title])
     }
 
     /// A taller title bar would push the tabs and the sidebar rows down whenever the space has a branch.
     @Test func theBranchLineKeepsTheTitleBarHeight() throws {
-        let window = WindowChrome.window(hosting: Titled(title: "Scratchpad"), toolbar: WindowToolbar())
+        let toolbar = WindowToolbar()
+        let window = WindowChrome.window(hosting: Titled(title: "Scratchpad"), toolbar: toolbar)
         window.setContentSize(NSSize(width: 800, height: 500))
         let titleBar = { window.frame.height - window.contentLayoutRect.maxY }
         let oneLine = titleBar()
 
-        window.subtitle = "ACME-1/try-it"
+        toolbar.show(WindowTitle(title: "app/acme-1-try-it", subtitle: "ACME-1/try-it"))
         try #require(window.contentView?.superview).layoutSubtreeIfNeeded()
 
         #expect(titleBar() == oneLine)
@@ -62,7 +65,7 @@ struct WindowChromeTests {
         let toolbar = WindowToolbar()
         let window = WindowChrome.window(hosting: Titled(title: "Scratchpad"), toolbar: toolbar)
 
-        #expect(try #require(window.toolbar).items.map(\.itemIdentifier) == [WindowToolbar.sidebarToggle, .sidebarTrackingSeparator])
+        #expect(try #require(window.toolbar).items.map(\.itemIdentifier).prefix(2) == [WindowToolbar.sidebarToggle, .sidebarTrackingSeparator])
     }
 
     @Test func theSidebarToggleRunsTheToggleAction() throws {

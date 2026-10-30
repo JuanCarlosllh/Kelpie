@@ -44,3 +44,34 @@ struct WindowTitleTests {
         #expect(WindowTitle(of: .project(app), in: workspace) == WindowTitle(title: "notes", subtitle: ""))
     }
 }
+
+@MainActor
+struct WindowTitleViewTests {
+    private func shown(_ title: WindowTitle) -> WindowTitleView {
+        let view = WindowTitleView()
+        view.show(title)
+        view.frame.size = view.fittingSize
+        view.layoutSubtreeIfNeeded()
+        return view
+    }
+
+    @Test func theBranchLineSitsAGapBelowTheName() {
+        let view = shown(WindowTitle(title: "app", subtitle: "main"))
+
+        #expect(view.name.frame.minY - view.branch.frame.maxY == WindowTitleView.branchGap)
+    }
+
+    /// The toolbar centres the item, so the name must sit where a native two-line title puts it and only the branch moves.
+    @Test func theNameKeepsThePlaceOfANativeTitleWithABranch() {
+        let view = shown(WindowTitle(title: "app", subtitle: "main"))
+
+        #expect(view.name.frame.maxY - view.bounds.midY == (view.name.frame.height + view.branch.frame.height) / 2)
+    }
+
+    @Test func aSpaceWithoutABranchShowsOneCentredLine() {
+        let view = shown(WindowTitle(title: "Scratchpad", subtitle: ""))
+
+        #expect(view.branch.isHidden)
+        #expect(view.name.frame.midY == view.bounds.midY)
+    }
+}
