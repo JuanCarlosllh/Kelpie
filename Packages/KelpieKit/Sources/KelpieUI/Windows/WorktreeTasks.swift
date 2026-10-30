@@ -4,6 +4,7 @@ import KelpieCore
 final class WorktreeTasks {
     private let worktrees: any WorktreeManaging
     private(set) var creating: Set<ProjectID> = []
+    var onChange: (() -> Void)?
     private var refreshes = 0
     private var applied: [ProjectID: Int] = [:]
 
@@ -14,7 +15,11 @@ final class WorktreeTasks {
     /// Git takes lock files in the repository, so one project runs one create at a time.
     func add(at path: String, in project: Project) async throws(WorktreeError) {
         guard creating.insert(project.id).inserted else { throw .busy }
-        defer { creating.remove(project.id) }
+        onChange?()
+        defer {
+            creating.remove(project.id)
+            onChange?()
+        }
         try await worktrees.add(at: path, in: project.folder)
     }
 

@@ -40,12 +40,16 @@ extension MainWindow {
     private func worktreeSnapshots(of project: Project) -> [WorktreeSnapshot] {
         let base = workspace.base(of: project.id)
         return ((base.map { [$0] } ?? []) + ownedWorktrees(of: project.id)).map { worktree in
-            WorktreeSnapshot(project: project.id, worktree: worktree, isBase: worktree == base, isMissing: worktree.isPrunable || !Folder.exists(worktree.path))
+            WorktreeSnapshot(project: project.id, worktree: worktree, isBase: worktree == base, isMissing: isMissing(worktree))
         }
     }
 
     /// Two projects of one repository can list the same worktree, and its space belongs to only one of them.
-    private func ownedWorktrees(of id: ProjectID) -> [Worktree] {
+    func ownedWorktrees(of id: ProjectID) -> [Worktree] {
         workspace.worktrees(of: id).filter { workspace.project(of: .worktree($0.path)) == id }
+    }
+
+    func isMissing(_ worktree: Worktree) -> Bool {
+        worktree.isPrunable || !Folder.exists(worktree.path)
     }
 }

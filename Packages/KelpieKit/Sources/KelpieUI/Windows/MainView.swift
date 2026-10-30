@@ -21,6 +21,8 @@ final class WorkspaceModel {
     var projects: [Project] = []
     var selected = Space.scratchpad
     var missing: Set<ProjectID> = []
+    var repositories: [ProjectID: RepositoryRows] = [:]
+    var creating: Set<ProjectID> = []
     var panes: [PaneID: PaneStrip] = [:]
     @ObservationIgnored var dragging: TerminalID?
     @ObservationIgnored weak var window: MainWindow?
@@ -31,6 +33,10 @@ final class WorkspaceModel {
 
     func addProject() {
         window?.chooseProject()
+    }
+
+    func createWorktree(in project: ProjectID) {
+        window?.chooseWorktree(in: project)
     }
 
     func canDrop(on pane: PaneID, side: Side?) -> Bool {

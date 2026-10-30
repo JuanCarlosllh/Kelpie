@@ -46,6 +46,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         terminals.onChange = { [weak self] _ in self?.sync() }
         terminals.onCloseRequest = { [weak self] id in try? self?.close(id) }
         terminals.onFocus = { [weak self] id in self?.surfaceFocused(id) }
+        worktreeTasks.onChange = { [weak self] in self?.sync() }
         model.window = self
         let center = NotificationCenter.default
         keyObserver = center.addObserver(forName: NSWindow.didBecomeKeyNotification, object: window, queue: .main) { [weak self] _ in
@@ -135,24 +136,6 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         var next = workspace
         try next.selectTerminal(id)
         apply(selection: next)
-    }
-
-    public func createWorktree(_ request: WorktreeRequest) async throws {
-        let project = try workspace.targetProject(request.project)
-        let path = "\(workspacesRoot)/\(project.name)/\(request.name.folder)"
-        try await worktreeTasks.add(at: path, in: project)
-        await refreshWorktrees(of: [project.id])
-        try choose(.worktree(Folder.realPath(path) ?? path))
-        _ = try await open(TerminalLaunch(command: nil, workingDirectory: path, environment: [:]))
-    }
-
-    public func refreshWorktrees(of ids: [ProjectID]? = nil) async {
-        await worktreeTasks.refresh(workspace.projects.filter { ids?.contains($0.id) ?? true }) { id, list in
-            var next = workspace
-            next.update(list, of: id)
-            save(next)
-            sync()
-        }
     }
 
     public func capture(window number: Int?) throws(CaptureError) -> Data {
@@ -270,6 +253,12 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         model.projects = workspace.projects
         model.selected = workspace.selected
         model.missing = Set(workspace.projects.filter { !Folder.exists($0.folder) }.map(\.id))
+        model.repositories = workspace.projects.reduce(into: [:]) { rows, project in
+            guard let base = workspace.base(of: project.id) else { return }
+            let worktrees = ownedWorktrees(of: project.id).map { WorktreeRow($0, isMissing: isMissing($0)) }
+            rows[project.id] = RepositoryRows(base: base, worktrees: worktrees)
+        }
+        model.creating = worktreeTasks.creating
         model.panes = layout.panes.reduce(into: [:]) { strips, pane in
             let tabs = pane.tabs.map { id in
                 let status = terminals.status(of: id)
@@ -297,6 +286,33 @@ extension MainWindow: TerminalHosting {
 }
 
 public extension MainWindow {
+    func chooseWorktree(in id: ProjectID) {
+        guard let project = workspace.project(id) else { return }
+        show()
+        Task {
+            guard let name = await WorktreePrompt.ask(in: window, project: project.name) else { return }
+            run(.createWorktree, ["project": String(id.rawValue), "name": name])
+        }
+    }
+
+    func createWorktree(_ request: WorktreeRequest) async throws {
+        let project = try workspace.targetProject(request.project)
+        let path = "\(workspacesRoot)/\(project.name)/\(request.name.folder)"
+        try await worktreeTasks.add(at: path, in: project)
+        await refreshWorktrees(of: [project.id])
+        try choose(.worktree(Folder.realPath(path) ?? path))
+        _ = try await open(TerminalLaunch(command: nil, workingDirectory: path, environment: [:]))
+    }
+
+    func refreshWorktrees(of ids: [ProjectID]? = nil) async {
+        await worktreeTasks.refresh(workspace.projects.filter { ids?.contains($0.id) ?? true }) { id, list in
+            var next = workspace
+            next.update(list, of: id)
+            save(next)
+            sync()
+        }
+    }
+
     func startFolder(for pane: PaneID?) throws(CommandError) -> String {
         guard let pane else { return startFolder }
         return try workspace.startFolder(of: space(holding: pane), home: home)
