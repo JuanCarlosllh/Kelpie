@@ -13,6 +13,7 @@ let package = Package(
         .library(name: "KelpieGit", targets: ["KelpieGit"]),
         .library(name: "KelpieSession", targets: ["KelpieSession"]),
         .executable(name: "kelpie", targets: ["KelpieCLI"]),
+        .executable(name: "kelpie-session", targets: ["KelpieSessionCLI"]),
     ],
     dependencies: [
         .package(url: "https://github.com/apple/swift-argument-parser", exact: "1.8.2"),
@@ -24,8 +25,11 @@ let package = Package(
         .target(name: "KelpieGit", dependencies: ["KelpieCore"]),
         .target(name: "KelpiePTY"),
         .target(name: "KelpieSession", dependencies: ["KelpieCore"]),
+        .target(name: "KelpieSessionHost", dependencies: ["KelpieCore", "KelpieSession", "KelpiePTY", "GhosttyVt"]),
+        .executableTarget(name: "KelpieSessionCLI", dependencies: ["KelpieCore", "KelpieSession", "KelpieSessionHost"]),
         .target(name: "KelpieUI", dependencies: ["KelpieCore", "KelpieTerminal"]),
         .binaryTarget(name: "GhosttyKit", path: "Frameworks/GhosttyKit.xcframework"),
+        .binaryTarget(name: "GhosttyVt", path: "Frameworks/GhosttyVt.xcframework"),
         .target(
             name: "KelpieTerminal",
             dependencies: ["KelpieCore", "GhosttyKit"],
@@ -42,7 +46,8 @@ let package = Package(
         .testTarget(name: "KelpieTerminalTests", dependencies: ["KelpieTerminal", "GhosttyKit"]),
         .testTarget(name: "KelpieStoreTests", dependencies: ["KelpieStore", "KelpieCore"]),
         .testTarget(name: "KelpieGitTests", dependencies: ["KelpieGit", "KelpieCore"]),
-        .testTarget(name: "KelpieSessionTests", dependencies: ["KelpieSession", "KelpiePTY", "KelpieCore"]),
+        .testTarget(name: "KelpieSessionTests", dependencies: ["KelpieSession", "KelpiePTY", "KelpieCore", "KelpieSessionCLI"]),
+        .testTarget(name: "KelpieSessionHostTests", dependencies: ["KelpieSessionHost"]),
         .testTarget(name: "KelpieUITests", dependencies: ["KelpieUI", "KelpieCore"]),
     ],
 )

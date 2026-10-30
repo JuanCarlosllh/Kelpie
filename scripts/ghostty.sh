@@ -6,11 +6,15 @@ source ghostty.pin
 
 root="$(pwd -P)"
 kit="Packages/KelpieKit/Frameworks/GhosttyKit.xcframework"
+vt="Packages/KelpieKit/Frameworks/GhosttyVt.xcframework"
 stamp="build/ghostty/$GHOSTTY_COMMIT.stamp"
-built() { [[ -f "$stamp" && -d "$kit" ]]; }
+vt_stamp="build/ghostty/$GHOSTTY_COMMIT.vt.stamp"
+kit_built() { [[ -f "$stamp" && -d "$kit" ]]; }
+vt_built() { [[ -f "$vt_stamp" && -d "$vt" ]]; }
+built() { kit_built && vt_built; }
 
 case "${1:-}" in
-    --check) built || kelpie_fail ghostty "GhosttyKit for $GHOSTTY_COMMIT is missing, run make ghostty"; exit 0 ;;
+    --check) built || kelpie_fail ghostty "GhosttyKit or GhosttyVt for $GHOSTTY_COMMIT is missing, run make ghostty"; exit 0 ;;
     "") ;;
     *) kelpie_fail usage "usage: scripts/ghostty.sh [--check]" 64 ;;
 esac
@@ -43,16 +47,41 @@ if [[ "$(git -C "$src" rev-parse HEAD 2>/dev/null || true)" != "$GHOSTTY_COMMIT"
     git -C "$src" checkout --quiet --detach FETCH_HEAD
 fi
 
-started="$(date +%s)"
-(cd "$src" && ZIG_GLOBAL_CACHE_DIR="$root/build/zig-cache" "$root/$zig_home/zig" build \
-    -Doptimize=ReleaseFast -Demit-xcframework=true -Dxcframework-target=native -Demit-macos-app=false) \
-    || kelpie_fail ghostty "zig build failed for Ghostty $GHOSTTY_COMMIT"
+zig_build() {
+    (cd "$src" && ZIG_GLOBAL_CACHE_DIR="$root/build/zig-cache" "$root/$zig_home/zig" build -Doptimize=ReleaseFast "$@") \
+        || kelpie_fail ghostty "zig build failed for Ghostty $GHOSTTY_COMMIT"
+}
+report() {
+    jq -cn --arg commit "$GHOSTTY_COMMIT" --arg framework "$(basename "$1" .xcframework)" \
+        --argjson seconds "$(($(date +%s) - $2))" --arg size "$(du -sh "$1" | cut -f1)" \
+        '{ghostty: $commit, framework: $framework, buildSeconds: $seconds, size: $size}'
+}
 
-rm -rf "$kit" build/ghostty/resources build/ghostty/*.stamp
-mkdir -p "$(dirname "$kit")" build/ghostty/resources/ghostty
-cp -R "$src/macos/GhosttyKit.xcframework" "$kit"
-cp -R "$src/zig-out/share/terminfo" build/ghostty/resources/terminfo
-cp -R "$src/zig-out/share/ghostty/themes" build/ghostty/resources/ghostty/themes
-touch "$stamp"
-jq -cn --arg commit "$GHOSTTY_COMMIT" --argjson seconds "$(($(date +%s) - started))" --arg size "$(du -sh "$kit" | cut -f1)" \
-    '{ghostty: $commit, buildSeconds: $seconds, size: $size}'
+if ! kit_built; then
+    started="$(date +%s)"
+    zig_build -Demit-xcframework=true -Dxcframework-target=native -Demit-macos-app=false
+    rm -rf "$kit" build/ghostty/resources
+    find build/ghostty -maxdepth 1 -name '*.stamp' ! -name '*.vt.stamp' -delete
+    mkdir -p "$(dirname "$kit")" build/ghostty/resources/ghostty
+    cp -R "$src/macos/GhosttyKit.xcframework" "$kit"
+    cp -R "$src/zig-out/share/terminfo" build/ghostty/resources/terminfo
+    cp -R "$src/zig-out/share/ghostty/themes" build/ghostty/resources/ghostty/themes
+    touch "$stamp"
+    report "$kit" "$started"
+fi
+
+if ! vt_built; then
+    started="$(date +%s)"
+    zig_build -Demit-lib-vt=true -Demit-xcframework=true
+    rm -rf "$vt" build/ghostty/*.vt.stamp
+    mkdir -p "$(dirname "$vt")"
+    cp -R "$src/zig-out/lib/ghostty-vt.xcframework" "$vt"
+    # SwiftPM copies the headers of both xcframeworks into one folder, and GhosttyKit owns its module.modulemap.
+    for headers in "$vt"/*/Headers; do
+        mkdir "$headers/GhosttyVt"
+        sed 's|"ghostty/vt.h"|"../ghostty/vt.h"|' "$headers/module.modulemap" >"$headers/GhosttyVt/module.modulemap"
+        rm "$headers/module.modulemap"
+    done
+    touch "$vt_stamp"
+    report "$vt" "$started"
+fi
