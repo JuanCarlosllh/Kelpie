@@ -60,20 +60,34 @@ struct PTYSpawnTests {
     }
 }
 
-struct PTYChild {
+final class PTYChild {
     struct SpawnError: Error, Equatable {
         let errno: Int32
     }
 
+    static let defaultEnvironment = ["PATH=/usr/bin:/bin:/usr/sbin:/sbin", "TERM=dumb", "HOME=/tmp"]
+
     let primary: Int32
     let pid: pid_t
+    private(set) var received: [UInt8] = []
+
+    private init(primary: Int32, pid: pid_t) {
+        self.primary = primary
+        self.pid = pid
+    }
 
     static func spawn(script: String, cwd: String? = nil, cols: UInt16 = 80, rows: UInt16 = 24) throws -> PTYChild {
         try spawn(path: "/bin/sh", arguments: ["sh", "-c", script], cwd: cwd, cols: cols, rows: rows)
     }
 
-    static func spawn(path: String, arguments: [String], cwd: String? = nil, cols: UInt16 = 80, rows: UInt16 = 24) throws -> PTYChild {
-        let environment = ["PATH=/usr/bin:/bin:/usr/sbin:/sbin", "TERM=dumb", "HOME=/tmp"]
+    static func spawn(
+        path: String,
+        arguments: [String],
+        environment: [String] = defaultEnvironment,
+        cwd: String? = nil,
+        cols: UInt16 = 80,
+        rows: UInt16 = 24,
+    ) throws -> PTYChild {
         var primary: Int32 = -1
         var pid: pid_t = 0
         let result = withCStrings(arguments) { argv in
@@ -87,14 +101,12 @@ struct PTYChild {
 
     /// Every line the child wrote until it exited, without the terminal's carriage returns.
     func readLines(timeout: Duration = .seconds(5)) -> [String] {
-        var bytes: [UInt8] = []
-        _ = read(into: &bytes, timeout: timeout) { _ in false }
-        return (String(bytes: bytes, encoding: .utf8) ?? "").split(separator: "\r\n", omittingEmptySubsequences: true).map(String.init)
+        _ = read(timeout: timeout) { _ in false }
+        return (String(bytes: received, encoding: .utf8) ?? "").split(separator: "\r\n", omittingEmptySubsequences: true).map(String.init)
     }
 
     func read(until marker: String, timeout: Duration = .seconds(5)) -> Bool {
-        var bytes: [UInt8] = []
-        return read(into: &bytes, timeout: timeout) { (String(bytes: $0, encoding: .utf8) ?? "").contains(marker) }
+        read(timeout: timeout) { (String(bytes: $0, encoding: .utf8) ?? "").contains(marker) }
     }
 
     func end() {
@@ -104,7 +116,8 @@ struct PTYChild {
         close(primary)
     }
 
-    private func read(into bytes: inout [UInt8], timeout: Duration, found: ([UInt8]) -> Bool) -> Bool {
+    private func read(timeout: Duration, found: ([UInt8]) -> Bool) -> Bool {
+        if found(received) { return true }
         let deadline = ContinuousClock.now + timeout
         var chunk = [UInt8](repeating: 0, count: 4096)
         while ContinuousClock.now < deadline {
@@ -113,8 +126,8 @@ struct PTYChild {
             guard poll(&descriptor, 1, remaining) > 0 else { return false }
             let count = chunk.withUnsafeMutableBytes { Darwin.read(primary, $0.baseAddress, $0.count) }
             if count <= 0 { return false }
-            bytes.append(contentsOf: chunk[..<count])
-            if found(bytes) { return true }
+            received.append(contentsOf: chunk[..<count])
+            if found(received) { return true }
         }
         return false
     }
