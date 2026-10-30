@@ -87,8 +87,6 @@ public final class WorkspaceModel {
 }
 
 struct MainView: View {
-    private static let sidebarMargin = 8.0
-
     let model: WorkspaceModel
     let stack: TerminalStack
 
@@ -99,7 +97,6 @@ struct MainView: View {
         } detail: {
             TerminalStackPane(stack: stack)
                 .overlay(alignment: .top) { Divider().allowsHitTesting(false) }
-                .padding(.leading, Self.sidebarMargin)
                 .overlay {
                     if model.panes.isEmpty {
                         ContentUnavailableView(
