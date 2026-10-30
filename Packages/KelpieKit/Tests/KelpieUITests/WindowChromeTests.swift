@@ -62,7 +62,44 @@ struct WindowChromeTests {
         let toolbar = WindowToolbar()
         let window = WindowChrome.window(hosting: Titled(title: "Scratchpad"), toolbar: toolbar)
 
-        #expect(try #require(window.toolbar).items.map(\.itemIdentifier) == [WindowToolbar.sidebarToggle, .sidebarTrackingSeparator])
+        #expect(try #require(window.toolbar).items.map(\.itemIdentifier) == [WindowToolbar.sidebarToggle, .sidebarTrackingSeparator, WindowToolbar.history])
+    }
+
+    /// AppKit places navigational items before the title, as Finder does with its back and forward buttons.
+    @Test func backAndForwardSitBeforeTheTitleInOneGroup() throws {
+        let toolbar = WindowToolbar()
+        let window = WindowChrome.window(hosting: Titled(title: "Scratchpad"), toolbar: toolbar)
+        let group = try #require(window.toolbar?.items.last as? NSToolbarItemGroup)
+
+        #expect(group.itemIdentifier == WindowToolbar.history)
+        #expect(group.isNavigational)
+        #expect(group.subitems == [toolbar.back, toolbar.forward])
+    }
+
+    /// AppKit validates visible items on its own, and an item whose target takes its action would turn on.
+    @Test func theArrowsFollowTheHistoryWheneverAppKitValidatesThem() {
+        let toolbar = WindowToolbar()
+        _ = WindowChrome.window(hosting: Titled(title: "Scratchpad"), toolbar: toolbar)
+
+        toolbar.showHistory(canGoBack: true, canGoForward: false)
+        toolbar.back.validate()
+        toolbar.forward.validate()
+
+        #expect(toolbar.back.isEnabled)
+        #expect(!toolbar.forward.isEnabled)
+    }
+
+    @Test func eachArrowTakesItsStep() throws {
+        var steps: [HistoryStep] = []
+        let toolbar = WindowToolbar()
+        toolbar.takeStep = { steps.append($0) }
+        _ = WindowChrome.window(hosting: Titled(title: "Scratchpad"), toolbar: toolbar)
+
+        for item in [toolbar.back, toolbar.forward] {
+            try NSApp.sendAction(#require(item.action), to: item.target, from: item)
+        }
+
+        #expect(steps == [.back, .forward])
     }
 
     @Test func theSidebarToggleRunsTheToggleAction() throws {

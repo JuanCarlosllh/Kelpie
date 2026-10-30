@@ -15,7 +15,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
     private let worktreeTasks: WorktreeTasks
     private let workspacesRoot: String
     let model: WorkspaceModel
-    private let toolbar = WindowToolbar()
+    let toolbar = WindowToolbar()
     let stack: TerminalStack
     let window: NSWindow
     var workspace: Workspace
@@ -63,6 +63,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         terminals.onFocus = { [weak self] id in self?.surfaceFocused(id) }
         terminals.onActivity = { [weak self] id in self?.noteActivity(id) }
         toolbar.toggleSidebar = { [weak self] in self?.run(.toggleSidebar) }
+        toolbar.takeStep = { [weak self] in self?.run($0.command) }
         worktreeTasks.onChange = { [weak self] in self?.sync() }
         model.window = self
         let center = NotificationCenter.default
