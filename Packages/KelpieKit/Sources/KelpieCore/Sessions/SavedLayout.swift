@@ -1,0 +1,127 @@
+public struct SavedSpace: Codable, Equatable, Sendable {
+    public enum Kind: String, Codable, Sendable {
+        case scratchpad, project, worktree
+    }
+
+    public let kind: Kind
+    /// For a worktree, the folder of the project that owns it.
+    public let folder: String?
+    public let path: String?
+    public let layout: PaneLayout
+
+    public init(kind: Kind, folder: String?, path: String?, layout: PaneLayout) {
+        self.kind = kind
+        self.folder = folder
+        self.path = path
+        self.layout = layout
+    }
+}
+
+public struct SavedTerminal: Codable, Equatable, Sendable {
+    public let id: TerminalID
+    public let session: SessionID
+    public var folder: String
+    public var title: String
+    public var hasExited: Bool
+
+    public init(id: TerminalID, session: SessionID, folder: String, title: String, hasExited: Bool) {
+        self.id = id
+        self.session = session
+        self.folder = folder
+        self.title = title
+        self.hasExited = hasExited
+    }
+}
+
+/// What the workspace does not know about a terminal.
+public struct TerminalDetails: Equatable, Sendable {
+    public var folder: String
+    public var title: String
+    public var hasExited: Bool
+
+    public init(folder: String, title: String, hasExited: Bool) {
+        self.folder = folder
+        self.title = title
+        self.hasExited = hasExited
+    }
+}
+
+public struct SavedLayout: Codable, Equatable, Sendable {
+    public static let currentVersion = 1
+
+    public var version: Int
+    public var lastTerminalID: Int
+    public var lastPaneID: Int
+    public var spaces: [SavedSpace]
+    public var terminals: [SavedTerminal]
+
+    private enum CodingKeys: String, CodingKey {
+        case version, lastTerminalID, lastPaneID, spaces, terminals
+    }
+
+    private struct Skipped: Decodable {
+        init(from _: any Decoder) {}
+    }
+
+    public init(version: Int = Self.currentVersion, lastTerminalID: Int = 0, lastPaneID: Int = 0, spaces: [SavedSpace] = [], terminals: [SavedTerminal] = []) {
+        self.version = version
+        self.lastTerminalID = lastTerminalID
+        self.lastPaneID = lastPaneID
+        self.spaces = spaces
+        self.terminals = terminals
+    }
+
+    /// An element of `spaces` or `terminals` that fails to decode is dropped, so one corrupt entry does not lose the rest.
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        try self.init(
+            version: container.decode(Int.self, forKey: .version),
+            lastTerminalID: container.decode(Int.self, forKey: .lastTerminalID),
+            lastPaneID: container.decode(Int.self, forKey: .lastPaneID),
+            spaces: Self.lenient(container, .spaces),
+            terminals: Self.lenient(container, .terminals),
+        )
+    }
+
+    private static func lenient<Element: Decodable>(_ container: KeyedDecodingContainer<CodingKeys>, _ key: CodingKeys) throws -> [Element] {
+        var list = try container.nestedUnkeyedContainer(forKey: key)
+        var elements: [Element] = []
+        while !list.isAtEnd {
+            if let element = try? list.decode(Element.self) {
+                elements.append(element)
+            } else {
+                _ = try list.decode(Skipped.self)
+            }
+        }
+        return elements
+    }
+}
+
+extension PaneLayout {
+    /// Keeps the tabs whose terminal is still in `available` and claims them, so a later tab of the same terminal is dropped.
+    func restored(claiming available: inout Set<TerminalID>) -> PaneLayout? {
+        guard let root = root?.restored(claiming: &available) else { return nil }
+        let ids = root.panes.map(\.id)
+        let focused = focused.flatMap { ids.contains($0) ? $0 : nil } ?? ids[0]
+        let zoomed = root.isSplit ? zoomed.flatMap { ids.contains($0) ? $0 : nil } : nil
+        return PaneLayout(root: root, focused: focused, zoomed: zoomed)
+    }
+}
+
+extension PaneNode {
+    private static let ratios = 0.1 ... 0.9
+
+    func restored(claiming available: inout Set<TerminalID>) -> PaneNode? {
+        switch self {
+        case let .pane(pane):
+            let tabs = pane.tabs.filter { available.remove($0) != nil }
+            guard let first = tabs.first else { return nil }
+            return .pane(Pane(id: pane.id, tabs: tabs, selected: tabs.contains(pane.selected) ? pane.selected : first))
+        case let .split(direction, ratio, first, second):
+            let first = first.restored(claiming: &available)
+            let second = second.restored(claiming: &available)
+            guard let first, let second else { return first ?? second }
+            return .split(direction, ratio: Self.ratios.contains(ratio) ? ratio : 0.5, first: first, second: second)
+        }
+    }
+}

@@ -5,9 +5,12 @@ public struct Workspace: Sendable, Equatable {
     private var layouts: [Space: PaneLayout] = [:]
     private var lists: [ProjectID: [Worktree]] = [:]
     private var lastPaneID = 0
+    private var lastTerminalID = 0
+    private var sessions: [TerminalID: SessionID] = [:]
 
-    public init(saved: SavedWorkspace = SavedWorkspace()) {
+    public init(saved: SavedWorkspace = SavedWorkspace(), layout: SavedLayout = SavedLayout()) {
         self.saved = saved
+        install(layout)
         if let id = saved.selectedProject, project(id) == nil {
             self.saved.selectedProject = nil
             self.saved.selectedWorktree = nil
@@ -123,7 +126,9 @@ public struct Workspace: Sendable, Equatable {
         if saved.selectedProject == target {
             choose(.scratchpad)
         }
-        return spaces.flatMap { layouts.removeValue(forKey: $0)?.terminals ?? [] }
+        let terminals = spaces.flatMap { layouts.removeValue(forKey: $0)?.terminals ?? [] }
+        terminals.forEach { sessions[$0] = nil }
+        return terminals
     }
 
     public mutating func select(_ space: Space) throws(CommandError) {
@@ -179,6 +184,7 @@ public struct Workspace: Sendable, Equatable {
     }
 
     public mutating func detach(_ terminal: TerminalID) {
+        sessions[terminal] = nil
         guard let space = space(of: terminal) else { return }
         edit(space) { layout, _ in layout.remove(terminal) }
     }
@@ -242,5 +248,76 @@ public struct Workspace: Sendable, Equatable {
         }
         layouts[space] = layout.root == nil ? nil : layout
         return result
+    }
+}
+
+extension Workspace {
+    public mutating func newTerminal() -> (id: TerminalID, session: SessionID) {
+        lastTerminalID += 1
+        let id = TerminalID(rawValue: lastTerminalID)
+        let session = SessionID.random()
+        sessions[id] = session
+        return (id, session)
+    }
+
+    public func session(of terminal: TerminalID) -> SessionID? {
+        sessions[terminal]
+    }
+
+    /// Only terminals that sit in a layout are saved, in the order of the spaces and then of their panes and tabs.
+    public func layout(details: (TerminalID) -> TerminalDetails) -> SavedLayout {
+        let spaces = layouts.keys.sorted { order($0) < order($1) }.compactMap { savedSpace($0) }
+        let terminals = spaces.flatMap(\.layout.terminals).compactMap { id -> SavedTerminal? in
+            guard let session = sessions[id] else { return nil }
+            let detail = details(id)
+            return SavedTerminal(id: id, session: session, folder: detail.folder, title: detail.title, hasExited: detail.hasExited)
+        }
+        return SavedLayout(lastTerminalID: lastTerminalID, lastPaneID: lastPaneID, spaces: spaces, terminals: terminals)
+    }
+
+    private mutating func install(_ saved: SavedLayout) {
+        let entries = Dictionary(saved.terminals.map { ($0.id, $0.session) }) { first, _ in first }
+        var available = Set(entries.keys)
+        let targets = saved.spaces.compactMap { space in target(of: space).map { ($0, space.layout) } }
+        for (target, layout) in targets.sorted(by: { order($0.0.space) < order($1.0.space) }) where layouts[target.space] == nil {
+            guard let restored = layout.restored(claiming: &available) else { continue }
+            layouts[target.space] = restored
+            if case let .worktree(path) = target.space, let owner = target.owner, lists[owner]?.contains(where: { $0.path == path }) != true {
+                lists[owner, default: []].append(Worktree(path: path, head: "", branch: nil, isPrunable: false))
+            }
+        }
+        sessions = entries.filter { !available.contains($0.key) }
+        lastTerminalID = max(saved.lastTerminalID, sessions.keys.map(\.rawValue).max() ?? 0)
+        lastPaneID = max(saved.lastPaneID, layouts.values.flatMap(\.panes).map(\.id.rawValue).max() ?? 0)
+    }
+
+    private func target(of space: SavedSpace) -> (space: Space, owner: ProjectID?)? {
+        let owner = space.folder.flatMap { folder in saved.projects.first { $0.folder == folder }?.id }
+        switch space.kind {
+        case .scratchpad:
+            return (.scratchpad, nil)
+        case .project:
+            return owner.map { (.project($0), $0) }
+        case .worktree:
+            guard let owner, let path = space.path else { return nil }
+            return (.worktree(path), owner)
+        }
+    }
+
+    private func savedSpace(_ space: Space) -> SavedSpace? {
+        let layout = layout(of: space)
+        return switch space {
+        case .scratchpad: SavedSpace(kind: .scratchpad, folder: nil, path: nil, layout: layout)
+        case let .project(id): project(id).map { SavedSpace(kind: .project, folder: $0.folder, path: nil, layout: layout) }
+        case let .worktree(path): project(of: space).flatMap(project).map { SavedSpace(kind: .worktree, folder: $0.folder, path: path, layout: layout) }
+        }
+    }
+
+    private func order(_ space: Space) -> (Int, String) {
+        switch space {
+        case .scratchpad: (0, "")
+        case let .project(id): (1 + (saved.projects.firstIndex { $0.id == id } ?? 0), "")
+        case let .worktree(path): (Int.max, path)
+        }
     }
 }
