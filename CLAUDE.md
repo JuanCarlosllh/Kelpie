@@ -36,7 +36,9 @@ Kelpie has one main window. The sidebar holds the Scratchpad and the projects. E
 
 Terminals: `invoke terminal.new [command=...] [cwd=/abs/path] [env.NAME=value]`, `invoke terminal.close [terminal=N]` and `invoke terminal.select terminal=N`. A new terminal starts in the folder of the selected space, or in home for the Scratchpad. Terminal IDs and exit codes are in `state`.
 
-Projects: `invoke project.add path=/abs/folder`, `invoke project.remove [project=N]` and `invoke space.select space=scratchpad|N`. `scripts/run.sh` passes `KELPIE_PROJECTS`, a projects file for each checkout next to its socket. `make smoke` uses a temporary file.
+Projects: `invoke project.add path=/abs/folder`, `invoke project.remove [project=N]` and `invoke space.select space=scratchpad|N|/abs/worktree`. `scripts/run.sh` passes `KELPIE_PROJECTS`, a projects file for each checkout next to its socket. `make smoke` uses a temporary file.
+
+Worktrees: `invoke worktree.create [project=N] name=TEXT` adds a worktree at `<root>/<project name>/<folder>`, detached at the commit of `main`, or `master` if there is no `main`. It selects the worktree and opens a terminal in it. The folder is the name in lowercase, and other characters become `-`. The root is `~/kelpie/workspaces`, or `KELPIE_WORKSPACES`, which `scripts/run.sh` forwards and `make smoke` sets to a temporary folder. Hooks and LFS can make a checkout slower than the 5 s reply timeout, so pass `--timeout 60`. Each worktree is a space. `state` reports `worktrees`, `selectedWorktree`, and the `worktree` of terminals and layouts. For a worktree space, `project` is the owner. Git owns the list. Kelpie reads it on launch, when the window becomes key, and on `project.add`, `space.select` and `worktree.create`.
 
 Panes: each space holds a tree of panes, and each pane holds tabs. `invoke pane.split direction=right|down|left|up [pane=P] [terminal=N | launch arguments]`, `invoke terminal.move terminal=N pane=P [index=K]`, `invoke pane.focus direction=left|right|up|down|previous|next`, `invoke pane.resize direction=… [pane=P] [amount=points | ratio=0.1…0.9]`, `invoke pane.equalize` and `invoke pane.zoom [pane=P]`. `terminal.new` takes `pane=P`, and `terminal.select` takes `direction=previous|next`. `state` reports `layouts`, one per space, and the `pane` of each terminal.
 
@@ -73,13 +75,14 @@ scripts/crash.sh [--since EPOCH] [--wait N]   summary of the newest Kelpie crash
 
 - `App/` is the thin app target. `KelpieApp` is a SwiftUI App with only a Settings scene plus menu commands. `AppDelegate` is the composition root and owns graceful quit.
 - `Packages/KelpieKit` holds everything else:
-  - `KelpieCore` is the domain: `CommandRegistry`, `AppSnapshot`, `Workspace`, `PaneLayout` with its tree rules and geometry, the ports `AppStateReporting`, `WindowCapturing`, `TerminalHosting` and `ProjectStoring`, and `Log`. It never imports AppKit or SwiftUI.
+  - `KelpieCore` is the domain: `CommandRegistry`, `AppSnapshot`, `Workspace`, `PaneLayout` with its tree rules and geometry, the ports `AppStateReporting`, `WindowCapturing`, `TerminalHosting`, `ProjectStoring` and `WorktreeManaging`, and `Log`. It never imports AppKit or SwiftUI.
   - `KelpieControl` holds the wire format, `SocketPath`, the POSIX `ControlServer` and `ControlClient`, and `ControlResponder`.
   - `KelpieTerminal` is the only module that imports GhosttyKit: `GhosttyRuntime`, `GhosttyTerminals`, the ported `SurfaceView` and `LoginEnvironment`.
   - `KelpieStore` holds `ProjectFile`, the JSON adapter for `ProjectStoring`.
+  - `KelpieGit` holds `GitWorktrees`, the git adapter for `WorktreeManaging`. It runs `/usr/bin/env git` with the login environment of the terminals, so hooks and git-lfs find their tools.
   - `KelpieUI` holds `MainWindow`, which owns the one AppKit window hosting SwiftUI and implements the ports `AppStateReporting`, `WindowCapturing` and `TerminalHosting`, plus views and menu commands.
   - `KelpieCLI` is the `kelpie` executable.
-- Ports live in KelpieCore, adapters in KelpieUI, KelpieControl and KelpieStore, and wiring only in `AppDelegate`.
+- Ports live in KelpieCore, adapters in KelpieUI, KelpieControl, KelpieStore and KelpieGit, and wiring only in `AppDelegate`.
 
 Every user action is a command in `CommandRegistry`. Menus, shortcuts and the socket all call `registry.run`, so never add a second path for the same action. A new command needs a descriptor in `KelpieCore/Commands/BuiltInCommands.swift`, a handler in `KelpieUI/Commands/AppCommands.swift`, and a menu entry in `RegistryCommands` if it belongs in a menu.
 
@@ -96,6 +99,8 @@ Every user action is a command in `CommandRegistry`. Menus, shortcuts and the so
 - zsh has a builtin `log`. Use `/usr/bin/log` in ad-hoc commands.
 - `NSApp.terminate` runs a nested run loop until `applicationShouldTerminate` replies, and blocks the main queue when called from a main-queue job. The quit reply therefore goes through `CFRunLoopPerformBlock`, and `app.quit` defers `terminate` so its socket reply is written first.
 - `NSHostingController` title bridging did not update the window title, so `MainWindow` sets titles itself.
+- `make run` without `KELPIE_WORKSPACES` creates worktrees in the real `~/kelpie/workspaces`. Set it to a temporary folder for experiments.
+- `MainWindow.swift` is at the SwiftLint type and file length limits. Put new behaviour in an extension or a helper type, as `MainWindow+State.swift` and `WorktreeTasks` do.
 - Debug ad-hoc signatures carry `get-task-allow` but not the hardened-runtime flag. Recheck this when release signing lands.
 - xcodebuild exits 70 until `sudo xcodebuild -runFirstLaunch` has run on the machine.
 - Ghostty's own crash handler catches crashes, so `scripts/crash.sh` finds nothing. Files land in `~/.local/state/ghostty/crash/`. Attach lldb for a backtrace.
@@ -104,4 +109,4 @@ Every user action is a command in `CommandRegistry`. Menus, shortcuts and the so
 - Ghostty never moves a surface view between windows. `TerminalStack` keeps every surface view as its direct subview, sets pane frames from `PaneLayout.frames(in:)` and hides inactive tabs, so a split never reparents a surface. `SurfaceView` sets occlusion from `viewDidHide`.
 - `NSWindow(contentViewController:)` builds the SwiftUI body inside `MainWindow.init`, before `model.window` is set. Views call `WorkspaceModel` methods, never closures stored on the model, or a button keeps a stale action.
 - SwiftFormat removes `self.` inside `Logger` interpolations, and Swift 6 then fails to compile. Read the property into a local first.
-- Terminals get an empty `KELPIE_SOCKET` and `KELPIE_PROJECTS`. Still, `make run`, `make stop` or `make smoke` from a Kelpie terminal of the same checkout stops the host app. Dogfood from another worktree.
+- Terminals get an empty `KELPIE_SOCKET`, `KELPIE_PROJECTS` and `KELPIE_WORKSPACES`. Still, `make run`, `make stop` or `make smoke` from a Kelpie terminal of the same checkout stops the host app. Dogfood from another worktree.
