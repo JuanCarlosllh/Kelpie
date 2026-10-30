@@ -7,4 +7,6 @@ public enum Log {
     public static let terminal = Logger(subsystem: subsystem, category: "terminal")
     public static let projects = Logger(subsystem: subsystem, category: "projects")
     public static let git = Logger(subsystem: subsystem, category: "git")
+    public static let sessions = Logger(subsystem: subsystem, category: "sessions")
+    public static let layout = Logger(subsystem: subsystem, category: "layout")
 }

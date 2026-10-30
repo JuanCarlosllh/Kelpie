@@ -125,3 +125,38 @@ extension PaneNode {
         }
     }
 }
+
+public extension SavedLayout {
+    /// True when terminals, sessions or the tab membership of panes changed, so the file must be written at once.
+    func needsImmediateSave(from previous: SavedLayout) -> Bool {
+        sessionPairs != previous.sessionPairs || spaceKeys != previous.spaceKeys || membership != previous.membership
+    }
+
+    private var sessionPairs: Set<SessionPair> {
+        Set(terminals.map { SessionPair(id: $0.id, session: $0.session) })
+    }
+
+    private var spaceKeys: Set<SpaceKey> {
+        Set(spaces.map { SpaceKey(kind: $0.kind, folder: $0.folder, path: $0.path) })
+    }
+
+    private var membership: [[PaneTabs]] {
+        spaces.map { $0.layout.panes.map { PaneTabs(id: $0.id, tabs: $0.tabs) } }
+    }
+}
+
+private struct SessionPair: Hashable {
+    let id: TerminalID
+    let session: SessionID
+}
+
+private struct SpaceKey: Hashable {
+    let kind: SavedSpace.Kind
+    let folder: String?
+    let path: String?
+}
+
+private struct PaneTabs: Equatable {
+    let id: PaneID
+    let tabs: [TerminalID]
+}
