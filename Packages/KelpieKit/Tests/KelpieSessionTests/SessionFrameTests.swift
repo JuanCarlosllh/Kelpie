@@ -1,0 +1,99 @@
+import KelpieSession
+import Testing
+
+struct SessionFrameTests {
+    private func raw(type: UInt8, length: UInt32, payload: [UInt8] = []) -> [UInt8] {
+        [type] + withUnsafeBytes(of: length.bigEndian, Array.init) + payload
+    }
+
+    private func decode(_ bytes: [UInt8]) throws(SessionFrameError) -> [SessionFrame] {
+        var decoder = SessionFrameDecoder()
+        return try decoder.feed(bytes)
+    }
+
+    @Test(arguments: [
+        SessionFrame.hello(version: 1, role: .relay, cols: 80, rows: 24),
+        .hello(version: 1, role: .control, cols: 65535, rows: 1),
+        .input([]),
+        .input([0, 1, 255]),
+        .resize(cols: 132, rows: 50),
+        .output([27, 91, 72]),
+        .exited(0),
+        .exited(-9),
+        .exited(Int32.min),
+        .end,
+    ])
+    func everyFrameRoundTripsThroughEncodedAndFeed(frame: SessionFrame) throws {
+        #expect(try decode(frame.encoded) == [frame])
+    }
+
+    @Test func theHelloLayoutIsFixedOnTheWire() {
+        let frame = SessionFrame.hello(version: 1, role: .control, cols: 0x0102, rows: 0x0304)
+
+        #expect(frame.encoded == [1, 0, 0, 0, 7, 0, 1, 2, 1, 2, 3, 4])
+    }
+
+    @Test func aFrameSplitAcrossThreeReadsDecodesOnce() throws {
+        let bytes = SessionFrame.output([1, 2, 3, 4, 5]).encoded
+        var decoder = SessionFrameDecoder()
+
+        #expect(try decoder.feed(bytes[0 ..< 3]).isEmpty)
+        #expect(try decoder.feed(bytes[3 ..< 7]).isEmpty)
+        #expect(try decoder.feed(bytes[7...]) == [.output([1, 2, 3, 4, 5])])
+    }
+
+    @Test func twoFramesInOneFeedComeBackInOrderAndAnEmptyFeedReturnsNothing() throws {
+        var decoder = SessionFrameDecoder()
+
+        #expect(try decoder.feed([UInt8]()).isEmpty)
+        #expect(try decoder.feed(SessionFrame.input([9]).encoded + SessionFrame.end.encoded) == [.input([9]), .end])
+        #expect(try decoder.feed([UInt8]()).isEmpty)
+    }
+
+    @Test func anUnknownTypeIsSkippedWithItsPayloadAndTheNextFrameDecodes() throws {
+        let unknown = raw(type: 200, length: 3, payload: [1, 2, 3])
+
+        #expect(try decode(unknown + SessionFrame.exited(7).encoded) == [.exited(7)])
+    }
+
+    @Test func aTooLongHeaderFailsBeforeAnyPayloadArrives() {
+        let header = raw(type: 2, length: UInt32(SessionFrame.maxPayload + 1))
+
+        #expect(throws: SessionFrameError.tooLong(bytes: 1_048_577)) { try decode(header) }
+    }
+
+    @Test func aHeaderOfExactlyTheMaximumIsAccepted() throws {
+        let header = raw(type: 2, length: UInt32(SessionFrame.maxPayload))
+
+        #expect(try decode(header).isEmpty)
+    }
+
+    @Test func aHelloWithAnotherVersionFails() {
+        let hello = raw(type: 1, length: 7, payload: [0, 2, 1, 0, 80, 0, 24])
+
+        #expect(throws: SessionFrameError.version(2)) { try decode(hello) }
+    }
+
+    @Test func aHelloWithAnUnknownRoleIsMalformed() {
+        let hello = raw(type: 1, length: 7, payload: [0, 1, 9, 0, 80, 0, 24])
+
+        #expect(throws: SessionFrameError.malformed(type: 1)) { try decode(hello) }
+    }
+
+    @Test func aResizeWithAThreeBytepayloadIsMalformed() {
+        let resize = raw(type: 3, length: 3, payload: [0, 80, 0])
+
+        #expect(throws: SessionFrameError.malformed(type: 3)) { try decode(resize) }
+    }
+
+    @Test func manySmallFramesFedOneByteAtATimeAllDecode() throws {
+        let bytes = (0 ..< 50).flatMap { SessionFrame.output([UInt8($0)]).encoded }
+        var decoder = SessionFrameDecoder()
+        var frames: [SessionFrame] = []
+        for byte in bytes {
+            frames += try decoder.feed([byte])
+        }
+
+        #expect(frames == (0 ..< 50).map { .output([UInt8($0)]) })
+    }
+}
