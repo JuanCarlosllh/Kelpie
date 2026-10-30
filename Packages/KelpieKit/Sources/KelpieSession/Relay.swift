@@ -38,6 +38,9 @@ public enum Relay {
         return RelayLoop(options: options, queue: queue).run()
     }
 
+    /// Ghostty reports a finished command only after a start marker, so every attach opens one.
+    static let startReport = "\u{1B}]133;C\u{07}"
+
     static func exitReport(_ code: Int32) -> String {
         "\u{1B}]133;D;\(code)\u{07}"
     }
@@ -130,6 +133,7 @@ private final class RelayLoop {
     }
 
     /// A dropped connection is retried, but never turned into a new host: that is the app's decision.
+    /// No exit code is reported, so the app keeps the tab and gives it a fresh shell on the next launch.
     private func lost() -> Int32? {
         close(socket)
         socket = -1
@@ -142,13 +146,14 @@ private final class RelayLoop {
             }
             usleep(100_000)
         }
-        write(Array((Relay.endedMessage + Relay.exitReport(1)).utf8))
+        write(Array(Relay.endedMessage.utf8))
         return 1
     }
 
     private func attach() {
         decoder = SessionFrameDecoder()
         queue.watchRead(socket)
+        write(Array(Relay.startReport.utf8))
         send(.hello(version: SessionFrame.version, role: .relay, cols: size.cols, rows: size.rows))
     }
 

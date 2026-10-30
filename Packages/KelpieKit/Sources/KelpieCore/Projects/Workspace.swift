@@ -126,9 +126,7 @@ public struct Workspace: Sendable, Equatable {
         if saved.selectedProject == target {
             choose(.scratchpad)
         }
-        let terminals = spaces.flatMap { layouts.removeValue(forKey: $0)?.terminals ?? [] }
-        terminals.forEach { sessions[$0] = nil }
-        return terminals
+        return spaces.flatMap { layouts.removeValue(forKey: $0)?.terminals ?? [] }
     }
 
     public mutating func select(_ space: Space) throws(CommandError) {

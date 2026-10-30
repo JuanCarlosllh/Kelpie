@@ -71,6 +71,7 @@ public enum SessionHost {
 final class HostLoop {
     static let killTimer: UInt = 1
     static let flushTimer: UInt = 2
+    static let reapTimer: UInt = 3
 
     let options: SessionHostOptions
     let queue: KQueue
@@ -133,9 +134,9 @@ final class HostLoop {
         queue.watchRead(listener)
         queue.watchRead(device)
         queue.watchExit(of: child)
+        queue.startTimer(Self.reapTimer, milliseconds: 1000, repeats: true)
         var buffer = [UInt8](repeating: 0, count: 64 * 1024)
-        var status: Int32 = 0
-        if waitpid(child, &status, WNOHANG) == child { childExited(status: status, buffer: &buffer) }
+        reapIfExited(buffer: &buffer)
         while !done {
             do {
                 try queue.wait { event in handle(event, buffer: &buffer) }
@@ -151,7 +152,9 @@ final class HostLoop {
         switch Int32(event.filter) {
         case EVFILT_SIGNAL: beginEnd()
         case EVFILT_PROC: childExited(buffer: &buffer)
-        case EVFILT_TIMER: event.ident == Self.killTimer ? signalChildren(SIGKILL) : (done = true)
+        case EVFILT_TIMER where event.ident == Self.killTimer: signalChildren(SIGKILL)
+        case EVFILT_TIMER where event.ident == Self.reapTimer: reapIfExited(buffer: &buffer)
+        case EVFILT_TIMER: done = true
         case EVFILT_READ: readable(Int32(event.ident), buffer: &buffer)
         case EVFILT_WRITE: writable(Int32(event.ident))
         default: break
@@ -191,11 +194,15 @@ final class HostLoop {
     /// Nobody holds the other side any more, so the device stays at EOF and must leave the queue or it would spin.
     private func deviceClosed(buffer: inout [UInt8]) {
         queue.unwatchRead(device)
+        reapIfExited(buffer: &buffer)
+    }
+
+    /// The exit note is lost when the watch lands while the child is already exiting, so the host also polls.
+    private func reapIfExited(buffer: inout [UInt8]) {
         var status: Int32 = 0
         if exitCode == nil, waitpid(child, &status, WNOHANG) == child { childExited(status: status, buffer: &buffer) }
     }
 
-    /// A program that exits before the watch is in place is caught by the check at start, so a second report is skipped.
     private func childExited(status reaped: Int32? = nil, buffer: inout [UInt8]) {
         guard exitCode == nil else { return }
         var status: Int32 = 0
@@ -206,6 +213,7 @@ final class HostLoop {
         }
         exitCode = SessionHost.exitCode(of: status)
         queue.cancelTimer(Self.killTimer)
+        queue.cancelTimer(Self.reapTimer)
         readDevice(buffer: &buffer)
         reportExit()
     }

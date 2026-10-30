@@ -50,6 +50,7 @@ struct RelayTests {
         defer { relay.end() }
 
         #expect(relay.terminal.read(until: "\u{1B}]133;D;3\u{07}"))
+        #expect(relay.text.hasPrefix("\u{1B}]133;C\u{07}"), "Ghostty needs the start marker before it reports the exit")
         #expect(relay.exitStatus(timeout: .seconds(5)) == 3)
     }
 
@@ -60,8 +61,8 @@ struct RelayTests {
         let record = try #require(relay.record)
         let recordDate = try FileManager.default.attributesOfItem(atPath: relay.recordPath)[.modificationDate] as? Date
 
-        killpg(record.childPID, SIGKILL)
         kill(record.hostPID, SIGKILL)
+        killpg(record.childPID, SIGKILL)
         let started = ContinuousClock.now
 
         #expect(relay.terminal.read(until: "session ended", timeout: .seconds(6)))

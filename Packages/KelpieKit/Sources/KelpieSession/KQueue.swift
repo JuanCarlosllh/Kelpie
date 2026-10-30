@@ -39,8 +39,8 @@ package final class KQueue {
         change(ident: UInt(pid), filter: EVFILT_PROC, flags: EV_ADD | EV_ONESHOT, fflags: NOTE_EXIT)
     }
 
-    package func startTimer(_ ident: UInt, milliseconds: Int) {
-        change(ident: ident, filter: EVFILT_TIMER, flags: EV_ADD | EV_ONESHOT, data: milliseconds)
+    package func startTimer(_ ident: UInt, milliseconds: Int, repeats: Bool = false) {
+        change(ident: ident, filter: EVFILT_TIMER, flags: EV_ADD | (repeats ? 0 : EV_ONESHOT), data: milliseconds)
     }
 
     package func cancelTimer(_ ident: UInt) {

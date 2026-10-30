@@ -217,17 +217,20 @@ struct SavedLayoutTests {
         #expect(workspace.layout(details: details).spaces.isEmpty)
     }
 
-    @Test func detachAndRemoveForgetTheSessions() throws {
+    /// A removed project hands its terminals back with their sessions still known, so the caller can end each host.
+    @Test func detachForgetsTheSessionAndRemoveKeepsItUntilTheCallerDetaches() throws {
         var workspace = Workspace()
         let id = workspace.add(folder: folder)
-        let placed = workspace.newTerminal().id
+        let placed = workspace.newTerminal()
         let unplaced = workspace.newTerminal().id
-        workspace.attach(placed, to: .project(id))
+        workspace.attach(placed.id, to: .project(id))
 
         workspace.detach(unplaced)
         #expect(workspace.session(of: unplaced) == nil)
-        #expect(try workspace.remove(id) == [placed])
-        #expect(workspace.session(of: placed) == nil)
+        #expect(try workspace.remove(id) == [placed.id])
+        #expect(workspace.session(of: placed.id) == placed.session)
+        workspace.detach(placed.id)
+        #expect(workspace.session(of: placed.id) == nil)
     }
 
     @Test func theEncodingIsByteIdenticalAcrossCalls() throws {
