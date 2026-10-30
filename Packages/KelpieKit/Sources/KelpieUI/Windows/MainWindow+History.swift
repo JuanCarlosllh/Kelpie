@@ -14,8 +14,6 @@ extension MainWindow {
 
     func followHistory() {
         history.follow(workspace)
-        model.canGoBack = history.canGoBack
-        model.canGoForward = history.canGoForward
         toolbar.showHistory(canGoBack: history.canGoBack, canGoForward: history.canGoForward)
     }
 }

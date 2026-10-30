@@ -35,6 +35,13 @@ public struct RegistryCommands: Commands {
             Button(CommandDescriptor.focusSidebar.title) { window().run(.focusSidebar) }
                 .keyboardShortcut("e", modifiers: [.command, .shift])
         }
+        // SwiftUI refreshes a disabled state only when the menu opens, so a disabled item would keep its key off.
+        CommandMenu("Go") {
+            Button(CommandDescriptor.goBack.title) { window().run(.goBack) }
+                .keyboardShortcut("[", modifiers: [.command, .control])
+            Button(CommandDescriptor.goForward.title) { window().run(.goForward) }
+                .keyboardShortcut("]", modifiers: [.command, .control])
+        }
         CommandMenu("Pane") {
             Button("Show Previous Tab") { window().run(.selectTerminal, ["direction": "previous"]) }
                 .keyboardShortcut("[", modifiers: [.command, .shift])

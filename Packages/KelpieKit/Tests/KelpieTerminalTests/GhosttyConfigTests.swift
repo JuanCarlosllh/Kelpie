@@ -111,6 +111,22 @@ struct GhosttyConfigTests {
         #expect(!consumes(custom, shortcut))
     }
 
+    static let historyShortcuts: [Shortcut] = [
+        Shortcut(name: "back", keycode: 33, character: "[", modifiers: [.control]),
+        Shortcut(name: "forward", keycode: 30, character: "]", modifiers: [.control]),
+    ]
+
+    /// Ghostty does not bind these by default, so only a user binding could take them from the Go menu.
+    @Test(arguments: historyShortcuts)
+    func historyShortcutsReachKelpieMenusEvenWhenTheUserBindsThem(_ shortcut: Shortcut) throws {
+        let user = try Self.fixture("keybind = super+ctrl+[=goto_split:previous\nkeybind = super+ctrl+]=goto_split:next\n")
+        let custom = try GhosttyConfig(user: .file(user), kelpie: Self.kelpie())
+        let ghostty = try GhosttyConfig(user: .none, kelpie: URL(fileURLWithPath: Self.fixture("")))
+
+        #expect(!consumes(custom, shortcut))
+        #expect(!consumes(ghostty, shortcut))
+    }
+
     @Test func theseKeysAreGhosttyBindingsWithoutKelpieConfig() throws {
         let ghostty = try GhosttyConfig(user: .none, kelpie: URL(fileURLWithPath: Self.fixture("")))
 
