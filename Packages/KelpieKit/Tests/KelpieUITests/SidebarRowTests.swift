@@ -48,4 +48,68 @@ struct SidebarRowTests {
         #expect(before.first == after.first)
         #expect(after.filter { !before.contains($0) }.count == 2)
     }
+
+    @Test func anOpenHeaderOnlyTogglesSoTheKeyboardSkipsIt() {
+        let rows = SidebarRow.rows(for: model(listing: true), collapsed: [])
+
+        #expect(SidebarRow.stops(in: rows).map(\.space) == [.scratchpad, .project(app.id), .worktree(feature.path), .project(notes.id)])
+    }
+
+    @Test func aClosedHeaderIsTheOnlyWayToReachItsProjectSoItIsAStop() {
+        let rows = SidebarRow.rows(for: model(listing: true), collapsed: [app.id])
+
+        #expect(SidebarRow.stops(in: rows).map(\.id) == [SidebarRow.scratchpadID, "project-1", "project-2"])
+    }
+
+    @Test(arguments: [
+        (Space.scratchpad, [Int](), SidebarRow.scratchpadID),
+        (.project(ProjectID(rawValue: 1)), [], "base-1"),
+        (.worktree("/w/app/feature"), [], "worktree-/w/app/feature"),
+        (.worktree("/w/app/feature"), [1], "project-1"),
+        (.project(ProjectID(rawValue: 1)), [1], "project-1"),
+    ])
+    func aHiddenSelectionHighlightsTheHeaderThatHidesIt(selected: Space, collapsed: [Int], expected: String) {
+        let model = model(listing: true)
+        let rows = SidebarRow.rows(for: model, collapsed: Set(collapsed.map(ProjectID.init(rawValue:))))
+
+        #expect(SidebarRow.highlighted(selected, in: rows, model: model) == expected)
+    }
+
+    @Test func upAndDownWalkTheStopsAndStopAtTheEnds() {
+        let model = model(listing: true)
+        let rows = SidebarRow.rows(for: model, collapsed: [])
+
+        #expect(SidebarRow.moving(1, from: .scratchpad, in: rows, model: model) == .project(app.id))
+        #expect(SidebarRow.moving(-1, from: .project(notes.id), in: rows, model: model) == .worktree(feature.path))
+        #expect(SidebarRow.moving(-1, from: .scratchpad, in: rows, model: model) == nil)
+        #expect(SidebarRow.moving(1, from: .project(notes.id), in: rows, model: model) == nil)
+    }
+
+    @Test func downFromAWorktreeInAClosedProjectLeavesTheProject() {
+        let model = model(listing: true)
+        let rows = SidebarRow.rows(for: model, collapsed: [app.id])
+
+        #expect(SidebarRow.moving(1, from: .worktree(feature.path), in: rows, model: model) == .project(notes.id))
+    }
+
+    @Test func leftClosesTheProjectOfAChildRowAndRightOpensIt() {
+        let model = model(listing: true)
+        let open = SidebarRow.rows(for: model, collapsed: [])
+        let closed = SidebarRow.rows(for: model, collapsed: [app.id])
+
+        #expect(SidebarRow.collapsing(.worktree(feature.path), in: open, model: model) == app.id)
+        #expect(SidebarRow.collapsing(.project(app.id), in: open, model: model) == app.id)
+        #expect(SidebarRow.collapsing(.worktree(feature.path), in: closed, model: model) == nil)
+        #expect(SidebarRow.expanding(.worktree(feature.path), in: closed, model: model) == app.id)
+        #expect(SidebarRow.expanding(.project(app.id), in: open, model: model) == nil)
+    }
+
+    @Test(arguments: [Space.scratchpad, .project(ProjectID(rawValue: 2))])
+    func leftAndRightIgnoreRowsWithoutWorktrees(selected: Space) {
+        let model = model(listing: true)
+        let rows = SidebarRow.rows(for: model, collapsed: [])
+
+        #expect(SidebarRow.collapsing(selected, in: rows, model: model) == nil)
+        #expect(SidebarRow.expanding(selected, in: rows, model: model) == nil)
+    }
 }

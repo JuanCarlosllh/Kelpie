@@ -28,3 +28,66 @@ enum SidebarRow: Identifiable, Equatable {
         }
     }
 }
+
+extension SidebarRow {
+    static let scratchpadID = "scratchpad"
+
+    var space: Space? {
+        switch self {
+        case let .project(project, _), let .base(project, _): .project(project.id)
+        case let .worktree(row): .worktree(row.path)
+        case .header: nil
+        }
+    }
+
+    /// A collapsed header stands for its hidden rows, so a keyboard user can reach and open it.
+    static func stops(in rows: [SidebarRow]) -> [(id: String, space: Space)] {
+        [(scratchpadID, .scratchpad)] + rows.compactMap { row in
+            if case let .header(project, false, _) = row { return (row.id, .project(project.id)) }
+            return row.space.map { (row.id, $0) }
+        }
+    }
+
+    @MainActor
+    static func highlighted(_ selected: Space, in rows: [SidebarRow], model: WorkspaceModel) -> String? {
+        if let stop = stops(in: rows).first(where: { $0.space == selected }) { return stop.id }
+        return header(of: selected, in: rows, model: model).flatMap { $0.expansion?.isExpanded == false ? $0.id : nil }
+    }
+
+    @MainActor
+    static func moving(_ offset: Int, from selected: Space, in rows: [SidebarRow], model: WorkspaceModel) -> Space? {
+        let stops = stops(in: rows)
+        guard let id = highlighted(selected, in: rows, model: model), let index = stops.firstIndex(where: { $0.id == id }) else { return nil }
+        let target = stops[min(max(index + offset, 0), stops.count - 1)].space
+        return target == selected ? nil : target
+    }
+
+    @MainActor
+    static func collapsing(_ selected: Space, in rows: [SidebarRow], model: WorkspaceModel) -> ProjectID? {
+        header(of: selected, in: rows, model: model)?.expansion.flatMap { $0.isExpanded ? $0.project : nil }
+    }
+
+    @MainActor
+    static func expanding(_ selected: Space, in rows: [SidebarRow], model: WorkspaceModel) -> ProjectID? {
+        header(of: selected, in: rows, model: model)?.expansion.flatMap { $0.isExpanded ? nil : $0.project }
+    }
+
+    private var expansion: (project: ProjectID, isExpanded: Bool)? {
+        if case let .header(project, isExpanded, _) = self { (project.id, isExpanded) } else { nil }
+    }
+
+    @MainActor
+    private static func header(of space: Space, in rows: [SidebarRow], model: WorkspaceModel) -> SidebarRow? {
+        guard let owner = owner(of: space, in: model) else { return nil }
+        return rows.first { $0.expansion?.project == owner }
+    }
+
+    @MainActor
+    private static func owner(of space: Space, in model: WorkspaceModel) -> ProjectID? {
+        switch space {
+        case .scratchpad: nil
+        case let .project(id): id
+        case let .worktree(path): model.repositories.first { $0.value.worktrees.contains { $0.path == path } }?.key
+        }
+    }
+}
