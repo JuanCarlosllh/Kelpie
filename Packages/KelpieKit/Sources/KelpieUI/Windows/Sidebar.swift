@@ -30,6 +30,8 @@ struct Sidebar: View {
                             .contextMenu { menu(for: row) }
                             .id(row.id)
                             .transition(.opacity.combined(with: .move(edge: .top)))
+                            // Rows slide in from under their header, so the header keeps the hover.
+                            .zIndex(row.isHeader ? 1 : 0)
                     }
                 }
                 .padding(.horizontal, 8)
@@ -182,33 +184,36 @@ private struct ProjectHeader: View {
         HStack(spacing: 6) {
             Label(project.name, systemImage: "folder")
                 .help(project.folder)
-            Spacer()
-            HStack(spacing: 12) {
-                Button(action: toggle) {
-                    Image(systemName: "chevron.right")
-                        .rotationEffect(.degrees(isExpanded ? 90 : 0))
-                        .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: isExpanded)
-                }
-                .buttonStyle(.borderless)
-                .help(isExpanded ? "Hide Worktrees" : "Show Worktrees")
-                .opacity(isHovered ? 1 : 0)
-                .accessibilityHidden(true)
-                if isCreating {
-                    ProgressView()
-                        .controlSize(.small)
-                } else {
-                    Button(CommandDescriptor.createWorktree.title, systemImage: "plus.circle") {
-                        model.createWorktree(in: project.id)
+            if isHovered || isCreating {
+                Spacer()
+                HStack(spacing: 12) {
+                    if isHovered {
+                        Button(action: toggle) {
+                            Image(systemName: "chevron.right")
+                                .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                                .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: isExpanded)
+                        }
+                        .buttonStyle(.borderless)
+                        .help(isExpanded ? "Hide Worktrees" : "Show Worktrees")
+                        .accessibilityHidden(true)
                     }
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(.borderless)
-                    .help(CommandDescriptor.createWorktree.title)
-                    .opacity(isHovered ? 1 : 0)
-                    .accessibilityHidden(true)
+                    if isCreating {
+                        ProgressView()
+                            .controlSize(.small)
+                    } else {
+                        Button(CommandDescriptor.createWorktree.title, systemImage: "plus.circle") {
+                            model.createWorktree(in: project.id)
+                        }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.borderless)
+                        .help(CommandDescriptor.createWorktree.title)
+                        .accessibilityHidden(true)
+                    }
                 }
             }
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.1), value: isHovered)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.1), value: isHovered)
         .contentShape(.rect)
         .onHover { isHovered = $0 }
     }

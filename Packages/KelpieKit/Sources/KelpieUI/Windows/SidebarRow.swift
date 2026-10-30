@@ -72,6 +72,10 @@ extension SidebarRow {
         header(of: selected, in: rows, model: model)?.expansion.flatMap { $0.isExpanded ? nil : $0.project }
     }
 
+    var isHeader: Bool {
+        expansion != nil
+    }
+
     private var expansion: (project: ProjectID, isExpanded: Bool)? {
         if case let .header(project, isExpanded, _) = self { (project.id, isExpanded) } else { nil }
     }
