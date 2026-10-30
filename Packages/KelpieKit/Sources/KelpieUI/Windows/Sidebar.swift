@@ -7,7 +7,6 @@ struct Sidebar: View {
     private static let headerTrailingInset = 13.0
 
     let model: WorkspaceModel
-    @State private var collapsed: Set<ProjectID> = []
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -15,7 +14,7 @@ struct Sidebar: View {
             Label("Scratchpad", systemImage: "note.text")
                 .tag(Space.scratchpad)
             Section {
-                ForEach(SidebarRow.rows(for: model, collapsed: collapsed)) { row in
+                ForEach(SidebarRow.rows(for: model, collapsed: model.collapsed)) { row in
                     rowView(row)
                 }
             } header: {
@@ -40,13 +39,7 @@ struct Sidebar: View {
                 .contextMenu { RemoveProjectButton(project: project, model: model) }
         case let .header(project, isExpanded, isCreating):
             ProjectHeader(project: project, isExpanded: isExpanded, isCreating: isCreating, model: model) {
-                withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) {
-                    if isExpanded {
-                        collapsed.insert(project.id)
-                    } else {
-                        collapsed.remove(project.id)
-                    }
-                }
+                withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { model.toggle(project.id) }
             }
             .selectionDisabled()
         case let .base(project, label):

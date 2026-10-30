@@ -24,6 +24,7 @@ public final class WorkspaceModel {
     var missing: Set<ProjectID> = []
     var repositories: [ProjectID: RepositoryRows] = [:]
     var creating: Set<ProjectID> = []
+    var collapsed: Set<ProjectID> = []
     var panes: [PaneID: PaneStrip] = [:]
     var sidebar = NavigationSplitViewVisibility.all
     @ObservationIgnored var dragging: TerminalID?
@@ -46,6 +47,10 @@ public final class WorkspaceModel {
 
     func createWorktree(in project: ProjectID) {
         window?.chooseWorktree(in: project)
+    }
+
+    func toggle(_ project: ProjectID) {
+        if collapsed.remove(project) == nil { collapsed.insert(project) }
     }
 
     func canDrop(on pane: PaneID, side: Side?) -> Bool {

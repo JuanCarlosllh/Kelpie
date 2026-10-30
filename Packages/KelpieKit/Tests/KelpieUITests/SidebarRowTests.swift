@@ -104,6 +104,16 @@ struct SidebarRowTests {
         #expect(SidebarRow.expanding(.project(app.id), in: open, model: model) == nil)
     }
 
+    /// A toggle that captured the state at render time would collapse twice on two quick clicks.
+    @Test func aToggleReadsTheCurrentStateSoTwoTogglesEndWhereTheyStarted() {
+        let model = model(listing: true)
+
+        model.toggle(app.id)
+        #expect(model.collapsed == [app.id])
+        model.toggle(app.id)
+        #expect(model.collapsed.isEmpty)
+    }
+
     @Test(arguments: [Space.scratchpad, .project(ProjectID(rawValue: 2))])
     func leftAndRightIgnoreRowsWithoutWorktrees(selected: Space) {
         let model = model(listing: true)

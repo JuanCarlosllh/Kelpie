@@ -304,6 +304,7 @@ public extension MainWindow {
         let path = "\(workspacesRoot)/\(project.name)/\(request.name.folder)"
         try await worktreeTasks.add(at: path, in: project)
         await refreshWorktrees(of: [project.id])
+        model.collapsed.remove(project.id)
         try choose(.worktree(Folder.realPath(path) ?? path))
         _ = try await open(TerminalLaunch(command: nil, workingDirectory: path, environment: [:]))
     }
