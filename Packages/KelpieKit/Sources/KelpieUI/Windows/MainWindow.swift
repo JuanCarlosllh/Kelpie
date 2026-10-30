@@ -64,6 +64,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         terminals.onActivity = { [weak self] id in self?.noteActivity(id) }
         toolbar.toggleSidebar = { [weak self] in self?.run(.toggleSidebar) }
         toolbar.takeStep = { [weak self] in self?.run($0.command) }
+        watchSideButtons()
         worktreeTasks.onChange = { [weak self] in self?.sync() }
         model.window = self
         let center = NotificationCenter.default
