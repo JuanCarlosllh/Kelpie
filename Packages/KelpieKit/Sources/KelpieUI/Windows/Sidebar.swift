@@ -2,6 +2,8 @@ import KelpieCore
 import SwiftUI
 
 struct Sidebar: View {
+    private static let childIndent = 24.0
+
     let model: WorkspaceModel
     @State private var collapsed: Set<ProjectID> = []
 
@@ -10,24 +12,8 @@ struct Sidebar: View {
             Label("Scratchpad", systemImage: "note.text")
                 .tag(Space.scratchpad)
             Section {
-                ForEach(model.projects) { project in
-                    if let rows = model.repositories[project.id] {
-                        DisclosureGroup(isExpanded: expansion(of: project.id)) {
-                            Label(rows.baseLabel, systemImage: "house")
-                                .tag(Space.project(project.id))
-                                .help(project.folder)
-                            ForEach(rows.worktrees) { row in
-                                WorktreeRowView(row: row)
-                                    .tag(Space.worktree(row.path))
-                            }
-                        } label: {
-                            ProjectHeader(project: project, model: model)
-                        }
-                    } else {
-                        ProjectRow(project: project, isMissing: model.missing.contains(project.id))
-                            .tag(Space.project(project.id))
-                            .contextMenu { RemoveProjectButton(project: project, model: model) }
-                    }
+                ForEach(SidebarRow.rows(for: model, collapsed: collapsed)) { row in
+                    rowView(row)
                 }
             } header: {
                 HStack {
@@ -41,15 +27,31 @@ struct Sidebar: View {
         }
     }
 
-    private func expansion(of id: ProjectID) -> Binding<Bool> {
-        Binding {
-            !collapsed.contains(id)
-        } set: { isExpanded in
-            if isExpanded {
-                collapsed.remove(id)
-            } else {
-                collapsed.insert(id)
+    @ViewBuilder
+    private func rowView(_ row: SidebarRow) -> some View {
+        switch row {
+        case let .project(project, isMissing):
+            ProjectRow(project: project, isMissing: isMissing)
+                .tag(Space.project(project.id))
+                .contextMenu { RemoveProjectButton(project: project, model: model) }
+        case let .header(project, isExpanded, isCreating):
+            ProjectHeader(project: project, isExpanded: isExpanded, isCreating: isCreating, model: model) {
+                if isExpanded {
+                    collapsed.insert(project.id)
+                } else {
+                    collapsed.remove(project.id)
+                }
             }
+            .selectionDisabled()
+        case let .base(project, label):
+            Label(label, systemImage: "house")
+                .padding(.leading, Self.childIndent)
+                .tag(Space.project(project.id))
+                .help(project.folder)
+        case let .worktree(worktree):
+            WorktreeRowView(row: worktree)
+                .padding(.leading, Self.childIndent)
+                .tag(Space.worktree(worktree.path))
         }
     }
 
@@ -75,15 +77,28 @@ private struct ProjectRow: View {
 }
 
 private struct ProjectHeader: View {
+    private static let chevronWidth = 12.0
+    private static let spacing = 6.0
+
     let project: Project
+    let isExpanded: Bool
+    let isCreating: Bool
     let model: WorkspaceModel
+    let toggle: () -> Void
 
     var body: some View {
-        HStack {
+        HStack(spacing: Self.spacing) {
+            Button(action: toggle) {
+                Image(systemName: "chevron.right")
+                    .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                    .frame(width: Self.chevronWidth)
+            }
+            .buttonStyle(.borderless)
+            .help(isExpanded ? "Hide Worktrees" : "Show Worktrees")
             Label(project.name, systemImage: "folder")
                 .help(project.folder)
             Spacer()
-            if model.creating.contains(project.id) {
+            if isCreating {
                 ProgressView()
                     .controlSize(.small)
             } else {
@@ -95,6 +110,8 @@ private struct ProjectHeader: View {
                 .help(CommandDescriptor.createWorktree.title)
             }
         }
+        // The chevron sits in the gutter, so the folder icon lines up with the other rows.
+        .padding(.leading, -(Self.chevronWidth + Self.spacing))
         .contextMenu { RemoveProjectButton(project: project, model: model) }
     }
 }

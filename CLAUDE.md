@@ -100,6 +100,7 @@ Every user action is a command in `CommandRegistry`. Menus, shortcuts and the so
 - `NSApp.terminate` runs a nested run loop until `applicationShouldTerminate` replies, and blocks the main queue when called from a main-queue job. The quit reply therefore goes through `CFRunLoopPerformBlock`, and `app.quit` defers `terminate` so its socket reply is written first.
 - `NSHostingController` title bridging did not update the window title, so `MainWindow` sets titles itself.
 - `make run` without `KELPIE_WORKSPACES` creates worktrees in the real `~/kelpie/workspaces`. Set it to a temporary folder for experiments.
+- A `DisclosureGroup` that replaces a plain row in the sidebar `List` leaves an orphan row view, drawn over another row with stale text and selection. The sidebar is one flat list with stable row IDs, built by `SidebarRow.rows`. Count row views with lldb and `_subtreeDescription`: two `ListTableRowView`s at one `y` mean an orphan.
 - `MainWindow.swift` is at the SwiftLint type and file length limits. Put new behaviour in an extension or a helper type, as `MainWindow+State.swift` and `WorktreeTasks` do.
 - Debug ad-hoc signatures carry `get-task-allow` but not the hardened-runtime flag. Recheck this when release signing lands.
 - xcodebuild exits 70 until `sudo xcodebuild -runFirstLaunch` has run on the machine.
