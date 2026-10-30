@@ -2,7 +2,7 @@ import KelpieCore
 import SwiftUI
 
 struct Sidebar: View {
-    private static let childIndent = 24.0
+    private static let childIndent = 16.0
 
     let model: WorkspaceModel
     @FocusState private var isFocused: Bool
@@ -32,7 +32,7 @@ struct Sidebar: View {
                             .transition(.opacity.combined(with: .move(edge: .top)))
                     }
                 }
-                .padding(.horizontal, 10)
+                .padding(.horizontal, 8)
             }
             .focusable(interactions: .edit)
             .focusEffectDisabled()
@@ -152,7 +152,7 @@ private struct ProjectsHeader: View {
                 .labelStyle(.iconOnly)
                 .buttonStyle(.borderless)
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, 8)
         .frame(height: 19)
         .padding(.top, 10)
     }
