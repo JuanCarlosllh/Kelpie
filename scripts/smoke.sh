@@ -291,9 +291,9 @@ repo_project="$(state '.selectedProject')"
 bin/kelpie invoke --timeout 60 worktree.create name=ACME-1/Try-It >/dev/null || fail "worktree.create failed"
 created="$(cd "$KELPIE_WORKSPACES/app/acme-1-try-it" && pwd -P)" || fail "worktree.create made no acme-1-try-it folder"
 [[ "$(git -C "$created" rev-parse HEAD)" == "$(repo_git rev-parse main)" ]] || fail "the new worktree is not at the commit of main"
-! git -C "$created" symbolic-ref -q HEAD >/dev/null || fail "the new worktree is on a branch"
+[[ "$(git -C "$created" symbolic-ref HEAD)" == refs/heads/ACME-1/Try-It ]] || fail "the new worktree is not on its own branch"
 [[ "$(state .selectedWorktree)" == "$created" && "$(state '.windows[0].title')" == app/acme-1-try-it ]] || fail "worktree.create did not select the new worktree"
-[[ "$(state '.windows[0].subtitle')" == "detached at $(repo_git rev-parse --short=7 main)" ]] || fail "the title bar does not show the commit of the detached worktree"
+[[ "$(state '.windows[0].subtitle')" == ACME-1/Try-It ]] || fail "the title bar does not show the branch of the new worktree"
 [[ "$(state "[.terminals[] | select(.worktree == \"$created\")] | length")" == 1 ]] || fail "worktree.create did not open one terminal in the worktree"
 check_terminal "$created" command='pwd -P'
 

@@ -38,16 +38,17 @@ public final class GitWorktrees: WorktreeManaging {
     }
 
     /// A killed checkout leaves a locked half worktree behind, so the add has no timeout.
-    public func add(at path: String, in folder: String) async throws(WorktreeError) {
+    public func add(at path: String, branch: String, in folder: String) async throws(WorktreeError) {
         guard !FileManager.default.fileExists(atPath: path) else { throw .folderExists }
         let base = try await mainBranch(in: folder).commit
+        try await checkNewBranch(branch, in: folder)
         do {
             try FileManager.default.createDirectory(atPath: (path as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
         } catch {
             Log.git.error("worktree parent not created: \(String(describing: error), privacy: .private)")
             throw .folderNotCreated
         }
-        let result = try await git(["-C", folder, "worktree", "add", "--detach", "--", path, base], timeout: nil)
+        let result = try await git(["-C", folder, "worktree", "add", "-b", branch, "--", path, base], timeout: nil)
         guard result.status == 0 else { throw .gitFailed }
     }
 
@@ -98,6 +99,15 @@ public final class GitWorktrees: WorktreeManaging {
             }
         }
         throw .noMainBranch
+    }
+
+    /// git branch also refuses a leading dash and HEAD, which check-ref-format accepts.
+    private func checkNewBranch(_ branch: String, in folder: String) async throws(WorktreeError) {
+        guard !branch.hasPrefix("-"), branch != "HEAD" else { throw .invalidBranch }
+        let format = try await git(["-C", folder, "check-ref-format", "refs/heads/\(branch)"], timeout: Self.readTimeout)
+        guard format.status == 0 else { throw .invalidBranch }
+        let existing = try await git(["-C", folder, "rev-parse", "--verify", "--quiet", "refs/heads/\(branch)"], timeout: Self.readTimeout)
+        guard existing.status != 0 else { throw .branchExists }
     }
 
     private func localBranches(in folder: String) async throws(WorktreeError) -> [(name: String, checkout: String?)] {

@@ -259,7 +259,7 @@ public extension MainWindow {
     func createWorktree(_ request: WorktreeRequest) async throws {
         let project = try workspace.targetProject(request.project)
         let path = "\(workspacesRoot)/\(project.name)/\(request.name.folder)"
-        try await worktreeTasks.add(at: path, in: project)
+        try await worktreeTasks.add(at: path, branch: request.name.branch, in: project)
         await refreshWorktrees(of: [project.id])
         model.collapsed.remove(project.id)
         try choose(.worktree(Folder.realPath(path) ?? path))

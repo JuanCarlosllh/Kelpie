@@ -61,23 +61,44 @@ struct GitWorktreesTests {
         #expect(try list == [Worktree(path: repo, head: run("rev-parse", "HEAD", in: repo), branch: "main", isPrunable: false)])
     }
 
-    @Test func aNewWorktreeChecksOutTheCommitOfMainWithoutABranch() async throws {
+    @Test func aNewWorktreeIsANewBranchAtTheCommitOfMainWithNoUpstream() async throws {
         let repo = try repository()
         let path = "\(folder)/workspaces/app/acme-1-try-it"
 
-        try await git.add(at: path, in: repo)
+        try await git.add(at: path, branch: "ACME-1/Try-It", in: repo)
 
         #expect(try run("rev-parse", "HEAD", in: path) == run("rev-parse", "main", in: repo))
-        #expect(throws: GitSetupFailure(status: 1)) { try run("symbolic-ref", "-q", "HEAD", in: path) }
+        #expect(try run("symbolic-ref", "HEAD", in: path) == "refs/heads/ACME-1/Try-It")
+        #expect(throws: GitSetupFailure(status: 1)) { try run("config", "--get", "branch.ACME-1/Try-It.merge", in: repo) }
         let list = try await git.list(in: repo)
         #expect(list.map(\.path) == [repo, path])
-        #expect(list.last?.branch == nil)
+        #expect(list.last?.branch == "ACME-1/Try-It")
+    }
+
+    @Test(arguments: ["-x", "HEAD", "a..b", "feat.lock", "two words"])
+    func aNameGitCannotUseAsABranchMakesNoWorktree(branch: String) async throws {
+        let repo = try repository()
+        let path = "\(folder)/workspaces/app/x"
+
+        await #expect(throws: WorktreeError.invalidBranch) { try await git.add(at: path, branch: branch, in: repo) }
+        #expect(!FileManager.default.fileExists(atPath: path))
+        #expect(try branches(in: repo) == ["main"])
+    }
+
+    @Test func anExistingBranchIsNeverReusedForANewWorktree() async throws {
+        let repo = try repository()
+        let path = "\(folder)/workspaces/app/x"
+        try run("branch", "taken", in: repo)
+
+        await #expect(throws: WorktreeError.branchExists) { try await git.add(at: path, branch: "taken", in: repo) }
+        #expect(!FileManager.default.fileExists(atPath: path))
+        #expect(try await git.list(in: repo).count == 1)
     }
 
     @Test func aRepositoryWithoutMainUsesTheOlderDefaultBranch() async throws {
         let repo = try repository(branch: "master")
 
-        try await git.add(at: "\(folder)/workspaces/app/x", in: repo)
+        try await git.add(at: "\(folder)/workspaces/app/x", branch: "x", in: repo)
 
         #expect(try await git.list(in: repo).count == 2)
     }
@@ -86,7 +107,7 @@ struct GitWorktreesTests {
         let repo = try repository(branch: "trunk")
         let path = "\(folder)/workspaces/app/x"
 
-        await #expect(throws: WorktreeError.noMainBranch) { try await git.add(at: path, in: repo) }
+        await #expect(throws: WorktreeError.noMainBranch) { try await git.add(at: path, branch: "x", in: repo) }
         #expect(!FileManager.default.fileExists(atPath: path))
     }
 
@@ -96,7 +117,7 @@ struct GitWorktreesTests {
 
         await #expect(throws: WorktreeError.notRepository) { try await git.list(in: plain) }
         await #expect(throws: WorktreeError.notRepository) { try await git.list(in: "\(folder)/missing") }
-        await #expect(throws: WorktreeError.notRepository) { try await git.add(at: "\(folder)/workspaces/plain/x", in: plain) }
+        await #expect(throws: WorktreeError.notRepository) { try await git.add(at: "\(folder)/workspaces/plain/x", branch: "x", in: plain) }
     }
 
     @Test func anExistingFolderIsNeverReusedAsAWorktree() async throws {
@@ -104,7 +125,7 @@ struct GitWorktreesTests {
         let path = "\(folder)/workspaces/app/taken"
         try FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true)
 
-        await #expect(throws: WorktreeError.folderExists) { try await git.add(at: path, in: repo) }
+        await #expect(throws: WorktreeError.folderExists) { try await git.add(at: path, branch: "taken", in: repo) }
         #expect(try await git.list(in: repo).count == 1)
     }
 
@@ -124,7 +145,7 @@ struct GitWorktreesTests {
 
     private func worktree(_ name: String, in repo: String) async throws -> String {
         let path = "\(folder)/workspaces/app/\(name)"
-        try await git.add(at: path, in: repo)
+        try run("worktree", "add", "-q", "--detach", path, "main", in: repo)
         return path
     }
 

@@ -23,8 +23,8 @@ final class WorktreeTasks {
         return try await work()
     }
 
-    func add(at path: String, in project: Project) async throws {
-        try await whileBusy(project.id) { try await worktrees.add(at: path, in: project.folder) }
+    func add(at path: String, branch: String, in project: Project) async throws {
+        try await whileBusy(project.id) { try await worktrees.add(at: path, branch: branch, in: project.folder) }
     }
 
     func deletion(of path: String, in project: Project) async throws(WorktreeError) -> WorktreeDeletion {
