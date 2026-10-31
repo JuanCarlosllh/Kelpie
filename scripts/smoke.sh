@@ -165,6 +165,24 @@ wait_cols "$sizes" "$before" "a running terminal kept its font size" >/dev/null
 wait_cols "$(open_terminal command='stty size; exec sleep 300')" "$before" "a new terminal ignored the font size" >/dev/null
 if bin/kelpie invoke settings.set key=terminal.font-size value=500 2>/dev/null; then fail "a font size of 500 was accepted"; fi
 [[ "$(state '.settings.values["terminal.font-size"]')" == 26 ]] || fail "a rejected font size changed the value"
+background_script="$(dirname "$KELPIE_SESSIONS")/background.sh"
+cat >"$background_script" <<'EOF'
+stty raw -echo
+while :; do
+    printf '\033]11;?\007'
+    IFS= read -r -t 1 -d $'\a' reply
+    printf 'bg=%s\r\n' "${reply#*;}"
+    sleep 0.3
+done
+EOF
+kiwi='bg=rgb:1919/1a1a/1b1b'
+painted="$(open_terminal "command=bash $background_script")"
+for slot in light dark; do
+    bin/kelpie invoke settings.set "key=terminal.theme-$slot" value=minimal-kiwi >/dev/null || fail "settings.set theme-$slot failed"
+done
+wait_text "$painted" "$kiwi"
+wait_text "$(open_terminal "command=bash $background_script")" "$kiwi"
+if bin/kelpie invoke settings.set key=terminal.theme-dark value=no-such-theme 2>/dev/null; then fail "an unknown theme was accepted"; fi
 bin/kelpie invoke settings.open key=terminal.cursor-style >/dev/null || fail "settings.open failed"
 [[ "$(state '.settings.section')" == terminal ]] || fail "settings.open did not select the Terminal section"
 [[ "$(state '.windows | length')" == 1 ]] || fail "the settings window must not be listed in windows"
@@ -174,6 +192,11 @@ bin/kelpie invoke project.add "path=$project" >/dev/null || fail "project.add be
 make -s run >/dev/null
 [[ "$(state '.projects[0].id')" == 3 && "$(state '.selectedProject')" == 3 ]] || fail "the projects and the selection did not survive a relaunch"
 [[ "$(state '.settings.values["terminal.font-size"]')" == 26 ]] || fail "the font size did not survive a relaunch"
+[[ "$(state '.settings.values["terminal.theme-dark"]')" == minimal-kiwi ]] || fail "the theme did not survive a relaunch"
+wait_text "$(open_terminal "command=bash $background_script")" "$kiwi"
+for slot in light dark; do
+    bin/kelpie invoke settings.reset "key=terminal.theme-$slot" >/dev/null || fail "settings.reset theme-$slot failed"
+done
 bin/kelpie invoke settings.reset key=terminal.font-size >/dev/null || fail "settings.reset failed"
 [[ "$(state '.settings.values | length')" == 0 ]] || fail "settings.reset left the font size set"
 make -s stop >/dev/null
