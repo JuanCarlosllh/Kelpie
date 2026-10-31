@@ -28,7 +28,7 @@ let package = Package(
         .target(name: "KelpieSession", dependencies: ["KelpieCore"]),
         .target(name: "KelpieAgents", dependencies: ["KelpieCore"]),
         .target(name: "KelpieSessionHost", dependencies: ["KelpieCore", "KelpieSession", "KelpiePTY", "GhosttyVt"]),
-        .executableTarget(name: "KelpieSessionCLI", dependencies: ["KelpieCore", "KelpieSession", "KelpieSessionHost"]),
+        .executableTarget(name: "KelpieSessionCLI", dependencies: ["KelpieCore", "KelpieSession", "KelpieSessionHost", "KelpieAgents"]),
         .target(name: "KelpieUI", dependencies: ["KelpieCore", "KelpieTerminal"]),
         .binaryTarget(name: "GhosttyKit", path: "Frameworks/GhosttyKit.xcframework"),
         .binaryTarget(name: "GhosttyVt", path: "Frameworks/GhosttyVt.xcframework"),
