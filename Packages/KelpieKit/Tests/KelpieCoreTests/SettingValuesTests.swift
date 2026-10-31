@@ -32,6 +32,25 @@ struct SettingValuesTests {
         }
     }
 
+    @Test(arguments: ["terminal.theme-light", "terminal.theme-dark"])
+    func bothThemeRowsTakeEveryCuratedTheme(key: String) throws {
+        for choice in TerminalThemes.choices {
+            #expect(try SettingValues().setting(SettingKey(rawValue: key), to: choice.value).effective(SettingKey(rawValue: key)) == .string(choice.value))
+        }
+    }
+
+    @Test func anUnknownThemeNamesTheKeyAndTheThemesItTakes() {
+        #expect(throws: CommandError.self) { try SettingValues().setting("terminal.theme-dark", to: "Minimal Kiwi") }
+        do {
+            _ = try SettingValues().setting("terminal.theme-dark", to: "solarized")
+        } catch let CommandError.invalidArguments(message) {
+            #expect(message.hasPrefix("terminal.theme-dark must be one of catppuccin-latte, "))
+            #expect(message.contains("minimal-kiwi"))
+        } catch {
+            Issue.record("unexpected \(error)")
+        }
+    }
+
     @Test(arguments: ["yes", "1", "TRUE"])
     func aToggleTakesOnlyTrueOrFalse(text: String) {
         rejects("terminal.font-thicken must be true or false") {

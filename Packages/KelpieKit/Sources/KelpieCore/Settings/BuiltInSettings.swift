@@ -1,5 +1,7 @@
 public extension SettingDescriptor {
     private static let newTerminalsOnly = "Applies to new terminals."
+    private static let themeKeywords = ["colour", "color", "scheme", "palette", "appearance"]
+    private static let themeNote = "Colours set in your Ghostty config override the theme."
 
     static let fontFamily = SettingDescriptor(
         key: "terminal.font-family", title: "Font family", keywords: ["typeface"], section: .terminal, group: "Font", kind: .fontFamily,
@@ -10,6 +12,14 @@ public extension SettingDescriptor {
     )
     static let fontThicken = SettingDescriptor(
         key: "terminal.font-thicken", title: "Thicken font", keywords: ["bold", "weight"], section: .terminal, group: "Font", kind: .toggle,
+    )
+    static let themeLight = SettingDescriptor(
+        key: "terminal.theme-light", title: "Light mode theme", keywords: themeKeywords, section: .terminal, group: "Colors",
+        kind: .choice(TerminalThemes.choices), note: themeNote,
+    )
+    static let themeDark = SettingDescriptor(
+        key: "terminal.theme-dark", title: "Dark mode theme", keywords: themeKeywords, section: .terminal, group: "Colors",
+        kind: .choice(TerminalThemes.choices), note: themeNote,
     )
     static let cursorStyle = SettingDescriptor(
         key: "terminal.cursor-style", title: "Cursor style", section: .terminal, group: "Cursor",
@@ -57,6 +67,7 @@ public extension SettingDescriptor {
 public enum BuiltInSettings {
     public static let all: [SettingDescriptor] = [
         .fontFamily, .fontSize, .fontThicken,
+        .themeLight, .themeDark,
         .cursorStyle, .cursorBlink,
         .paddingX, .paddingY,
         .optionAsAlt, .copyOnSelect, .hideMouseWhileTyping,

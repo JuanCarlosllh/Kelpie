@@ -19,6 +19,11 @@ struct SettingsSearchTests {
         #expect(found("typeface") == [["terminal.font-family"]])
     }
 
+    @Test(arguments: ["theme", "colour", "scheme"])
+    func colourWordsFindBothThemeRows(query: String) {
+        #expect(found(query) == [["terminal.theme-light", "terminal.theme-dark"]])
+    }
+
     @Test func theFullKeyFromTheSocketFindsItsSetting() {
         #expect(found("terminal.font-size") == [["terminal.font-size"]])
     }
