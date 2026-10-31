@@ -6,9 +6,22 @@ struct WorktreeDeletionTextTests {
     private let merged = DeletedBranch(name: "feat-a", isMerged: true)
     private let open = DeletedBranch(name: "feat-b", isMerged: false)
 
-    private func text(_ branches: [DeletedBranch], isDirty: Bool = false, isListed: Bool = true, terminals: Int = 0) -> WorktreeDeletionText {
+    private func text(
+        _ branches: [DeletedBranch],
+        isDirty: Bool = false,
+        isListed: Bool = true,
+        hasDetachedWork: Bool = false,
+        terminals: Int = 0,
+    ) -> WorktreeDeletionText {
         WorktreeDeletionText(
-            WorktreeDeletion(path: "/w/app/acme-1-try-it", isListed: isListed, mainBranch: "master", branches: branches, isDirty: isDirty),
+            WorktreeDeletion(
+                path: "/w/app/acme-1-try-it",
+                isListed: isListed,
+                mainBranch: "master",
+                branches: branches,
+                isDirty: isDirty,
+                hasDetachedWork: hasDetachedWork,
+            ),
             terminals: terminals,
         )
     }
@@ -45,9 +58,17 @@ struct WorktreeDeletionTextTests {
         ])
     }
 
+    @Test func commitsOnlyTheDetachedHeadHoldsAreAnnounced() {
+        #expect(text([merged], hasDetachedWork: true).details == [
+            "Kelpie deletes its folder and 1 branch: feat-a.",
+            "Its detached HEAD holds commits that are not in master. They will be lost.",
+        ])
+    }
+
     @Test func returnCancelsExactlyWhenWorkWouldBeLost() {
         #expect(!text([merged]).defaultsToCancel)
         #expect(text([merged, open]).defaultsToCancel)
         #expect(text([], isDirty: true).defaultsToCancel)
+        #expect(text([], hasDetachedWork: true).defaultsToCancel)
     }
 }

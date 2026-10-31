@@ -16,6 +16,9 @@ struct WorktreeDeletionText: Equatable {
             let (verb, owner) = unmerged.count == 1 ? ("is", "Its") : ("are", "Their")
             details.append("\(unmerged.joined(separator: ", ")) \(verb) not merged into \(deletion.mainBranch). \(owner) commits will be lost.")
         }
+        if deletion.hasDetachedWork {
+            details.append("Its detached HEAD holds commits that are not in \(deletion.mainBranch). They will be lost.")
+        }
         if deletion.isDirty {
             details.append("The folder has uncommitted changes. They will be lost.")
         }

@@ -15,13 +15,16 @@ public struct WorktreeDeletion: Sendable, Equatable {
     public let mainBranch: String
     public let branches: [DeletedBranch]
     public let isDirty: Bool
+    /// Commits on a detached HEAD that no surviving branch and no base holds. The worktree reflog goes with the folder.
+    public let hasDetachedWork: Bool
 
-    public init(path: String, isListed: Bool, mainBranch: String, branches: [DeletedBranch], isDirty: Bool) {
+    public init(path: String, isListed: Bool, mainBranch: String, branches: [DeletedBranch], isDirty: Bool, hasDetachedWork: Bool = false) {
         self.path = path
         self.isListed = isListed
         self.mainBranch = mainBranch
         self.branches = branches
         self.isDirty = isDirty
+        self.hasDetachedWork = hasDetachedWork
     }
 
     public func branches(named names: [String]?) throws(CommandError) -> [DeletedBranch] {
@@ -35,7 +38,7 @@ public struct WorktreeDeletion: Sendable, Equatable {
     }
 
     public func losesWork(deleting deleted: [DeletedBranch]) -> Bool {
-        isDirty || deleted.contains { !$0.isMerged }
+        isDirty || hasDetachedWork || deleted.contains { !$0.isMerged }
     }
 
     /// The command checks again when it runs, so a loss the confirmation did not show fails without force.

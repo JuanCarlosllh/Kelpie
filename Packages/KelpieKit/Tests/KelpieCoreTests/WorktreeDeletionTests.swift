@@ -66,6 +66,13 @@ struct WorktreeDeletionTests {
         #expect(deletion(isDirty: true).losesWork(deleting: []))
     }
 
+    @Test func aDetachedHeadWithCommitsNoBranchKeepsLosesWork() {
+        let detached = WorktreeDeletion(path: path, isListed: true, mainBranch: "main", branches: [merged], isDirty: false, hasDetachedWork: true)
+
+        #expect(detached.losesWork(deleting: []))
+        #expect(detached.arguments["force"] == "true")
+    }
+
     @Test func theConfirmedArgumentsNameTheShownBranchesAndForceOnlyALoss() throws {
         #expect(try WorktreeDeletionRequest(arguments: deletion().arguments) == WorktreeDeletionRequest(
             path: path,
