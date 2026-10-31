@@ -58,7 +58,7 @@ extension HostLoop {
             if client.fd == relay { resize(cols: cols, rows: rows) }
         case .end:
             if client.role != nil { beginEnd() }
-        case .output, .exited:
+        case .output, .exited, .report, .agent:
             break
         }
     }

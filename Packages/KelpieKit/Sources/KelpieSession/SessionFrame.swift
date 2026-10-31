@@ -1,3 +1,6 @@
+import Foundation
+import KelpieCore
+
 public enum SessionFrame: Equatable, Sendable {
     case hello(version: UInt16, role: Role, cols: UInt16, rows: UInt16)
     case input([UInt8])
@@ -5,10 +8,13 @@ public enum SessionFrame: Equatable, Sendable {
     case output([UInt8])
     case exited(Int32)
     case end
+    case report(AgentReport)
+    case agent(AgentStatus?)
 
     public enum Role: UInt8, Sendable {
         case relay = 1
         case control = 2
+        case reporter = 3
     }
 
     public static let version: UInt16 = 1
@@ -31,8 +37,17 @@ public extension SessionFrame {
         case let .output(bytes): (4, bytes)
         case let .exited(status): (5, status.bigEndianBytes)
         case .end: (6, [])
+        case let .report(report): (7, Self.json(report))
+        case let .agent(status): (8, status.map(Self.json) ?? [])
         }
         return [type] + UInt32(payload.count).bigEndianBytes + payload
+    }
+
+    private static func json(_ value: some Encodable) -> [UInt8] {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        encoder.dateEncodingStrategy = .secondsSince1970
+        return (try? encoder.encode(value)).map(Array.init) ?? []
     }
 }
 
@@ -77,6 +92,10 @@ public struct SessionFrameDecoder: Sendable {
             try fixed(type, payload, size: 4) { .exited(Int32(bitPattern: UInt32(bigEndian: $0, at: 0))) }
         case 6:
             try fixed(type, payload, size: 0) { _ in .end }
+        case 7:
+            try .report(json(AgentReport.self, payload, type: type))
+        case 8:
+            if payload.isEmpty { .agent(nil) } else { try .agent(json(AgentStatus.self, payload, type: type)) }
         default:
             nil
         }
@@ -90,6 +109,16 @@ public struct SessionFrameDecoder: Sendable {
     ) throws(SessionFrameError) -> SessionFrame {
         guard payload.count == size else { throw .malformed(type: type) }
         return make(payload)
+    }
+
+    private static func json<T: Decodable>(_: T.Type, _ payload: [UInt8], type: UInt8) throws(SessionFrameError) -> T {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .secondsSince1970
+        do {
+            return try decoder.decode(T.self, from: Data(payload))
+        } catch {
+            throw .malformed(type: type)
+        }
     }
 
     private static func hello(_ payload: [UInt8]) throws(SessionFrameError) -> SessionFrame {
