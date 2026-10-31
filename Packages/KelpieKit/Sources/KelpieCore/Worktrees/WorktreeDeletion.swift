@@ -1,0 +1,60 @@
+public struct DeletedBranch: Sendable, Equatable {
+    public let name: String
+    public let isMerged: Bool
+
+    public init(name: String, isMerged: Bool) {
+        self.name = name
+        self.isMerged = isMerged
+    }
+}
+
+/// What deleting a worktree takes with it. Git no longer lists a worktree removed outside Kelpie, so only its terminals go.
+public struct WorktreeDeletion: Sendable, Equatable {
+    public let path: String
+    public let isListed: Bool
+    public let mainBranch: String
+    public let branches: [DeletedBranch]
+    public let isDirty: Bool
+
+    public init(path: String, isListed: Bool, mainBranch: String, branches: [DeletedBranch], isDirty: Bool) {
+        self.path = path
+        self.isListed = isListed
+        self.mainBranch = mainBranch
+        self.branches = branches
+        self.isDirty = isDirty
+    }
+
+    public func branches(named names: [String]?) throws(CommandError) -> [DeletedBranch] {
+        guard let names else { return branches }
+        return try names.map { name throws(CommandError) in
+            guard let branch = branches.first(where: { $0.name == name }) else {
+                throw .invalidArguments("branches names a branch this worktree did not use")
+            }
+            return branch
+        }
+    }
+
+    public func losesWork(deleting deleted: [DeletedBranch]) -> Bool {
+        isDirty || deleted.contains { !$0.isMerged }
+    }
+
+    /// The command checks again when it runs, so a loss the confirmation did not show fails without force.
+    public var arguments: [String: String] {
+        var arguments = ["worktree": path, "branches": branches.map(\.name).joined(separator: " ")]
+        if losesWork(deleting: branches) {
+            arguments["force"] = "true"
+        }
+        return arguments
+    }
+}
+
+public enum WorktreeBranches {
+    /// Git records no creator of a branch, so a worktree owns every branch its HEAD reflog checked out.
+    public static func used(reflog: String, current: String?, existing: Set<String>, elsewhere: Set<String>, main: String) -> [String] {
+        let checkout = /checkout: moving from (\S+) to (\S+)/
+        let named = reflog.split(separator: "\n").flatMap { line in
+            line.wholeMatch(of: checkout).map { [String($0.1), String($0.2)] } ?? []
+        } + (current.map { [$0] } ?? [])
+        return Set(named).filter { existing.contains($0) && !elsewhere.contains($0) && $0 != main }.sorted()
+    }
+}

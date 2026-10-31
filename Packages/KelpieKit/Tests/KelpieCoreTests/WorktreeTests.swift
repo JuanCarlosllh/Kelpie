@@ -35,7 +35,7 @@ struct WorktreeTests {
         #expect(WorktreeList.parse(output) == [
             Worktree(path: "/work/kelpie", head: "aaa", branch: "main", isPrunable: false),
             Worktree(path: "/work/with space", head: "bbb", branch: nil, isPrunable: false),
-            Worktree(path: "/work/locked", head: "ccc", branch: "ACME-1/x", isPrunable: false),
+            Worktree(path: "/work/locked", head: "ccc", branch: "ACME-1/x", isPrunable: false, isLocked: true),
             Worktree(path: "/work/gone", head: "ddd", branch: nil, isPrunable: true),
         ])
     }
