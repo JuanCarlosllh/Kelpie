@@ -1,0 +1,21 @@
+import AppKit
+import KelpieCore
+
+extension MainWindow {
+    /// Asks for the branch of each project's base and worktrees. A detached checkout has no pull request.
+    func refreshPullRequests(of ids: [ProjectID]? = nil) async {
+        let requests = workspace.projects.filter { ids?.contains($0.id) ?? true }.map { project in
+            let checkouts = (workspace.base(of: project.id).map { [$0] } ?? []) + ownedWorktrees(of: project.id)
+            return PullRequestRequest(project: project, branches: Set(checkouts.compactMap(\.branch)))
+        }
+        await pullRequestTasks.refresh(requests)
+    }
+
+    /// Nobody sees the sidebar of a hidden window or an app in the background, and becoming key refreshes it.
+    public func startPullRequestPolling() {
+        pullRequestTasks.startPolling { [weak self] in
+            guard let self, NSApp.isActive, window.isVisible else { return }
+            await refreshPullRequests()
+        }
+    }
+}

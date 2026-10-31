@@ -28,10 +28,17 @@ struct SidebarRowTests {
     @Test func aGitProjectIsAHeaderWithItsBaseAndWorktreesBelowIt() {
         #expect(SidebarRow.rows(for: model(listing: true), collapsed: []) == [
             .header(app, isExpanded: true, isCreating: false),
-            .base(app, label: "main"),
+            .base(app, label: "main", pullRequest: nil),
             .worktree(feature),
             .project(notes, isMissing: false),
         ])
+    }
+
+    @Test func theBaseRowCarriesThePullRequestOfTheProjectBranch() {
+        let model = model(listing: true)
+        model.repositories = [app.id: RepositoryRows(base: base, worktrees: [feature], pullRequests: ["main": pullRequest(4)])]
+
+        #expect(SidebarRow.rows(for: model, collapsed: []).contains(.base(app, label: "main", pullRequest: pullRequest(4))))
     }
 
     @Test func aCollapsedProjectShowsOnlyItsHeader() {

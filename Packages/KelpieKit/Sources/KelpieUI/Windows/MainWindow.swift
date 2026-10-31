@@ -13,6 +13,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
     let layoutStore: any LayoutStoring
     private let store: any ProjectStoring
     private let worktreeTasks: WorktreeTasks
+    let pullRequestTasks: PullRequestTasks
     private let workspacesRoot: String
     let model: WorkspaceModel
     let toolbar = WindowToolbar()
@@ -35,6 +36,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         store: any ProjectStoring,
         layoutStore: any LayoutStoring,
         worktrees: any WorktreeManaging,
+        pullRequests: any PullRequestFinding,
         workspacesRoot: String,
         model: WorkspaceModel,
     ) {
@@ -46,6 +48,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         self.store = store
         self.layoutStore = layoutStore
         worktreeTasks = WorktreeTasks(worktrees: worktrees)
+        pullRequestTasks = PullRequestTasks(finder: pullRequests)
         self.workspacesRoot = workspacesRoot
         self.model = model
         let saved = store.load()
@@ -66,6 +69,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         toolbar.takeStep = { [weak self] in self?.run($0.command) }
         watchSideButtons()
         worktreeTasks.onChange = { [weak self] in self?.sync() }
+        pullRequestTasks.onChange = { [weak self] in self?.sync() }
         model.window = self
         let center = NotificationCenter.default
         keyObserver = center.addObserver(forName: NSWindow.didBecomeKeyNotification, object: window, queue: .main) { [weak self] _ in
@@ -231,11 +235,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         model.projects = workspace.projects
         model.selected = workspace.selected
         model.missing = Set(workspace.projects.filter { !Folder.exists($0.folder) }.map(\.id))
-        model.repositories = workspace.projects.reduce(into: [:]) { rows, project in
-            guard let base = workspace.base(of: project.id) else { return }
-            let worktrees = ownedWorktrees(of: project.id).map { WorktreeRow($0, isMissing: isMissing($0)) }
-            rows[project.id] = RepositoryRows(base: base, worktrees: worktrees)
-        }
+        model.repositories = repositoryRows()
         model.creating = worktreeTasks.creating
         model.panes = layout.panes.reduce(into: [:]) { strips, pane in
             let tabs = pane.tabs.map { id in
@@ -275,6 +275,7 @@ public extension MainWindow {
             save(next)
             sync()
         }
+        Task { await refreshPullRequests(of: ids) }
     }
 
     func startFolder(for pane: PaneID?) throws(CommandError) -> String {

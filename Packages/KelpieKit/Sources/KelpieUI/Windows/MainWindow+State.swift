@@ -61,6 +61,15 @@ extension MainWindow {
         }
     }
 
+    func repositoryRows() -> [ProjectID: RepositoryRows] {
+        workspace.projects.reduce(into: [:]) { rows, project in
+            guard let base = workspace.base(of: project.id) else { return }
+            let found = pullRequestTasks.pullRequests(of: project.id)
+            let worktrees = ownedWorktrees(of: project.id).map { WorktreeRow($0, isMissing: isMissing($0), pullRequests: found) }
+            rows[project.id] = RepositoryRows(base: base, worktrees: worktrees, pullRequests: found)
+        }
+    }
+
     /// Two projects of one repository can list the same worktree, and its space belongs to only one of them.
     func ownedWorktrees(of id: ProjectID) -> [Worktree] {
         workspace.worktrees(of: id).filter { workspace.project(of: .worktree($0.path)) == id }

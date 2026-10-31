@@ -85,7 +85,7 @@ struct Sidebar: View {
             ProjectRow(project: project, isMissing: isMissing)
         case let .header(project, isExpanded, isCreating):
             ProjectHeader(project: project, isExpanded: isExpanded, isCreating: isCreating, model: model) { toggle(project.id) }
-        case let .base(project, label):
+        case let .base(project, label, _):
             Label(label, systemImage: "house")
                 .padding(.leading, Self.childIndent)
                 .help(project.folder)

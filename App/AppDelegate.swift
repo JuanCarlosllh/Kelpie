@@ -22,6 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         store: ProjectFile.resolve(environment: ProcessInfo.processInfo.environment, home: NSHomeDirectory(), variant: Self.variant.rawValue),
         layoutStore: LayoutFile.resolve(environment: ProcessInfo.processInfo.environment, home: NSHomeDirectory(), variant: Self.variant.rawValue),
         worktrees: GitWorktrees { [terminals] in await terminals.shellEnvironment() },
+        pullRequests: GitHubPullRequests { [terminals] in await terminals.shellEnvironment() },
         workspacesRoot: GitWorktrees.root(environment: ProcessInfo.processInfo.environment, home: NSHomeDirectory()),
         model: model,
     )
@@ -49,6 +50,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             await window.restore()
             server = startControlServer()
             await window.refreshWorktrees()
+            window.startPullRequestPolling()
         }
     }
 

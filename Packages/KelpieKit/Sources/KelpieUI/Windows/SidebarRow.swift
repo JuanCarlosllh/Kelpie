@@ -4,13 +4,13 @@ import KelpieCore
 enum SidebarRow: Identifiable, Equatable {
     case project(Project, isMissing: Bool)
     case header(Project, isExpanded: Bool, isCreating: Bool)
-    case base(Project, label: String)
+    case base(Project, label: String, pullRequest: PullRequest?)
     case worktree(WorktreeRow)
 
     var id: String {
         switch self {
         case let .project(project, _), let .header(project, _, _): "project-\(project.id.rawValue)"
-        case let .base(project, _): "base-\(project.id.rawValue)"
+        case let .base(project, _, _): "base-\(project.id.rawValue)"
         case let .worktree(row): "worktree-\(row.path)"
         }
     }
@@ -24,7 +24,8 @@ enum SidebarRow: Identifiable, Equatable {
             let isExpanded = !collapsed.contains(project.id)
             let header = SidebarRow.header(project, isExpanded: isExpanded, isCreating: model.creating.contains(project.id))
             guard isExpanded else { return [header] }
-            return [header, .base(project, label: repository.baseLabel)] + repository.worktrees.map(SidebarRow.worktree)
+            let base = SidebarRow.base(project, label: repository.baseLabel, pullRequest: repository.basePullRequest)
+            return [header, base] + repository.worktrees.map(SidebarRow.worktree)
         }
     }
 }
@@ -34,7 +35,7 @@ extension SidebarRow {
 
     var space: Space? {
         switch self {
-        case let .project(project, _), let .base(project, _): .project(project.id)
+        case let .project(project, _), let .base(project, _, _): .project(project.id)
         case let .worktree(row): .worktree(row.path)
         case .header: nil
         }
