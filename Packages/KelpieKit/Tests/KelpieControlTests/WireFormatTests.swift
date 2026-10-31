@@ -202,11 +202,11 @@ struct WireFormatTests {
     }
 
     @Test func aWorktreeReportsItsPullRequestSoScriptsCanReadItsStatus() throws {
-        let pullRequest = PullRequest(
+        let pullRequest = try PullRequest(
             id: "PR_12",
             number: 12,
             title: "Add the thing",
-            url: URL(string: "https://github.com/acme/app/pull/12")!,
+            url: #require(URL(string: "https://github.com/acme/app/pull/12")),
             state: .open,
             isDraft: false,
             updatedAt: Date(timeIntervalSince1970: 0),
