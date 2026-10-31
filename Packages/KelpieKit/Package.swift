@@ -35,7 +35,7 @@ let package = Package(
         .target(
             name: "KelpieTerminal",
             dependencies: ["KelpieCore", "GhosttyKit"],
-            resources: [.copy("Resources/kelpie.ghostty")],
+            resources: [.copy("Resources/kelpie.ghostty"), .copy("Resources/themes")],
             linkerSettings: ["Carbon", "CoreVideo", "IOSurface", "Metal", "QuartzCore"].map { .linkedFramework($0) } + [.linkedLibrary("c++")],
         ),
         .executableTarget(name: "KelpieCLI", dependencies: [

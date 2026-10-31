@@ -73,4 +73,10 @@ final class GhosttyConfig {
         guard ghostty_config_get(raw, &value, option, UInt(option.utf8.count)), let value else { return nil }
         return String(cString: value)
     }
+
+    func color(_ option: String) -> String? {
+        var value = ghostty_config_color_s()
+        guard ghostty_config_get(raw, &value, option, UInt(option.utf8.count)) else { return nil }
+        return String(format: "#%02x%02x%02x", value.r, value.g, value.b)
+    }
 }

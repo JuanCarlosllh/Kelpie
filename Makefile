@@ -22,7 +22,7 @@ ghostty:
 
 test:
 	@scripts/ghostty.sh --check
-	swift test --package-path $(PACKAGE)
+	GHOSTTY_RESOURCES_DIR="$(CURDIR)/build/ghostty/resources/ghostty" swift test --package-path $(PACKAGE)
 
 cli:
 	@scripts/ghostty.sh --check

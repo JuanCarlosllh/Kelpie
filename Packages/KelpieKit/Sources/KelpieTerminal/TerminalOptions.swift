@@ -55,10 +55,10 @@ enum TerminalOptions {
     ]
 
     static func file(for values: SettingValues) -> String {
-        BuiltInSettings.all.flatMap { setting -> [String] in
+        (BuiltInSettings.all.flatMap { setting -> [String] in
             guard let value = values.effective(setting.key), let option = options[setting.key] else { return [] }
             return option.lines(for: value)
-        }.map { $0 + "\n" }.joined()
+        } + GhosttyThemes.lines(for: values)).map { $0 + "\n" }.joined()
     }
 
     static func value(of key: SettingKey, in config: GhosttyConfig) -> SettingValue? {
