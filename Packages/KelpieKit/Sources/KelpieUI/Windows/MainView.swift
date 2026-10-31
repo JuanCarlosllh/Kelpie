@@ -53,6 +53,10 @@ public final class WorkspaceModel {
         window?.chooseWorktree(in: project)
     }
 
+    func deleteWorktree(_ path: String) {
+        window?.confirmDeletion(of: path)
+    }
+
     func focusTerminal() {
         window?.focusTerminal()
     }

@@ -1,6 +1,21 @@
 import KelpieCore
 
 extension MainWindow {
+    func confirmDeletion(of path: String) {
+        show()
+        Task {
+            do {
+                let project = try workspace.deletionTarget(of: path)
+                let deletion = try await worktreeTasks.deletion(of: path, in: project)
+                let text = WorktreeDeletionText(deletion, terminals: workspace.terminals(in: .worktree(path)).count)
+                guard await WorktreeDeletionAlert.confirm(text, in: window) else { return }
+                run(.deleteWorktree, deletion.arguments)
+            } catch {
+                present(error, from: .deleteWorktree)
+            }
+        }
+    }
+
     /// Git is asked again inside the busy guard, so work that appeared after the confirmation is never deleted unseen.
     func deleteWorktree(_ request: WorktreeDeletionRequest) async throws {
         let project = try workspace.deletionTarget(of: request.path)

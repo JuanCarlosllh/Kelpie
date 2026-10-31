@@ -110,7 +110,10 @@ struct Sidebar: View {
     private func menu(for row: SidebarRow) -> some View {
         switch row {
         case let .project(project, _), let .header(project, _, _): RemoveProjectButton(project: project, model: model)
-        case .base, .worktree: OpenPullRequestButton(row: row, model: model)
+        case .base: OpenPullRequestButton(row: row, model: model)
+        case let .worktree(worktree):
+            OpenPullRequestButton(row: row, model: model)
+            DeleteWorktreeButton(path: worktree.path, model: model)
         }
     }
 
@@ -123,6 +126,9 @@ struct Sidebar: View {
         }
         AgentActions(model: model, space: row.space)
         OpenPullRequestButton(row: row, model: model)
+        if case let .worktree(worktree) = row {
+            DeleteWorktreeButton(path: worktree.path, model: model)
+        }
     }
 
     private func agentState(of row: SidebarRow) -> AgentState? {
@@ -283,6 +289,17 @@ private struct RemoveProjectButton: View {
     var body: some View {
         Button(CommandDescriptor.removeProject.title) {
             model.run(.removeProject, ["project": String(project.id.rawValue)])
+        }
+    }
+}
+
+private struct DeleteWorktreeButton: View {
+    let path: String
+    let model: WorkspaceModel
+
+    var body: some View {
+        Button(CommandDescriptor.deleteWorktree.title, role: .destructive) {
+            model.deleteWorktree(path)
         }
     }
 }
