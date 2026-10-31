@@ -30,8 +30,13 @@ struct AgentLine: Identifiable, Equatable {
         id = terminal
         state = status.state
         look = AgentLook(status.kind)
-        label = "\(TabTitle.short(title)) - \(look.name)"
+        label = "\(TabTitle.short(Self.withoutGlyph(title))) - \(look.name)"
         since = status.since
+    }
+
+    /// Agents put a status glyph such as ✳ before their title, and the line already shows the agent mark.
+    static func withoutGlyph(_ title: String) -> String {
+        title.replacing(/^[^\p{L}\p{N}~\/.(\[]+\s+/, with: "")
     }
 
     static func lines(of terminals: [TerminalID], titles: [TerminalID: String], agents: [TerminalID: AgentStatus]) -> [AgentLine] {

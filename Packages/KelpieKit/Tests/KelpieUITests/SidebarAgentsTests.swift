@@ -31,6 +31,20 @@ struct SidebarAgentsTests {
         #expect(lines.map(\.state) == [.running, .done])
     }
 
+    /// The line already shows the agent mark, so the status glyph an agent puts before its title would repeat it.
+    @Test(arguments: [
+        ("✳ Fix the login bug", "Fix the login bug - Claude"),
+        ("⠂ Review the API", "Review the API - Claude"),
+        ("· Thinking", "Thinking - Claude"),
+        ("✳", "✳ - Claude"),
+        ("(draft) notes", "(draft) notes - Claude"),
+        ("~/work/app", "app - Claude"),
+        ("/Users/x/work/app", "app - Claude"),
+    ])
+    func labelsDropTheStatusGlyphOfTheTitle(title: String, label: String) {
+        #expect(AgentLine(terminal: one, title: title, status: status(.running)).label == label)
+    }
+
     @Test func aTabWithNoTitleIsCalledTerminal() {
         #expect(AgentLine.lines(of: [one], titles: [:], agents: [one: status(.idle)]).map(\.label) == ["Terminal - Claude"])
     }
