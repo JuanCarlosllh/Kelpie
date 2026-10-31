@@ -2,7 +2,7 @@ import KelpieCore
 import SwiftUI
 
 struct Sidebar: View {
-    private static let childIndent = 16.0
+    private static let childIndent = 8.0
 
     let model: WorkspaceModel
     @FocusState private var isFocused: Bool
@@ -32,7 +32,7 @@ struct Sidebar: View {
                         }
                         .onTapGesture { tap(row) }
                         .accessibilityAction { tap(row) }
-                        .accessibilityValue(state(of: row))
+                        .accessibilityValue(row.accessibilityValue)
                         .accessibilityActions { actions(for: row) }
                         .contextMenu { menu(for: row) }
                         .id(row.id)
@@ -92,12 +92,16 @@ struct Sidebar: View {
             ProjectRow(project: project, isMissing: isMissing)
         case let .header(project, isExpanded, isCreating):
             ProjectHeader(project: project, isExpanded: isExpanded, isCreating: isCreating, model: model) { toggle(project.id) }
-        case let .base(project, label):
-            Label(label, systemImage: "house")
-                .padding(.leading, Self.childIndent)
-                .help(project.folder)
+        case let .base(project, label, pullRequest):
+            HStack(spacing: 6) {
+                Label(label, systemImage: "house")
+                    .help(project.folder)
+                Spacer(minLength: 0)
+                if let pullRequest { PullRequestBadge(pullRequest: pullRequest, space: .project(project.id), model: model) }
+            }
+            .padding(.leading, Self.childIndent)
         case let .worktree(worktree):
-            WorktreeRowView(row: worktree)
+            WorktreeRowView(row: worktree, model: model)
                 .padding(.leading, Self.childIndent)
         }
     }
@@ -106,16 +110,11 @@ struct Sidebar: View {
     private func menu(for row: SidebarRow) -> some View {
         switch row {
         case let .project(project, _), let .header(project, _, _): RemoveProjectButton(project: project, model: model)
-        case .base, .worktree: EmptyView()
+        case .base, .worktree: OpenPullRequestButton(row: row, model: model)
         }
     }
 
-    private func state(of row: SidebarRow) -> String {
-        guard case let .header(_, isExpanded, _) = row else { return "" }
-        return isExpanded ? "Expanded" : "Collapsed"
-    }
-
-    /// The hover buttons are hidden from VoiceOver, so a header offers them as actions.
+    /// The hover buttons are hidden from VoiceOver, so a header offers them as actions, and a branch offers its pull request.
     @ViewBuilder
     private func actions(for row: SidebarRow) -> some View {
         if case let .header(project, _, _) = row {
@@ -123,6 +122,7 @@ struct Sidebar: View {
             RemoveProjectButton(project: project, model: model)
         }
         AgentActions(model: model, space: row.space)
+        OpenPullRequestButton(row: row, model: model)
     }
 
     private func agentState(of row: SidebarRow) -> AgentState? {
@@ -234,13 +234,45 @@ private struct ProjectHeader: View {
     }
 }
 
+/// The folder name, and below it the branch with the status of its pull request, as Orca shows them.
 private struct WorktreeRowView: View {
     let row: WorktreeRow
+    let model: WorkspaceModel
 
     var body: some View {
-        Label(row.name, systemImage: row.isMissing ? "exclamationmark.triangle" : "arrow.triangle.branch")
-            .foregroundStyle(row.isMissing ? .secondary : .primary)
-            .help(row.isMissing ? "The folder of this worktree is missing." : "\(row.detail)\n\(row.path)")
+        Label {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(row.name)
+                    .foregroundStyle(row.isMissing ? .secondary : .primary)
+                HStack(spacing: 6) {
+                    Text(row.detail)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 0)
+                    if let pullRequest = row.pullRequest {
+                        PullRequestBadge(pullRequest: pullRequest, space: .worktree(row.path), model: model)
+                    }
+                }
+            }
+        } icon: {
+            Image(systemName: row.isMissing ? "exclamationmark.triangle" : "arrow.triangle.branch")
+                .foregroundStyle(row.isMissing ? .secondary : .primary)
+        }
+        .padding(.vertical, 6)
+        .help(row.isMissing ? "The folder of this worktree is missing." : "\(row.detail)\n\(row.path)")
+    }
+}
+
+private struct OpenPullRequestButton: View {
+    let row: SidebarRow
+    let model: WorkspaceModel
+
+    var body: some View {
+        if let pullRequest = row.pullRequest, let space = row.space {
+            Button(pullRequest.openTitle) {
+                model.run(.openPullRequest, ["space": space.argument])
+            }
+        }
     }
 }
 

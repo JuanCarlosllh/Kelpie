@@ -37,6 +37,15 @@ struct WorkspaceWorktreeTests {
         #expect(workspace.worktrees(of: app).map(\.path) == [feature])
     }
 
+    @Test func aSpaceShowsTheBaseOfItsProjectOrItsWorktree() {
+        let workspace = repository()
+
+        #expect(workspace.worktree(of: .project(app)) == main)
+        #expect(workspace.worktree(of: .worktree(feature)) == worktree(feature))
+        #expect(workspace.worktree(of: .worktree("/w/app/gone")) == nil)
+        #expect(workspace.worktree(of: .scratchpad) == nil)
+    }
+
     @Test func aProjectInASubfolderUsesTheWorktreeAroundItAsItsBase() {
         var workspace = Workspace()
         workspace.add(folder: "/work/mono/app")

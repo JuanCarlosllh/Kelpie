@@ -89,10 +89,10 @@ struct GitResult {
 }
 
 enum GitProcess {
-    static func run(_ arguments: [String], environment: [String: String], timeout: Duration?) async throws -> GitResult {
+    static func run(_ arguments: [String], tool: String = "git", environment: [String: String], timeout: Duration?) async throws -> GitResult {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-        process.arguments = ["git"] + arguments
+        process.arguments = [tool] + arguments
         process.environment = environment
         process.standardInput = FileHandle.nullDevice
         let output = Pipe()
