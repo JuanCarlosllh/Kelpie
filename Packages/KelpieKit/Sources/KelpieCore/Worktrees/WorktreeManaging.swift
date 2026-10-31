@@ -1,6 +1,8 @@
 public protocol WorktreeManaging: Sendable {
     func list(in folder: String) async throws(WorktreeError) -> [Worktree]
     func add(at path: String, in folder: String) async throws(WorktreeError)
+    func deletion(of path: String, in folder: String) async throws(WorktreeError) -> WorktreeDeletion
+    func delete(at path: String, in folder: String, branches: [String]) async throws(WorktreeError)
 }
 
 public enum WorktreeError: Error, Equatable, CustomStringConvertible {
@@ -11,6 +13,9 @@ public enum WorktreeError: Error, Equatable, CustomStringConvertible {
     case busy
     case gitFailed
     case timedOut
+    case locked
+    case losesWork
+    case branchesKept
 
     public var description: String {
         switch self {
@@ -18,9 +23,12 @@ public enum WorktreeError: Error, Equatable, CustomStringConvertible {
         case .noMainBranch: "the repository has no main or master branch"
         case .folderExists: "a folder with this name already exists"
         case .folderNotCreated: "the worktree folder could not be created, see scripts/logs.sh"
-        case .busy: "a worktree is being created in this project"
+        case .busy: "git is changing the worktrees of this project"
         case .gitFailed: "git failed, see scripts/logs.sh"
         case .timedOut: "git did not answer in time, see scripts/logs.sh"
+        case .locked: "the worktree is locked, run git worktree unlock first"
+        case .losesWork: "the worktree has uncommitted changes or unmerged branches, pass force=true to delete them"
+        case .branchesKept: "the worktree was deleted, but git kept a branch, see scripts/logs.sh"
         }
     }
 }

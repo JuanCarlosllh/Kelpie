@@ -5,6 +5,7 @@ public final class GitWorktrees: WorktreeManaging {
     public static let environmentKey = "KELPIE_WORKSPACES"
 
     private static let readTimeout: Duration = .seconds(5)
+    private static let previewTimeout: Duration = .seconds(30)
     private static let redirects = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"]
     private static let notRepository: Int32 = 128
 
@@ -26,14 +27,20 @@ public final class GitWorktrees: WorktreeManaging {
         guard result.status != Self.notRepository else { throw .notRepository }
         guard result.status == 0 else { throw .gitFailed }
         return WorktreeList.parse(result.output).map { worktree in
-            Worktree(path: Folder.realPath(worktree.path) ?? worktree.path, head: worktree.head, branch: worktree.branch, isPrunable: worktree.isPrunable)
+            Worktree(
+                path: Folder.realPath(worktree.path) ?? worktree.path,
+                head: worktree.head,
+                branch: worktree.branch,
+                isPrunable: worktree.isPrunable,
+                isLocked: worktree.isLocked,
+            )
         }
     }
 
     /// A killed checkout leaves a locked half worktree behind, so the add has no timeout.
     public func add(at path: String, in folder: String) async throws(WorktreeError) {
         guard !FileManager.default.fileExists(atPath: path) else { throw .folderExists }
-        let base = try await mainCommit(in: folder)
+        let base = try await mainBranch(in: folder).commit
         do {
             try FileManager.default.createDirectory(atPath: (path as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
         } catch {
@@ -44,16 +51,91 @@ public final class GitWorktrees: WorktreeManaging {
         guard result.status == 0 else { throw .gitFailed }
     }
 
-    private func mainCommit(in folder: String) async throws(WorktreeError) -> String {
+    public func deletion(of path: String, in folder: String) async throws(WorktreeError) -> WorktreeDeletion {
+        let main = try await mainBranch(in: folder).name
+        guard let worktree = try await list(in: folder).first(where: { $0.path == path }) else {
+            return WorktreeDeletion(path: path, isListed: false, mainBranch: main, branches: [], isDirty: false)
+        }
+        guard !worktree.isLocked else { throw .locked }
+        let exists = Folder.exists(path)
+        let local = try await localBranches(in: folder)
+        let names = try await WorktreeBranches.used(
+            reflog: exists ? reflog(of: path) : "",
+            current: worktree.branch,
+            existing: Set(local.map(\.name)),
+            elsewhere: Set(local.filter { $0.checkout.map { $0 != path } ?? false }.map(\.name)),
+            main: main,
+        )
+        let bases = try await mergeBases(of: main, in: folder)
+        var branches: [DeletedBranch] = []
+        for name in names {
+            try await branches.append(DeletedBranch(name: name, isMerged: isMerged(name, into: bases, in: folder)))
+        }
+        let isDirty = exists ? try await !read(["-C", path, "status", "--porcelain"]).isEmpty : false
+        return WorktreeDeletion(path: path, isListed: true, mainBranch: main, branches: branches, isDirty: isDirty)
+    }
+
+    /// A killed remove leaves a half deleted folder, so it has no timeout. A branch is deleted only once its worktree is gone.
+    public func delete(at path: String, in folder: String, branches: [String]) async throws(WorktreeError) {
+        let removed = try await git(["-C", folder, "worktree", "remove", "--force", "--", path], timeout: nil)
+        guard removed.status == 0 else { throw .gitFailed }
+        var isKept = false
+        for branch in branches {
+            let deleted = try await git(["-C", folder, "branch", "-D", "--", branch], timeout: Self.readTimeout)
+            isKept = isKept || deleted.status != 0
+        }
+        if isKept { throw .branchesKept }
+    }
+
+    private func mainBranch(in folder: String) async throws(WorktreeError) -> (name: String, commit: String) {
         for branch in ["main", "master"] {
             let result = try await git(["-C", folder, "rev-parse", "--verify", "--quiet", "refs/heads/\(branch)^{commit}"], timeout: Self.readTimeout)
             switch result.status {
-            case 0: return result.output.trimmingCharacters(in: .whitespacesAndNewlines)
+            case 0: return (branch, result.output.trimmingCharacters(in: .whitespacesAndNewlines))
             case Self.notRepository: throw .notRepository
             default: continue
             }
         }
         throw .noMainBranch
+    }
+
+    private func localBranches(in folder: String) async throws(WorktreeError) -> [(name: String, checkout: String?)] {
+        let output = try await read(["-C", folder, "for-each-ref", "--format=%(refname)%00%(worktreepath)", "refs/heads"])
+        return output.split(separator: "\n").map { line in
+            let fields = line.split(separator: "\0", maxSplits: 1, omittingEmptySubsequences: false)
+            let checkout = fields.count > 1 && !fields[1].isEmpty ? String(fields[1]) : nil
+            return (String(fields[0].dropFirst("refs/heads/".count)), checkout.map { Folder.realPath($0) ?? $0 })
+        }
+    }
+
+    /// A worktree without a reflog still gives its current branch.
+    private func reflog(of path: String) async throws(WorktreeError) -> String {
+        let result = try await git(["-C", path, "reflog", "show", "--format=%gs", "HEAD"], timeout: Self.previewTimeout)
+        return result.status == 0 ? result.output : ""
+    }
+
+    private func mergeBases(of main: String, in folder: String) async throws(WorktreeError) -> [String] {
+        let remote = "refs/remotes/origin/\(main)"
+        let hasRemote = try await git(["-C", folder, "rev-parse", "--verify", "--quiet", remote], timeout: Self.readTimeout).status == 0
+        return ["refs/heads/\(main)"] + (hasRemote ? [remote] : [])
+    }
+
+    /// Merged means merging into the base changes no file, which also holds after a squash or a rebase. A conflict counts as unmerged.
+    private func isMerged(_ branch: String, into bases: [String], in folder: String) async throws(WorktreeError) -> Bool {
+        for base in bases {
+            let merged = try await git(["-C", folder, "merge-tree", "--write-tree", base, "refs/heads/\(branch)"], timeout: Self.previewTimeout)
+            guard merged.status == 0 else { continue }
+            if try await merged.output.trimmingCharacters(in: .whitespacesAndNewlines) == read(["-C", folder, "rev-parse", "\(base)^{tree}"]) {
+                return true
+            }
+        }
+        return false
+    }
+
+    private func read(_ arguments: [String]) async throws(WorktreeError) -> String {
+        let result = try await git(arguments, timeout: Self.previewTimeout)
+        guard result.status == 0 else { throw .gitFailed }
+        return result.output.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private func git(_ arguments: [String], timeout: Duration?) async throws(WorktreeError) -> GitResult {
