@@ -67,6 +67,11 @@ struct SidebarRowTests {
         #expect(SidebarRow.header(app, isExpanded: false, isCreating: false).accessibilityValue == "Collapsed")
     }
 
+    /// A localized title would group the number by the user's locale, as in #2.756.
+    @Test func theOpenPullRequestTitleKeepsTheNumberAsGitHubWritesIt() {
+        #expect(pullRequest(2756).openTitle == "Open Pull Request #2756")
+    }
+
     @Test func theGlyphTooltipGivesTheNumberTheStatusAndTheTitle() {
         #expect(pullRequest(12, checks: .failure).tooltip == "#12 · Checks failing\nChange 12")
     }

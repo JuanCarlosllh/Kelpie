@@ -32,6 +32,11 @@ struct PullRequestBadge: View {
 }
 
 extension PullRequest {
+    /// A plain String, because a localized title would group the number by locale.
+    var openTitle: String {
+        "\(CommandDescriptor.openPullRequest.title) #\(number)"
+    }
+
     var tooltip: String {
         "#\(number) · \(status.label)\n\(title)"
     }

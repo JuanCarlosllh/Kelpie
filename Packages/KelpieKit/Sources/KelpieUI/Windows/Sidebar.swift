@@ -254,7 +254,7 @@ private struct OpenPullRequestButton: View {
 
     var body: some View {
         if let pullRequest = row.pullRequest, let space = row.space {
-            Button("\(CommandDescriptor.openPullRequest.title) #\(pullRequest.number)") {
+            Button(pullRequest.openTitle) {
                 model.run(.openPullRequest, ["space": space.argument])
             }
         }
