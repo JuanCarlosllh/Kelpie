@@ -20,6 +20,8 @@ KELPIE_SESSIONS="$(mktemp -d /tmp/kelpie-smoke-XXXXXX)/sessions"
 export KELPIE_SESSIONS
 KELPIE_LAYOUT="$(dirname "$KELPIE_SESSIONS")/layout.json"
 export KELPIE_LAYOUT
+KELPIE_SETTINGS="$(dirname "$KELPIE_SESSIONS")/settings.json"
+export KELPIE_SETTINGS
 make -s run >/dev/null
 helper="build/DerivedData/Build/Products/Debug/Kelpie.app/Contents/MacOS/kelpie-session"
 [[ -x "$helper" ]] || fail "$helper is missing or not executable"
