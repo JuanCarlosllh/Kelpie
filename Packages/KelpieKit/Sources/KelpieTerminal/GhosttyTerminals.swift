@@ -16,17 +16,31 @@ public final class GhosttyTerminals {
     public var onActivity: ((TerminalID) -> Void)?
 
     private let runtime: GhosttyRuntime?
+    private let settings: URL?
     private let login: Task<[String: String]?, Never>
     private var views: [TerminalID: SurfaceView] = [:]
     private var statuses: [TerminalID: Status] = [:]
     private var commandExits: [TerminalID: UInt32] = [:]
+    private var inheritedSettings: [SettingKey: InheritedSetting] = [:]
     private var terminating = false
 
-    public init(environment: [String: String] = ProcessInfo.processInfo.environment) {
-        runtime = try? GhosttyRuntime.start(user: UserConfig(environment: environment), kelpie: GhosttyConfig.bundled)
+    /// `settings` is the generated Ghostty file. It is written from `values` before the first terminal exists.
+    public convenience init(
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        settings: URL? = nil,
+        values: SettingValues = SettingValues(),
+    ) {
+        self.init(user: UserConfig(environment: environment), settings: settings, values: values)
+    }
+
+    init(user: UserConfig, settings: URL?, values: SettingValues) {
+        if let settings { try? Self.write(values, to: settings) }
+        runtime = try? GhosttyRuntime.start(user: user, settings: settings, kelpie: GhosttyConfig.bundled)
+        self.settings = settings
         let shell = LoginEnvironment.userShell
         login = Task.detached { await LoginEnvironment.resolve(shell: shell) }
         runtime?.events = self
+        inheritedSettings = runtime?.inherited() ?? [:]
     }
 
     /// The login environment a terminal gets, so tools such as git find what the user's shell finds.
@@ -78,6 +92,20 @@ public final class GhosttyTerminals {
         runtime?.shutdown()
     }
 
+    func liveValue(of key: SettingKey) -> SettingValue? {
+        runtime.flatMap { TerminalOptions.value(of: key, in: $0.config) }
+    }
+
+    private static func write(_ values: SettingValues, to url: URL) throws(TerminalError) {
+        do {
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(TerminalOptions.file(for: values).utf8).write(to: url, options: .atomic)
+        } catch {
+            Log.terminal.error("terminal settings not written: \(String(describing: error), privacy: .private)")
+            throw .settingsNotWritten
+        }
+    }
+
     public func text(of id: TerminalID) throws(TerminalError) -> String {
         guard let view = views[id] else { throw .unknown(id) }
         return view.readText() ?? ""
@@ -120,6 +148,19 @@ public final class GhosttyTerminals {
             config.env_var_count = buffer.count
             return ghostty_surface_new(app, &config)
         }
+    }
+}
+
+extension GhosttyTerminals: TerminalConfiguring {
+    public func apply(_ values: SettingValues) throws(TerminalError) {
+        guard let runtime, let settings, !terminating else { throw .unavailable }
+        try Self.write(values, to: settings)
+        try runtime.reload()
+        inheritedSettings = runtime.inherited()
+    }
+
+    public func inherited(_ key: SettingKey) -> InheritedSetting {
+        inheritedSettings[key] ?? InheritedSetting(value: nil, isFromGhosttyConfig: false)
     }
 }
 

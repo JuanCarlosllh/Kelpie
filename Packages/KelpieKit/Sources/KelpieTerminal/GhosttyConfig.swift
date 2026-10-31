@@ -22,7 +22,7 @@ final class GhosttyConfig {
         Bundle.module.url(forResource: "kelpie", withExtension: "ghostty")
     }
 
-    init(user: UserConfig, settings: URL? = nil, kelpie: URL) throws(TerminalError) {
+    init(user: UserConfig, settings: URL? = nil, kelpie: URL, reportsDiagnostics: Bool = true) throws(TerminalError) {
         guard FileManager.default.fileExists(atPath: kelpie.path) else {
             Log.terminal.fault("Kelpie's Ghostty config is missing from the app bundle")
             throw .unavailable
@@ -44,7 +44,7 @@ final class GhosttyConfig {
         diagnostics = (0 ..< ghostty_config_diagnostics_count(raw)).map {
             String(cString: ghostty_config_get_diagnostic(raw, $0).message)
         }
-        for diagnostic in diagnostics {
+        for diagnostic in diagnostics where reportsDiagnostics {
             Log.terminal.warning("Ghostty config: \(diagnostic, privacy: .private)")
         }
     }

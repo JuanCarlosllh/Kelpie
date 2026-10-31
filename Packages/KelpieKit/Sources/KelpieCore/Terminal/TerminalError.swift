@@ -6,6 +6,7 @@ public enum TerminalError: Error, Equatable {
     case terminating
     case spaceRemoved
     case paneRemoved
+    case settingsNotWritten
 }
 
 extension TerminalError: CustomStringConvertible {
@@ -18,6 +19,7 @@ extension TerminalError: CustomStringConvertible {
         case .terminating: "Kelpie is quitting"
         case .spaceRemoved: "the project was removed"
         case .paneRemoved: "the pane was closed"
+        case .settingsNotWritten: "the terminal settings could not be written, see scripts/logs.sh"
         }
     }
 }
