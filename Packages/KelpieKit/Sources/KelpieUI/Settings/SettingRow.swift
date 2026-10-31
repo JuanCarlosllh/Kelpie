@@ -65,7 +65,11 @@ struct SettingControl: View {
                     .labelsHidden()
             }
         case let .choice(choices):
-            Picker(setting.title, selection: Binding(get: { shown?.text ?? "" }, set: { model.edit(setting.key, to: $0) })) {
+            Picker(setting.title, selection: Binding(get: { shown?.text ?? "" }, set: choose)) {
+                if model.inherited(setting.key).value == nil {
+                    Text("Ghostty").tag("")
+                    Divider()
+                }
                 ForEach(choices, id: \.value) { Text($0.title).tag($0.value) }
             }
             .labelsHidden()
@@ -79,6 +83,14 @@ struct SettingControl: View {
 
     private var shown: SettingValue? {
         model.shown(setting.key)
+    }
+
+    private func choose(_ value: String) {
+        if value.isEmpty {
+            model.revert(setting.key)
+        } else {
+            model.edit(setting.key, to: value)
+        }
     }
 
     private func nudge(by delta: Double, in range: ClosedRange<Double>) {

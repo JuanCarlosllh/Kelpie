@@ -66,7 +66,7 @@ struct GhosttyThemesTests {
     /// Ghostty reports no C value for `cursor-color`, so the theme file itself is read.
     @Test func minimalKiwiTakesTheWarpAccentAsItsCursor() throws {
         let line = try #require(GhosttyThemes.lines(for: Self.values(dark: "minimal-kiwi")).first)
-        let path = String(try #require(line.split(separator: ",dark:").last))
+        let path = try String(#require(line.split(separator: ",dark:").last))
 
         #expect(try String(contentsOfFile: path, encoding: .utf8).contains("cursor-color = #82cd64\n"))
     }

@@ -168,17 +168,17 @@ struct TerminalAppearanceTests {
     @Test func aTerminalTakesTheThemeOfTheAppearanceAndSwitchesWithIt() async throws {
         defer { terminals.shutdown() }
         let runtime = try #require(terminals.runtime)
-        runtime.follow(try #require(NSAppearance(named: .aqua)))
+        try runtime.follow(#require(NSAppearance(named: .aqua)))
         let id = try await open(901)
         #expect(try await background(of: id, becomes: Self.macOSLight))
 
-        runtime.follow(try #require(NSAppearance(named: .darkAqua)))
+        try runtime.follow(#require(NSAppearance(named: .darkAqua)))
         #expect(try await background(of: id, becomes: Self.kiwi))
 
         let opened = try await open(902)
         #expect(try await background(of: opened, becomes: Self.kiwi))
 
-        runtime.follow(try #require(NSAppearance(named: .aqua)))
+        try runtime.follow(#require(NSAppearance(named: .aqua)))
         #expect(try await background(of: id, becomes: Self.macOSLight))
         #expect(try await background(of: opened, becomes: Self.macOSLight))
     }
