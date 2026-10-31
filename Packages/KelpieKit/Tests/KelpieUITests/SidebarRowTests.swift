@@ -28,10 +28,52 @@ struct SidebarRowTests {
     @Test func aGitProjectIsAHeaderWithItsBaseAndWorktreesBelowIt() {
         #expect(SidebarRow.rows(for: model(listing: true), collapsed: []) == [
             .header(app, isExpanded: true, isCreating: false),
-            .base(app, label: "main"),
+            .base(app, label: "main", pullRequest: nil),
             .worktree(feature),
             .project(notes, isMissing: false),
         ])
+    }
+
+    @Test func theBaseRowCarriesThePullRequestOfTheProjectBranch() {
+        let model = model(listing: true)
+        model.repositories = [app.id: RepositoryRows(base: base, worktrees: [feature], pullRequests: ["main": pullRequest(4)])]
+
+        #expect(SidebarRow.rows(for: model, collapsed: []).contains(.base(app, label: "main", pullRequest: pullRequest(4))))
+    }
+
+    @Test func onlyBaseAndWorktreeRowsOfferAPullRequest() {
+        let found = WorktreeRow(
+            Worktree(path: "/w/app/x", head: "def5678", branch: "x", isPrunable: false),
+            isMissing: false,
+            pullRequests: ["x": pullRequest(3)],
+        )
+
+        #expect(SidebarRow.base(app, label: "main", pullRequest: pullRequest(4)).pullRequest == pullRequest(4))
+        #expect(SidebarRow.worktree(found).pullRequest == pullRequest(3))
+        #expect(SidebarRow.worktree(feature).pullRequest == nil)
+        #expect(SidebarRow.header(app, isExpanded: true, isCreating: false).pullRequest == nil)
+    }
+
+    @Test func aBranchRowTellsVoiceOverTheStatusOfItsPullRequest() {
+        let found = WorktreeRow(
+            Worktree(path: "/w/app/x", head: "def5678", branch: "x", isPrunable: false),
+            isMissing: false,
+            pullRequests: ["x": pullRequest(12, checks: .failure)],
+        )
+
+        #expect(SidebarRow.worktree(found).accessibilityValue == "Pull request 12, checks failing")
+        #expect(SidebarRow.base(app, label: "main", pullRequest: pullRequest(4)).accessibilityValue == "Pull request 4, ready to merge")
+        #expect(SidebarRow.worktree(feature).accessibilityValue == "")
+        #expect(SidebarRow.header(app, isExpanded: false, isCreating: false).accessibilityValue == "Collapsed")
+    }
+
+    /// A localized title would group the number by the user's locale, as in #2.756.
+    @Test func theOpenPullRequestTitleKeepsTheNumberAsGitHubWritesIt() {
+        #expect(pullRequest(2756).openTitle == "Open Pull Request #2756")
+    }
+
+    @Test func theGlyphTooltipGivesTheNumberTheStatusAndTheTitle() {
+        #expect(pullRequest(12, checks: .failure).tooltip == "#12 · Checks failing\nChange 12")
     }
 
     @Test func aCollapsedProjectShowsOnlyItsHeader() {

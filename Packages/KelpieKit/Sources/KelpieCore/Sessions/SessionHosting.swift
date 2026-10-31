@@ -18,4 +18,7 @@ public protocol SessionHosting: AnyObject {
     func relay(_ launch: TerminalLaunch, session: SessionID) -> TerminalLaunch
     func running() -> [SessionRecord]
     func end(_ id: SessionID)
+    /// Follows the agent status of a session until `unwatchAgent`. A nil update means no agent, or no host right now.
+    func watchAgent(of session: SessionID, update: @escaping @MainActor @Sendable (AgentStatus?) -> Void)
+    func unwatchAgent(of session: SessionID)
 }

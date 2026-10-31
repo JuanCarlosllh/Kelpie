@@ -4,13 +4,13 @@ import KelpieCore
 enum SidebarRow: Identifiable, Equatable {
     case project(Project, isMissing: Bool)
     case header(Project, isExpanded: Bool, isCreating: Bool)
-    case base(Project, label: String)
+    case base(Project, label: String, pullRequest: PullRequest?)
     case worktree(WorktreeRow)
 
     var id: String {
         switch self {
         case let .project(project, _), let .header(project, _, _): "project-\(project.id.rawValue)"
-        case let .base(project, _): "base-\(project.id.rawValue)"
+        case let .base(project, _, _): "base-\(project.id.rawValue)"
         case let .worktree(row): "worktree-\(row.path)"
         }
     }
@@ -24,7 +24,8 @@ enum SidebarRow: Identifiable, Equatable {
             let isExpanded = !collapsed.contains(project.id)
             let header = SidebarRow.header(project, isExpanded: isExpanded, isCreating: model.creating.contains(project.id))
             guard isExpanded else { return [header] }
-            return [header, .base(project, label: repository.baseLabel)] + repository.worktrees.map(SidebarRow.worktree)
+            let base = SidebarRow.base(project, label: repository.baseLabel, pullRequest: repository.basePullRequest)
+            return [header, base] + repository.worktrees.map(SidebarRow.worktree)
         }
     }
 }
@@ -34,10 +35,23 @@ extension SidebarRow {
 
     var space: Space? {
         switch self {
-        case let .project(project, _), let .base(project, _): .project(project.id)
+        case let .project(project, _), let .base(project, _, _): .project(project.id)
         case let .worktree(row): .worktree(row.path)
         case .header: nil
         }
+    }
+
+    var pullRequest: PullRequest? {
+        switch self {
+        case let .base(_, _, pullRequest): pullRequest
+        case let .worktree(row): row.pullRequest
+        case .project, .header: nil
+        }
+    }
+
+    var accessibilityValue: String {
+        if case let .header(_, isExpanded, _) = self { return isExpanded ? "Expanded" : "Collapsed" }
+        return pullRequest.map { "Pull request \($0.number), \($0.status.label.lowercased())" } ?? ""
     }
 
     /// A collapsed header stands for its hidden rows, so a keyboard user can reach and open it.
@@ -74,6 +88,13 @@ extension SidebarRow {
 
     var isHeader: Bool {
         expansion != nil
+    }
+
+    var isChild: Bool {
+        switch self {
+        case .base, .worktree: true
+        case .project, .header: false
+        }
     }
 
     private var expansion: (project: ProjectID, isExpanded: Bool)? {

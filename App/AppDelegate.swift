@@ -1,4 +1,5 @@
 import AppKit
+import KelpieAgents
 import KelpieControl
 import KelpieCore
 import KelpieGit
@@ -17,7 +18,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         variant: Self.variant.rawValue,
     )
     private lazy var savedSettings = settingsFile.load()
-    lazy var terminals = GhosttyTerminals(settings: settingsFile.ghosttyURL, values: savedSettings)
+    lazy var terminals = GhosttyTerminals(settings: settingsFile.ghosttyURL, values: savedSettings) {
+        AgentIntegrations.environment(resources: Bundle.main.resourcePath ?? "", inherited: $0)
+    }
+
     private lazy var settings = SettingsWindow(
         model: SettingsModel(values: savedSettings, store: settingsFile, terminal: terminals),
         registry: registry,
@@ -32,6 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         store: ProjectFile.resolve(environment: ProcessInfo.processInfo.environment, home: NSHomeDirectory(), variant: Self.variant.rawValue),
         layoutStore: LayoutFile.resolve(environment: ProcessInfo.processInfo.environment, home: NSHomeDirectory(), variant: Self.variant.rawValue),
         worktrees: GitWorktrees { [terminals] in await terminals.shellEnvironment() },
+        pullRequests: GitHubPullRequests { [terminals] in await terminals.shellEnvironment() },
         workspacesRoot: GitWorktrees.root(environment: ProcessInfo.processInfo.environment, home: NSHomeDirectory()),
         model: model,
     )
@@ -59,6 +64,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             await window.restore()
             server = startControlServer()
             await window.refreshWorktrees()
+            window.startPullRequestPolling()
         }
     }
 

@@ -18,6 +18,7 @@ public final class GhosttyTerminals {
     private let runtime: GhosttyRuntime?
     private let settings: URL?
     private let login: Task<[String: String]?, Never>
+    private let adjust: @Sendable ([String: String]) -> [String: String]
     private var views: [TerminalID: SurfaceView] = [:]
     private var statuses: [TerminalID: Status] = [:]
     private var commandExits: [TerminalID: UInt32] = [:]
@@ -25,15 +26,23 @@ public final class GhosttyTerminals {
     private var terminating = false
 
     /// `settings` is the generated Ghostty file. It is written from `values` before the first terminal exists.
+    /// `adjust` sees the whole environment of a new terminal, so an integration can extend a variable the user set.
     public convenience init(
         environment: [String: String] = ProcessInfo.processInfo.environment,
         settings: URL? = nil,
         values: SettingValues = SettingValues(),
+        adjust: @escaping @Sendable ([String: String]) -> [String: String] = { $0 },
     ) {
-        self.init(user: UserConfig(environment: environment), settings: settings, values: values)
+        self.init(user: UserConfig(environment: environment), settings: settings, values: values, adjust: adjust)
     }
 
-    init(user: UserConfig, settings: URL?, values: SettingValues) {
+    init(
+        user: UserConfig,
+        settings: URL?,
+        values: SettingValues,
+        adjust: @escaping @Sendable ([String: String]) -> [String: String] = { $0 },
+    ) {
+        self.adjust = adjust
         if let settings { try? Self.write(values, to: settings) }
         runtime = try? GhosttyRuntime.start(user: user, settings: settings, kelpie: GhosttyConfig.bundled)
         self.settings = settings
@@ -58,7 +67,7 @@ public final class GhosttyTerminals {
     ) async throws(TerminalError) -> NSView {
         guard !terminating else { throw .terminating }
         guard let runtime else { throw .unavailable }
-        let environment = await LoginEnvironment.childEnvironment(login: login.value, launch: launch.environment)
+        let environment = await adjust(LoginEnvironment.childEnvironment(login: login.value, launch: launch.environment))
         guard !terminating else { throw .terminating }
         try admit()
         guard views[id] == nil else { throw .launchFailed }

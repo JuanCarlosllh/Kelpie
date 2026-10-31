@@ -80,9 +80,11 @@ final class HostLoop {
     let listener: Int32
     let device: Int32
     let child: pid_t
+    let terminalDevice: UInt32?
     let screen: VTScreen
     var clients: [Int32: Client] = [:]
     var relay: Int32?
+    var agent: AgentStatus?
     var pendingInput: [UInt8] = []
     var exitCode: Int32?
     var ending = false
@@ -103,12 +105,14 @@ final class HostLoop {
         }
         let program = SessionHost.program(for: options.command, shell: options.shell)
         do {
-            (device, child) = try Self.spawn(program, environment: environment, cols: options.cols, rows: options.rows)
+            let reporting = [AgentReporter.socketVariable: socketPath, AgentReporter.toolVariable: Bundle.main.executablePath ?? ""]
+            (device, child) = try Self.spawn(program, environment: environment.merging(reporting) { $1 }, cols: options.cols, rows: options.rows)
         } catch {
             close(listener)
             unlink(socketPath)
             throw error
         }
+        terminalDevice = Self.terminalDevice(of: device)
         screen = VTScreen(cols: options.cols, rows: options.rows, scrollbackBytes: options.scrollbackBytes)
         let record = SessionRecord(
             id: options.id,
@@ -151,7 +155,8 @@ final class HostLoop {
     private func handle(_ event: kevent, buffer: inout [UInt8]) {
         switch Int32(event.filter) {
         case EVFILT_SIGNAL: beginEnd()
-        case EVFILT_PROC: childExited(buffer: &buffer)
+        case EVFILT_PROC where event.ident == UInt(child): childExited(buffer: &buffer)
+        case EVFILT_PROC: agentExited(pid_t(event.ident))
         case EVFILT_TIMER where event.ident == Self.killTimer: signalChildren(SIGKILL)
         case EVFILT_TIMER where event.ident == Self.reapTimer: reapIfExited(buffer: &buffer)
         case EVFILT_TIMER: done = true

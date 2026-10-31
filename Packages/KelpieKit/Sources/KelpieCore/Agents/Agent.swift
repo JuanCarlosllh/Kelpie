@@ -66,11 +66,15 @@ public extension AgentStatus {
         return AgentStatus(kind: report.kind, state: state, since: now, processID: report.processID, agentSession: report.agentSession)
     }
 
-    /// Escape sequences such as focus reports and arrows come without an answer, so only a whole key counts.
+    /// Escape or Ctrl-C interrupts a turn or cancels a dialog, and Return or a typed key answers a dialog.
     func afterInput(_ bytes: [UInt8], now: Date) -> AgentStatus {
-        let isKey = bytes == [0x1B] || (bytes.first != 0x1B && bytes.contains { $0 == 0x0D || (0x20 ... 0x7E).contains($0) })
-        guard state == .waiting, isKey else { return self }
-        return AgentStatus(kind: kind, state: .running, since: now, processID: processID, agentSession: agentSession)
+        let next: AgentState? = switch (AgentKey(bytes), state) {
+        case (.interrupt, .running), (.interrupt, .waiting): .idle
+        case (.answer, .waiting): .running
+        default: nil
+        }
+        guard let next else { return self }
+        return AgentStatus(kind: kind, state: next, since: now, processID: processID, agentSession: agentSession)
     }
 }
 

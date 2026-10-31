@@ -30,6 +30,7 @@ extension MainWindow {
                     pane: layout.pane(of: id)?.id,
                     worktree: space.worktreePath,
                     session: workspace.session(of: id),
+                    agent: agents[id],
                 )
             }
         }
@@ -60,8 +61,24 @@ extension MainWindow {
 
     private func worktreeSnapshots(of project: Project) -> [WorktreeSnapshot] {
         let base = workspace.base(of: project.id)
+        let found = pullRequestTasks.pullRequests(of: project.id)
         return ((base.map { [$0] } ?? []) + ownedWorktrees(of: project.id)).map { worktree in
-            WorktreeSnapshot(project: project.id, worktree: worktree, isBase: worktree == base, isMissing: isMissing(worktree))
+            WorktreeSnapshot(
+                project: project.id,
+                worktree: worktree,
+                isBase: worktree == base,
+                isMissing: isMissing(worktree),
+                pullRequest: worktree.branch.flatMap { found[$0] },
+            )
+        }
+    }
+
+    func repositoryRows() -> [ProjectID: RepositoryRows] {
+        workspace.projects.reduce(into: [:]) { rows, project in
+            guard let base = workspace.base(of: project.id) else { return }
+            let found = pullRequestTasks.pullRequests(of: project.id)
+            let worktrees = ownedWorktrees(of: project.id).map { WorktreeRow($0, isMissing: isMissing($0), pullRequests: found) }
+            rows[project.id] = RepositoryRows(base: base, worktrees: worktrees, pullRequests: found)
         }
     }
 

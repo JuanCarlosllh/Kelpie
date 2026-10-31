@@ -1,4 +1,5 @@
 import Darwin
+import Foundation
 import KelpieCore
 import KelpieSession
 
@@ -49,18 +50,33 @@ extension HostLoop {
     private func handle(_ frame: SessionFrame, from client: Client) {
         switch frame {
         case let .hello(_, role, cols, rows):
-            client.role = role
-            if role == .relay { attach(client, cols: cols, rows: rows) }
+            greet(client, role: role, cols: cols, rows: rows)
         case let .input(bytes):
-            guard client.role != nil else { return }
-            queueInput(bytes)
+            type(bytes, from: client)
         case let .resize(cols, rows):
             if client.fd == relay { resize(cols: cols, rows: rows) }
         case .end:
-            if client.role != nil { beginEnd() }
-        case .output, .exited:
+            if client.role == .relay || client.role == .control { beginEnd() }
+        case let .report(report):
+            guard client.role == .reporter else { return }
+            apply(report)
+            drop(client)
+        case .output, .exited, .agent:
             break
         }
+    }
+
+    private func greet(_ client: Client, role: SessionFrame.Role, cols: UInt16, rows: UInt16) {
+        client.role = role
+        if role == .relay { attach(client, cols: cols, rows: rows) }
+        if role == .control { enqueue([SessionFrame.agent(agent).encoded], to: client) }
+    }
+
+    /// The report socket is in the environment of every program here, so a reporter may not type.
+    private func type(_ bytes: [UInt8], from client: Client) {
+        guard client.role == .relay || client.role == .control else { return }
+        if client.fd == relay, let agent { setAgent(agent.afterInput(bytes, now: Date())) }
+        queueInput(bytes)
     }
 
     /// A new relay replaces the old one, which is told to leave so it never fights for the session.
@@ -105,7 +121,9 @@ extension HostLoop {
         if client.closeWhenFlushed { drop(client) }
     }
 
+    /// Frames that arrived with a dropped client are still handled, so a drop can come twice.
     private func drop(_ client: Client) {
+        guard clients[client.fd] === client else { return }
         close(client.fd)
         clients[client.fd] = nil
         if relay == client.fd {

@@ -78,7 +78,7 @@ struct AgentStatusTests {
     }
 
     /// No hook runs between a permission grant and the tool run, so the answer key is the only signal.
-    @Test(arguments: [[0x0D], Array("1".utf8), Array("y".utf8), [0x1B]] as [[UInt8]])
+    @Test(arguments: [[0x0D], Array("1".utf8), Array("y".utf8)] as [[UInt8]])
     func aKeyFromTheUserAnswersAWaitingAgent(bytes: [UInt8]) {
         let next = status(.waiting).afterInput(bytes, now: now)
 
@@ -95,6 +95,38 @@ struct AgentStatusTests {
     @Test(arguments: [AgentState.idle, .running, .done])
     func inputChangesNothingWhenTheAgentIsNotWaiting(state: AgentState) {
         #expect(status(state).afterInput([0x0D], now: now) == status(state))
+    }
+
+    /// Claude Code runs no Stop hook after an interrupt, and Escape on a dialog interrupts the turn as well.
+    @Test(arguments: [AgentState.running, .waiting], [[0x1B], [0x03]] as [[UInt8]])
+    func escapeOrControlCInterruptsTheTurn(state: AgentState, bytes: [UInt8]) {
+        let next = status(state).afterInput(bytes, now: now)
+
+        #expect(next.state == .idle)
+        #expect(next.since == now)
+    }
+
+    /// Claude Code turns on the kitty keyboard and modifyOtherKeys modes, so the same keys arrive as escape sequences.
+    @Test(arguments: ["\u{1B}[27u", "\u{1B}[27;1u", "\u{1B}[27;1:1u", "\u{1B}[99;5u", "\u{1B}[99;5:1u", "\u{1B}[27;5;99~"])
+    func encodedEscapeAndControlCInterruptTheTurn(sequence: String) {
+        #expect(status(.running).afterInput(Array(sequence.utf8), now: now).state == .idle)
+    }
+
+    @Test(arguments: ["\u{1B}[13u", "\u{1B}[13;1u", "\u{1B}[121u"])
+    func encodedReturnAndTextAnswerAWaitingAgent(sequence: String) {
+        #expect(status(.waiting).afterInput(Array(sequence.utf8), now: now).state == .running)
+    }
+
+    /// A release, a modified Escape or a paste is no answer and no interrupt.
+    @Test(arguments: ["\u{1B}[27;1:3u", "\u{1B}[27;2u", "\u{1B}[99;1u;", "\u{1B}[200~1;2u\u{1B}[201~", "\u{1B}[27;5;98~", "\u{1B}[;u"])
+    func otherSequencesChangeNothing(sequence: String) {
+        #expect(status(.running).afterInput(Array(sequence.utf8), now: now) == status(.running))
+        #expect(status(.waiting).afterInput(Array(sequence.utf8), now: now) == status(.waiting))
+    }
+
+    @Test(arguments: [AgentState.idle, .done], [[0x1B], [0x03]] as [[UInt8]])
+    func anInterruptKeyChangesNothingBetweenTurns(state: AgentState, bytes: [UInt8]) {
+        #expect(status(state).afterInput(bytes, now: now) == status(state))
     }
 
     @Test func theMostUrgentStateIsWaitingThenRunningThenDoneThenIdle() {

@@ -109,11 +109,12 @@ final class PTYChild {
         read(timeout: timeout) { (String(bytes: $0, encoding: .utf8) ?? "").contains(marker) }
     }
 
+    /// A session leader that exits with unread output waits for the terminal to drain, so the primary closes before the wait.
     func end() {
         kill(pid, SIGKILL)
+        close(primary)
         var status: Int32 = 0
         waitpid(pid, &status, 0)
-        close(primary)
     }
 
     private func read(timeout: Duration, found: ([UInt8]) -> Bool) -> Bool {

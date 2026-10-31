@@ -312,6 +312,29 @@ wait_text "$child_terminal" child-
 child="$(bin/kelpie text --terminal "$child_terminal" | jq -r .text | grep -Eo 'child-[0-9]+' | head -n 1 | cut -d- -f2)"
 bin/kelpie invoke pane.split direction=right command='exec sleep 300' >/dev/null || fail "pane.split before the relaunch failed"
 split_terminal="$(newest)"
+# A script stands in for Claude Code: it runs the bundled report tool from a real terminal, as the plugin hooks do.
+agent_gates="$(dirname "$KELPIE_SESSIONS")/agent"
+mkdir -p "$agent_gates"
+cat > "$agent_gates/agent.sh" <<'AGENT'
+report() { printf '{"session_id":"smoke","hook_event_name":"%s"}' "$1" | "$KELPIE_SESSION_TOOL" report claude $$; }
+gate() { until [ -e "$GATES/$1" ]; do sleep 0.1; done; }
+printf 'plugins=%s=end\n' "$CLAUDE_CODE_PLUGIN_DIRS"
+report UserPromptSubmit
+gate stop
+report Stop
+gate end
+report SessionEnd
+exec sleep 300
+AGENT
+agent_terminal="$(open_terminal command="bash '$agent_gates/agent.sh'" "env.GATES=$agent_gates" env.CLAUDE_CODE_PLUGIN_DIRS=/smoke/own)"
+wait_text "$agent_terminal" "plugins=/smoke/own:"
+wait_text "$agent_terminal" "/Contents/Resources/kelpie-claude-plugin=end"
+agent_state() { terminal "$agent_terminal" ".agent.$1"; }
+wait_state "[.terminals[] | select(.id == $agent_terminal)][0].agent.state" running "the agent of terminal $agent_terminal never showed running"
+[[ "$(agent_state kind)" == claude ]] || fail "the agent of terminal $agent_terminal is not claude"
+touch "$agent_gates/stop"
+wait_state "[.terminals[] | select(.id == $agent_terminal)][0].agent.state" done "the agent of terminal $agent_terminal never showed done"
+agent_since="$(agent_state since)"
 bin/kelpie invoke terminal.select "terminal=$child_terminal" >/dev/null || fail "terminal.select before the relaunch failed"
 session_of() { terminal "$1" .session; }
 record_child() { jq -r .childPID "$KELPIE_SESSIONS/$(session_of "$1").json" 2>/dev/null; }
@@ -340,6 +363,10 @@ quit_seconds="$(($(date +%s) - quit_started))"
 [[ ! -e "$(scripts/socket-path.sh)" ]] || fail "socket file left behind after quit"
 kill -0 "$child" 2>/dev/null || fail "the terminal child $child did not survive app.quit"
 check_relaunch "quit and relaunch"
+wait_state "[.terminals[] | select(.id == $agent_terminal)][0].agent.state" done "the done agent did not survive quit and relaunch"
+[[ "$(agent_state since)" == "$agent_since" ]] || fail "quit and relaunch changed the time of the agent state"
+touch "$agent_gates/end"
+wait_state "[.terminals[] | select(.id == $agent_terminal)][0].agent" null "the agent of terminal $agent_terminal stayed after its session ended"
 
 pid="$(bin/kelpie ping | jq -r .pid)"
 kill -9 "$pid"

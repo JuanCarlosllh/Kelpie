@@ -1,0 +1,103 @@
+import Foundation
+import KelpieCore
+import KelpieGit
+import Testing
+
+struct GitHubPullRequestsTests {
+    private static let withoutGh = "/usr/bin:/bin"
+    private static let isolated = ["GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"]
+    private static let ghInstalled = (ProcessInfo.processInfo.environment["PATH"] ?? "").split(separator: ":").contains {
+        FileManager.default.isExecutableFile(atPath: "\($0)/gh")
+    }
+
+    private static let isLive = ProcessInfo.processInfo.environment["KELPIE_LIVE_GITHUB"] == "1"
+
+    private let folder: String
+
+    init() throws {
+        let temporary = try FileManager.default.url(
+            for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: URL(fileURLWithPath: NSTemporaryDirectory()), create: true,
+        )
+        folder = try #require(Folder.realPath(temporary.path))
+    }
+
+    private static func adapter(_ overrides: [String: String?] = [:]) -> GitHubPullRequests {
+        var environment = ProcessInfo.processInfo.environment.merging(isolated) { _, new in new }
+        for (name, value) in overrides {
+            environment[name] = value
+        }
+        return GitHubPullRequests { [environment] in environment }
+    }
+
+    private func repository(origin: String?) throws -> String {
+        let repo = "\(folder)/app"
+        try FileManager.default.createDirectory(atPath: repo, withIntermediateDirectories: true)
+        try git("init", "-q", "-b", "main", in: repo)
+        if let origin { try git("remote", "add", "origin", origin, in: repo) }
+        return repo
+    }
+
+    private func git(_ arguments: String..., in directory: String) throws {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+        process.arguments = ["git", "-C", directory] + arguments
+        process.environment = ProcessInfo.processInfo.environment.merging(Self.isolated) { _, new in new }
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        try process.run()
+        process.waitUntilExit()
+        guard process.terminationStatus == 0 else { throw GitFixtureFailure(status: process.terminationStatus) }
+    }
+
+    /// Without gh on the path, a call to it would throw, so an empty answer proves it never ran.
+    @Test(arguments: ["git@gitlab.com:acme/widget.git", nil])
+    func aRepositoryOutsideGitHubIsNeverAskedAbout(origin: String?) async throws {
+        let repo = try repository(origin: origin)
+
+        let found = try await Self.adapter(["PATH": Self.withoutGh]).pullRequests(for: ["main"], in: repo)
+
+        #expect(found.isEmpty)
+    }
+
+    @Test func noBranchesAskNothing() async throws {
+        let found = try await Self.adapter(["PATH": Self.withoutGh]).pullRequests(for: [], in: "\(folder)/missing")
+
+        #expect(found.isEmpty)
+        #expect(try await Self.adapter(["PATH": Self.withoutGh]).threads(of: []).isEmpty)
+    }
+
+    @Test func aGitHubRepositoryWithoutGhSaysGhIsMissing() async throws {
+        let repo = try repository(origin: "git@github.com:acme/widget.git")
+
+        await #expect(throws: PullRequestError.ghMissing) {
+            try await Self.adapter(["PATH": Self.withoutGh]).pullRequests(for: ["main"], in: repo)
+        }
+    }
+
+    @Test(.enabled(if: ghInstalled))
+    func aSignedOutGhSaysSo() async throws {
+        let repo = try repository(origin: "https://github.com/acme/widget.git")
+        let signedOut = Self.adapter(["GH_CONFIG_DIR": "\(folder)/gh", "GH_TOKEN": nil, "GITHUB_TOKEN": nil, "GH_ENTERPRISE_TOKEN": nil])
+
+        await #expect(throws: PullRequestError.notAuthenticated) { try await signedOut.pullRequests(for: ["main"], in: repo) }
+    }
+
+    @Test(.enabled(if: isLive && ghInstalled))
+    func aLiveBranchReadsItsMergedPullRequest() async throws {
+        let repo = try repository(origin: "https://github.com/acme/status-tray.git")
+        let adapter = Self.adapter()
+
+        let found = try await adapter.pullRequests(for: ["window-mode", "kelpie-no-such-branch"], in: repo)
+        let merged = try #require(found["window-mode"])
+        let threads = try await adapter.threads(of: [merged.id])
+
+        #expect(found.count == 1)
+        #expect(merged.number == 1)
+        #expect(merged.status == .merged)
+        #expect(threads[merged.id] == ReviewThreadTally(unresolved: 0, unresolvedByBots: 0))
+    }
+}
+
+private struct GitFixtureFailure: Error {
+    let status: Int32
+}

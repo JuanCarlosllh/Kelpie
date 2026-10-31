@@ -61,6 +61,15 @@ public struct Workspace: Sendable, Equatable {
             .max { $0.path.count < $1.path.count }
     }
 
+    /// The checkout a space shows. The Scratchpad has none.
+    public func worktree(of space: Space) -> Worktree? {
+        switch space {
+        case .scratchpad: nil
+        case let .project(id): base(of: id)
+        case let .worktree(path): project(holding: path).flatMap { lists[$0]?.first { $0.path == path } }
+        }
+    }
+
     public func worktrees(of id: ProjectID) -> [Worktree] {
         let base = base(of: id)?.path
         return (lists[id] ?? []).filter { worktree in

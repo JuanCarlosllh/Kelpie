@@ -15,8 +15,8 @@ struct TerminalTabButton: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            if let dot {
-                Circle().fill(dot).frame(width: 6, height: 6)
+            if let indicator = TabIndicator(tab) {
+                TabIndicatorView(indicator: indicator)
             }
             Text(TabTitle.short(tab.title))
                 .lineLimit(1)
@@ -46,11 +46,6 @@ struct TerminalTabButton: View {
 
     private var showsClose: Bool {
         isSelected || isHovered
-    }
-
-    private var dot: Color? {
-        if let exitCode = tab.exitCode { return exitCode == 0 ? .secondary : .red }
-        return tab.hasActivity ? .accentColor : nil
     }
 
     @ViewBuilder private var highlight: some View {

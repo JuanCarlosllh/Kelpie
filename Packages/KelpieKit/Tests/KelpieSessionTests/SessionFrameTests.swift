@@ -1,3 +1,5 @@
+import Foundation
+import KelpieCore
 import KelpieSession
 import Testing
 
@@ -22,6 +24,16 @@ struct SessionFrameTests {
         .exited(-9),
         .exited(Int32.min),
         .end,
+        .hello(version: 1, role: .reporter, cols: 0, rows: 0),
+        .report(AgentReport(kind: AgentKind(rawValue: "claude"), agentSession: "abc123", processID: 4242, change: .working)),
+        .agent(AgentStatus(
+            kind: AgentKind(rawValue: "claude"),
+            state: .waiting,
+            since: Date(timeIntervalSince1970: 1_800_000_000.5),
+            processID: 4242,
+            agentSession: "abc123",
+        )),
+        .agent(nil),
     ])
     func everyFrameRoundTripsThroughEncodedAndFeed(frame: SessionFrame) throws {
         #expect(try decode(frame.encoded) == [frame])
@@ -95,5 +107,15 @@ struct SessionFrameTests {
         }
 
         #expect(frames == (0 ..< 50).map { .output([UInt8($0)]) })
+    }
+
+    @Test func aHostWithNoAgentSendsAnEmptyAgentFrame() {
+        #expect(SessionFrame.agent(nil).encoded == [8, 0, 0, 0, 0])
+    }
+
+    /// A broken reporter must cost only its own connection, never the host.
+    @Test(arguments: [(7, Array("not json".utf8)), (7, []), (7, Array("{}".utf8)), (8, Array("[1]".utf8))] as [(UInt8, [UInt8])])
+    func agentFramesWithBadJSONAreMalformed(type: UInt8, payload: [UInt8]) {
+        #expect(throws: SessionFrameError.malformed(type: type)) { try decode(raw(type: type, length: UInt32(payload.count), payload: payload)) }
     }
 }

@@ -2,7 +2,7 @@ import KelpieCore
 import SwiftUI
 
 struct Sidebar: View {
-    private static let childIndent = 16.0
+    private static let childIndent = 8.0
 
     let model: WorkspaceModel
     @FocusState private var isFocused: Bool
@@ -15,23 +15,30 @@ struct Sidebar: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     SidebarItem(isSelected: highlighted == SidebarRow.scratchpadID, isEmphasized: isEmphasized) {
-                        Label("Scratchpad", systemImage: "note.text")
+                        SpaceAgents(model: model, space: .scratchpad, state: model.urgentState(of: [.scratchpad]), indent: 0) {
+                            Label("Scratchpad", systemImage: "note.text")
+                        }
                     }
                     .onTapGesture { leave(to: .scratchpad) }
                     .accessibilityAction { leave(to: .scratchpad) }
+                    .accessibilityActions { AgentActions(model: model, space: .scratchpad) }
                     .id(SidebarRow.scratchpadID)
                     ProjectsHeader(model: model)
                     ForEach(rows) { row in
-                        SidebarItem(isSelected: highlighted == row.id, isEmphasized: isEmphasized) { content(of: row) }
-                            .onTapGesture { tap(row) }
-                            .accessibilityAction { tap(row) }
-                            .accessibilityValue(state(of: row))
-                            .accessibilityActions { actions(for: row) }
-                            .contextMenu { menu(for: row) }
-                            .id(row.id)
-                            .transition(.opacity.combined(with: .move(edge: .top)))
-                            // Rows slide in from under their header, so the header keeps the hover.
-                            .zIndex(row.isHeader ? 1 : 0)
+                        SidebarItem(isSelected: highlighted == row.id, isEmphasized: isEmphasized) {
+                            SpaceAgents(model: model, space: row.space, state: agentState(of: row), indent: row.isChild ? Self.childIndent : 0) {
+                                content(of: row)
+                            }
+                        }
+                        .onTapGesture { tap(row) }
+                        .accessibilityAction { tap(row) }
+                        .accessibilityValue(row.accessibilityValue)
+                        .accessibilityActions { actions(for: row) }
+                        .contextMenu { menu(for: row) }
+                        .id(row.id)
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                        // Rows slide in from under their header, so the header keeps the hover.
+                        .zIndex(row.isHeader ? 1 : 0)
                     }
                 }
                 .padding(.horizontal, 8)
@@ -85,12 +92,16 @@ struct Sidebar: View {
             ProjectRow(project: project, isMissing: isMissing)
         case let .header(project, isExpanded, isCreating):
             ProjectHeader(project: project, isExpanded: isExpanded, isCreating: isCreating, model: model) { toggle(project.id) }
-        case let .base(project, label):
-            Label(label, systemImage: "house")
-                .padding(.leading, Self.childIndent)
-                .help(project.folder)
+        case let .base(project, label, pullRequest):
+            HStack(spacing: 6) {
+                Label(label, systemImage: "house")
+                    .help(project.folder)
+                Spacer(minLength: 0)
+                if let pullRequest { PullRequestBadge(pullRequest: pullRequest, space: .project(project.id), model: model) }
+            }
+            .padding(.leading, Self.childIndent)
         case let .worktree(worktree):
-            WorktreeRowView(row: worktree)
+            WorktreeRowView(row: worktree, model: model)
                 .padding(.leading, Self.childIndent)
         }
     }
@@ -99,22 +110,26 @@ struct Sidebar: View {
     private func menu(for row: SidebarRow) -> some View {
         switch row {
         case let .project(project, _), let .header(project, _, _): RemoveProjectButton(project: project, model: model)
-        case .base, .worktree: EmptyView()
+        case .base, .worktree: OpenPullRequestButton(row: row, model: model)
         }
     }
 
-    private func state(of row: SidebarRow) -> String {
-        guard case let .header(_, isExpanded, _) = row else { return "" }
-        return isExpanded ? "Expanded" : "Collapsed"
-    }
-
-    /// The hover buttons are hidden from VoiceOver, so a header offers them as actions.
+    /// The hover buttons are hidden from VoiceOver, so a header offers them as actions, and a branch offers its pull request.
     @ViewBuilder
     private func actions(for row: SidebarRow) -> some View {
         if case let .header(project, _, _) = row {
             Button(CommandDescriptor.createWorktree.title) { model.createWorktree(in: project.id) }
             RemoveProjectButton(project: project, model: model)
         }
+        AgentActions(model: model, space: row.space)
+        OpenPullRequestButton(row: row, model: model)
+    }
+
+    private func agentState(of row: SidebarRow) -> AgentState? {
+        if case let .header(project, isExpanded, _) = row {
+            return isExpanded ? nil : model.urgentState(of: model.spaces(of: project.id))
+        }
+        return row.space.flatMap { model.urgentState(of: [$0]) }
     }
 
     private func tap(_ row: SidebarRow) {
@@ -219,13 +234,45 @@ private struct ProjectHeader: View {
     }
 }
 
+/// The folder name, and below it the branch with the status of its pull request, as Orca shows them.
 private struct WorktreeRowView: View {
     let row: WorktreeRow
+    let model: WorkspaceModel
 
     var body: some View {
-        Label(row.name, systemImage: row.isMissing ? "exclamationmark.triangle" : "arrow.triangle.branch")
-            .foregroundStyle(row.isMissing ? .secondary : .primary)
-            .help(row.isMissing ? "The folder of this worktree is missing." : "\(row.detail)\n\(row.path)")
+        Label {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(row.name)
+                    .foregroundStyle(row.isMissing ? .secondary : .primary)
+                HStack(spacing: 6) {
+                    Text(row.detail)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 0)
+                    if let pullRequest = row.pullRequest {
+                        PullRequestBadge(pullRequest: pullRequest, space: .worktree(row.path), model: model)
+                    }
+                }
+            }
+        } icon: {
+            Image(systemName: row.isMissing ? "exclamationmark.triangle" : "arrow.triangle.branch")
+                .foregroundStyle(row.isMissing ? .secondary : .primary)
+        }
+        .padding(.vertical, 6)
+        .help(row.isMissing ? "The folder of this worktree is missing." : "\(row.detail)\n\(row.path)")
+    }
+}
+
+private struct OpenPullRequestButton: View {
+    let row: SidebarRow
+    let model: WorkspaceModel
+
+    var body: some View {
+        if let pullRequest = row.pullRequest, let space = row.space {
+            Button(pullRequest.openTitle) {
+                model.run(.openPullRequest, ["space": space.argument])
+            }
+        }
     }
 }
 
