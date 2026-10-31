@@ -13,5 +13,14 @@ func pullRequest(_ number: Int, mergeState: MergeStateStatus = .clean, checks: C
         mergeable: .mergeable,
         mergeState: mergeState,
         checks: checks,
+        details: PullRequestDetails(
+            repository: "acme/app",
+            baseBranch: "main",
+            author: "ana",
+            reviewDecision: nil,
+            additions: 1,
+            deletions: 0,
+            checkCounts: nil,
+        ),
     )
 }

@@ -67,6 +67,12 @@ private struct PullRequestNode: Decodable {
     let updatedAt: Date
     let mergeable: String
     let mergeStateStatus: String
+    let baseRefName: String
+    let additions: Int
+    let deletions: Int
+    let reviewDecision: String?
+    let author: Login?
+    let repository: Repository
     let commits: Nodes<CommitNode>
 
     var pullRequest: PullRequest? {
@@ -83,7 +89,26 @@ private struct PullRequestNode: Decodable {
             mergeable: Mergeable(rawValue: mergeable) ?? .unknown,
             mergeState: MergeStateStatus(rawValue: mergeStateStatus) ?? .unknown,
             checks: rollup.map { CheckState(rawValue: $0.state) ?? .pending },
+            details: PullRequestDetails(
+                repository: repository.nameWithOwner,
+                baseBranch: baseRefName,
+                author: author?.login,
+                reviewDecision: reviewDecision.map(ReviewDecision.init(github:)),
+                additions: additions,
+                deletions: deletions,
+                checkCounts: rollup.map(\.contexts.counts),
+            ),
         )
+    }
+}
+
+private extension ReviewDecision {
+    init(github: String) {
+        switch github {
+        case "APPROVED": self = .approved
+        case "CHANGES_REQUESTED": self = .changesRequested
+        default: self = .reviewRequired
+        }
     }
 }
 
@@ -97,6 +122,37 @@ private struct Commit: Decodable {
 
 private struct Rollup: Decodable {
     let state: String
+    let contexts: Contexts
+}
+
+private struct Contexts: Decodable {
+    let checkRunCountsByState: [StateCount]?
+    let statusContextCountsByState: [StateCount]?
+
+    var counts: CheckCounts {
+        ((checkRunCountsByState ?? []) + (statusContextCountsByState ?? [])).reduce(into: CheckCounts()) { counts, entry in
+            counts[keyPath: Self.bucket(entry.state)] += entry.count
+        }
+    }
+
+    /// Anything GitHub adds later counts as pending, so it never reads as passed.
+    private static func bucket(_ state: String) -> WritableKeyPath<CheckCounts, Int> {
+        switch state {
+        case "SUCCESS", "NEUTRAL": \.passed
+        case "FAILURE", "ERROR", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STARTUP_FAILURE": \.failed
+        case "SKIPPED", "STALE": \.skipped
+        default: \.pending
+        }
+    }
+}
+
+private struct StateCount: Decodable {
+    let state: String
+    let count: Int
+}
+
+private struct Repository: Decodable {
+    let nameWithOwner: String
 }
 
 private struct NodesData: Decodable {

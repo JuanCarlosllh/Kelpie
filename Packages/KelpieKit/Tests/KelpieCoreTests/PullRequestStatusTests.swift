@@ -25,6 +25,7 @@ private func pullRequest(
         mergeable: mergeable,
         mergeState: mergeState,
         checks: checks,
+        details: PullRequestDetails(repository: "o/r", baseBranch: "main", author: "ana", reviewDecision: nil, additions: 1, deletions: 0, checkCounts: nil),
         threads: threads,
     )
 }

@@ -213,6 +213,15 @@ struct WireFormatTests {
             mergeable: .mergeable,
             mergeState: .clean,
             checks: .failure,
+            details: PullRequestDetails(
+                repository: "acme/app",
+                baseBranch: "main",
+                author: "ana",
+                reviewDecision: .approved,
+                additions: 471,
+                deletions: 4,
+                checkCounts: CheckCounts(passed: 5, failed: 1),
+            ),
         )
         let base = Worktree(path: "/work/app", head: "abc", branch: "main", isPrunable: false)
         let worktree = WorktreeSnapshot(project: ProjectID(rawValue: 1), worktree: base, isBase: true, isMissing: false, pullRequest: pullRequest)
