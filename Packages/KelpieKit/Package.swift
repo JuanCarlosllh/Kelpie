@@ -12,6 +12,7 @@ let package = Package(
         .library(name: "KelpieStore", targets: ["KelpieStore"]),
         .library(name: "KelpieGit", targets: ["KelpieGit"]),
         .library(name: "KelpieSession", targets: ["KelpieSession"]),
+        .library(name: "KelpieAgents", targets: ["KelpieAgents"]),
         .executable(name: "kelpie", targets: ["KelpieCLI"]),
         .executable(name: "kelpie-session", targets: ["KelpieSessionCLI"]),
     ],
@@ -25,6 +26,7 @@ let package = Package(
         .target(name: "KelpieGit", dependencies: ["KelpieCore"]),
         .target(name: "KelpiePTY"),
         .target(name: "KelpieSession", dependencies: ["KelpieCore"]),
+        .target(name: "KelpieAgents", dependencies: ["KelpieCore"]),
         .target(name: "KelpieSessionHost", dependencies: ["KelpieCore", "KelpieSession", "KelpiePTY", "GhosttyVt"]),
         .executableTarget(name: "KelpieSessionCLI", dependencies: ["KelpieCore", "KelpieSession", "KelpieSessionHost"]),
         .target(name: "KelpieUI", dependencies: ["KelpieCore", "KelpieTerminal"]),
@@ -49,5 +51,6 @@ let package = Package(
         .testTarget(name: "KelpieSessionTests", dependencies: ["KelpieSession", "KelpiePTY", "KelpieCore", "KelpieSessionCLI"]),
         .testTarget(name: "KelpieSessionHostTests", dependencies: ["KelpieSessionHost"]),
         .testTarget(name: "KelpieUITests", dependencies: ["KelpieUI", "KelpieCore"]),
+        .testTarget(name: "KelpieAgentsTests", dependencies: ["KelpieAgents", "KelpieCore"]),
     ],
 )
