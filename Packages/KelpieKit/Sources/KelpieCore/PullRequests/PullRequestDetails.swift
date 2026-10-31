@@ -30,11 +30,11 @@ public struct PullRequestDetails: Sendable, Equatable {
     }
 }
 
-public enum ReviewDecision: String, Sendable, CaseIterable {
+public enum ReviewDecision: String, Codable, Sendable, CaseIterable {
     case approved, changesRequested, reviewRequired
 }
 
-public struct CheckCounts: Sendable, Equatable {
+public struct CheckCounts: Codable, Sendable, Equatable {
     public var passed: Int
     public var failed: Int
     public var pending: Int
