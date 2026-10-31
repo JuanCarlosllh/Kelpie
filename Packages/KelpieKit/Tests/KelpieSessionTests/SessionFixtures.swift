@@ -50,9 +50,14 @@ final class HostFixture {
     }
 
     /// Starts the host as the relay does: a new session, standard descriptors on /dev/null, nothing else inherited.
-    static func start(command: String?, cols: UInt16 = 80, rows: UInt16 = 24, environment: [String: String] = [:]) throws -> HostFixture {
-        let folder = SessionFolder()
-        let id = SessionID.random()
+    static func start(
+        command: String?,
+        cols: UInt16 = 80,
+        rows: UInt16 = 24,
+        environment: [String: String] = [:],
+        folder: SessionFolder = SessionFolder(),
+        id: SessionID = .random(),
+    ) throws -> HostFixture {
         let arguments = [SessionExecutable.path, "host", folder.sessions, id.rawValue, String(cols), String(rows)] + (command.map { [$0] } ?? [])
         let variables = ["PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "TERM": "xterm-256color", "HOME": folder.root, "SHELL": "/bin/sh"]
             .merging(environment) { $1 }.map { "\($0.key)=\($0.value)" }

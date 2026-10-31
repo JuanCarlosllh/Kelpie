@@ -5,17 +5,6 @@ import KelpieSession
 import Testing
 
 struct AgentHostTests {
-    private let claude = AgentKind(rawValue: "claude")
-
-    @discardableResult
-    private func report(_ change: AgentChange, process: Int32, to host: HostFixture, session: String = "s1") throws -> Bool {
-        let reporter = try host.client()
-        defer { reporter.close() }
-        reporter.hello(role: .reporter)
-        reporter.send(.report(AgentReport(kind: claude, agentSession: session, processID: process, change: change)))
-        return reporter.waitForClose()
-    }
-
     @Test func theProgramFindsItsHostAndTheReportTool() throws {
         let host = try HostFixture.start(command: #"echo "sock=$KELPIE_SESSION_SOCKET=end"; "#
             + #"echo "tool=$(basename "$KELPIE_SESSION_TOOL")=$([ -x "$KELPIE_SESSION_TOOL" ] && echo yes)=end"; exec sleep 300"#)
@@ -39,7 +28,7 @@ struct AgentHostTests {
         defer { watcher.close() }
         #expect(watcher.agents(count: 1) == [nil])
 
-        #expect(try report(.running, process: process, to: host))
+        #expect(try host.report(.running, process: process))
 
         let statuses = watcher.agents(count: 2)
         #expect(statuses.count == 2)
@@ -55,7 +44,7 @@ struct AgentHostTests {
         defer { relay.close() }
         let watcher = try host.control()
         defer { watcher.close() }
-        try report(.waiting, process: process, to: host)
+        try host.report(.waiting, process: process)
 
         kill(process, SIGKILL)
 
@@ -71,7 +60,7 @@ struct AgentHostTests {
         let (relay, _) = try host.agentProcess()
         defer { relay.close() }
 
-        #expect(try report(.running, process: getpid(), to: host))
+        #expect(try host.report(.running, process: getpid()))
 
         #expect(try host.currentAgent() == nil)
     }
@@ -86,7 +75,7 @@ struct AgentHostTests {
         try gone.run()
         gone.waitUntilExit()
 
-        try report(.running, process: gone.processIdentifier, to: host)
+        try host.report(.running, process: gone.processIdentifier)
 
         #expect(try host.currentAgent() == nil)
     }
@@ -97,7 +86,7 @@ struct AgentHostTests {
         defer { host.end() }
         let (relay, process) = try host.agentProcess()
         defer { relay.close() }
-        try report(.waiting, process: process, to: host)
+        try host.report(.waiting, process: process)
 
         relay.send(.input(Array("\u{1B}[I".utf8)))
         #expect(try host.currentAgent()?.state == .waiting)

@@ -15,6 +15,16 @@ extension HostFixture {
         return try (relay, #require(Int32(match.1)))
     }
 
+    /// Sends one report as the report mode does, and tells whether the host closed the connection after it.
+    @discardableResult
+    func report(_ change: AgentChange, process: Int32, session: String = "s1") throws -> Bool {
+        let reporter = try client()
+        defer { reporter.close() }
+        reporter.hello(role: .reporter)
+        reporter.send(.report(AgentReport(kind: AgentKind(rawValue: "claude"), agentSession: session, processID: process, change: change)))
+        return reporter.waitForClose()
+    }
+
     func control() throws -> SessionClient {
         let watcher = try client()
         watcher.hello(role: .control)
