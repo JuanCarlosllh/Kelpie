@@ -15,7 +15,7 @@ public final class GhosttyTerminals {
     public var onFocus: ((TerminalID) -> Void)?
     public var onActivity: ((TerminalID) -> Void)?
 
-    private let runtime: GhosttyRuntime?
+    let runtime: GhosttyRuntime?
     private let settings: URL?
     private let login: Task<[String: String]?, Never>
     private let adjust: @Sendable ([String: String]) -> [String: String]
@@ -78,6 +78,7 @@ public final class GhosttyTerminals {
             Log.terminal.error("Ghostty could not create terminal \(id.rawValue, privacy: .public)")
             throw .launchFailed
         }
+        ghostty_surface_set_color_scheme(surface, runtime.colorScheme)
         view.attach(surface)
         views[id] = view
         statuses[id] = Status(title: title, workingDirectory: launch.workingDirectory, exitCode: nil)
@@ -176,6 +177,12 @@ extension GhosttyTerminals: TerminalConfiguring {
 extension GhosttyTerminals: GhosttyEvents {
     func surface(for id: TerminalID) -> ghostty_surface_t? {
         views[id]?.surface
+    }
+
+    func colorSchemeChanged(_ scheme: ghostty_color_scheme_e) {
+        for surface in views.values.compactMap(\.surface) {
+            ghostty_surface_set_color_scheme(surface, scheme)
+        }
     }
 
     func handle(_ event: SurfaceEvent, from id: TerminalID) {

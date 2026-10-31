@@ -18,6 +18,7 @@ protocol GhosttyEvents: AnyObject {
     func handle(_ event: SurfaceEvent, from id: TerminalID)
     func requestClose(_ id: TerminalID, processAlive: Bool)
     func confirmPaste(_ id: TerminalID, contents: [ClipboardContent], state: ClipboardState)
+    func colorSchemeChanged(_ scheme: ghostty_color_scheme_e)
 }
 
 extension TerminalID {
@@ -43,6 +44,8 @@ final class GhosttyRuntime {
     private(set) var config: GhosttyConfig
     private let sources: ConfigSources
     private var observers: [NSObjectProtocol] = []
+    private var appearance: NSKeyValueObservation?
+    private(set) var colorScheme = GHOSTTY_COLOR_SCHEME_LIGHT
     private var freed = false
 
     var diagnostics: [String] {
@@ -78,6 +81,7 @@ final class GhosttyRuntime {
         }
         let runtime = GhosttyRuntime(app: app, config: config, sources: sources)
         shared.runtime = runtime
+        shared.byApp[UInt(bitPattern: app)] = Weak(runtime: runtime)
         runtime.observeApplication()
         return runtime
     }
@@ -97,13 +101,28 @@ final class GhosttyRuntime {
         return TerminalOptions.inherited(user: user, defaults: defaults)
     }
 
+    /// Ghostty answers with a soft `reload_config`, which `reapply` serves with the current config.
+    func follow(_ appearance: NSAppearance) {
+        let scheme = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? GHOSTTY_COLOR_SCHEME_DARK : GHOSTTY_COLOR_SCHEME_LIGHT
+        guard !freed, scheme != colorScheme else { return }
+        colorScheme = scheme
+        ghostty_app_set_color_scheme(app, scheme)
+        events?.colorSchemeChanged(scheme)
+    }
+
+    private func reapply(to id: TerminalID?) {
+        guard !freed else { return }
+        guard let id else { return ghostty_app_update_config(app, config.raw) }
+        events?.surface(for: id).map { ghostty_surface_update_config($0, config.raw) }
+    }
+
     /// Ghostty calls these from its own threads, so they must not inherit main-actor isolation.
     private nonisolated static func runtimeCallbacks() -> ghostty_runtime_config_s {
         ghostty_runtime_config_s(
             userdata: nil,
             supports_selection_clipboard: false,
             wakeup_cb: { _ in GhosttyRuntime.wakeup() },
-            action_cb: { _, target, action in GhosttyRuntime.action(target: target, action: action) },
+            action_cb: { app, target, action in GhosttyRuntime.action(app: app, target: target, action: action) },
             read_clipboard_cb: { userdata, location, state, mimes, count, _ in
                 GhosttyRuntime.readClipboard(userdata, location: location, state: state, mimes: mimes, count: count)
             },
@@ -127,7 +146,10 @@ final class GhosttyRuntime {
         freed = true
         observers.forEach(NotificationCenter.default.removeObserver)
         observers = []
+        appearance?.invalidate()
+        appearance = nil
         if Self.shared.runtime === self { Self.shared.runtime = nil }
+        Self.shared.byApp[UInt(bitPattern: app)] = nil
         ghostty_app_free(app)
     }
 
@@ -145,6 +167,9 @@ final class GhosttyRuntime {
                 MainActor.assumeIsolated { self.map { ghostty_app_keyboard_changed($0.app) } }
             },
         ]
+        appearance = NSApp?.observe(\.effectiveAppearance, options: [.initial, .new]) { [weak self] app, _ in
+            MainActor.assumeIsolated { self?.follow(app.effectiveAppearance) }
+        }
     }
 
     private nonisolated static func onMain(_ body: @escaping @MainActor @Sendable (GhosttyRuntime) -> Void) {
@@ -156,12 +181,19 @@ final class GhosttyRuntime {
     }
 
     private nonisolated static func wakeup() {
-        DispatchQueue.main.async { MainActor.assumeIsolated { shared.runtime?.tick() } }
+        DispatchQueue.main.async { MainActor.assumeIsolated { shared.byApp.values.forEach { $0.runtime?.tick() } } }
     }
 
-    private nonisolated static func action(target: ghostty_target_s, action: ghostty_action_s) -> Bool {
+    private nonisolated static func action(app: ghostty_app_t?, target: ghostty_target_s, action: ghostty_action_s) -> Bool {
         if threadReported.withLock({ reported in defer { reported = true }; return !reported }) {
             Log.terminal.info("Ghostty actions arrive on the main thread: \(Thread.isMainThread, privacy: .public)")
+        }
+        if action.tag == GHOSTTY_ACTION_RELOAD_CONFIG, action.action.reload_config.soft {
+            let id = target.tag == GHOSTTY_TARGET_SURFACE ? TerminalID(surface: target.target.surface) : nil
+            let app = UInt(bitPattern: app)
+            let reapply: @MainActor @Sendable () -> Void = { shared.byApp[app]?.runtime?.reapply(to: id) }
+            if Thread.isMainThread { MainActor.assumeIsolated(reapply) } else { DispatchQueue.main.async { MainActor.assumeIsolated(reapply) } }
+            return true
         }
         guard target.tag == GHOSTTY_TARGET_SURFACE, let id = TerminalID(surface: target.target.surface),
               let event = surfaceEvent(action) else { return false }
@@ -258,7 +290,13 @@ final class GhosttyRuntime {
         }
     }
 
+    private struct Weak {
+        weak var runtime: GhosttyRuntime?
+    }
+
     private final class Holder: @unchecked Sendable {
+        /// Tests run several runtimes at once, so each one ticks and a reload goes to the runtime of its app.
+        var byApp: [UInt: Weak] = [:]
         /// Written and read only on the main actor.
         weak var runtime: GhosttyRuntime?
     }

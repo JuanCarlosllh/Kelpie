@@ -121,3 +121,65 @@ struct TerminalSettingsTests {
         #expect(throws: TerminalError.unavailable) { try terminals.apply(SettingValues()) }
     }
 }
+
+@MainActor
+struct TerminalAppearanceTests {
+    private static let kiwi = "bg=rgb:1919/1a1a/1b1b"
+    private static let macOSLight = "bg=rgb:fefe/ffff/ffff"
+
+    private let folder: URL
+    private let script: URL
+    private let terminals: GhosttyTerminals
+
+    init() throws {
+        folder = try FileManager.default.url(
+            for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: URL(fileURLWithPath: NSTemporaryDirectory()), create: true,
+        )
+        script = folder.appendingPathComponent("background.sh")
+        try """
+        stty raw -echo
+        while :; do
+            printf '\\033]11;?\\007'
+            IFS= read -r -t 1 -d $'\\a' reply
+            printf 'bg=%s\\r\\n' "${reply#*;}"
+            sleep 0.2
+        done
+        """.write(to: script, atomically: true, encoding: .utf8)
+        let values = try SettingValues().setting("terminal.theme-light", to: "macos-light").setting("terminal.theme-dark", to: "minimal-kiwi")
+        terminals = GhosttyTerminals(user: .none, settings: folder.appendingPathComponent("settings.ghostty"), values: values)
+    }
+
+    private func open(_ id: Int) async throws -> TerminalID {
+        let id = TerminalID(rawValue: id)
+        _ = try await terminals.open(TerminalLaunch(command: "/bin/bash \(script.path)", workingDirectory: "/", environment: [:]), id: id)
+        return id
+    }
+
+    /// The last report wins, because the scrollback keeps the earlier ones.
+    private func background(of id: TerminalID, becomes expected: String) async throws -> Bool {
+        for _ in 0 ..< 100 {
+            let reports = try terminals.text(of: id).components(separatedBy: .newlines).filter { $0.hasPrefix("bg=") }
+            if reports.last?.trimmingCharacters(in: .whitespaces) == expected { return true }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        return false
+    }
+
+    @Test func aTerminalTakesTheThemeOfTheAppearanceAndSwitchesWithIt() async throws {
+        defer { terminals.shutdown() }
+        let runtime = try #require(terminals.runtime)
+        runtime.follow(try #require(NSAppearance(named: .aqua)))
+        let id = try await open(901)
+        #expect(try await background(of: id, becomes: Self.macOSLight))
+
+        runtime.follow(try #require(NSAppearance(named: .darkAqua)))
+        #expect(try await background(of: id, becomes: Self.kiwi))
+
+        let opened = try await open(902)
+        #expect(try await background(of: opened, becomes: Self.kiwi))
+
+        runtime.follow(try #require(NSAppearance(named: .aqua)))
+        #expect(try await background(of: id, becomes: Self.macOSLight))
+        #expect(try await background(of: opened, becomes: Self.macOSLight))
+    }
+}
