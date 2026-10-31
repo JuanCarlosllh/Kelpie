@@ -95,6 +95,18 @@ struct AgentHostTests {
         #expect(try host.currentAgent()?.state == .running)
     }
 
+    @Test func escapeFromTheTabInterruptsARunningAgent() throws {
+        let host = try HostFixture.start(command: HostFixture.agentCommand)
+        defer { host.end() }
+        let (relay, process) = try host.agentProcess()
+        defer { relay.close() }
+        try host.report(.running, process: process)
+
+        relay.send(.input([0x1B]))
+
+        #expect(try host.currentAgent()?.state == .idle)
+    }
+
     /// The report socket is in the environment of every program in the terminal, so a reporter must not type or end.
     @Test func aReporterCannotTypeIntoOrEndTheSession() throws {
         let host = try HostFixture.start(command: "exec cat")
