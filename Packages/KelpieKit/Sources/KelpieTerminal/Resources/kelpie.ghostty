@@ -27,3 +27,5 @@ keybind = super+ctrl+arrow_left=unbind
 keybind = super+ctrl+arrow_right=unbind
 keybind = super+ctrl+==unbind
 keybind = super+shift+enter=unbind
+keybind = super+,=unbind
+keybind = super+shift+,=unbind

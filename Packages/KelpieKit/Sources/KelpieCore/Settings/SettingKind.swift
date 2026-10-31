@@ -45,15 +45,12 @@ public enum SettingKind: Equatable, Sendable {
         case .toggle:
             "true or false"
         case let .number(range, step, unit):
-            "a number from \(Self.format(range.lowerBound)) to \(Self.format(range.upperBound)) \(unit) in steps of \(Self.format(step))"
+            "a number from \(SettingValue.number(range.lowerBound).text) to \(SettingValue.number(range.upperBound).text) \(unit)"
+                + " in steps of \(SettingValue.number(step).text)"
         case let .choice(choices):
             "one of " + choices.map(\.value).dropLast().joined(separator: ", ") + " or " + (choices.last?.value ?? "")
         case .text, .fontFamily:
             "a name without quotes or control characters"
         }
-    }
-
-    private static func format(_ number: Double) -> String {
-        number.rounded() == number ? String(Int(number)) : String(number)
     }
 }

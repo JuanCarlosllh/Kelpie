@@ -2,6 +2,18 @@ public enum SettingValue: Equatable, Sendable {
     case bool(Bool)
     case number(Double)
     case string(String)
+
+    /// The form `settings.set` takes, and the form Ghostty reads. Whole numbers drop the decimal point.
+    public var text: String {
+        switch self {
+        case let .bool(flag):
+            String(flag)
+        case let .number(number):
+            if number.rounded() == number, let whole = Int(exactly: number) { String(whole) } else { String(number) }
+        case let .string(text):
+            text
+        }
+    }
 }
 
 extension SettingValue: Codable {
