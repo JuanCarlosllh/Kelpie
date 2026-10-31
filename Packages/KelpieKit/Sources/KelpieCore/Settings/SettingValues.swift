@@ -1,0 +1,31 @@
+/// Only the settings the user changed. Keys and values this build does not know stay stored, so a newer build keeps them.
+public struct SettingValues: Equatable, Sendable {
+    public private(set) var stored: [SettingKey: SettingValue]
+
+    public init(stored: [SettingKey: SettingValue] = [:]) {
+        self.stored = stored
+    }
+
+    public func effective(_ key: SettingKey) -> SettingValue? {
+        guard let value = stored[key], BuiltInSettings.descriptor(key)?.kind.accepts(value) == true else { return nil }
+        return value
+    }
+
+    public func setting(_ key: SettingKey, to text: String) throws(CommandError) -> SettingValues {
+        var next = self
+        next.stored[key] = try Self.known(key).kind.parse(text, key: key)
+        return next
+    }
+
+    public func resetting(_ key: SettingKey) throws(CommandError) -> SettingValues {
+        _ = try Self.known(key)
+        var next = self
+        next.stored[key] = nil
+        return next
+    }
+
+    private static func known(_ key: SettingKey) throws(CommandError) -> SettingDescriptor {
+        guard let descriptor = BuiltInSettings.descriptor(key) else { throw .invalidArguments("unknown setting \(key.rawValue)") }
+        return descriptor
+    }
+}
