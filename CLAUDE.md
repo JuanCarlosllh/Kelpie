@@ -40,6 +40,8 @@ Sidebar: `invoke sidebar.toggle` hides or shows the sidebar, as the toolbar butt
 
 History: `invoke history.back` and `invoke history.forward` move through the tabs the user was in, in any space, as the arrows before the title, Go > Back and Go > Forward with ⌃⌘[ and ⌃⌘], and the mouse side buttons do. A closed tab drops out, and a space with no tabs is no stop. At either end the commands do nothing. `state` reports `canGoBack` and `canGoForward` for the window. The history is not saved across launches.
 
+Settings: `invoke settings.open [key=terminal.font-size | section=terminal]` shows the settings window, as Kelpie > Settings… and ⌘, do. `invoke settings.set key=K value=V` and `invoke settings.reset key=K` change one setting. A toggle takes `true` or `false`, a number takes a value in the range and step of its row, and a choice takes the value that the error message lists. `state` reports `settings` with the `window` number while it is visible, the `section`, the search `query` and the changed `values`. The settings window is not in `windows`. The values live in `KELPIE_SETTINGS`, a JSON file that `scripts/run.sh` sets next to the socket. Kelpie writes the terminal values as a Ghostty file next to it, which Ghostty loads after the user's Ghostty config and before the bundled `kelpie.ghostty`, and swaps the new config into running terminals.
+
 Projects: `invoke project.add path=/abs/folder`, `invoke project.remove [project=N]` and `invoke space.select space=scratchpad|N|/abs/worktree`. `scripts/run.sh` passes `KELPIE_PROJECTS`, a projects file for each checkout next to its socket. `make smoke` uses a temporary file.
 
 Sessions: each terminal runs in its own `kelpie-session host` process, which owns the program and survives quit, crash and force quit of the app. The tab runs `kelpie-session attach`, a relay that connects to the host or starts it. The app saves the layout to `KELPIE_LAYOUT` and reconnects every tab on launch. Records and sockets live in `KELPIE_SESSIONS`, one folder per checkout that `scripts/run.sh` sets next to the socket. `state` reports the `session` of each terminal. `scripts/end-sessions.sh` ends the hosts of this checkout; `make stop` keeps them. A tab whose host is gone comes back as a login shell in its folder, and a tab whose program exited is dropped. The helper is `Contents/MacOS/kelpie-session`; keep its name lowercase so `scripts/stop.sh`, which matches `Contents/MacOS/Kelpie`, never kills it.
@@ -85,12 +87,12 @@ scripts/crash.sh [--since EPOCH] [--wait N]   summary of the newest Kelpie crash
 
 - `App/` is the thin app target. `KelpieApp` is a SwiftUI App with only a Settings scene plus menu commands. `AppDelegate` is the composition root and owns graceful quit.
 - `Packages/KelpieKit` holds everything else:
-  - `KelpieCore` is the domain: `CommandRegistry`, `AppSnapshot`, `Workspace`, `PaneLayout` with its tree rules and geometry, the ports `AppStateReporting`, `WindowCapturing`, `TerminalHosting`, `ProjectStoring` and `WorktreeManaging`, and `Log`. It never imports AppKit or SwiftUI.
+  - `KelpieCore` is the domain: `CommandRegistry`, `AppSnapshot`, `Workspace`, `PaneLayout` with its tree rules and geometry, the setting catalog `BuiltInSettings`, `SettingValues` and `SettingsSearch`, the ports `AppStateReporting`, `WindowCapturing`, `TerminalHosting`, `ProjectStoring`, `WorktreeManaging`, `SettingsStoring` and `TerminalConfiguring`, and `Log`. It never imports AppKit or SwiftUI.
   - `KelpieControl` holds the wire format, `SocketPath`, the POSIX `ControlServer` and `ControlClient`, and `ControlResponder`.
   - `KelpieTerminal` is the only module that imports GhosttyKit: `GhosttyRuntime`, `GhosttyTerminals`, the ported `SurfaceView` and `LoginEnvironment`.
-  - `KelpieStore` holds `ProjectFile`, the JSON adapter for `ProjectStoring`.
+  - `KelpieStore` holds `ProjectFile` and `SettingsFile`, the JSON adapters for `ProjectStoring` and `SettingsStoring`.
   - `KelpieGit` holds `GitWorktrees`, the git adapter for `WorktreeManaging`. It runs `/usr/bin/env git` with the login environment of the terminals, so hooks and git-lfs find their tools.
-  - `KelpieUI` holds `MainWindow`, which owns the one AppKit window hosting SwiftUI and implements the ports `AppStateReporting`, `WindowCapturing` and `TerminalHosting`, plus views and menu commands.
+  - `KelpieUI` holds `MainWindow`, which owns the one AppKit window hosting SwiftUI and implements the ports `AppStateReporting`, `WindowCapturing` and `TerminalHosting`, plus views and menu commands. `SettingsWindow` owns the settings window and `SettingsModel`, and `AppWindows` reports both windows to the socket.
   - `KelpieCLI` is the `kelpie` executable.
 - Ports live in KelpieCore, adapters in KelpieUI, KelpieControl, KelpieStore and KelpieGit, and wiring only in `AppDelegate`.
 
@@ -133,7 +135,7 @@ Every user action is a command in `CommandRegistry`. Menus, shortcuts and the so
 - Ghostty never moves a surface view between windows. `TerminalStack` keeps every surface view as its direct subview, sets pane frames from `PaneLayout.frames(in:)` and hides inactive tabs, so a split never reparents a surface. `SurfaceView` sets occlusion from `viewDidHide`.
 - `NSWindow(contentViewController:)` builds the SwiftUI body inside `MainWindow.init`, before `model.window` is set. Views call `WorkspaceModel` methods, never closures stored on the model, or a button keeps a stale action.
 - SwiftFormat removes `self.` inside `Logger` interpolations, and Swift 6 then fails to compile. Read the property into a local first.
-- Terminals get an empty `KELPIE_SOCKET`, `KELPIE_PROJECTS`, `KELPIE_WORKSPACES`, `KELPIE_SESSIONS` and `KELPIE_LAYOUT`. Still, `make run`, `make stop` or `make smoke` from a Kelpie terminal of the same checkout stops the host app. Dogfood from another worktree.
+- Terminals get an empty `KELPIE_SOCKET`, `KELPIE_PROJECTS`, `KELPIE_WORKSPACES`, `KELPIE_SESSIONS`, `KELPIE_LAYOUT` and `KELPIE_SETTINGS`. Still, `make run`, `make stop` or `make smoke` from a Kelpie terminal of the same checkout stops the host app. Dogfood from another worktree.
 - `make smoke` relaunches the app three times and leaves no hosts behind, because its trap runs `scripts/end-sessions.sh` on the temporary `KELPIE_SESSIONS`. A Unix socket path is limited to 103 bytes, so that folder and the test fixtures live under `/tmp`, never under the long temporary folders of Foundation.
 - The relay reports a program exit as OSC 133;D with the code, and a lost host as "session ended" with no code. `GhosttyTerminals` takes a tab's exit code only from that OSC, so a lost session keeps its tab for the next launch while an exited program drops it.
 - A kqueue read on a pty master stays ready at EOF. The host leaves the device when the other side is gone, or it spins at 100% CPU.
@@ -145,3 +147,6 @@ Every user action is a command in `CommandRegistry`. Menus, shortcuts and the so
 - Claude Code runs no Stop hook after an interrupt, and no `idle_prompt` came within five minutes. It also turns on the kitty keyboard mode, so Escape reaches the host as `ESC [ 27 u`. `AgentKey` reads the plain, kitty and modifyOtherKeys forms.
 - A Kelpie launched from a Claude Code session passes `CLAUDE_CODE_CHILD_SESSION` and other markers to its terminals, and Claude there turns transcript saving off. Launch it from a plain shell when you test agents.
 - Typing with a control client through a session socket is not relay input, so it never triggers the agent input rule. Send real key events with lldb, after `activateIgnoringOtherApps:` and `makeKeyAndOrderFront:`, or the first event only activates the window.
+- A `font-family` line in a later Ghostty file adds a fallback font instead of replacing the family. The generated settings file writes `font-family = ""` first.
+- Ghostty binds ⌘, to open its own config file and ⌘⇧, to reload it. `kelpie.ghostty` unbinds both, or ⌘, never reaches the Settings menu item from a terminal.
+- In-process screenshots of the settings window show only the title. Its form sits under scroll pocket and portal layers. Check its controls with `_subtreeDescription` in lldb, or by eye.

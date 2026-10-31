@@ -56,3 +56,68 @@ struct GhosttyTerminalsTests {
         terminals.shutdown()
     }
 }
+
+@MainActor
+struct TerminalSettingsTests {
+    private let folder: URL
+    private let settings: URL
+
+    init() throws {
+        folder = try FileManager.default.url(
+            for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: URL(fileURLWithPath: NSTemporaryDirectory()), create: true,
+        )
+        settings = folder.appendingPathComponent("Kelpie/settings.ghostty")
+    }
+
+    private func user(_ contents: String) throws -> URL {
+        let url = folder.appendingPathComponent("user.ghostty")
+        try contents.write(to: url, atomically: true, encoding: .utf8)
+        return url
+    }
+
+    @Test func savedSettingsAreInTheConfigBeforeTheFirstTerminalOpens() throws {
+        let terminals = try GhosttyTerminals(user: .none, settings: settings, values: SettingValues().setting("terminal.font-size", to: "18"))
+        defer { terminals.shutdown() }
+
+        #expect(terminals.liveValue(of: "terminal.font-size") == .number(18))
+    }
+
+    @Test func aChangeReachesTheConfigThatRunningAndNewTerminalsUse() throws {
+        let terminals = GhosttyTerminals(user: .none, settings: settings, values: SettingValues())
+        defer { terminals.shutdown() }
+
+        try terminals.apply(SettingValues().setting("terminal.font-size", to: "16").setting("terminal.cursor-style", to: "bar"))
+
+        #expect(terminals.liveValue(of: "terminal.font-size") == .number(16))
+        #expect(terminals.liveValue(of: "terminal.cursor-style") == .string("bar"))
+    }
+
+    @Test func aResetFallsBackToTheGhosttyValue() throws {
+        let terminals = try GhosttyTerminals(user: .none, settings: settings, values: SettingValues().setting("terminal.font-size", to: "18"))
+        defer { terminals.shutdown() }
+
+        try terminals.apply(SettingValues())
+
+        #expect(terminals.liveValue(of: "terminal.font-size") == .number(13))
+    }
+
+    @Test func inheritedValuesIgnoreKelpieAndFollowTheUsersGhosttyConfigOnEachChange() throws {
+        let file = try user("font-size = 20\n")
+        let terminals = GhosttyTerminals(user: .file(file.path), settings: settings, values: SettingValues())
+        defer { terminals.shutdown() }
+        #expect(terminals.inherited("terminal.font-size") == InheritedSetting(value: .number(20), isFromGhosttyConfig: true))
+
+        _ = try user("font-size = 22\n")
+        try terminals.apply(SettingValues().setting("terminal.font-size", to: "16"))
+
+        #expect(terminals.inherited("terminal.font-size") == InheritedSetting(value: .number(22), isFromGhosttyConfig: true))
+        #expect(terminals.liveValue(of: "terminal.font-size") == .number(16))
+    }
+
+    @Test func nothingIsAppliedAfterShutdownSoQuitCannotTouchAFreedEngine() {
+        let terminals = GhosttyTerminals(user: .none, settings: settings, values: SettingValues())
+        terminals.shutdown()
+
+        #expect(throws: TerminalError.unavailable) { try terminals.apply(SettingValues()) }
+    }
+}

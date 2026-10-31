@@ -3,7 +3,7 @@ import KelpieCore
 
 @MainActor
 public enum AppCommands {
-    public static func register(in registry: CommandRegistry, window: MainWindow) {
+    public static func register(in registry: CommandRegistry, window: MainWindow, settings: SettingsWindow) {
         registry.register(.closeWindow) { arguments in
             try arguments.rejectUnknown(allowing: "window")
             guard let value = arguments["window"] else { return try window.close(window: nil) }
@@ -13,6 +13,7 @@ public enum AppCommands {
         registerTerminals(in: registry, window: window)
         registerPanes(in: registry, window: window)
         registerProjects(in: registry, window: window)
+        registerSettings(in: registry, settings: settings)
         registry.register(.quit) { _ in
             // Deferred so the control reply for app.quit is written before the quit drain starts.
             DispatchQueue.main.async { NSApp.terminate(nil) }
@@ -103,6 +104,32 @@ public enum AppCommands {
         }
         registry.register(.openPullRequest) { arguments in
             try window.openPullRequest(of: arguments.isEmpty ? nil : Space.target(in: arguments))
+        }
+    }
+
+    private static func registerSettings(in registry: CommandRegistry, settings: SettingsWindow) {
+        registry.register(.openSettings) { arguments in
+            try arguments.rejectUnknown(allowing: "key", "section")
+            if let key = arguments["key"] {
+                try settings.model.open(at: SettingKey(rawValue: key))
+            } else if let name = arguments["section"] {
+                guard let section = SettingSection(rawValue: name) else {
+                    throw CommandError.invalidArguments("section must be one of \(SettingSection.allCases.map(\.rawValue).joined(separator: ", "))")
+                }
+                settings.model.open(section)
+            }
+            settings.show()
+        }
+        registry.register(.setSetting) { arguments in
+            try arguments.rejectUnknown(allowing: "key", "value")
+            guard let key = arguments["key"] else { throw CommandError.invalidArguments("key is required") }
+            guard let value = arguments["value"] else { throw CommandError.invalidArguments("value is required") }
+            try settings.model.set(SettingKey(rawValue: key), to: value)
+        }
+        registry.register(.resetSetting) { arguments in
+            try arguments.rejectUnknown(allowing: "key")
+            guard let key = arguments["key"] else { throw CommandError.invalidArguments("key is required") }
+            try settings.model.reset(SettingKey(rawValue: key))
         }
     }
 }

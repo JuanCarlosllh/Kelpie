@@ -1,0 +1,69 @@
+public extension SettingDescriptor {
+    private static let newTerminalsOnly = "Applies to new terminals."
+
+    static let fontFamily = SettingDescriptor(
+        key: "terminal.font-family", title: "Font family", keywords: ["typeface"], section: .terminal, group: "Font", kind: .fontFamily,
+    )
+    static let fontSize = SettingDescriptor(
+        key: "terminal.font-size", title: "Font size", section: .terminal, group: "Font",
+        kind: .number(6 ... 72, step: 0.5, unit: "pt"), note: "Tabs zoomed by hand keep their size.",
+    )
+    static let fontThicken = SettingDescriptor(
+        key: "terminal.font-thicken", title: "Thicken font", keywords: ["bold", "weight"], section: .terminal, group: "Font", kind: .toggle,
+    )
+    static let cursorStyle = SettingDescriptor(
+        key: "terminal.cursor-style", title: "Cursor style", section: .terminal, group: "Cursor",
+        kind: .choice([
+            SettingChoice("block", "Block"),
+            SettingChoice("bar", "Bar"),
+            SettingChoice("underline", "Underline"),
+            SettingChoice("block_hollow", "Hollow"),
+        ]),
+    )
+    static let cursorBlink = SettingDescriptor(
+        key: "terminal.cursor-blink", title: "Blinking cursor", section: .terminal, group: "Cursor", kind: .toggle,
+    )
+    static let paddingX = SettingDescriptor(
+        key: "terminal.padding-x", title: "Horizontal padding", keywords: ["margin"], section: .terminal, group: "Window",
+        kind: .number(0 ... 100, step: 1, unit: "pt"), note: newTerminalsOnly,
+    )
+    static let paddingY = SettingDescriptor(
+        key: "terminal.padding-y", title: "Vertical padding", keywords: ["margin"], section: .terminal, group: "Window",
+        kind: .number(0 ... 100, step: 1, unit: "pt"), note: newTerminalsOnly,
+    )
+    static let optionAsAlt = SettingDescriptor(
+        key: "terminal.option-as-alt", title: "Option key as Alt", keywords: ["meta"], section: .terminal, group: "Input",
+        kind: .choice([
+            SettingChoice("false", "Off"),
+            SettingChoice("true", "Both"),
+            SettingChoice("left", "Left"),
+            SettingChoice("right", "Right"),
+        ]),
+    )
+    static let copyOnSelect = SettingDescriptor(
+        key: "terminal.copy-on-select", title: "Copy on select", keywords: ["clipboard", "selection"], section: .terminal, group: "Input",
+        kind: .toggle,
+    )
+    static let hideMouseWhileTyping = SettingDescriptor(
+        key: "terminal.hide-mouse-while-typing", title: "Hide mouse while typing", keywords: ["pointer"], section: .terminal,
+        group: "Input", kind: .toggle,
+    )
+    static let scrollbackSize = SettingDescriptor(
+        key: "terminal.scrollback-size", title: "Scrollback size", keywords: ["history", "buffer"], section: .terminal, group: "Scrollback",
+        kind: .number(1 ... 1000, step: 1, unit: "MB"), note: newTerminalsOnly,
+    )
+}
+
+public enum BuiltInSettings {
+    public static let all: [SettingDescriptor] = [
+        .fontFamily, .fontSize, .fontThicken,
+        .cursorStyle, .cursorBlink,
+        .paddingX, .paddingY,
+        .optionAsAlt, .copyOnSelect, .hideMouseWhileTyping,
+        .scrollbackSize,
+    ]
+
+    public static func descriptor(_ key: SettingKey) -> SettingDescriptor? {
+        all.first { $0.key == key }
+    }
+}

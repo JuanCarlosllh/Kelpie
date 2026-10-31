@@ -127,10 +127,34 @@ struct GhosttyConfigTests {
         #expect(!consumes(ghostty, shortcut))
     }
 
+    static let settingsShortcuts: [Shortcut] = [
+        Shortcut(name: "settings", keycode: 43, character: ",", modifiers: []),
+        Shortcut(name: "reload config", keycode: 43, character: ",", modifiers: [.shift]),
+    ]
+
+    @Test(arguments: settingsShortcuts)
+    func theSettingsShortcutReachesKelpieInsteadOfOpeningTheGhosttyConfig(_ shortcut: Shortcut) throws {
+        let user = try Self.fixture("keybind = super+,=open_config\nkeybind = super+shift+,=reload_config\n")
+        let defaults = try GhosttyConfig(user: .none, kelpie: Self.kelpie())
+        let custom = try GhosttyConfig(user: .file(user), kelpie: Self.kelpie())
+
+        #expect(!consumes(defaults, shortcut))
+        #expect(!consumes(custom, shortcut))
+    }
+
     @Test func theseKeysAreGhosttyBindingsWithoutKelpieConfig() throws {
         let ghostty = try GhosttyConfig(user: .none, kelpie: URL(fileURLWithPath: Self.fixture("")))
 
-        #expect(Self.paneShortcuts.allSatisfy { consumes(ghostty, $0) })
+        #expect((Self.paneShortcuts + Self.settingsShortcuts).allSatisfy { consumes(ghostty, $0) })
+    }
+
+    @Test func aKelpieSettingBeatsTheUsersGhosttyValueAndTheBundledUnbindsStillWin() throws {
+        let user = try Self.fixture("font-size = 20\nkeybind = super+t=new_tab\n")
+        let settings = try URL(fileURLWithPath: Self.fixture("font-size = 16\n"))
+        let config = try GhosttyConfig(user: .file(user), settings: settings, kelpie: Self.kelpie())
+
+        #expect(config.float("font-size") == 16)
+        #expect(!consumes(config, command: "t", keycode: 17))
     }
 
     @Test func copyStaysWithTheTerminal() throws {

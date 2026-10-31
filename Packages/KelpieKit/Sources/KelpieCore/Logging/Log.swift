@@ -9,4 +9,5 @@ public enum Log {
     public static let git = Logger(subsystem: subsystem, category: "git")
     public static let sessions = Logger(subsystem: subsystem, category: "sessions")
     public static let layout = Logger(subsystem: subsystem, category: "layout")
+    public static let settings = Logger(subsystem: subsystem, category: "settings")
 }

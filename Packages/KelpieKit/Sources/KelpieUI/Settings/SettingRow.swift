@@ -1,0 +1,155 @@
+import AppKit
+import KelpieCore
+import SwiftUI
+
+struct SettingRow: View {
+    let model: SettingsModel
+    let setting: SettingDescriptor
+    @State private var isHovering = false
+
+    var body: some View {
+        LabeledContent {
+            HStack(spacing: 8) {
+                Button("Reset", systemImage: "arrow.uturn.backward") { model.revert(setting.key) }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.borderless)
+                    .help("Use the Ghostty value")
+                    .opacity(isChanged && isHovering ? 1 : 0)
+                    .disabled(!isChanged)
+                SettingControl(model: model, setting: setting)
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Text(setting.title)
+                if isChanged {
+                    Circle().fill(.tint).frame(width: 6, height: 6).accessibilityLabel("Changed")
+                }
+            }
+            if let caption {
+                Text(caption).foregroundStyle(failure == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red))
+            }
+        }
+        .onHover { isHovering = $0 }
+    }
+
+    private var isChanged: Bool {
+        model.values.effective(setting.key) != nil
+    }
+
+    private var failure: String? {
+        model.failures[setting.key]
+    }
+
+    private var caption: String? {
+        if let failure { return failure }
+        if !isChanged, model.inherited(setting.key).isFromGhosttyConfig { return "Set in your Ghostty config." }
+        return setting.note
+    }
+}
+
+struct SettingControl: View {
+    let model: SettingsModel
+    let setting: SettingDescriptor
+
+    var body: some View {
+        switch setting.kind {
+        case .toggle:
+            Toggle(setting.title, isOn: Binding(get: { shown == .bool(true) }, set: { model.edit(setting.key, to: String($0)) }))
+                .labelsHidden()
+                .toggleStyle(.switch)
+        case let .number(range, step, unit):
+            HStack(spacing: 4) {
+                DraftField(model: model, key: setting.key, width: 56)
+                Text(unit).foregroundStyle(.secondary)
+                Stepper(setting.title, onIncrement: { nudge(by: step, in: range) }, onDecrement: { nudge(by: -step, in: range) })
+                    .labelsHidden()
+            }
+        case let .choice(choices):
+            Picker(setting.title, selection: Binding(get: { shown?.text ?? "" }, set: { model.edit(setting.key, to: $0) })) {
+                ForEach(choices, id: \.value) { Text($0.title).tag($0.value) }
+            }
+            .labelsHidden()
+            .fixedSize()
+        case .fontFamily:
+            FontFamilyPicker(model: model, key: setting.key)
+        case .text:
+            DraftField(model: model, key: setting.key, width: 200)
+        }
+    }
+
+    private var shown: SettingValue? {
+        model.shown(setting.key)
+    }
+
+    private func nudge(by delta: Double, in range: ClosedRange<Double>) {
+        let current = if case let .number(number) = shown { number } else { range.lowerBound }
+        model.edit(setting.key, to: SettingValue.number(min(max(current + delta, range.lowerBound), range.upperBound)).text)
+    }
+}
+
+/// Commits on Return. An empty field goes back to the Ghostty value, and a refused value springs back.
+struct DraftField: View {
+    let model: SettingsModel
+    let key: SettingKey
+    let width: CGFloat
+    @State private var draft = ""
+
+    var body: some View {
+        TextField(key.rawValue, text: $draft, prompt: Text("Ghostty"))
+            .labelsHidden()
+            .multilineTextAlignment(.trailing)
+            .frame(width: width)
+            .onSubmit(commit)
+            .onAppear { draft = shownText }
+            .onChange(of: shownText) { draft = shownText }
+            .onChange(of: model.failures[key]) { draft = shownText }
+    }
+
+    private var shownText: String {
+        model.shown(key)?.text ?? ""
+    }
+
+    private func commit() {
+        if draft.isEmpty {
+            model.revert(key)
+        } else {
+            model.edit(key, to: draft)
+        }
+    }
+}
+
+struct FontFamilyPicker: View {
+    let model: SettingsModel
+    let key: SettingKey
+
+    var body: some View {
+        Picker("Font family", selection: Binding(get: { saved ?? "" }, set: choose)) {
+            Text("Ghostty").tag("")
+            Divider()
+            ForEach(families, id: \.self) { Text($0).tag($0) }
+        }
+        .labelsHidden()
+        .fixedSize()
+    }
+
+    private var saved: String? {
+        model.values.effective(key)?.text
+    }
+
+    private var families: [String] {
+        guard let saved, !Self.installed.contains(saved) else { return Self.installed }
+        return [saved] + Self.installed
+    }
+
+    private func choose(_ family: String) {
+        if family.isEmpty {
+            model.revert(key)
+        } else {
+            model.edit(key, to: family)
+        }
+    }
+
+    private static let installed: [String] = Set(
+        (NSFontManager.shared.availableFontNames(with: .fixedPitchFontMask) ?? []).compactMap { NSFont(name: $0, size: 12)?.familyName },
+    ).sorted()
+}

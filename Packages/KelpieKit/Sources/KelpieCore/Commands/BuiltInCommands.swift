@@ -20,4 +20,7 @@ public extension CommandDescriptor {
     static let focusSidebar = CommandDescriptor(id: "sidebar.focus", title: "Focus Sidebar")
     static let goBack = CommandDescriptor(id: "history.back", title: "Back")
     static let goForward = CommandDescriptor(id: "history.forward", title: "Forward")
+    static let openSettings = CommandDescriptor(id: "settings.open", title: "Settings…")
+    static let setSetting = CommandDescriptor(id: "settings.set", title: "Change Setting")
+    static let resetSetting = CommandDescriptor(id: "settings.reset", title: "Reset Setting")
 }

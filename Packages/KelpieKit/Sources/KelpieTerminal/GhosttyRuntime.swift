@@ -40,7 +40,8 @@ extension TerminalID {
 final class GhosttyRuntime {
     let app: ghostty_app_t
     weak var events: GhosttyEvents?
-    private let config: GhosttyConfig
+    private(set) var config: GhosttyConfig
+    private let sources: ConfigSources
     private var observers: [NSObjectProtocol] = []
     private var freed = false
 
@@ -51,26 +52,49 @@ final class GhosttyRuntime {
     private nonisolated static let shared = Holder()
     private nonisolated static let threadReported = Mutex(false)
 
-    private init(app: ghostty_app_t, config: GhosttyConfig) {
-        self.app = app
-        self.config = config
+    private struct ConfigSources {
+        let user: UserConfig
+        let settings: URL?
+        let kelpie: URL
     }
 
-    static func start(user: UserConfig, kelpie: URL?) throws(TerminalError) -> GhosttyRuntime {
+    private init(app: ghostty_app_t, config: GhosttyConfig, sources: ConfigSources) {
+        self.app = app
+        self.config = config
+        self.sources = sources
+    }
+
+    static func start(user: UserConfig, settings: URL? = nil, kelpie: URL?) throws(TerminalError) -> GhosttyRuntime {
         guard let kelpie else {
             Log.terminal.fault("Kelpie's Ghostty config is missing from the app bundle")
             throw .unavailable
         }
-        let config = try GhosttyConfig(user: user, kelpie: kelpie)
+        let sources = ConfigSources(user: user, settings: settings, kelpie: kelpie)
+        let config = try GhosttyConfig(user: user, settings: settings, kelpie: kelpie)
         var callbacks = runtimeCallbacks()
         guard let app = ghostty_app_new(&callbacks, config.raw) else {
             Log.terminal.fault("ghostty_app_new failed")
             throw .unavailable
         }
-        let runtime = GhosttyRuntime(app: app, config: config)
+        let runtime = GhosttyRuntime(app: app, config: config, sources: sources)
         shared.runtime = runtime
         runtime.observeApplication()
         return runtime
+    }
+
+    /// Ghostty sends the new config to every surface and keeps its own copy for new ones.
+    func reload() throws(TerminalError) {
+        guard !freed else { throw .unavailable }
+        let next = try GhosttyConfig(user: sources.user, settings: sources.settings, kelpie: sources.kelpie)
+        ghostty_app_update_config(app, next.raw)
+        config = next
+    }
+
+    func inherited() -> [SettingKey: InheritedSetting] {
+        guard let user = try? GhosttyConfig(user: sources.user, kelpie: sources.kelpie, reportsDiagnostics: false),
+              let defaults = try? GhosttyConfig(user: .none, kelpie: sources.kelpie)
+        else { return [:] }
+        return TerminalOptions.inherited(user: user, defaults: defaults)
     }
 
     /// Ghostty calls these from its own threads, so they must not inherit main-actor isolation.

@@ -12,7 +12,20 @@ import KelpieUI
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let registry = CommandRegistry()
     let model = WorkspaceModel()
-    lazy var terminals = GhosttyTerminals { AgentIntegrations.environment(resources: Bundle.main.resourcePath ?? "", inherited: $0) }
+    private lazy var settingsFile = SettingsFile.resolve(
+        environment: ProcessInfo.processInfo.environment,
+        home: NSHomeDirectory(),
+        variant: Self.variant.rawValue,
+    )
+    private lazy var savedSettings = settingsFile.load()
+    lazy var terminals = GhosttyTerminals(settings: settingsFile.ghosttyURL, values: savedSettings) {
+        AgentIntegrations.environment(resources: Bundle.main.resourcePath ?? "", inherited: $0)
+    }
+
+    private lazy var settings = SettingsWindow(
+        model: SettingsModel(values: savedSettings, store: settingsFile, terminal: terminals),
+        registry: registry,
+    )
     private var sessions: SessionHosts?
     lazy var window = MainWindow(
         version: Self.version,
@@ -42,7 +55,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSApp.terminate(nil)
             return
         }
-        AppCommands.register(in: registry, window: window)
+        AppCommands.register(in: registry, window: window, settings: settings)
         window.show()
         #if DEBUG
             activity = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "Kelpie control channel")
@@ -75,14 +88,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         false
     }
 
-    func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        if !hasVisibleWindows { window.show() }
+    func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows _: Bool) -> Bool {
+        if !window.isVisible { window.show() }
         return true
     }
 
     private func startControlServer() -> ControlServer? {
         let identity = AppIdentity(version: Self.version, pid: ProcessInfo.processInfo.processIdentifier, bundlePath: Bundle.main.bundlePath)
-        let responder = ControlResponder(registry: registry, state: window, capture: window, terminals: window, identity: identity)
+        let windows = AppWindows(main: window, settings: settings)
+        let responder = ControlResponder(registry: registry, state: windows, capture: windows, terminals: window, identity: identity)
         do {
             let environment = ProcessInfo.processInfo.environment
             let path = try SocketPath.resolve(environment: environment, home: NSHomeDirectory(), variant: Self.variant)
