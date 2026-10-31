@@ -1,4 +1,5 @@
 import AppKit
+import KelpieAgents
 import KelpieControl
 import KelpieCore
 import KelpieGit
@@ -11,7 +12,7 @@ import KelpieUI
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let registry = CommandRegistry()
     let model = WorkspaceModel()
-    lazy var terminals = GhosttyTerminals()
+    lazy var terminals = GhosttyTerminals { AgentIntegrations.environment(resources: Bundle.main.resourcePath ?? "", inherited: $0) }
     private var sessions: SessionHosts?
     lazy var window = MainWindow(
         version: Self.version,

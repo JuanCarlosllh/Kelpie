@@ -17,12 +17,18 @@ public final class GhosttyTerminals {
 
     private let runtime: GhosttyRuntime?
     private let login: Task<[String: String]?, Never>
+    private let adjust: @Sendable ([String: String]) -> [String: String]
     private var views: [TerminalID: SurfaceView] = [:]
     private var statuses: [TerminalID: Status] = [:]
     private var commandExits: [TerminalID: UInt32] = [:]
     private var terminating = false
 
-    public init(environment: [String: String] = ProcessInfo.processInfo.environment) {
+    /// `adjust` sees the whole environment of a new terminal, so an integration can extend a variable the user set.
+    public init(
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        adjust: @escaping @Sendable ([String: String]) -> [String: String] = { $0 },
+    ) {
+        self.adjust = adjust
         runtime = try? GhosttyRuntime.start(user: UserConfig(environment: environment), kelpie: GhosttyConfig.bundled)
         let shell = LoginEnvironment.userShell
         login = Task.detached { await LoginEnvironment.resolve(shell: shell) }
@@ -44,7 +50,7 @@ public final class GhosttyTerminals {
     ) async throws(TerminalError) -> NSView {
         guard !terminating else { throw .terminating }
         guard let runtime else { throw .unavailable }
-        let environment = await LoginEnvironment.childEnvironment(login: login.value, launch: launch.environment)
+        let environment = await adjust(LoginEnvironment.childEnvironment(login: login.value, launch: launch.environment))
         guard !terminating else { throw .terminating }
         try admit()
         guard views[id] == nil else { throw .launchFailed }

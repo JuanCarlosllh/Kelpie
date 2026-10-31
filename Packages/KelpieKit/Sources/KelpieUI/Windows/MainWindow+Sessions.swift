@@ -28,6 +28,7 @@ extension MainWindow {
         do {
             let view = try await terminals.open(relay, id: id, title: saved?.title ?? "Terminal", frame: stack.frame(for: pane, in: layout))
             stack.add(view)
+            watchAgent(id)
         } catch {
             Log.sessions.error("terminal \(id.rawValue, privacy: .public) was not restored: \(String(describing: error), privacy: .public)")
             workspace.detach(id)
@@ -87,6 +88,7 @@ extension MainWindow {
     /// The layout is saved before the host ends, so a crash in between never loses a tab that still runs.
     func end(_ id: TerminalID) {
         let session = workspace.session(of: id)
+        forgetAgent(id)
         workspace.detach(id)
         saveLayout(now: true)
         try? terminals.close(id)
@@ -117,6 +119,7 @@ extension MainWindow {
                 guard workspace.space(of: id) != nil else { throw .paneRemoved }
             }
             stack.add(view)
+            watchAgent(id)
         } catch {
             workspace.detach(id)
             saveLayout(now: true)

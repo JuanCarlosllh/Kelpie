@@ -20,6 +20,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
     let window: NSWindow
     var workspace: Workspace
     var activity = TerminalActivity()
+    var agents: [TerminalID: AgentStatus] = [:]
     var history = TabHistory()
     var restoredTerminals: [TerminalID: SavedTerminal]
     var lastSavedLayout: SavedLayout?
