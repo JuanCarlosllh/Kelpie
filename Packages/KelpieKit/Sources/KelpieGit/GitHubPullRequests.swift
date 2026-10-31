@@ -1,0 +1,61 @@
+import Foundation
+import KelpieCore
+
+/// Asks GitHub through `gh`, which owns the credential, so no token ever enters Kelpie.
+public final class GitHubPullRequests: PullRequestFinding {
+    private static let timeout: Duration = .seconds(15)
+    private static let redirects = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"]
+
+    private let environment: @Sendable () async -> [String: String]
+
+    public init(environment: @escaping @Sendable () async -> [String: String]) {
+        self.environment = environment
+    }
+
+    public func pullRequests(for branches: [String], in folder: String) async throws(PullRequestError) -> [String: PullRequest] {
+        guard !branches.isEmpty, let repository = try await origin(of: folder) else { return [:] }
+        let output = try await gh(PullRequestQuery.arguments(repository: repository, branches: branches))
+        return try PullRequestResponse.decode(output, branches: branches)
+    }
+
+    public func threads(of ids: [String]) async throws(PullRequestError) -> [String: ReviewThreadTally] {
+        guard !ids.isEmpty else { return [:] }
+        return try await PullRequestResponse.threads(gh(PullRequestQuery.threadArguments(ids: ids)))
+    }
+
+    /// A folder without an origin, or outside git, has no pull requests.
+    private func origin(of folder: String) async throws(PullRequestError) -> GitHubRepository? {
+        let result = try await run("git", ["-C", folder, "remote", "get-url", "origin"])
+        guard result.status == 0 else { return nil }
+        return GitHubRepository(remote: result.output)
+    }
+
+    /// Standard output is never logged: it holds titles of private repositories.
+    private func gh(_ arguments: [String]) async throws(PullRequestError) -> String {
+        let result = try await run("gh", arguments)
+        guard result.status == 0 else {
+            Log.git.debug("gh exited \(result.status, privacy: .public): \(result.errors, privacy: .private)")
+            throw PullRequestError(status: result.status)
+        }
+        return result.output
+    }
+
+    private func run(_ tool: String, _ arguments: [String]) async throws(PullRequestError) -> GitResult {
+        var variables = await environment()
+        for name in Self.redirects {
+            variables[name] = nil
+        }
+        variables["GIT_TERMINAL_PROMPT"] = "0"
+        variables["GH_PROMPT_DISABLED"] = "1"
+        variables["GH_NO_UPDATE_NOTIFIER"] = "1"
+        let result: GitResult
+        do {
+            result = try await GitProcess.run(arguments, tool: tool, environment: variables, timeout: Self.timeout)
+        } catch {
+            Log.git.error("\(tool, privacy: .public) did not start: \(String(describing: error), privacy: .private)")
+            throw .failed
+        }
+        guard !result.timedOut else { throw .timedOut }
+        return result
+    }
+}
