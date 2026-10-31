@@ -201,6 +201,29 @@ struct WireFormatTests {
             + #"{"head":"def","isBase":false,"isMissing":true,"name":"acme-1-try-it","path":"/w/app/acme-1-try-it","project":1}]}"# + "\n")
     }
 
+    @Test func aWorktreeReportsItsPullRequestSoScriptsCanReadItsStatus() throws {
+        let pullRequest = PullRequest(
+            id: "PR_12",
+            number: 12,
+            title: "Add the thing",
+            url: URL(string: "https://github.com/acme/app/pull/12")!,
+            state: .open,
+            isDraft: false,
+            updatedAt: Date(timeIntervalSince1970: 0),
+            mergeable: .mergeable,
+            mergeState: .clean,
+            checks: .failure,
+        )
+        let base = Worktree(path: "/work/app", head: "abc", branch: "main", isPrunable: false)
+        let worktree = WorktreeSnapshot(project: ProjectID(rawValue: 1), worktree: base, isBase: true, isMissing: false, pullRequest: pullRequest)
+
+        let line = try LineCodec.encode(AppSnapshot(version: "1", windows: [], worktrees: [worktree]))
+
+        #expect(String(bytes: line, encoding: .utf8) == #"{"layouts":[],"projects":[],"terminals":[],"version":"1","windows":[],"worktrees":["#
+            + #"{"branch":"main","head":"abc","isBase":true,"isMissing":false,"name":"app","path":"/work/app","project":1,"#
+            + #""pullRequest":{"number":12,"status":"checksFailing","title":"Add the thing","url":"https://github.com/acme/app/pull/12"}}]}"# + "\n")
+    }
+
     @Test func binaryPayloadsNeverBreakLineFraming() throws {
         let line = try LineCodec.encode(ControlResponse.screenshot(png: Data([0x0A, 0x89, 0x0A, 0x0D])))
 

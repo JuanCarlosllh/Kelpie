@@ -56,8 +56,15 @@ extension MainWindow {
 
     private func worktreeSnapshots(of project: Project) -> [WorktreeSnapshot] {
         let base = workspace.base(of: project.id)
+        let found = pullRequestTasks.pullRequests(of: project.id)
         return ((base.map { [$0] } ?? []) + ownedWorktrees(of: project.id)).map { worktree in
-            WorktreeSnapshot(project: project.id, worktree: worktree, isBase: worktree == base, isMissing: isMissing(worktree))
+            WorktreeSnapshot(
+                project: project.id,
+                worktree: worktree,
+                isBase: worktree == base,
+                isMissing: isMissing(worktree),
+                pullRequest: worktree.branch.flatMap { found[$0] },
+            )
         }
     }
 
