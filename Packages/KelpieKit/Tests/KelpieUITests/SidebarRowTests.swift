@@ -54,6 +54,23 @@ struct SidebarRowTests {
         #expect(SidebarRow.header(app, isExpanded: true, isCreating: false).pullRequest == nil)
     }
 
+    @Test func aBranchRowTellsVoiceOverTheStatusOfItsPullRequest() {
+        let found = WorktreeRow(
+            Worktree(path: "/w/app/x", head: "def5678", branch: "x", isPrunable: false),
+            isMissing: false,
+            pullRequests: ["x": pullRequest(12, checks: .failure)],
+        )
+
+        #expect(SidebarRow.worktree(found).accessibilityValue == "Pull request 12, checks failing")
+        #expect(SidebarRow.base(app, label: "main", pullRequest: pullRequest(4)).accessibilityValue == "Pull request 4, ready to merge")
+        #expect(SidebarRow.worktree(feature).accessibilityValue == "")
+        #expect(SidebarRow.header(app, isExpanded: false, isCreating: false).accessibilityValue == "Collapsed")
+    }
+
+    @Test func theGlyphTooltipGivesTheNumberTheStatusAndTheTitle() {
+        #expect(pullRequest(12, checks: .failure).tooltip == "#12 · Checks failing\nChange 12")
+    }
+
     @Test func aCollapsedProjectShowsOnlyItsHeader() {
         #expect(SidebarRow.rows(for: model(listing: true), collapsed: [app.id]) == [
             .header(app, isExpanded: false, isCreating: false),

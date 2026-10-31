@@ -12,6 +12,7 @@ struct SidebarItem<Content: View>: View {
             .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
             .foregroundStyle(isSelected && isEmphasized ? Color(nsColor: .alternateSelectedControlTextColor) : .primary)
             .background(isSelected ? fill : .clear, in: .rect(cornerRadius: 8, style: .continuous))
+            .environment(\.backgroundProminence, isSelected && isEmphasized ? .increased : .standard)
             .contentShape(.rect)
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)

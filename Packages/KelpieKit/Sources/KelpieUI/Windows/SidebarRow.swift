@@ -49,6 +49,11 @@ extension SidebarRow {
         }
     }
 
+    var accessibilityValue: String {
+        if case let .header(_, isExpanded, _) = self { return isExpanded ? "Expanded" : "Collapsed" }
+        return pullRequest.map { "Pull request \($0.number), \($0.status.label.lowercased())" } ?? ""
+    }
+
     /// A collapsed header stands for its hidden rows, so a keyboard user can reach and open it.
     static func stops(in rows: [SidebarRow]) -> [(id: String, space: Space)] {
         [(scratchpadID, .scratchpad)] + rows.compactMap { row in
