@@ -12,12 +12,13 @@ private func pullRequest(
     mergeState: MergeStateStatus = .clean,
     checks: CheckState? = .success,
     threads: ReviewThreadTally? = nil,
+    url: String? = nil,
 ) -> PullRequest {
     PullRequest(
         id: "PR_\(number)",
         number: number,
         title: "test",
-        url: URL(string: "https://github.com/o/r/pull/\(number)")!,
+        url: URL(string: url ?? "https://github.com/o/r/pull/\(number)")!,
         state: state,
         isDraft: isDraft,
         updatedAt: Date(timeIntervalSince1970: updatedAt),
@@ -118,6 +119,13 @@ struct PullRequestStatusTests {
 
         #expect(PullRequest.current(of: [closed, merged]) == merged)
         #expect(PullRequest.current(of: []) == nil)
+    }
+
+    /// The URL comes from a network reply, and only a GitHub page may open in the browser.
+    @Test(arguments: ["http://github.com/o/r/pull/1", "https://github.com.evil.example/o/r/pull/1", "file:///etc/passwd", "javascript:alert(1)"])
+    func onlyAGitHubPageOpensInTheBrowser(url: String) {
+        #expect(pullRequest().webURL?.absoluteString == "https://github.com/o/r/pull/1")
+        #expect(pullRequest(url: url).webURL == nil)
     }
 
     /// Colour is lost in monochrome and to some eyes, so every status needs its own shape and words.

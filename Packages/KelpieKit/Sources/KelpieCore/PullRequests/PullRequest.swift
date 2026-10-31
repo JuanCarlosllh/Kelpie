@@ -45,6 +45,11 @@ public struct PullRequest: Sendable, Equatable {
         .evaluate(self)
     }
 
+    /// The URL arrives over the network, so only a GitHub page may reach the browser.
+    public var webURL: URL? {
+        url.scheme == "https" && url.host() == "github.com" ? url : nil
+    }
+
     public var needsThreads: Bool {
         PullRequestStatus.ignoringThreads(self) == .blocked
     }

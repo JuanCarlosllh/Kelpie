@@ -18,4 +18,9 @@ extension MainWindow {
             await refreshPullRequests()
         }
     }
+
+    func openPullRequest(of space: Space?) throws(CommandError) {
+        let url = try PullRequestLink.url(of: space ?? workspace.selected, in: workspace, pullRequests: pullRequestTasks.pullRequests(of:))
+        NSWorkspace.shared.open(url)
+    }
 }

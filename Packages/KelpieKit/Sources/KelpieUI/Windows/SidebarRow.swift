@@ -41,6 +41,14 @@ extension SidebarRow {
         }
     }
 
+    var pullRequest: PullRequest? {
+        switch self {
+        case let .base(_, _, pullRequest): pullRequest
+        case let .worktree(row): row.pullRequest
+        case .project, .header: nil
+        }
+    }
+
     /// A collapsed header stands for its hidden rows, so a keyboard user can reach and open it.
     static func stops(in rows: [SidebarRow]) -> [(id: String, space: Space)] {
         [(scratchpadID, .scratchpad)] + rows.compactMap { row in

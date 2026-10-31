@@ -41,6 +41,19 @@ struct SidebarRowTests {
         #expect(SidebarRow.rows(for: model, collapsed: []).contains(.base(app, label: "main", pullRequest: pullRequest(4))))
     }
 
+    @Test func onlyBaseAndWorktreeRowsOfferAPullRequest() {
+        let found = WorktreeRow(
+            Worktree(path: "/w/app/x", head: "def5678", branch: "x", isPrunable: false),
+            isMissing: false,
+            pullRequests: ["x": pullRequest(3)],
+        )
+
+        #expect(SidebarRow.base(app, label: "main", pullRequest: pullRequest(4)).pullRequest == pullRequest(4))
+        #expect(SidebarRow.worktree(found).pullRequest == pullRequest(3))
+        #expect(SidebarRow.worktree(feature).pullRequest == nil)
+        #expect(SidebarRow.header(app, isExpanded: true, isCreating: false).pullRequest == nil)
+    }
+
     @Test func aCollapsedProjectShowsOnlyItsHeader() {
         #expect(SidebarRow.rows(for: model(listing: true), collapsed: [app.id]) == [
             .header(app, isExpanded: false, isCreating: false),

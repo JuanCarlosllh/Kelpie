@@ -99,7 +99,7 @@ struct Sidebar: View {
     private func menu(for row: SidebarRow) -> some View {
         switch row {
         case let .project(project, _), let .header(project, _, _): RemoveProjectButton(project: project, model: model)
-        case .base, .worktree: EmptyView()
+        case .base, .worktree: OpenPullRequestButton(row: row, model: model)
         }
     }
 
@@ -108,13 +108,14 @@ struct Sidebar: View {
         return isExpanded ? "Expanded" : "Collapsed"
     }
 
-    /// The hover buttons are hidden from VoiceOver, so a header offers them as actions.
+    /// The hover buttons are hidden from VoiceOver, so a header offers them as actions, and a branch offers its pull request.
     @ViewBuilder
     private func actions(for row: SidebarRow) -> some View {
         if case let .header(project, _, _) = row {
             Button(CommandDescriptor.createWorktree.title) { model.createWorktree(in: project.id) }
             RemoveProjectButton(project: project, model: model)
         }
+        OpenPullRequestButton(row: row, model: model)
     }
 
     private func tap(_ row: SidebarRow) {
@@ -226,6 +227,19 @@ private struct WorktreeRowView: View {
         Label(row.name, systemImage: row.isMissing ? "exclamationmark.triangle" : "arrow.triangle.branch")
             .foregroundStyle(row.isMissing ? .secondary : .primary)
             .help(row.isMissing ? "The folder of this worktree is missing." : "\(row.detail)\n\(row.path)")
+    }
+}
+
+private struct OpenPullRequestButton: View {
+    let row: SidebarRow
+    let model: WorkspaceModel
+
+    var body: some View {
+        if let pullRequest = row.pullRequest, let space = row.space {
+            Button("\(CommandDescriptor.openPullRequest.title) #\(pullRequest.number)") {
+                model.run(.openPullRequest, ["space": space.argument])
+            }
+        }
     }
 }
 

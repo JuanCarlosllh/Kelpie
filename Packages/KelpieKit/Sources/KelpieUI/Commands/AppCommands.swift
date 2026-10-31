@@ -101,5 +101,8 @@ public enum AppCommands {
         registry.register(.createWorktree) { arguments in
             try await window.createWorktree(WorktreeRequest(arguments: arguments))
         }
+        registry.register(.openPullRequest) { arguments in
+            try window.openPullRequest(of: arguments.isEmpty ? nil : Space.target(in: arguments))
+        }
     }
 }
