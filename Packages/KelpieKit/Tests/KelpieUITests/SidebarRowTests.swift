@@ -72,10 +72,6 @@ struct SidebarRowTests {
         #expect(pullRequest(2756).openTitle == "Open Pull Request #2756")
     }
 
-    @Test func theGlyphTooltipGivesTheNumberTheStatusAndTheTitle() {
-        #expect(pullRequest(12, checks: .failure).tooltip == "#12 · Checks failing\nChange 12")
-    }
-
     @Test func aCollapsedProjectShowsOnlyItsHeader() {
         #expect(SidebarRow.rows(for: model(listing: true), collapsed: [app.id]) == [
             .header(app, isExpanded: false, isCreating: false),

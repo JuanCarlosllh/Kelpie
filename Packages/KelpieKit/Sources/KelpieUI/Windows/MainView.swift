@@ -34,6 +34,7 @@ public final class WorkspaceModel {
     @ObservationIgnored var dragging: TerminalID?
     @ObservationIgnored var sidebarHasFocus = false
     @ObservationIgnored weak var window: MainWindow?
+    @ObservationIgnored private(set) lazy var pullRequestCard = PullRequestCard(model: self)
 
     public init() {}
 
@@ -55,6 +56,14 @@ public final class WorkspaceModel {
 
     func focusTerminal() {
         window?.focusTerminal()
+    }
+
+    func pullRequest(of space: Space) -> PullRequest? {
+        switch space {
+        case .scratchpad: nil
+        case let .project(id): repositories[id]?.basePullRequest
+        case let .worktree(path): repositories.values.lazy.flatMap(\.worktrees).first { $0.path == path }?.pullRequest
+        }
     }
 
     func toggle(_ project: ProjectID) {
@@ -111,5 +120,6 @@ struct MainView: View {
                 }
         }
         .frame(minWidth: 720, minHeight: 440)
+        .onChange(of: model.sidebar) { model.pullRequestCard.dismiss() }
     }
 }
