@@ -294,12 +294,16 @@ created="$(cd "$KELPIE_WORKSPACES/app/acme-1-try-it" && pwd -P)" || fail "worktr
 [[ "$(git -C "$created" symbolic-ref HEAD)" == refs/heads/ACME-1/Try-It ]] || fail "the new worktree is not on its own branch"
 [[ "$(state .selectedWorktree)" == "$created" && "$(state '.windows[0].title')" == app/acme-1-try-it ]] || fail "worktree.create did not select the new worktree"
 [[ "$(state '.windows[0].subtitle')" == ACME-1/Try-It ]] || fail "the title bar does not show the branch of the new worktree"
+[[ "$(state "[.worktrees[] | select(.path == \"$created\")][0].branch")" == ACME-1/Try-It ]] || fail "state does not report the branch of the new worktree"
 [[ "$(state "[.terminals[] | select(.worktree == \"$created\")] | length")" == 1 ]] || fail "worktree.create did not open one terminal in the worktree"
 check_terminal "$created" command='pwd -P'
 
 must_fail --timeout 60 worktree.create name=ACME-1/Try-It
 must_fail worktree.create name=///
 must_fail --timeout 60 worktree.create "project=$panes_project" name=outside-git
+must_fail --timeout 60 worktree.create name=main
+must_fail --timeout 60 worktree.create name=a..b
+[[ ! -e "$KELPIE_WORKSPACES/app/main" && ! -e "$KELPIE_WORKSPACES/app/a..b" ]] || fail "a worktree.create with a bad branch name left a folder"
 printf '#!/bin/sh\nsleep 2\n' >"$repo/.git/hooks/post-checkout"
 chmod +x "$repo/.git/hooks/post-checkout"
 bin/kelpie invoke --timeout 60 worktree.create name=slow >/dev/null &
@@ -315,6 +319,7 @@ repo_git worktree add -q --detach "$outside" main
 outside="$(cd "$outside" && pwd -P)"
 bin/kelpie invoke space.select "space=$outside" >/dev/null || fail "space.select of a worktree made outside Kelpie failed"
 [[ "$(state .selectedWorktree)" == "$outside" ]] || fail "space.select did not select the outside worktree"
+[[ "$(state '.windows[0].subtitle')" == "detached at $(repo_git rev-parse --short=7 main)" ]] || fail "the title bar does not show the commit of a detached worktree"
 outside_terminal="$(open_terminal command='exec sleep 300')"
 repo_git worktree remove --force "$outside"
 bin/kelpie invoke space.select "space=$repo_project" >/dev/null || fail "space.select of the repository failed"
@@ -338,7 +343,7 @@ must_fail worktree.delete "worktree=$KELPIE_WORKSPACES/app/never" force=true
 bin/kelpie invoke --timeout 60 worktree.delete "worktree=$doomed" force=true >/dev/null || fail "worktree.delete failed"
 [[ ! -e "$doomed" ]] || fail "worktree.delete kept the folder"
 ! has_terminal "$doomed_terminal" || fail "worktree.delete left the terminal of the worktree running"
-[[ -z "$(repo_git branch --list merged-work open-work)" ]] || fail "worktree.delete kept the branches of the worktree"
+[[ -z "$(repo_git branch --list doomed merged-work open-work)" ]] || fail "worktree.delete kept the branches of the worktree"
 [[ "$(state .selectedWorktree)" == null && "$(state .selectedProject)" == "$repo_project" ]] || fail "worktree.delete did not select the repository"
 [[ "$(state "[.worktrees[] | select(.path == \"$doomed\")] | length")" == 0 ]] || fail "worktree.delete kept the row"
 bin/kelpie invoke --timeout 60 worktree.create name=lone >/dev/null || fail "worktree.create before the detached delete check failed"
@@ -350,7 +355,7 @@ repo_git -C "$lone" commit -q -m lone
 must_fail --timeout 60 worktree.delete "worktree=$lone"
 [[ -d "$lone" ]] || fail "worktree.delete dropped a commit only a detached HEAD held without force"
 bin/kelpie invoke --timeout 60 worktree.delete "worktree=$lone" force=true >/dev/null || fail "worktree.delete of a detached worktree with force failed"
-[[ ! -e "$lone" ]] || fail "worktree.delete with force kept the detached worktree"
+[[ ! -e "$lone" && -z "$(repo_git branch --list lone)" ]] || fail "worktree.delete with force kept the detached worktree or its branch"
 bin/kelpie invoke --timeout 60 worktree.delete "worktree=$outside" >/dev/null || fail "worktree.delete of a worktree git no longer lists failed"
 ! has_terminal "$outside_terminal" || fail "worktree.delete left the terminal of an unlisted worktree running"
 [[ "$(state "[.worktrees[] | select(.path == \"$outside\")] | length")" == 0 ]] || fail "worktree.delete kept the row of an unlisted worktree"
