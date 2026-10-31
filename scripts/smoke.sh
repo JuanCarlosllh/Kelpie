@@ -300,6 +300,9 @@ check_terminal "$created" command='pwd -P'
 must_fail --timeout 60 worktree.create name=ACME-1/Try-It
 must_fail worktree.create name=///
 must_fail --timeout 60 worktree.create "project=$panes_project" name=outside-git
+must_fail pullRequest.preview space=scratchpad
+must_fail pullRequest.preview "space=$created"
+[[ -z "$(state '.windows[0].pullRequestCard // empty')" ]] || fail "a space without a pull request showed the pull request card"
 printf '#!/bin/sh\nsleep 2\n' >"$repo/.git/hooks/post-checkout"
 chmod +x "$repo/.git/hooks/post-checkout"
 bin/kelpie invoke --timeout 60 worktree.create name=slow >/dev/null &
