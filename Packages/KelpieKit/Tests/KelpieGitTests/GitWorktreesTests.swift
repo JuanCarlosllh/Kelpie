@@ -130,6 +130,10 @@ struct GitWorktreesTests {
 
     private func commit(_ file: String, on branch: String, in path: String) throws {
         try run("switch", "-q", "-c", branch, in: path)
+        try commit(file, in: path)
+    }
+
+    private func commit(_ file: String, in path: String) throws {
         try Data(file.utf8).write(to: URL(fileURLWithPath: "\(path)/\(file)"))
         try run("add", file, in: path)
         try run("commit", "-q", "-m", file, in: path)
@@ -227,6 +231,38 @@ struct GitWorktreesTests {
         try run("worktree", "lock", path, in: repo)
 
         await #expect(throws: WorktreeError.locked) { try await git.deletion(of: path, in: repo) }
+    }
+
+    @Test func aDetachedCommitThatNoBranchHoldsIsLostWork() async throws {
+        let repo = try repository()
+        let path = try await worktree("x", in: repo)
+
+        try commit("lone.txt", in: path)
+
+        #expect(try await git.deletion(of: path, in: repo).hasDetachedWork)
+    }
+
+    @Test func aDetachedHeadThatMainOrABranchOfTheBaseHoldsLosesNothing() async throws {
+        let repo = try repository()
+        let path = try await worktree("x", in: repo)
+        #expect(try await !git.deletion(of: path, in: repo).hasDetachedWork)
+
+        try commit("kept.txt", in: path)
+        try run("branch", "made-in-base", run("rev-parse", "HEAD", in: path), in: repo)
+
+        #expect(try await !git.deletion(of: path, in: repo).hasDetachedWork)
+    }
+
+    @Test func aDetachedHeadThatOnlyADeletedBranchHoldsIsLostWork() async throws {
+        let repo = try repository()
+        let path = try await worktree("x", in: repo)
+        try commit("feature.txt", on: "feat-a", in: path)
+        try run("switch", "-q", "--detach", in: path)
+
+        let deletion = try await git.deletion(of: path, in: repo)
+
+        #expect(deletion.branches == [DeletedBranch(name: "feat-a", isMerged: false)])
+        #expect(deletion.hasDetachedWork)
     }
 
     @Test func deletingRemovesTheFolderWithItsChangesAndOnlyTheNamedBranches() async throws {

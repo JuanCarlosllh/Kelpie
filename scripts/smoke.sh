@@ -341,6 +341,16 @@ bin/kelpie invoke --timeout 60 worktree.delete "worktree=$doomed" force=true >/d
 [[ -z "$(repo_git branch --list merged-work open-work)" ]] || fail "worktree.delete kept the branches of the worktree"
 [[ "$(state .selectedWorktree)" == null && "$(state .selectedProject)" == "$repo_project" ]] || fail "worktree.delete did not select the repository"
 [[ "$(state "[.worktrees[] | select(.path == \"$doomed\")] | length")" == 0 ]] || fail "worktree.delete kept the row"
+bin/kelpie invoke --timeout 60 worktree.create name=lone >/dev/null || fail "worktree.create before the detached delete check failed"
+lone="$(cd "$KELPIE_WORKSPACES/app/lone" && pwd -P)" || fail "worktree.create made no lone folder"
+repo_git -C "$lone" switch -q --detach
+echo lone >"$lone/lone.txt"
+repo_git -C "$lone" add lone.txt
+repo_git -C "$lone" commit -q -m lone
+must_fail --timeout 60 worktree.delete "worktree=$lone"
+[[ -d "$lone" ]] || fail "worktree.delete dropped a commit only a detached HEAD held without force"
+bin/kelpie invoke --timeout 60 worktree.delete "worktree=$lone" force=true >/dev/null || fail "worktree.delete of a detached worktree with force failed"
+[[ ! -e "$lone" ]] || fail "worktree.delete with force kept the detached worktree"
 bin/kelpie invoke --timeout 60 worktree.delete "worktree=$outside" >/dev/null || fail "worktree.delete of a worktree git no longer lists failed"
 ! has_terminal "$outside_terminal" || fail "worktree.delete left the terminal of an unlisted worktree running"
 [[ "$(state "[.worktrees[] | select(.path == \"$outside\")] | length")" == 0 ]] || fail "worktree.delete kept the row of an unlisted worktree"

@@ -69,10 +69,11 @@ public final class GitWorktrees: WorktreeManaging {
         let bases = try await mergeBases(of: main, in: folder)
         var branches: [DeletedBranch] = []
         for name in names {
-            try await branches.append(DeletedBranch(name: name, isMerged: isMerged(name, into: bases, in: folder)))
+            try await branches.append(DeletedBranch(name: name, isMerged: isMerged("refs/heads/\(name)", into: bases, in: folder)))
         }
         let isDirty = exists ? try await !read(["-C", path, "status", "--porcelain"]).isEmpty : false
-        return WorktreeDeletion(path: path, isListed: true, mainBranch: main, branches: branches, isDirty: isDirty)
+        let hasDetachedWork = worktree.branch == nil ? try await holdsLoneWork(worktree.head, besides: names, bases: bases, in: folder) : false
+        return WorktreeDeletion(path: path, isListed: true, mainBranch: main, branches: branches, isDirty: isDirty, hasDetachedWork: hasDetachedWork)
     }
 
     /// A killed remove leaves a half deleted folder, so it has no timeout. A branch is deleted only once its worktree is gone.
@@ -121,15 +122,23 @@ public final class GitWorktrees: WorktreeManaging {
     }
 
     /// Merged means merging into the base changes no file, which also holds after a squash or a rebase. A conflict counts as unmerged.
-    private func isMerged(_ branch: String, into bases: [String], in folder: String) async throws(WorktreeError) -> Bool {
+    private func isMerged(_ revision: String, into bases: [String], in folder: String) async throws(WorktreeError) -> Bool {
         for base in bases {
-            let merged = try await git(["-C", folder, "merge-tree", "--write-tree", base, "refs/heads/\(branch)"], timeout: Self.previewTimeout)
+            let merged = try await git(["-C", folder, "merge-tree", "--write-tree", base, revision], timeout: Self.previewTimeout)
             guard merged.status == 0 else { continue }
             if try await merged.output.trimmingCharacters(in: .whitespacesAndNewlines) == read(["-C", folder, "rev-parse", "\(base)^{tree}"]) {
                 return true
             }
         }
         return false
+    }
+
+    /// A detached HEAD keeps its commits after the delete only while a surviving branch or a base holds them.
+    private func holdsLoneWork(_ head: String, besides deleted: [String], bases: [String], in folder: String) async throws(WorktreeError) -> Bool {
+        let holders = try await read(["-C", folder, "for-each-ref", "--contains", head, "--format=%(refname)", "refs/heads"])
+        let kept = holders.split(separator: "\n").map { String($0.dropFirst("refs/heads/".count)) }.filter { !deleted.contains($0) }
+        guard kept.isEmpty else { return false }
+        return try await !isMerged(head, into: bases, in: folder)
     }
 
     private func read(_ arguments: [String]) async throws(WorktreeError) -> String {
