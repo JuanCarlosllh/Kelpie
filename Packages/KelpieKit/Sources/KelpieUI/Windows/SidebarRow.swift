@@ -76,6 +76,13 @@ extension SidebarRow {
         expansion != nil
     }
 
+    var isChild: Bool {
+        switch self {
+        case .base, .worktree: true
+        case .project, .header: false
+        }
+    }
+
     private var expansion: (project: ProjectID, isExpanded: Bool)? {
         if case let .header(project, isExpanded, _) = self { (project.id, isExpanded) } else { nil }
     }

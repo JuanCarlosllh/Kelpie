@@ -26,6 +26,8 @@ public final class WorkspaceModel {
     var repositories: [ProjectID: RepositoryRows] = [:]
     var creating: Set<ProjectID> = []
     var collapsed: Set<ProjectID> = []
+    var agents: [Space: [AgentLine]] = [:]
+    var agentsCollapsed: Set<Space> = []
     var panes: [PaneID: PaneStrip] = [:]
     var sidebar = NavigationSplitViewVisibility.all
     var sidebarFocusRequested = false

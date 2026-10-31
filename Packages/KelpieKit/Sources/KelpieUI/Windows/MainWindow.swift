@@ -238,6 +238,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
             rows[project.id] = RepositoryRows(base: base, worktrees: worktrees)
         }
         model.creating = worktreeTasks.creating
+        model.agents = agentLines()
         model.panes = layout.panes.reduce(into: [:]) { strips, pane in
             strips[pane.id] = PaneStrip(tabs: pane.tabs.map(tab), selected: pane.selected, isFocused: pane.id == layout.focused)
         }

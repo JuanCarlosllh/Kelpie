@@ -15,23 +15,30 @@ struct Sidebar: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     SidebarItem(isSelected: highlighted == SidebarRow.scratchpadID, isEmphasized: isEmphasized) {
-                        Label("Scratchpad", systemImage: "note.text")
+                        SpaceAgents(model: model, space: .scratchpad, state: model.urgentState(of: [.scratchpad]), indent: 0) {
+                            Label("Scratchpad", systemImage: "note.text")
+                        }
                     }
                     .onTapGesture { leave(to: .scratchpad) }
                     .accessibilityAction { leave(to: .scratchpad) }
+                    .accessibilityActions { AgentActions(model: model, space: .scratchpad) }
                     .id(SidebarRow.scratchpadID)
                     ProjectsHeader(model: model)
                     ForEach(rows) { row in
-                        SidebarItem(isSelected: highlighted == row.id, isEmphasized: isEmphasized) { content(of: row) }
-                            .onTapGesture { tap(row) }
-                            .accessibilityAction { tap(row) }
-                            .accessibilityValue(state(of: row))
-                            .accessibilityActions { actions(for: row) }
-                            .contextMenu { menu(for: row) }
-                            .id(row.id)
-                            .transition(.opacity.combined(with: .move(edge: .top)))
-                            // Rows slide in from under their header, so the header keeps the hover.
-                            .zIndex(row.isHeader ? 1 : 0)
+                        SidebarItem(isSelected: highlighted == row.id, isEmphasized: isEmphasized) {
+                            SpaceAgents(model: model, space: row.space, state: agentState(of: row), indent: row.isChild ? Self.childIndent : 0) {
+                                content(of: row)
+                            }
+                        }
+                        .onTapGesture { tap(row) }
+                        .accessibilityAction { tap(row) }
+                        .accessibilityValue(state(of: row))
+                        .accessibilityActions { actions(for: row) }
+                        .contextMenu { menu(for: row) }
+                        .id(row.id)
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                        // Rows slide in from under their header, so the header keeps the hover.
+                        .zIndex(row.isHeader ? 1 : 0)
                     }
                 }
                 .padding(.horizontal, 8)
@@ -115,6 +122,14 @@ struct Sidebar: View {
             Button(CommandDescriptor.createWorktree.title) { model.createWorktree(in: project.id) }
             RemoveProjectButton(project: project, model: model)
         }
+        AgentActions(model: model, space: row.space)
+    }
+
+    private func agentState(of row: SidebarRow) -> AgentState? {
+        if case let .header(project, isExpanded, _) = row {
+            return isExpanded ? nil : model.urgentState(of: model.spaces(of: project.id))
+        }
+        return row.space.flatMap { model.urgentState(of: [$0]) }
     }
 
     private func tap(_ row: SidebarRow) {
