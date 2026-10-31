@@ -53,9 +53,31 @@ final class PullRequestCard {
         settle()
     }
 
-    func toggle(_ space: Space) {
+    func toggle(_ space: Space) throws(CommandError) {
+        if hover.shown != space {
+            guard model.pullRequest(of: space) != nil else { throw .invalidArguments("no pull request for this space") }
+            guard visibleAnchor(of: space) != nil else { throw .invalidArguments("the pull request of this space is not in view") }
+        }
         hover.toggle(space)
         settle()
+        if let shown = hover.shown, let pullRequest = model.pullRequest(of: shown) { announce(pullRequest) }
+    }
+
+    func dismissPinned() {
+        if hover.isPinned { dismiss() }
+    }
+
+    var snapshot: PullRequestCardSnapshot? {
+        guard let space = hover.shown, let panel, panel.parent != nil,
+              let pullRequest = model.pullRequest(of: space)
+        else { return nil }
+        return PullRequestCardSnapshot(window: panel.windowNumber, space: space.argument, number: pullRequest.number, isPinned: hover.isPinned)
+    }
+
+    func capture(window number: Int) throws(CaptureError) -> Data? {
+        guard let panel, hover.shown != nil, panel.windowNumber == number else { return nil }
+        guard let frameView = panel.contentView?.superview else { throw .noWindow }
+        return try WindowRender.png(of: frameView)
     }
 
     func dismiss() {
@@ -65,13 +87,25 @@ final class PullRequestCard {
 
     /// Places the card again, or hides it when its glyph or its pull request is gone.
     func layout() {
-        guard let space = hover.shown, let anchor = anchors[space]?.view, let parent = anchor.window,
-              model.pullRequest(of: space) != nil, !anchor.isHiddenOrHasHiddenAncestor, !anchor.visibleRect.isEmpty
+        guard let space = hover.shown, let anchor = visibleAnchor(of: space), let parent = anchor.window, model.pullRequest(of: space) != nil
         else {
             if hover.shown != nil { hover.dismiss() }
             return hide()
         }
         show(space, beside: anchor, in: parent)
+    }
+
+    private func visibleAnchor(of space: Space) -> CardAnchorView? {
+        guard let anchor = anchors[space]?.view, anchor.window != nil, !anchor.isHiddenOrHasHiddenAncestor, !anchor.visibleRect.isEmpty
+        else { return nil }
+        return anchor
+    }
+
+    /// The card opened from the keyboard sits outside VoiceOver's reach, so its text is read out.
+    private func announce(_ pullRequest: PullRequest) {
+        let content = PullRequestCardContent(pullRequest)
+        let lines = [pullRequest.title, pullRequest.status.label, content.checks?.text, content.review?.text, content.threads?.text, content.branch]
+        AccessibilityNotification.Announcement(lines.compactMap(\.self).joined(separator: ", ")).post()
     }
 
     private func settle() {

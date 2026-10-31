@@ -22,6 +22,9 @@ public final class AppWindows: AppStateReporting, WindowCapturing {
         if let number, let png = try settings.capture(window: number) {
             return png
         }
+        if let number, let png = try main.model.pullRequestCard.capture(window: number) {
+            return png
+        }
         return try main.capture(window: number)
     }
 }

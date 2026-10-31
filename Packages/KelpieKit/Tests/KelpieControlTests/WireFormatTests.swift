@@ -250,6 +250,15 @@ struct WireFormatTests {
         #expect(line.contains(#""additions":0"#))
     }
 
+    @Test func aWindowReportsThePullRequestCardItShows() throws {
+        let card = PullRequestCardSnapshot(window: 43, space: "/w/app/x", number: 639, isPinned: true)
+        let window = WindowSnapshot(number: 42, title: "Kelpie", isKey: true, frame: .zero, pullRequestCard: card)
+
+        let line = try LineCodec.encode(AppSnapshot(version: "1", windows: [window]))
+
+        #expect(String(bytes: line, encoding: .utf8)?.contains(#""pullRequestCard":{"isPinned":true,"number":639,"space":"/w/app/x","window":43}"#) == true)
+    }
+
     @Test func binaryPayloadsNeverBreakLineFraming() throws {
         let line = try LineCodec.encode(ControlResponse.screenshot(png: Data([0x0A, 0x89, 0x0A, 0x0D])))
 

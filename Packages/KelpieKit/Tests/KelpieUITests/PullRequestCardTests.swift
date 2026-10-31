@@ -35,7 +35,7 @@ struct PullRequestCardTests {
     }
 
     @Test func theCardWindowNeverTakesTheKeysFromTheTerminal() throws {
-        model.pullRequestCard.toggle(feature)
+        try model.pullRequestCard.toggle(feature)
         let panel = try #require(model.pullRequestCard.panel)
 
         #expect(!panel.canBecomeKey)
@@ -45,7 +45,7 @@ struct PullRequestCardTests {
 
     /// A child window moves with the main window and stays above it.
     @Test func theCardIsAChildOfTheMainWindowUntilDismissed() throws {
-        model.pullRequestCard.toggle(feature)
+        try model.pullRequestCard.toggle(feature)
         let panel = try #require(model.pullRequestCard.panel)
         #expect(window.childWindows?.contains(panel) == true)
 
@@ -56,7 +56,7 @@ struct PullRequestCardTests {
     }
 
     @Test func theCardSitsRightOfItsGlyph() throws {
-        model.pullRequestCard.toggle(feature)
+        try model.pullRequestCard.toggle(feature)
         let panel = try #require(model.pullRequestCard.panel)
         let glyph = window.convertToScreen(anchor.convert(anchor.bounds, to: nil))
 
@@ -64,16 +64,16 @@ struct PullRequestCardTests {
         #expect(abs(panel.frame.width - PullRequestCard.width) < 0.5)
     }
 
-    @Test func aGlyphThatLeavesTheSidebarTakesItsCardAlong() {
-        model.pullRequestCard.toggle(feature)
+    @Test func aGlyphThatLeavesTheSidebarTakesItsCardAlong() throws {
+        try model.pullRequestCard.toggle(feature)
 
         anchor.removeFromSuperview()
 
         #expect(model.pullRequestCard.shown == nil)
     }
 
-    @Test func aPullRequestThatGoesAwayTakesItsCardAlong() {
-        model.pullRequestCard.toggle(feature)
+    @Test func aPullRequestThatGoesAwayTakesItsCardAlong() throws {
+        try model.pullRequestCard.toggle(feature)
 
         model.repositories = [app.id: repository(withPullRequests: false)]
         model.pullRequestCard.layout()
@@ -81,10 +81,55 @@ struct PullRequestCardTests {
         #expect(model.pullRequestCard.shown == nil)
     }
 
-    @Test func aSpaceWithoutAGlyphShowsNoCard() {
-        model.pullRequestCard.toggle(.project(app.id))
+    @Test(arguments: [Space.scratchpad, .worktree("/w/app/other")])
+    func aSpaceWithoutAPullRequestHasNoCard(space: Space) {
+        #expect(throws: CommandError.invalidArguments("no pull request for this space")) {
+            try model.pullRequestCard.toggle(space)
+        }
+    }
+
+    /// A collapsed project or a hidden sidebar leaves the card nothing to point at.
+    @Test func aPullRequestWhoseGlyphIsOutOfViewHasNoCard() {
+        anchor.isHidden = true
+
+        #expect(throws: CommandError.invalidArguments("the pull request of this space is not in view")) {
+            try model.pullRequestCard.toggle(feature)
+        }
+        #expect(throws: CommandError.invalidArguments("the pull request of this space is not in view")) {
+            try model.pullRequestCard.toggle(.project(app.id))
+        }
+    }
+
+    @Test func aSecondToggleHidesTheCard() throws {
+        try model.pullRequestCard.toggle(feature)
+        try model.pullRequestCard.toggle(feature)
 
         #expect(model.pullRequestCard.shown == nil)
+    }
+
+    @Test func stateReportsTheCardWhileItShows() throws {
+        try model.pullRequestCard.toggle(feature)
+        let panel = try #require(model.pullRequestCard.panel)
+
+        #expect(model.pullRequestCard.snapshot == PullRequestCardSnapshot(window: panel.windowNumber, space: "/w/app/feature", number: 7, isPinned: true))
+
+        model.pullRequestCard.dismiss()
+
+        #expect(model.pullRequestCard.snapshot == nil)
+    }
+
+    /// Arrow keys move the selection, so a card opened with Space must not stay on the old row.
+    @Test func leavingTheKeyboardDismissesOnlyAPinnedCard() async throws {
+        try model.pullRequestCard.toggle(feature)
+        model.pullRequestCard.dismissPinned()
+        #expect(model.pullRequestCard.shown == nil)
+
+        model.pullRequestCard.pointerEntered(glyph: feature)
+        try await Task.sleep(for: CardHover.openDelay + .milliseconds(100))
+        model.pullRequestCard.dismissPinned()
+
+        #expect(model.pullRequestCard.shown == feature)
+        #expect(!model.pullRequestCard.isPinned)
     }
 
     @Test func theModelFindsThePullRequestOfEachSpace() {

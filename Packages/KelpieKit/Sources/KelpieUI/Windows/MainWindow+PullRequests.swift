@@ -19,6 +19,10 @@ extension MainWindow {
         }
     }
 
+    func togglePullRequestCard(of space: Space?) throws(CommandError) {
+        try model.pullRequestCard.toggle(space ?? workspace.selected)
+    }
+
     func openPullRequest(of space: Space?) throws(CommandError) {
         let url = try PullRequestLink.url(of: space ?? workspace.selected, in: workspace, pullRequests: pullRequestTasks.pullRequests(of:))
         NSWorkspace.shared.open(url)

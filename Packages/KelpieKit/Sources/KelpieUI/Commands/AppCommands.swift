@@ -105,6 +105,9 @@ public enum AppCommands {
         registry.register(.openPullRequest) { arguments in
             try window.openPullRequest(of: arguments.isEmpty ? nil : Space.target(in: arguments))
         }
+        registry.register(.previewPullRequest) { arguments in
+            try window.togglePullRequestCard(of: arguments.isEmpty ? nil : Space.target(in: arguments))
+        }
     }
 
     private static func registerSettings(in registry: CommandRegistry, settings: SettingsWindow) {
