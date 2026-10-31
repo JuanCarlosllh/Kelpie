@@ -2,7 +2,7 @@ import KelpieCore
 import SwiftUI
 
 struct Sidebar: View {
-    private static let childIndent = 16.0
+    private static let childIndent = 8.0
 
     let model: WorkspaceModel
     @FocusState private var isFocused: Bool
@@ -226,7 +226,7 @@ private struct WorktreeRowView: View {
 
     var body: some View {
         Label {
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(row.name)
                     .foregroundStyle(row.isMissing ? .secondary : .primary)
                 HStack(spacing: 6) {
@@ -243,7 +243,7 @@ private struct WorktreeRowView: View {
             Image(systemName: row.isMissing ? "exclamationmark.triangle" : "arrow.triangle.branch")
                 .foregroundStyle(row.isMissing ? .secondary : .primary)
         }
-        .padding(.vertical, 3)
+        .padding(.vertical, 6)
         .help(row.isMissing ? "The folder of this worktree is missing." : "\(row.detail)\n\(row.path)")
     }
 }
