@@ -147,9 +147,35 @@ has_terminal "$kept" || fail "window.close ended terminal $kept"
 open_terminal command='sleep 300' >/dev/null
 [[ "$(windows)" == 1 ]] || fail "terminal.new did not show the hidden window"
 
+cols() { bin/kelpie text --terminal "$1" | jq -r .text | awk '/^ *[0-9]+ [0-9]+ *$/ { cols = $2 } END { print cols }'; }
+wait_cols() {
+    for _ in $(seq 50); do
+        local now
+        now="$(cols "$1")"
+        [[ -n "$now" ]] && { [[ -z "${2:-}" ]] || (( now < $2 )); } && { echo "$now"; return 0; }
+        sleep 0.2
+    done
+    fail "$3"
+}
+sizes="$(open_terminal command='while :; do stty size; sleep 0.3; done')"
+before="$(wait_cols "$sizes" "" "stty size printed nothing")"
+bin/kelpie invoke settings.set key=terminal.font-size value=26 >/dev/null || fail "settings.set failed"
+[[ "$(state '.settings.values["terminal.font-size"]')" == 26 ]] || fail "state does not report the font size"
+wait_cols "$sizes" "$before" "a running terminal kept its font size" >/dev/null
+wait_cols "$(open_terminal command='stty size; exec sleep 300')" "$before" "a new terminal ignored the font size" >/dev/null
+if bin/kelpie invoke settings.set key=terminal.font-size value=500 2>/dev/null; then fail "a font size of 500 was accepted"; fi
+[[ "$(state '.settings.values["terminal.font-size"]')" == 26 ]] || fail "a rejected font size changed the value"
+bin/kelpie invoke settings.open key=terminal.cursor-style >/dev/null || fail "settings.open failed"
+[[ "$(state '.settings.section')" == terminal ]] || fail "settings.open did not select the Terminal section"
+[[ "$(state '.windows | length')" == 1 ]] || fail "the settings window must not be listed in windows"
+bin/kelpie screenshot --window "$(state '.settings.window')" "$shot" >/dev/null || fail "no screenshot of the settings window"
+
 bin/kelpie invoke project.add "path=$project" >/dev/null || fail "project.add before the relaunch failed"
 make -s run >/dev/null
 [[ "$(state '.projects[0].id')" == 3 && "$(state '.selectedProject')" == 3 ]] || fail "the projects and the selection did not survive a relaunch"
+[[ "$(state '.settings.values["terminal.font-size"]')" == 26 ]] || fail "the font size did not survive a relaunch"
+bin/kelpie invoke settings.reset key=terminal.font-size >/dev/null || fail "settings.reset failed"
+[[ "$(state '.settings.values | length')" == 0 ]] || fail "settings.reset left the font size set"
 make -s stop >/dev/null
 printf 'not json' >"$KELPIE_PROJECTS"
 make -s run >/dev/null

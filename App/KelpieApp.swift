@@ -6,10 +6,8 @@ struct KelpieApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
     var body: some Scene {
-        Settings {
-            Text("Kelpie has no settings yet.")
-                .padding(40)
-        }
-        .commands { RegistryCommands(model: delegate.model) { delegate.window } }
+        // Kelpie's own settings window replaces this scene's menu item, so the scene stays empty.
+        Settings { EmptyView() }
+            .commands { RegistryCommands(model: delegate.model) { delegate.window } }
     }
 }

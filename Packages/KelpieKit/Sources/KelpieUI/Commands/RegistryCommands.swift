@@ -11,6 +11,10 @@ public struct RegistryCommands: Commands {
     }
 
     public var body: some Commands {
+        CommandGroup(replacing: .appSettings) {
+            Button(CommandDescriptor.openSettings.title) { window().run(.openSettings) }
+                .keyboardShortcut(",")
+        }
         CommandGroup(replacing: .newItem) {
             Button(CommandDescriptor.newTerminal.title) { window().run(.newTerminal) }
                 .keyboardShortcut("t")

@@ -8,6 +8,10 @@ extension MainWindow {
         }
     }
 
+    public var isVisible: Bool {
+        window.isVisible
+    }
+
     public func snapshot() -> AppSnapshot {
         let focused = workspace.focusedTerminal
         let spaces = allSpaces

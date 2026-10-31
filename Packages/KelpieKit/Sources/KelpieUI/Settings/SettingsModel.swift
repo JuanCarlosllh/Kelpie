@@ -8,6 +8,7 @@ public final class SettingsModel {
     public var section = SettingSection.terminal
     public var query = ""
     private(set) var failures: [SettingKey: String] = [:]
+    @ObservationIgnored weak var window: SettingsWindow?
     @ObservationIgnored private let store: any SettingsStoring
     @ObservationIgnored private let terminal: any TerminalConfiguring
 
@@ -30,11 +31,26 @@ public final class SettingsModel {
         try change(key) { try $0.resetting(key) }
     }
 
-    public func open(at key: SettingKey?) {
+    public func open(at key: SettingKey) throws(CommandError) {
+        guard let setting = BuiltInSettings.descriptor(key) else { throw .invalidArguments("unknown setting \(key.rawValue)") }
+        open(setting.section)
+    }
+
+    public func open(_ section: SettingSection) {
         query = ""
-        if let key, let setting = BuiltInSettings.descriptor(key) {
-            section = setting.section
-        }
+        self.section = section
+    }
+
+    func edit(_ key: SettingKey, to text: String) {
+        window?.run(.setSetting, ["key": key.rawValue, "value": text])
+    }
+
+    func revert(_ key: SettingKey) {
+        window?.run(.resetSetting, ["key": key.rawValue])
+    }
+
+    func show(_ section: SettingSection) {
+        window?.run(.openSettings, ["section": section.rawValue])
     }
 
     func inherited(_ key: SettingKey) -> InheritedSetting {

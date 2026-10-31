@@ -9,6 +9,7 @@ public struct AppSnapshot: Codable, Sendable, Equatable {
     public let terminals: [TerminalSnapshot]
     public let layouts: [LayoutSnapshot]
     public let worktrees: [WorktreeSnapshot]
+    public var settings: SettingsSnapshot?
 
     public init(
         version: String,
@@ -62,5 +63,20 @@ public struct WindowSnapshot: Codable, Sendable, Equatable {
         self.isSidebarFocused = isSidebarFocused
         self.canGoBack = canGoBack
         self.canGoForward = canGoForward
+    }
+}
+
+public struct SettingsSnapshot: Codable, Sendable, Equatable {
+    /// The window number while the settings window is visible, for `screenshot --window`.
+    public let window: Int?
+    public let section: SettingSection
+    public let query: String
+    public let values: [SettingKey: SettingValue]
+
+    public init(window: Int?, section: SettingSection, query: String, values: [SettingKey: SettingValue]) {
+        self.window = window
+        self.section = section
+        self.query = query
+        self.values = values
     }
 }

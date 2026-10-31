@@ -77,13 +77,14 @@ struct SettingsModelTests {
         #expect(settings.section == .terminal)
     }
 
-    @Test func openingAtASettingClearsTheSearchAndSelectsItsSection() {
+    @Test func openingAtASettingClearsTheSearchAndSelectsItsSection() throws {
         let settings = model()
         settings.query = "font"
 
-        settings.open(at: "terminal.cursor-style")
+        try settings.open(at: "terminal.cursor-style")
 
         #expect(settings.query == "")
         #expect(settings.section == .terminal)
+        #expect(throws: CommandError.invalidArguments("unknown setting terminal.nope")) { try settings.open(at: "terminal.nope") }
     }
 }
