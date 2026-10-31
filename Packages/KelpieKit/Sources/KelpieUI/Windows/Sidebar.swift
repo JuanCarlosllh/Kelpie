@@ -90,8 +90,8 @@ struct Sidebar: View {
         switch row {
         case let .project(project, isMissing):
             ProjectRow(project: project, isMissing: isMissing)
-        case let .header(project, isExpanded, isCreating):
-            ProjectHeader(project: project, isExpanded: isExpanded, isCreating: isCreating, model: model) { toggle(project.id) }
+        case let .header(project, isExpanded, isBusy):
+            ProjectHeader(project: project, isExpanded: isExpanded, isBusy: isBusy, model: model) { toggle(project.id) }
         case let .base(project, label, pullRequest):
             HStack(spacing: 6) {
                 Label(label, systemImage: "house")
@@ -189,7 +189,7 @@ private struct ProjectRow: View {
 private struct ProjectHeader: View {
     let project: Project
     let isExpanded: Bool
-    let isCreating: Bool
+    let isBusy: Bool
     let model: WorkspaceModel
     let toggle: () -> Void
     @State private var isHovered = false
@@ -199,7 +199,7 @@ private struct ProjectHeader: View {
         HStack(spacing: 6) {
             Label(project.name, systemImage: "folder")
                 .help(project.folder)
-            if isHovered || isCreating {
+            if isHovered || isBusy {
                 Spacer()
                 HStack(spacing: 12) {
                     if isHovered {
@@ -212,7 +212,7 @@ private struct ProjectHeader: View {
                         .help(isExpanded ? "Hide Worktrees" : "Show Worktrees")
                         .accessibilityHidden(true)
                     }
-                    if isCreating {
+                    if isBusy {
                         ProgressView()
                             .controlSize(.small)
                     } else {

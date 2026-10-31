@@ -24,7 +24,7 @@ public final class WorkspaceModel {
     var selected = Space.scratchpad
     var missing: Set<ProjectID> = []
     var repositories: [ProjectID: RepositoryRows] = [:]
-    var creating: Set<ProjectID> = []
+    var busy: Set<ProjectID> = []
     var collapsed: Set<ProjectID> = []
     var agents: [Space: [AgentLine]] = [:]
     var agentsCollapsed: Set<Space> = []

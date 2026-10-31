@@ -321,6 +321,30 @@ bin/kelpie invoke space.select "space=$repo_project" >/dev/null || fail "space.s
 [[ "$(state "[.worktrees[] | select(.path == \"$outside\")][0].isMissing")" == true ]] || fail "a worktree removed outside Kelpie lost its row while its terminal runs"
 has_terminal "$outside_terminal" || fail "removing a worktree outside Kelpie ended its terminal"
 
+bin/kelpie invoke --timeout 60 worktree.create name=doomed >/dev/null || fail "worktree.create before the delete checks failed"
+doomed="$(cd "$KELPIE_WORKSPACES/app/doomed" && pwd -P)" || fail "worktree.create made no doomed folder"
+doomed_terminal="$(newest)"
+repo_git -C "$doomed" switch -q -c merged-work
+repo_git -C "$doomed" switch -q -c open-work
+echo open >"$doomed/open.txt"
+repo_git -C "$doomed" add open.txt
+repo_git -C "$doomed" commit -q -m open
+echo dirt >"$doomed/dirt.txt"
+must_fail --timeout 60 worktree.delete "worktree=$doomed"
+[[ -d "$doomed" && -n "$(repo_git branch --list open-work)" ]] && has_terminal "$doomed_terminal" || fail "a refused worktree.delete changed something"
+must_fail --timeout 60 worktree.delete "worktree=$doomed" branches=main force=true
+must_fail worktree.delete "worktree=$repo" force=true
+must_fail worktree.delete "worktree=$KELPIE_WORKSPACES/app/never" force=true
+bin/kelpie invoke --timeout 60 worktree.delete "worktree=$doomed" force=true >/dev/null || fail "worktree.delete failed"
+[[ ! -e "$doomed" ]] || fail "worktree.delete kept the folder"
+! has_terminal "$doomed_terminal" || fail "worktree.delete left the terminal of the worktree running"
+[[ -z "$(repo_git branch --list merged-work open-work)" ]] || fail "worktree.delete kept the branches of the worktree"
+[[ "$(state .selectedWorktree)" == null && "$(state .selectedProject)" == "$repo_project" ]] || fail "worktree.delete did not select the repository"
+[[ "$(state "[.worktrees[] | select(.path == \"$doomed\")] | length")" == 0 ]] || fail "worktree.delete kept the row"
+bin/kelpie invoke --timeout 60 worktree.delete "worktree=$outside" >/dev/null || fail "worktree.delete of a worktree git no longer lists failed"
+! has_terminal "$outside_terminal" || fail "worktree.delete left the terminal of an unlisted worktree running"
+[[ "$(state "[.worktrees[] | select(.path == \"$outside\")] | length")" == 0 ]] || fail "worktree.delete kept the row of an unlisted worktree"
+
 bin/kelpie invoke space.select "space=$created" >/dev/null || fail "space.select of the new worktree failed"
 make -s run >/dev/null
 wait_state .selectedWorktree "$created" "the selected worktree did not survive a relaunch"

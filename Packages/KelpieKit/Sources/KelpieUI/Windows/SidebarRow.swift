@@ -3,7 +3,7 @@ import KelpieCore
 /// One flat list with stable IDs, so row transitions, scrolling and keyboard stops all find the same row.
 enum SidebarRow: Identifiable, Equatable {
     case project(Project, isMissing: Bool)
-    case header(Project, isExpanded: Bool, isCreating: Bool)
+    case header(Project, isExpanded: Bool, isBusy: Bool)
     case base(Project, label: String, pullRequest: PullRequest?)
     case worktree(WorktreeRow)
 
@@ -22,7 +22,7 @@ enum SidebarRow: Identifiable, Equatable {
                 return [.project(project, isMissing: model.missing.contains(project.id))]
             }
             let isExpanded = !collapsed.contains(project.id)
-            let header = SidebarRow.header(project, isExpanded: isExpanded, isCreating: model.creating.contains(project.id))
+            let header = SidebarRow.header(project, isExpanded: isExpanded, isBusy: model.busy.contains(project.id))
             guard isExpanded else { return [header] }
             let base = SidebarRow.base(project, label: repository.baseLabel, pullRequest: repository.basePullRequest)
             return [header, base] + repository.worktrees.map(SidebarRow.worktree)
