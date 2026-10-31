@@ -1,0 +1,52 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|fork",
+        "hooks": [{ "type": "command", "timeout": 5, "command": "k=\"${KELPIE_SESSION_TOOL:-}\"; [ -x \"$k\" ] || exit 0; exec \"$k\" report claude \"$PPID\"" }]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [{ "type": "command", "timeout": 5, "command": "k=\"${KELPIE_SESSION_TOOL:-}\"; [ -x \"$k\" ] || exit 0; exec \"$k\" report claude \"$PPID\"" }]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "AskUserQuestion",
+        "hooks": [{ "type": "command", "timeout": 5, "command": "k=\"${KELPIE_SESSION_TOOL:-}\"; [ -x \"$k\" ] || exit 0; exec \"$k\" report claude \"$PPID\"" }]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [{ "type": "command", "timeout": 5, "command": "k=\"${KELPIE_SESSION_TOOL:-}\"; [ -x \"$k\" ] || exit 0; exec \"$k\" report claude \"$PPID\"" }]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "hooks": [{ "type": "command", "timeout": 5, "command": "k=\"${KELPIE_SESSION_TOOL:-}\"; [ -x \"$k\" ] || exit 0; exec \"$k\" report claude \"$PPID\"" }]
+      }
+    ],
+    "Notification": [
+      {
+        "matcher": "permission_prompt|elicitation_dialog|idle_prompt",
+        "hooks": [{ "type": "command", "timeout": 5, "command": "k=\"${KELPIE_SESSION_TOOL:-}\"; [ -x \"$k\" ] || exit 0; exec \"$k\" report claude \"$PPID\"" }]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [{ "type": "command", "timeout": 5, "command": "k=\"${KELPIE_SESSION_TOOL:-}\"; [ -x \"$k\" ] || exit 0; exec \"$k\" report claude \"$PPID\"" }]
+      }
+    ],
+    "StopFailure": [
+      {
+        "hooks": [{ "type": "command", "timeout": 5, "command": "k=\"${KELPIE_SESSION_TOOL:-}\"; [ -x \"$k\" ] || exit 0; exec \"$k\" report claude \"$PPID\"" }]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [{ "type": "command", "timeout": 5, "command": "k=\"${KELPIE_SESSION_TOOL:-}\"; [ -x \"$k\" ] || exit 0; exec \"$k\" report claude \"$PPID\"" }]
+      }
+    ]
+  }
+}

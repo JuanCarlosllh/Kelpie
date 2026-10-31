@@ -23,6 +23,9 @@ targets:
       - path: build/ghostty/resources/ghostty
         type: folder
         buildPhase: resources
+      - path: Agents/kelpie-claude-plugin
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: KelpieKit
         products: [KelpieCore, KelpieControl, KelpieUI, KelpieTerminal, KelpieStore, KelpieGit, KelpieSession]

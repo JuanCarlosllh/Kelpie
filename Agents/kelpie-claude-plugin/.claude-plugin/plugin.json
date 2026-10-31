@@ -1,0 +1,5 @@
+{
+  "name": "kelpie",
+  "version": "1.0.0",
+  "description": "Reports the Claude Code state to the Kelpie terminal that runs it."
+}
