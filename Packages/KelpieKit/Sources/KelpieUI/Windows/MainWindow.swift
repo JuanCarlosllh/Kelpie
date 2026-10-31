@@ -239,11 +239,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         }
         model.creating = worktreeTasks.creating
         model.panes = layout.panes.reduce(into: [:]) { strips, pane in
-            let tabs = pane.tabs.map { id in
-                let status = terminals.status(of: id)
-                return TerminalTab(id: id, title: status?.title ?? "Terminal", exitCode: status?.exitCode, hasActivity: activity.terminals.contains(id))
-            }
-            strips[pane.id] = PaneStrip(tabs: tabs, selected: pane.selected, isFocused: pane.id == layout.focused)
+            strips[pane.id] = PaneStrip(tabs: pane.tabs.map(tab), selected: pane.selected, isFocused: pane.id == layout.focused)
         }
         saveLayout()
     }

@@ -8,6 +8,7 @@ struct TerminalTab: Identifiable, Equatable {
     let title: String
     let exitCode: UInt32?
     let hasActivity: Bool
+    let agent: AgentState?
 }
 
 struct PaneStrip: Equatable {

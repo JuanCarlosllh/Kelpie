@@ -2,6 +2,17 @@ import KelpieCore
 import SwiftUI
 
 extension MainWindow {
+    func tab(_ id: TerminalID) -> TerminalTab {
+        let status = terminals.status(of: id)
+        return TerminalTab(
+            id: id,
+            title: status?.title ?? "Terminal",
+            exitCode: status?.exitCode,
+            hasActivity: activity.terminals.contains(id),
+            agent: agents[id]?.state,
+        )
+    }
+
     func noteActivity(_ id: TerminalID) {
         activity.note(id, in: workspace)
     }
