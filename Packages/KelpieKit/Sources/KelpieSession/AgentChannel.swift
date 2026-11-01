@@ -5,15 +5,15 @@ import KelpieCore
 /// The app side of one control connection. It follows a host that starts late, ends, or comes back under the same ID.
 final class AgentChannel: @unchecked Sendable {
     private let path: String
-    private let update: @Sendable (AgentStatus?) -> Void
+    private let update: @Sendable (AgentUpdate) -> Void
     // Everything below is touched only on `queue`.
     private let queue = DispatchQueue(label: "dev.kelpie.agent-channel")
     private var source: DispatchSourceRead?
     private var decoder = SessionFrameDecoder()
     private var cancelled = false
-    private var delivered: AgentStatus??
+    private var delivered: AgentUpdate?
 
-    init(path: String, update: @escaping @Sendable (AgentStatus?) -> Void) {
+    init(path: String, update: @escaping @Sendable (AgentUpdate) -> Void) {
         self.path = path
         self.update = update
     }
@@ -59,23 +59,23 @@ final class AgentChannel: @unchecked Sendable {
         if count < 0, errno == EAGAIN || errno == EINTR { return }
         guard count > 0, let frames = try? decoder.feed(buffer[..<count]) else { return closed() }
         for case let .agent(status) in frames {
-            deliver(status)
+            deliver(.reported(status))
         }
     }
 
-    /// The end of a host clears its agent twice, by the agent exit and by the close, and a reconnect repeats the status.
-    private func deliver(_ status: AgentStatus?) {
-        guard !cancelled, delivered != .some(status) else { return }
-        delivered = .some(status)
-        update(status)
+    /// A reconnect repeats the status, so only a change is delivered.
+    private func deliver(_ next: AgentUpdate) {
+        guard !cancelled, delivered != next else { return }
+        delivered = next
+        update(next)
     }
 
-    /// A host that still runs answers the next hello with its status, so a dropped connection costs one nil.
+    /// A host that still runs answers the next hello with its status, so a dropped connection costs one `lost`.
     private func closed() {
         source?.cancel()
         source = nil
         guard !cancelled else { return }
-        deliver(nil)
+        deliver(.lost)
         connect(until: ContinuousClock.now + Relay.startTimeout)
     }
 }

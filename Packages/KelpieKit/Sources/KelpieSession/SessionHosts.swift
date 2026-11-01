@@ -76,7 +76,7 @@ public final class SessionHosts: SessionHosting {
         close(fd)
     }
 
-    public func watchAgent(of session: SessionID, update: @escaping @MainActor @Sendable (AgentStatus?) -> Void) {
+    public func watchAgent(of session: SessionID, update: @escaping @MainActor @Sendable (AgentUpdate) -> Void) {
         channels[session]?.cancel()
         let channel = AgentChannel(path: SessionRecord.socketPath(in: folder, id: session)) { status in
             DispatchQueue.main.async { MainActor.assumeIsolated { update(status) } }
