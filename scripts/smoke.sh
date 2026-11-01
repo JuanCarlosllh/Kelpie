@@ -460,4 +460,35 @@ for _ in $(seq 50); do kill -0 "$child" 2>/dev/null || break; sleep 0.2; done
 for _ in $(seq 25); do [[ -e "$KELPIE_SESSIONS/$child_session.json" ]] || break; sleep 0.2; done
 [[ ! -e "$KELPIE_SESSIONS/$child_session.json" && ! -e "$KELPIE_SESSIONS/$child_session.sock" ]] || fail "terminal.close left the session record or socket"
 
+# A restart ends the hosts, here while the app still runs, then the app starts again. The agent tab resumes with the flags
+# it started with. --version makes a real claude exit at once, so the login shell takes the tab without a session.
+resume_folder="$(dirname "$KELPIE_SESSIONS")/project"
+mkdir -p "$resume_folder"
+cat > "$agent_gates/resumable.sh" <<'AGENT'
+printf '{"session_id":"smoke-2","hook_event_name":"SessionStart","source":"startup"}' | "$KELPIE_SESSION_TOOL" report claude $$
+echo resumable=ready
+sleep 300
+AGENT
+resume_terminal="$(open_terminal command="bash '$agent_gates/resumable.sh' --chrome --version 'a prompt'" "env.CLAUDE_PROJECT_DIR=$resume_folder")"
+wait_text "$resume_terminal" "resumable=ready"
+wait_state "[.terminals[] | select(.id == $resume_terminal)][0] | (.agent.options // []) | join(\" \")" "--chrome --version" \
+    "the agent of terminal $resume_terminal did not report its flags"
+running_tabs() { bin/kelpie state | jq -c '[.terminals[] | select(.exitCode == null) | {id, pane, session}]'; }
+before_restart="$(running_tabs)"
+scripts/end-sessions.sh >/dev/null
+wait_text "$resume_terminal" "session ended"
+[[ "$(terminal "$resume_terminal" .exitCode)" == null ]] || fail "a host ended by TERM was reported as a program exit"
+make -s stop >/dev/null
+make -s run >/dev/null
+[[ "$(running_tabs)" == "$before_restart" ]] || fail "the restart changed the running tabs: $(running_tabs)"
+resume_record="$KELPIE_SESSIONS/$(session_of "$resume_terminal").json"
+for _ in $(seq 50); do [[ -e "$resume_record" ]] && break; sleep 0.2; done
+[[ "$(jq -r .command "$resume_record")" == "'claude' '--chrome' '--version' '--resume' 'smoke-2';"* ]] \
+    || fail "the agent tab did not resume its agent: $(jq -r .command "$resume_record")"
+[[ "$(jq -r .folder "$resume_record")" == "$(cd "$resume_folder" && pwd -P)" ]] || fail "the agent did not resume in its project folder"
+resume_child="$(jq -r .childPID "$resume_record")"
+for _ in $(seq 50); do [[ "$(ps -o args= -p "$resume_child")" == -* ]] && break; sleep 0.2; done
+[[ "$(ps -o args= -p "$resume_child")" == -* ]] || fail "the login shell did not take the tab after the agent exited"
+bin/kelpie invoke terminal.close "terminal=$resume_terminal" >/dev/null || fail "terminal.close of the resumed tab failed"
+
 jq -cn --arg screenshot "$shot" --argjson quit "$quit_seconds" '{smoke: "passed", screenshot: $screenshot, quitSeconds: $quit}'

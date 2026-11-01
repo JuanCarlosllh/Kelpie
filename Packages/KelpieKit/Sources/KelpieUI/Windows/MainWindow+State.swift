@@ -30,7 +30,7 @@ extension MainWindow {
                     pane: layout.pane(of: id)?.id,
                     worktree: space.worktreePath,
                     session: workspace.session(of: id),
-                    agent: agents[id],
+                    agent: agents.live[id],
                 )
             }
         }

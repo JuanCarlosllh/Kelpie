@@ -21,7 +21,8 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
     let window: NSWindow
     var workspace: Workspace
     var activity = TerminalActivity()
-    var agents: [TerminalID: AgentStatus] = [:]
+    var agents = TerminalAgents()
+    let agentIntegrations: [any AgentIntegration]
     var history = TabHistory()
     var restoredTerminals: [TerminalID: SavedTerminal]
     var lastSavedLayout: SavedLayout?
@@ -40,6 +41,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         worktrees: any WorktreeManaging,
         pullRequests: any PullRequestFinding,
         workspacesRoot: String,
+        agentIntegrations: [any AgentIntegration],
         model: WorkspaceModel,
     ) {
         self.version = version
@@ -52,6 +54,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         worktreeTasks = WorktreeTasks(worktrees: worktrees)
         pullRequestTasks = PullRequestTasks(finder: pullRequests)
         self.workspacesRoot = workspacesRoot
+        self.agentIntegrations = agentIntegrations
         self.model = model
         let saved = store.load()
         let restore = layoutStore.load()?.restoring(running: sessions.running(), projects: saved.projects, home: home, folderExists: Folder.exists)
