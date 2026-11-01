@@ -112,6 +112,24 @@ struct TabHistoryTests {
         #expect(!session.history.canGoBack)
     }
 
+    /// Its terminals run until git has checked the worktree again, but Back must not lead into a folder being removed.
+    @Test func aWorktreeBeingDeletedDropsItsTabs() throws {
+        var session = Session()
+        let project = session.workspace.add(folder: "/work/app")
+        let feature = Worktree(path: "/w/app/feature", head: "abc1234", branch: "feature", isPrunable: false)
+        session.workspace.update([Worktree(path: "/work/app", head: "abc1234", branch: "main", isPrunable: false), feature], of: project)
+        session.workspace.attach(one, to: .worktree(feature.path))
+        session.scratchpad(two)
+        try session.visit(one)
+        try session.visit(two)
+
+        _ = try session.workspace.beginDeletion(of: feature.path)
+        session.follow()
+
+        #expect(!session.history.canGoBack)
+        #expect(session.history.goBack() == nil)
+    }
+
     /// A space with no tabs is no stop, so leaving the last tab for it is like a visit that Back undoes.
     @Test func backFromASpaceWithNoTabsReturnsTheLastTab() throws {
         var session = Session()

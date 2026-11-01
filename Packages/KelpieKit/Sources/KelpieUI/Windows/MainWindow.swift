@@ -186,7 +186,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         show()
     }
 
-    private func save(_ next: Workspace) {
+    func save(_ next: Workspace) {
         do {
             try store.commit(next, to: &workspace)
         } catch {

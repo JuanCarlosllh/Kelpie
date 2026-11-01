@@ -107,6 +107,23 @@ struct SidebarRowTests {
         #expect(SidebarRow.stops(in: rows).map(\.space) == [.scratchpad, .project(app.id), .worktree(feature.path), .project(notes.id)])
     }
 
+    @Test func aWorktreeBeingDeletedIsNoStopAndTellsVoiceOverWhy() {
+        let doomed = WorktreeRow(
+            Worktree(path: "/w/app/doomed", head: "def5678", branch: "doomed", isPrunable: false),
+            isMissing: false,
+            isDeleting: true,
+            pullRequests: ["doomed": pullRequest(9)],
+        )
+        let model = model(listing: true)
+        model.repositories = [app.id: RepositoryRows(base: base, worktrees: [feature, doomed])]
+        let rows = SidebarRow.rows(for: model, collapsed: [])
+
+        #expect(SidebarRow.stops(in: rows).map(\.space) == [.scratchpad, .project(app.id), .worktree(feature.path), .project(notes.id)])
+        #expect(SidebarRow.worktree(doomed).isDeleting)
+        #expect(!SidebarRow.worktree(feature).isDeleting)
+        #expect(SidebarRow.worktree(doomed).accessibilityValue == "Deleting")
+    }
+
     @Test func aClosedHeaderIsTheOnlyWayToReachItsProjectSoItIsAStop() {
         let rows = SidebarRow.rows(for: model(listing: true), collapsed: [app.id])
 
