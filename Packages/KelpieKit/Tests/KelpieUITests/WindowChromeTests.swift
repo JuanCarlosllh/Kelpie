@@ -62,14 +62,41 @@ struct WindowChromeTests {
         let toolbar = WindowToolbar()
         let window = WindowChrome.window(hosting: Titled(title: "Scratchpad"), toolbar: toolbar)
 
-        #expect(try #require(window.toolbar).items.map(\.itemIdentifier) == [WindowToolbar.sidebarToggle, .sidebarTrackingSeparator, WindowToolbar.history])
+        #expect(try #require(window.toolbar).items.map(\.itemIdentifier) == [
+            WindowToolbar.sidebarToggle, .sidebarTrackingSeparator, WindowToolbar.history,
+            .flexibleSpace, .inspectorTrackingSeparator, .flexibleSpace, WindowToolbar.inspectorToggle,
+        ])
+    }
+
+    /// Without the tracking separator the toggle stays over the terminals when the inspector opens.
+    @Test func theInspectorToggleSitsAboveTheInspector() throws {
+        let model = WorkspaceModel()
+        let window = WindowChrome.window(hosting: MainView(model: model, stack: TerminalStack(model: model)), toolbar: WindowToolbar())
+        window.setContentSize(NSSize(width: 1100, height: 720))
+        try #require(window.contentView).layoutSubtreeIfNeeded()
+        let items = try #require(window.toolbar).items
+        let separator = try #require(items.first { $0.itemIdentifier == .inspectorTrackingSeparator } as? NSTrackingSeparatorToolbarItem)
+
+        #expect((separator.splitView.delegate as? NSSplitViewController)?.splitViewItems.last?.behavior == .inspector)
+    }
+
+    @Test func theInspectorToggleRunsTheToggleAction() throws {
+        var toggles = 0
+        let toolbar = WindowToolbar()
+        toolbar.toggleInspector = { toggles += 1 }
+        let window = WindowChrome.window(hosting: Titled(title: "Scratchpad"), toolbar: toolbar)
+        let item = try #require(window.toolbar?.items.first { $0.itemIdentifier == WindowToolbar.inspectorToggle })
+
+        try NSApp.sendAction(#require(item.action), to: item.target, from: item)
+
+        #expect(toggles == 1)
     }
 
     /// AppKit places navigational items before the title, as Finder does with its back and forward buttons.
     @Test func backAndForwardSitBeforeTheTitleInOneGroup() throws {
         let toolbar = WindowToolbar()
         let window = WindowChrome.window(hosting: Titled(title: "Scratchpad"), toolbar: toolbar)
-        let group = try #require(window.toolbar?.items.last as? NSToolbarItemGroup)
+        let group = try #require(window.toolbar?.items.first { $0.itemIdentifier == WindowToolbar.history } as? NSToolbarItemGroup)
 
         #expect(group.itemIdentifier == WindowToolbar.history)
         #expect(group.isNavigational)

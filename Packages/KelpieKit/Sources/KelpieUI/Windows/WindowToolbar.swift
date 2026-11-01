@@ -5,8 +5,10 @@ import KelpieCore
 final class WindowToolbar: NSObject, NSToolbarDelegate {
     static let sidebarToggle = NSToolbarItem.Identifier("dev.kelpie.sidebar.toggle")
     static let history = NSToolbarItem.Identifier("dev.kelpie.history")
+    static let inspectorToggle = NSToolbarItem.Identifier("dev.kelpie.inspector.toggle")
 
     var toggleSidebar: () -> Void = {}
+    var toggleInspector: () -> Void = {}
     var takeStep: (HistoryStep) -> Void = { _ in }
     /// Kept here because the first sync shows the history before AppKit asks for the group.
     let back = WindowToolbar.item(for: .back)
@@ -30,7 +32,7 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
     }
 
     func toolbarDefaultItemIdentifiers(_: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [Self.sidebarToggle, .sidebarTrackingSeparator, Self.history]
+        [Self.sidebarToggle, .sidebarTrackingSeparator, Self.history, .flexibleSpace, .inspectorTrackingSeparator, .flexibleSpace, Self.inspectorToggle]
     }
 
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
@@ -41,6 +43,7 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
         switch identifier {
         case Self.sidebarToggle: sidebarToggleItem()
         case Self.history: historyGroup()
+        case Self.inspectorToggle: inspectorToggleItem()
         default: nil
         }
     }
@@ -53,6 +56,17 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
         item.isBordered = true
         item.target = self
         item.action = #selector(sidebarToggleClicked)
+        return item
+    }
+
+    private func inspectorToggleItem() -> NSToolbarItem {
+        let item = NSToolbarItem(itemIdentifier: Self.inspectorToggle)
+        item.label = "Inspector"
+        item.toolTip = "Show or hide the inspector"
+        item.image = NSImage(systemSymbolName: "sidebar.right", accessibilityDescription: CommandDescriptor.toggleInspector.title)
+        item.isBordered = true
+        item.target = self
+        item.action = #selector(inspectorToggleClicked)
         return item
     }
 
@@ -75,6 +89,10 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
 
     @objc private func sidebarToggleClicked() {
         toggleSidebar()
+    }
+
+    @objc private func inspectorToggleClicked() {
+        toggleInspector()
     }
 
     @objc private func historyClicked(_ sender: NSToolbarItem) {
