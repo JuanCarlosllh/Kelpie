@@ -6,9 +6,10 @@ public struct WorktreeSnapshot: Codable, Sendable, Equatable {
     public let head: String
     public let isBase: Bool
     public let isMissing: Bool
+    public let isDeleting: Bool
     public let pullRequest: PullRequestSnapshot?
 
-    public init(project: ProjectID, worktree: Worktree, isBase: Bool, isMissing: Bool, pullRequest: PullRequest? = nil) {
+    public init(project: ProjectID, worktree: Worktree, isBase: Bool, isMissing: Bool, isDeleting: Bool = false, pullRequest: PullRequest? = nil) {
         self.project = project
         path = worktree.path
         name = worktree.path.split(separator: "/").last.map(String.init) ?? "/"
@@ -16,6 +17,7 @@ public struct WorktreeSnapshot: Codable, Sendable, Equatable {
         head = worktree.head
         self.isBase = isBase
         self.isMissing = isMissing
+        self.isDeleting = isDeleting
         self.pullRequest = pullRequest.map(PullRequestSnapshot.init)
     }
 }
