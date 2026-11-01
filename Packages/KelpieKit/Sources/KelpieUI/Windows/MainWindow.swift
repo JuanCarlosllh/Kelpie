@@ -70,6 +70,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         terminals.onFocus = { [weak self] id in self?.surfaceFocused(id) }
         terminals.onActivity = { [weak self] id in self?.noteActivity(id) }
         toolbar.toggleSidebar = { [weak self] in self?.run(.toggleSidebar) }
+        toolbar.toggleInspector = { [weak self] in self?.run(.toggleInspector) }
         toolbar.takeStep = { [weak self] in self?.run($0.command) }
         watchSideButtons()
         worktreeTasks.onChange = { [weak self] in self?.sync() }

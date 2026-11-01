@@ -127,6 +127,16 @@ struct GhosttyConfigTests {
         #expect(!consumes(ghostty, shortcut))
     }
 
+    @Test func theInspectorShortcutReachesTheViewMenuEvenWhenTheUserBindsIt() throws {
+        let shortcut = Shortcut(name: "inspector", keycode: 34, character: "i", modifiers: [.control])
+        let user = try Self.fixture("keybind = super+ctrl+i=inspector:toggle\n")
+        let defaults = try GhosttyConfig(user: .none, kelpie: Self.kelpie())
+        let custom = try GhosttyConfig(user: .file(user), kelpie: Self.kelpie())
+
+        #expect(!consumes(defaults, shortcut))
+        #expect(!consumes(custom, shortcut))
+    }
+
     static let settingsShortcuts: [Shortcut] = [
         Shortcut(name: "settings", keycode: 43, character: ",", modifiers: []),
         Shortcut(name: "reload config", keycode: 43, character: ",", modifiers: [.shift]),

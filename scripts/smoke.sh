@@ -42,6 +42,17 @@ bin/kelpie invoke sidebar.toggle >/dev/null || fail "sidebar.toggle failed"
 [[ "$(state '.windows[0].isSidebarVisible')" == false ]] || fail "sidebar.toggle did not hide the sidebar"
 bin/kelpie invoke sidebar.toggle >/dev/null || fail "sidebar.toggle failed the second time"
 [[ "$(state '.windows[0].isSidebarVisible')" == true ]] || fail "sidebar.toggle did not show the sidebar again"
+[[ "$(state '.windows[0].isInspectorVisible')" == false ]] || fail "a fresh launch shows the inspector"
+bin/kelpie invoke inspector.toggle >/dev/null || fail "inspector.toggle failed"
+[[ "$(state '.windows[0].isInspectorVisible')" == true && "$(state '.windows[0].inspectorSection')" == files ]] || fail "inspector.toggle did not show Files"
+bin/kelpie invoke inspector.select section=pullRequest >/dev/null || fail "inspector.select failed"
+[[ "$(state '.windows[0].inspectorSection')" == pullRequest ]] || fail "inspector.select did not switch to Pull Request"
+bin/kelpie invoke inspector.toggle >/dev/null || fail "inspector.toggle failed the second time"
+[[ "$(state '.windows[0].isInspectorVisible')" == false ]] || fail "inspector.toggle did not hide the inspector"
+bin/kelpie invoke inspector.select section=sourceControl >/dev/null || fail "inspector.select failed on a hidden inspector"
+[[ "$(state '.windows[0].isInspectorVisible')" == true && "$(state '.windows[0].inspectorSection')" == sourceControl ]] || fail "inspector.select did not show the hidden inspector"
+if bin/kelpie invoke inspector.select section=git 2>/dev/null; then fail "inspector.select took an unknown section"; fi
+bin/kelpie invoke inspector.toggle >/dev/null || fail "inspector.toggle failed the third time"
 
 open_terminal() {
     bin/kelpie invoke terminal.new "$@" >/dev/null || fail "terminal.new failed"

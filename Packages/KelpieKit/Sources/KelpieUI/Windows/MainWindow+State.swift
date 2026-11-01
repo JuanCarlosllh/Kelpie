@@ -43,6 +43,8 @@ extension MainWindow {
                 frame: window.frame,
                 isSidebarVisible: model.isSidebarVisible,
                 isSidebarFocused: model.sidebarHasFocus,
+                isInspectorVisible: model.isInspectorPresented,
+                inspectorSection: model.inspectorSection,
                 canGoBack: history.canGoBack,
                 canGoForward: history.canGoForward,
                 pullRequestCard: model.pullRequestCard.snapshot,

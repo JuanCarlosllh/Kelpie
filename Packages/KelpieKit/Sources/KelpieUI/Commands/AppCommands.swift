@@ -13,6 +13,7 @@ public enum AppCommands {
         registerTerminals(in: registry, window: window)
         registerPanes(in: registry, window: window)
         registerProjects(in: registry, window: window)
+        registerInspector(in: registry, window: window)
         registerSettings(in: registry, settings: settings)
         registry.register(.quit) { _ in
             // Deferred so the control reply for app.quit is written before the quit drain starts.
@@ -110,6 +111,16 @@ public enum AppCommands {
         }
         registry.register(.previewPullRequest) { arguments in
             try window.togglePullRequestCard(of: arguments.isEmpty ? nil : Space.target(in: arguments))
+        }
+    }
+
+    private static func registerInspector(in registry: CommandRegistry, window: MainWindow) {
+        registry.register(.toggleInspector) { arguments in
+            try arguments.rejectUnknown()
+            window.toggleInspector()
+        }
+        registry.register(.selectInspectorSection) { arguments in
+            try window.showInspector(InspectorSection.target(in: arguments))
         }
     }
 
