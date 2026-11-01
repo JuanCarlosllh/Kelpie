@@ -24,13 +24,14 @@ public final class WorkspaceModel {
     var selected = Space.scratchpad
     var missing: Set<ProjectID> = []
     var repositories: [ProjectID: RepositoryRows] = [:]
-    var creating: Set<ProjectID> = []
+    var busy: Set<ProjectID> = []
     var collapsed: Set<ProjectID> = []
     var agents: [Space: [AgentLine]] = [:]
     var agentsCollapsed: Set<Space> = []
     var panes: [PaneID: PaneStrip] = [:]
     var sidebar = NavigationSplitViewVisibility.all
     var sidebarFocusRequested = false
+    @ObservationIgnored var sidebarWidth: Double?
     @ObservationIgnored var dragging: TerminalID?
     @ObservationIgnored var sidebarHasFocus = false
     @ObservationIgnored weak var window: MainWindow?
@@ -54,6 +55,10 @@ public final class WorkspaceModel {
         window?.chooseWorktree(in: project)
     }
 
+    func deleteWorktree(_ path: String) {
+        window?.confirmDeletion(of: path)
+    }
+
     func focusTerminal() {
         window?.focusTerminal()
     }
@@ -64,6 +69,12 @@ public final class WorkspaceModel {
         case let .project(id): repositories[id]?.basePullRequest
         case let .worktree(path): repositories.values.lazy.flatMap(\.worktrees).first { $0.path == path }?.pullRequest
         }
+    }
+
+    func resizeSidebar(to width: Double) {
+        guard isSidebarVisible else { return }
+        sidebarWidth = width
+        window?.saveLayout()
     }
 
     func toggle(_ project: ProjectID) {
@@ -105,7 +116,11 @@ struct MainView: View {
     var body: some View {
         NavigationSplitView(columnVisibility: Bindable(model).sidebar) {
             Sidebar(model: model)
-                .navigationSplitViewColumnWidth(min: 200, ideal: 240)
+                .navigationSplitViewColumnWidth(
+                    min: SidebarSplit.widths.lowerBound,
+                    ideal: model.sidebarWidth ?? SidebarSplit.standardWidth,
+                    max: SidebarSplit.widths.upperBound,
+                )
         } detail: {
             TerminalStackPane(stack: stack)
                 .overlay(alignment: .top) { Divider().allowsHitTesting(false) }

@@ -3,6 +3,7 @@ import SwiftUI
 
 struct Sidebar: View {
     private static let childIndent = 8.0
+    private static let projectGap = 12.0
 
     let model: WorkspaceModel
     @FocusState private var isFocused: Bool
@@ -11,6 +12,7 @@ struct Sidebar: View {
 
     var body: some View {
         let highlighted = highlightedID
+        let spaced = SidebarRow.spaced(in: rows)
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
@@ -30,6 +32,7 @@ struct Sidebar: View {
                                 content(of: row)
                             }
                         }
+                        .padding(.top, spaced.contains(row.id) ? Self.projectGap : 0)
                         .onTapGesture { tap(row) }
                         .accessibilityAction { tap(row) }
                         .accessibilityValue(row.accessibilityValue)
@@ -97,8 +100,8 @@ struct Sidebar: View {
         switch row {
         case let .project(project, isMissing):
             ProjectRow(project: project, isMissing: isMissing)
-        case let .header(project, isExpanded, isCreating):
-            ProjectHeader(project: project, isExpanded: isExpanded, isCreating: isCreating, model: model) { toggle(project.id) }
+        case let .header(project, isExpanded, isBusy):
+            ProjectHeader(project: project, isExpanded: isExpanded, isBusy: isBusy, model: model) { toggle(project.id) }
         case let .base(project, label, pullRequest):
             HStack(spacing: 6) {
                 Label(label, systemImage: "house")
@@ -117,7 +120,10 @@ struct Sidebar: View {
     private func menu(for row: SidebarRow) -> some View {
         switch row {
         case let .project(project, _), let .header(project, _, _): RemoveProjectButton(project: project, model: model)
-        case .base, .worktree: OpenPullRequestButton(row: row, model: model)
+        case .base: OpenPullRequestButton(row: row, model: model)
+        case let .worktree(worktree):
+            OpenPullRequestButton(row: row, model: model)
+            DeleteWorktreeButton(path: worktree.path, model: model)
         }
     }
 
@@ -132,6 +138,9 @@ struct Sidebar: View {
         OpenPullRequestButton(row: row, model: model)
         if row.pullRequest != nil, let space = row.space {
             Button(CommandDescriptor.previewPullRequest.title) { model.run(.previewPullRequest, ["space": space.argument]) }
+        }
+        if case let .worktree(worktree) = row {
+            DeleteWorktreeButton(path: worktree.path, model: model)
         }
     }
 
@@ -198,6 +207,7 @@ private struct ProjectRow: View {
 
     var body: some View {
         Label(project.name, systemImage: isMissing ? "exclamationmark.triangle" : "folder")
+            .bold()
             .foregroundStyle(isMissing ? .secondary : .primary)
             .help(isMissing ? "The folder of this project is missing." : project.folder)
     }
@@ -206,7 +216,7 @@ private struct ProjectRow: View {
 private struct ProjectHeader: View {
     let project: Project
     let isExpanded: Bool
-    let isCreating: Bool
+    let isBusy: Bool
     let model: WorkspaceModel
     let toggle: () -> Void
     @State private var isHovered = false
@@ -215,8 +225,9 @@ private struct ProjectHeader: View {
     var body: some View {
         HStack(spacing: 6) {
             Label(project.name, systemImage: "folder")
+                .bold()
                 .help(project.folder)
-            if isHovered || isCreating {
+            if isHovered || isBusy {
                 Spacer()
                 HStack(spacing: 12) {
                     if isHovered {
@@ -229,7 +240,7 @@ private struct ProjectHeader: View {
                         .help(isExpanded ? "Hide Worktrees" : "Show Worktrees")
                         .accessibilityHidden(true)
                     }
-                    if isCreating {
+                    if isBusy {
                         ProgressView()
                             .controlSize(.small)
                     } else {
@@ -300,6 +311,17 @@ private struct RemoveProjectButton: View {
     var body: some View {
         Button(CommandDescriptor.removeProject.title) {
             model.run(.removeProject, ["project": String(project.id.rawValue)])
+        }
+    }
+}
+
+private struct DeleteWorktreeButton: View {
+    let path: String
+    let model: WorkspaceModel
+
+    var body: some View {
+        Button(CommandDescriptor.deleteWorktree.title, role: .destructive) {
+            model.deleteWorktree(path)
         }
     }
 }

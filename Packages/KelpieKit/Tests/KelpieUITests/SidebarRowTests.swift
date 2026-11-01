@@ -27,7 +27,7 @@ struct SidebarRowTests {
 
     @Test func aGitProjectIsAHeaderWithItsBaseAndWorktreesBelowIt() {
         #expect(SidebarRow.rows(for: model(listing: true), collapsed: []) == [
-            .header(app, isExpanded: true, isCreating: false),
+            .header(app, isExpanded: true, isBusy: false),
             .base(app, label: "main", pullRequest: nil),
             .worktree(feature),
             .project(notes, isMissing: false),
@@ -51,7 +51,7 @@ struct SidebarRowTests {
         #expect(SidebarRow.base(app, label: "main", pullRequest: pullRequest(4)).pullRequest == pullRequest(4))
         #expect(SidebarRow.worktree(found).pullRequest == pullRequest(3))
         #expect(SidebarRow.worktree(feature).pullRequest == nil)
-        #expect(SidebarRow.header(app, isExpanded: true, isCreating: false).pullRequest == nil)
+        #expect(SidebarRow.header(app, isExpanded: true, isBusy: false).pullRequest == nil)
     }
 
     @Test func aBranchRowTellsVoiceOverTheStatusOfItsPullRequest() {
@@ -64,7 +64,7 @@ struct SidebarRowTests {
         #expect(SidebarRow.worktree(found).accessibilityValue == "Pull request 12, checks failing")
         #expect(SidebarRow.base(app, label: "main", pullRequest: pullRequest(4)).accessibilityValue == "Pull request 4, ready to merge")
         #expect(SidebarRow.worktree(feature).accessibilityValue == "")
-        #expect(SidebarRow.header(app, isExpanded: false, isCreating: false).accessibilityValue == "Collapsed")
+        #expect(SidebarRow.header(app, isExpanded: false, isBusy: false).accessibilityValue == "Collapsed")
     }
 
     /// A localized title would group the number by the user's locale, as in #2.756.
@@ -74,9 +74,23 @@ struct SidebarRowTests {
 
     @Test func aCollapsedProjectShowsOnlyItsHeader() {
         #expect(SidebarRow.rows(for: model(listing: true), collapsed: [app.id]) == [
-            .header(app, isExpanded: false, isCreating: false),
+            .header(app, isExpanded: false, isBusy: false),
             .project(notes, isMissing: false),
         ])
+    }
+
+    @Test func onlyTheEndOfAnOpenProjectGetsSpaceSoItsHeaderStaysWithTheListAbove() {
+        let open = SidebarRow.rows(for: model(listing: true), collapsed: [])
+        let openSecond = [.project(notes, isMissing: false)] + open.dropLast()
+
+        #expect(SidebarRow.spaced(in: open) == ["project-2"])
+        #expect(SidebarRow.spaced(in: openSecond).isEmpty)
+    }
+
+    @Test func closedProjectsStayOneTightListAndTheFirstRowNeverMovesDown() {
+        let rows = SidebarRow.rows(for: model(listing: true), collapsed: [app.id])
+
+        #expect(SidebarRow.spaced(in: rows).isEmpty)
     }
 
     @Test func aProjectKeepsItsRowWhenGitListsItSoTheSidebarOnlyInsertsRowsBelowIt() {

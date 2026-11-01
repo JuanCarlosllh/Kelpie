@@ -291,15 +291,19 @@ repo_project="$(state '.selectedProject')"
 bin/kelpie invoke --timeout 60 worktree.create name=ACME-1/Try-It >/dev/null || fail "worktree.create failed"
 created="$(cd "$KELPIE_WORKSPACES/app/acme-1-try-it" && pwd -P)" || fail "worktree.create made no acme-1-try-it folder"
 [[ "$(git -C "$created" rev-parse HEAD)" == "$(repo_git rev-parse main)" ]] || fail "the new worktree is not at the commit of main"
-! git -C "$created" symbolic-ref -q HEAD >/dev/null || fail "the new worktree is on a branch"
+[[ "$(git -C "$created" symbolic-ref HEAD)" == refs/heads/ACME-1/Try-It ]] || fail "the new worktree is not on its own branch"
 [[ "$(state .selectedWorktree)" == "$created" && "$(state '.windows[0].title')" == app/acme-1-try-it ]] || fail "worktree.create did not select the new worktree"
-[[ "$(state '.windows[0].subtitle')" == "detached at $(repo_git rev-parse --short=7 main)" ]] || fail "the title bar does not show the commit of the detached worktree"
+[[ "$(state '.windows[0].subtitle')" == ACME-1/Try-It ]] || fail "the title bar does not show the branch of the new worktree"
+[[ "$(state "[.worktrees[] | select(.path == \"$created\")][0].branch")" == ACME-1/Try-It ]] || fail "state does not report the branch of the new worktree"
 [[ "$(state "[.terminals[] | select(.worktree == \"$created\")] | length")" == 1 ]] || fail "worktree.create did not open one terminal in the worktree"
 check_terminal "$created" command='pwd -P'
 
 must_fail --timeout 60 worktree.create name=ACME-1/Try-It
 must_fail worktree.create name=///
 must_fail --timeout 60 worktree.create "project=$panes_project" name=outside-git
+must_fail --timeout 60 worktree.create name=main
+must_fail --timeout 60 worktree.create name=a..b
+[[ ! -e "$KELPIE_WORKSPACES/app/main" && ! -e "$KELPIE_WORKSPACES/app/a..b" ]] || fail "a worktree.create with a bad branch name left a folder"
 must_fail pullRequest.preview space=scratchpad
 must_fail pullRequest.preview "space=$created"
 [[ -z "$(state '.windows[0].pullRequestCard // empty')" ]] || fail "a space without a pull request showed the pull request card"
@@ -318,11 +322,46 @@ repo_git worktree add -q --detach "$outside" main
 outside="$(cd "$outside" && pwd -P)"
 bin/kelpie invoke space.select "space=$outside" >/dev/null || fail "space.select of a worktree made outside Kelpie failed"
 [[ "$(state .selectedWorktree)" == "$outside" ]] || fail "space.select did not select the outside worktree"
+[[ "$(state '.windows[0].subtitle')" == "detached at $(repo_git rev-parse --short=7 main)" ]] || fail "the title bar does not show the commit of a detached worktree"
 outside_terminal="$(open_terminal command='exec sleep 300')"
 repo_git worktree remove --force "$outside"
 bin/kelpie invoke space.select "space=$repo_project" >/dev/null || fail "space.select of the repository failed"
 [[ "$(state "[.worktrees[] | select(.path == \"$outside\")][0].isMissing")" == true ]] || fail "a worktree removed outside Kelpie lost its row while its terminal runs"
 has_terminal "$outside_terminal" || fail "removing a worktree outside Kelpie ended its terminal"
+
+bin/kelpie invoke --timeout 60 worktree.create name=doomed >/dev/null || fail "worktree.create before the delete checks failed"
+doomed="$(cd "$KELPIE_WORKSPACES/app/doomed" && pwd -P)" || fail "worktree.create made no doomed folder"
+doomed_terminal="$(newest)"
+repo_git -C "$doomed" switch -q -c merged-work
+repo_git -C "$doomed" switch -q -c open-work
+echo open >"$doomed/open.txt"
+repo_git -C "$doomed" add open.txt
+repo_git -C "$doomed" commit -q -m open
+echo dirt >"$doomed/dirt.txt"
+must_fail --timeout 60 worktree.delete "worktree=$doomed"
+[[ -d "$doomed" && -n "$(repo_git branch --list open-work)" ]] && has_terminal "$doomed_terminal" || fail "a refused worktree.delete changed something"
+must_fail --timeout 60 worktree.delete "worktree=$doomed" branches=main force=true
+must_fail worktree.delete "worktree=$repo" force=true
+must_fail worktree.delete "worktree=$KELPIE_WORKSPACES/app/never" force=true
+bin/kelpie invoke --timeout 60 worktree.delete "worktree=$doomed" force=true >/dev/null || fail "worktree.delete failed"
+[[ ! -e "$doomed" ]] || fail "worktree.delete kept the folder"
+! has_terminal "$doomed_terminal" || fail "worktree.delete left the terminal of the worktree running"
+[[ -z "$(repo_git branch --list doomed merged-work open-work)" ]] || fail "worktree.delete kept the branches of the worktree"
+[[ "$(state .selectedWorktree)" == null && "$(state .selectedProject)" == "$repo_project" ]] || fail "worktree.delete did not select the repository"
+[[ "$(state "[.worktrees[] | select(.path == \"$doomed\")] | length")" == 0 ]] || fail "worktree.delete kept the row"
+bin/kelpie invoke --timeout 60 worktree.create name=lone >/dev/null || fail "worktree.create before the detached delete check failed"
+lone="$(cd "$KELPIE_WORKSPACES/app/lone" && pwd -P)" || fail "worktree.create made no lone folder"
+repo_git -C "$lone" switch -q --detach
+echo lone >"$lone/lone.txt"
+repo_git -C "$lone" add lone.txt
+repo_git -C "$lone" commit -q -m lone
+must_fail --timeout 60 worktree.delete "worktree=$lone"
+[[ -d "$lone" ]] || fail "worktree.delete dropped a commit only a detached HEAD held without force"
+bin/kelpie invoke --timeout 60 worktree.delete "worktree=$lone" force=true >/dev/null || fail "worktree.delete of a detached worktree with force failed"
+[[ ! -e "$lone" && -z "$(repo_git branch --list lone)" ]] || fail "worktree.delete with force kept the detached worktree or its branch"
+bin/kelpie invoke --timeout 60 worktree.delete "worktree=$outside" >/dev/null || fail "worktree.delete of a worktree git no longer lists failed"
+! has_terminal "$outside_terminal" || fail "worktree.delete left the terminal of an unlisted worktree running"
+[[ "$(state "[.worktrees[] | select(.path == \"$outside\")] | length")" == 0 ]] || fail "worktree.delete kept the row of an unlisted worktree"
 
 bin/kelpie invoke space.select "space=$created" >/dev/null || fail "space.select of the new worktree failed"
 make -s run >/dev/null

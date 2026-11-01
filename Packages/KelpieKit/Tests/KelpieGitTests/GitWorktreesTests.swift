@@ -61,23 +61,44 @@ struct GitWorktreesTests {
         #expect(try list == [Worktree(path: repo, head: run("rev-parse", "HEAD", in: repo), branch: "main", isPrunable: false)])
     }
 
-    @Test func aNewWorktreeChecksOutTheCommitOfMainWithoutABranch() async throws {
+    @Test func aNewWorktreeIsANewBranchAtTheCommitOfMainWithNoUpstream() async throws {
         let repo = try repository()
         let path = "\(folder)/workspaces/app/acme-1-try-it"
 
-        try await git.add(at: path, in: repo)
+        try await git.add(at: path, branch: "ACME-1/Try-It", in: repo)
 
         #expect(try run("rev-parse", "HEAD", in: path) == run("rev-parse", "main", in: repo))
-        #expect(throws: GitSetupFailure(status: 1)) { try run("symbolic-ref", "-q", "HEAD", in: path) }
+        #expect(try run("symbolic-ref", "HEAD", in: path) == "refs/heads/ACME-1/Try-It")
+        #expect(throws: GitSetupFailure(status: 1)) { try run("config", "--get", "branch.ACME-1/Try-It.merge", in: repo) }
         let list = try await git.list(in: repo)
         #expect(list.map(\.path) == [repo, path])
-        #expect(list.last?.branch == nil)
+        #expect(list.last?.branch == "ACME-1/Try-It")
+    }
+
+    @Test(arguments: ["-x", "HEAD", "a..b", "feat.lock", "two words"])
+    func aNameGitCannotUseAsABranchMakesNoWorktree(branch: String) async throws {
+        let repo = try repository()
+        let path = "\(folder)/workspaces/app/x"
+
+        await #expect(throws: WorktreeError.invalidBranch) { try await git.add(at: path, branch: branch, in: repo) }
+        #expect(!FileManager.default.fileExists(atPath: path))
+        #expect(try branches(in: repo) == ["main"])
+    }
+
+    @Test func anExistingBranchIsNeverReusedForANewWorktree() async throws {
+        let repo = try repository()
+        let path = "\(folder)/workspaces/app/x"
+        try run("branch", "taken", in: repo)
+
+        await #expect(throws: WorktreeError.branchExists) { try await git.add(at: path, branch: "taken", in: repo) }
+        #expect(!FileManager.default.fileExists(atPath: path))
+        #expect(try await git.list(in: repo).count == 1)
     }
 
     @Test func aRepositoryWithoutMainUsesTheOlderDefaultBranch() async throws {
         let repo = try repository(branch: "master")
 
-        try await git.add(at: "\(folder)/workspaces/app/x", in: repo)
+        try await git.add(at: "\(folder)/workspaces/app/x", branch: "x", in: repo)
 
         #expect(try await git.list(in: repo).count == 2)
     }
@@ -86,7 +107,7 @@ struct GitWorktreesTests {
         let repo = try repository(branch: "trunk")
         let path = "\(folder)/workspaces/app/x"
 
-        await #expect(throws: WorktreeError.noMainBranch) { try await git.add(at: path, in: repo) }
+        await #expect(throws: WorktreeError.noMainBranch) { try await git.add(at: path, branch: "x", in: repo) }
         #expect(!FileManager.default.fileExists(atPath: path))
     }
 
@@ -96,7 +117,7 @@ struct GitWorktreesTests {
 
         await #expect(throws: WorktreeError.notRepository) { try await git.list(in: plain) }
         await #expect(throws: WorktreeError.notRepository) { try await git.list(in: "\(folder)/missing") }
-        await #expect(throws: WorktreeError.notRepository) { try await git.add(at: "\(folder)/workspaces/plain/x", in: plain) }
+        await #expect(throws: WorktreeError.notRepository) { try await git.add(at: "\(folder)/workspaces/plain/x", branch: "x", in: plain) }
     }
 
     @Test func anExistingFolderIsNeverReusedAsAWorktree() async throws {
@@ -104,7 +125,7 @@ struct GitWorktreesTests {
         let path = "\(folder)/workspaces/app/taken"
         try FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true)
 
-        await #expect(throws: WorktreeError.folderExists) { try await git.add(at: path, in: repo) }
+        await #expect(throws: WorktreeError.folderExists) { try await git.add(at: path, branch: "taken", in: repo) }
         #expect(try await git.list(in: repo).count == 1)
     }
 
@@ -120,6 +141,174 @@ struct GitWorktreesTests {
         let result = try await GitProcess.run(["-c", "alias.nap=!exec sleep 1", "nap"], environment: Self.isolated, timeout: .milliseconds(100))
 
         #expect(result.timedOut)
+    }
+
+    private func worktree(_ name: String, in repo: String) async throws -> String {
+        let path = "\(folder)/workspaces/app/\(name)"
+        try run("worktree", "add", "-q", "--detach", path, "main", in: repo)
+        return path
+    }
+
+    private func commit(_ file: String, on branch: String, in path: String) throws {
+        try run("switch", "-q", "-c", branch, in: path)
+        try commit(file, in: path)
+    }
+
+    private func commit(_ file: String, in path: String) throws {
+        try Data(file.utf8).write(to: URL(fileURLWithPath: "\(path)/\(file)"))
+        try run("add", file, in: path)
+        try run("commit", "-q", "-m", file, in: path)
+    }
+
+    private func branches(in repo: String) throws -> [String] {
+        try run("branch", "--format=%(refname:short)", in: repo).split(separator: "\n").map(String.init)
+    }
+
+    @Test func aWorktreeTakesTheBranchesItCheckedOutButNotMainOrAnotherWorktreesBranch() async throws {
+        let repo = try repository()
+        let path = try await worktree("x", in: repo)
+        for branch in ["feat-a", "taken", "feat-b"] {
+            try run("switch", "-q", "-c", branch, in: path)
+        }
+        try run("switch", "-q", "--detach", "main", in: path)
+        try run("switch", "-q", "feat-b", in: path)
+        try run("branch", "made-in-base", in: repo)
+        try run("worktree", "add", "-q", "\(folder)/workspaces/app/y", "taken", in: repo)
+
+        let deletion = try await git.deletion(of: path, in: repo)
+
+        #expect(deletion == WorktreeDeletion(
+            path: path,
+            isListed: true,
+            mainBranch: "main",
+            branches: [DeletedBranch(name: "feat-a", isMerged: true), DeletedBranch(name: "feat-b", isMerged: true)],
+            isDirty: false,
+        ))
+    }
+
+    @Test func aBranchIsMergedWhenMainOrOriginMainAlreadyHasItsChanges() async throws {
+        let repo = try repository()
+        let path = try await worktree("x", in: repo)
+        try commit("squashed.txt", on: "squashed", in: path)
+        try run("merge", "-q", "--squash", "squashed", in: repo)
+        try run("commit", "-q", "-m", "squash", in: repo)
+        try commit("open.txt", on: "open", in: path)
+        try run("switch", "-q", "--detach", "main", in: path)
+        try commit("pushed.txt", on: "pushed", in: path)
+        try run("update-ref", "refs/remotes/origin/main", "pushed", in: repo)
+
+        let deletion = try await git.deletion(of: path, in: repo)
+
+        #expect(deletion.branches == [
+            DeletedBranch(name: "open", isMerged: false),
+            DeletedBranch(name: "pushed", isMerged: true),
+            DeletedBranch(name: "squashed", isMerged: true),
+        ])
+    }
+
+    @Test func untrackedFilesMakeAWorktreeDirtyButIgnoredOnesDoNot() async throws {
+        let repo = try repository()
+        try Data("build/\n".utf8).write(to: URL(fileURLWithPath: "\(repo)/.gitignore"))
+        try run("add", ".gitignore", in: repo)
+        try run("commit", "-q", "-m", "ignore", in: repo)
+        let path = try await worktree("x", in: repo)
+        try FileManager.default.createDirectory(atPath: "\(path)/build", withIntermediateDirectories: true)
+        try Data("out".utf8).write(to: URL(fileURLWithPath: "\(path)/build/out"))
+
+        #expect(try await !git.deletion(of: path, in: repo).isDirty)
+
+        try Data("note".utf8).write(to: URL(fileURLWithPath: "\(path)/note.txt"))
+        #expect(try await git.deletion(of: path, in: repo).isDirty)
+    }
+
+    @Test func aWorktreeWhoseFolderIsGoneTakesOnlyItsCurrentBranch() async throws {
+        let repo = try repository()
+        let path = try await worktree("x", in: repo)
+        try run("switch", "-q", "-c", "feat-a", in: path)
+        try run("switch", "-q", "-c", "feat-b", in: path)
+        try FileManager.default.removeItem(atPath: path)
+
+        let deletion = try await git.deletion(of: path, in: repo)
+
+        #expect(deletion == WorktreeDeletion(
+            path: path,
+            isListed: true,
+            mainBranch: "main",
+            branches: [DeletedBranch(name: "feat-b", isMerged: true)],
+            isDirty: false,
+        ))
+    }
+
+    @Test func aWorktreeGitDoesNotListTakesNothing() async throws {
+        let repo = try repository()
+        let path = "\(folder)/workspaces/app/never"
+
+        #expect(try await git.deletion(of: path, in: repo) == WorktreeDeletion(path: path, isListed: false, mainBranch: "main", branches: [], isDirty: false))
+    }
+
+    @Test func aLockedWorktreeIsNotDeleted() async throws {
+        let repo = try repository()
+        let path = try await worktree("x", in: repo)
+        try run("worktree", "lock", path, in: repo)
+
+        await #expect(throws: WorktreeError.locked) { try await git.deletion(of: path, in: repo) }
+    }
+
+    @Test func aDetachedCommitThatNoBranchHoldsIsLostWork() async throws {
+        let repo = try repository()
+        let path = try await worktree("x", in: repo)
+
+        try commit("lone.txt", in: path)
+
+        #expect(try await git.deletion(of: path, in: repo).hasDetachedWork)
+    }
+
+    @Test func aDetachedHeadThatMainOrABranchOfTheBaseHoldsLosesNothing() async throws {
+        let repo = try repository()
+        let path = try await worktree("x", in: repo)
+        #expect(try await !git.deletion(of: path, in: repo).hasDetachedWork)
+
+        try commit("kept.txt", in: path)
+        try run("branch", "made-in-base", run("rev-parse", "HEAD", in: path), in: repo)
+
+        #expect(try await !git.deletion(of: path, in: repo).hasDetachedWork)
+    }
+
+    @Test func aDetachedHeadThatOnlyADeletedBranchHoldsIsLostWork() async throws {
+        let repo = try repository()
+        let path = try await worktree("x", in: repo)
+        try commit("feature.txt", on: "feat-a", in: path)
+        try run("switch", "-q", "--detach", in: path)
+
+        let deletion = try await git.deletion(of: path, in: repo)
+
+        #expect(deletion.branches == [DeletedBranch(name: "feat-a", isMerged: false)])
+        #expect(deletion.hasDetachedWork)
+    }
+
+    @Test func deletingRemovesTheFolderWithItsChangesAndOnlyTheNamedBranches() async throws {
+        let repo = try repository()
+        let path = try await worktree("x", in: repo)
+        try run("switch", "-q", "-c", "feat-a", in: path)
+        try commit("open.txt", on: "feat-b", in: path)
+        try Data("note".utf8).write(to: URL(fileURLWithPath: "\(path)/note.txt"))
+
+        try await git.delete(at: path, in: repo, branches: ["feat-b"])
+
+        #expect(!FileManager.default.fileExists(atPath: path))
+        #expect(try await git.list(in: repo).map(\.path) == [repo])
+        #expect(try branches(in: repo) == ["feat-a", "main"])
+    }
+
+    @Test func aBranchGitKeepsIsReportedAfterTheFolderIsGone() async throws {
+        let repo = try repository()
+        let path = try await worktree("x", in: repo)
+        try run("worktree", "add", "-q", "-b", "held", "\(folder)/workspaces/app/y", "main", in: repo)
+
+        await #expect(throws: WorktreeError.branchesKept) { try await git.delete(at: path, in: repo, branches: ["held"]) }
+
+        #expect(!FileManager.default.fileExists(atPath: path))
+        #expect(try branches(in: repo) == ["held", "main"])
     }
 
     @Test func worktreesLiveUnderTheHomeFolderUnlessTheEnvironmentMovesThem() {

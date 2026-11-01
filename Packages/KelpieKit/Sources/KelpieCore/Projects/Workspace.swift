@@ -85,6 +85,15 @@ public struct Workspace: Sendable, Equatable {
         return project
     }
 
+    /// The base is no row, and a worktree that holds a project folder would take that project with it.
+    public func deletionTarget(of path: String) throws(CommandError) -> Project {
+        guard let id = project(holding: path), let owner = project(id) else { throw .invalidArguments("no worktree with this path") }
+        guard !saved.projects.contains(where: { $0.folder == path || $0.folder.hasPrefix(path + "/") }) else {
+            throw .invalidArguments("this worktree holds the folder of a project")
+        }
+        return owner
+    }
+
     public func layout(of space: Space) -> PaneLayout {
         layouts[space] ?? PaneLayout()
     }

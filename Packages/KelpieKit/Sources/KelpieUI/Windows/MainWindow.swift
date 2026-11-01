@@ -12,7 +12,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
     let sessions: any SessionHosting
     let layoutStore: any LayoutStoring
     private let store: any ProjectStoring
-    private let worktreeTasks: WorktreeTasks
+    let worktreeTasks: WorktreeTasks
     let pullRequestTasks: PullRequestTasks
     private let workspacesRoot: String
     let model: WorkspaceModel
@@ -26,6 +26,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
     var restoredTerminals: [TerminalID: SavedTerminal]
     var lastSavedLayout: SavedLayout?
     var layoutSaveTask: Task<Void, Never>?
+    private var sidebarSplit: SidebarSplit?
     private var keyObserver: NSObjectProtocol?
 
     public init(
@@ -56,9 +57,11 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         let restore = layoutStore.load()?.restoring(running: sessions.running(), projects: saved.projects, home: home, folderExists: Folder.exists)
         workspace = Workspace(saved: saved, layout: restore?.layout ?? SavedLayout())
         restoredTerminals = Dictionary((restore?.layout.terminals ?? []).map { ($0.id, $0) }) { first, _ in first }
+        model.sidebarWidth = restore?.layout.sidebarWidth
         stack = TerminalStack(model: model)
         window = WindowChrome.window(hosting: MainView(model: model, stack: stack), toolbar: toolbar)
         window.setContentSize(NSSize(width: 1100, height: 720))
+        sidebarSplit = SidebarSplit(in: window, model: model)
         window.isRestorable = false
         window.isReleasedWhenClosed = false
         window.center()
@@ -197,7 +200,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         Task { await refreshWorktrees() }
     }
 
-    private func present(_ error: any Error, from descriptor: CommandDescriptor) {
+    func present(_ error: any Error, from descriptor: CommandDescriptor) {
         let reason = switch error {
         case let CommandError.invalidArguments(reason): reason
         case let error as CustomStringConvertible: error.description
@@ -237,7 +240,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         model.selected = workspace.selected
         model.missing = Set(workspace.projects.filter { !Folder.exists($0.folder) }.map(\.id))
         model.repositories = repositoryRows()
-        model.creating = worktreeTasks.creating
+        model.busy = worktreeTasks.busy
         model.agents = agentLines()
         model.panes = layout.panes.reduce(into: [:]) { strips, pane in
             strips[pane.id] = PaneStrip(tabs: pane.tabs.map(tab), selected: pane.selected, isFocused: pane.id == layout.focused)
@@ -259,7 +262,7 @@ public extension MainWindow {
     func createWorktree(_ request: WorktreeRequest) async throws {
         let project = try workspace.targetProject(request.project)
         let path = "\(workspacesRoot)/\(project.name)/\(request.name.folder)"
-        try await worktreeTasks.add(at: path, in: project)
+        try await worktreeTasks.add(at: path, branch: request.name.branch, in: project)
         await refreshWorktrees(of: [project.id])
         model.collapsed.remove(project.id)
         try choose(.worktree(Folder.realPath(path) ?? path))

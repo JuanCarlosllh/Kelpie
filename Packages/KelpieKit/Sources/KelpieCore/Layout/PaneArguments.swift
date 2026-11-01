@@ -156,6 +156,14 @@ extension Side {
 }
 
 extension [String: String] {
+    mutating func takeFlag(_ key: String) throws(CommandError) -> Bool {
+        switch removeValue(forKey: key) {
+        case nil, "false": false
+        case "true": true
+        default: throw .invalidArguments("\(key) must be true or false")
+        }
+    }
+
     mutating func takeID(_ key: String) throws(CommandError) -> Int? {
         guard let value = removeValue(forKey: key) else { return nil }
         guard let number = Int(value), number > 0 else { throw .invalidArguments("\(key) must be a \(key) ID from kelpie state") }
