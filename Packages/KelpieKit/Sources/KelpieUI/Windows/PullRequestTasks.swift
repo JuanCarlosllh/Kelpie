@@ -11,6 +11,7 @@ final class PullRequestTasks {
 
     private let finder: any PullRequestFinding
     private var refreshes: [ProjectID: PullRequestRefresh] = [:]
+    private(set) var activities = PullRequestActivityRefresh()
     private var asking: Set<ProjectID> = []
     private var poll: Task<Void, Never>?
     var onChange: (() -> Void)?
