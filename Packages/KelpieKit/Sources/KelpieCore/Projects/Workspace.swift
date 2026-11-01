@@ -7,6 +7,7 @@ public struct Workspace: Sendable, Equatable {
     private var lastPaneID = 0
     private var lastTerminalID = 0
     private var sessions: [TerminalID: SessionID] = [:]
+    private var deleting: Set<String> = []
 
     public init(saved: SavedWorkspace = SavedWorkspace(), layout: SavedLayout = SavedLayout()) {
         self.saved = saved
@@ -152,6 +153,7 @@ public struct Workspace: Sendable, Equatable {
             if case .worktree = space { throw .invalidArguments("no worktree with this path") }
             throw .invalidArguments("no project \(space.argument)")
         }
+        guard !isDeleting(space) else { throw .invalidArguments("this worktree is being deleted") }
         choose(space)
     }
 
@@ -207,6 +209,7 @@ public struct Workspace: Sendable, Equatable {
 
     public mutating func selectTerminal(_ terminal: TerminalID) throws(TerminalError) {
         guard let space = space(of: terminal) else { throw .unknown(terminal) }
+        guard !isDeleting(space) else { throw .worktreeDeleting }
         try? edit(space) { layout, _ throws(CommandError) in try layout.select(terminal) }
         choose(space)
     }
@@ -264,6 +267,28 @@ public struct Workspace: Sendable, Equatable {
         }
         layouts[space] = layout.root == nil ? nil : layout
         return result
+    }
+}
+
+public extension Workspace {
+    func isDeleting(_ space: Space) -> Bool {
+        space.worktreePath.map { deleting.contains($0) } ?? false
+    }
+
+    internal func isReachable(_ terminal: TerminalID) -> Bool {
+        space(of: terminal).map { !isDeleting($0) } ?? false
+    }
+
+    /// A folder that git is removing is no place to be, so the selection moves to its project.
+    mutating func beginDeletion(of path: String) throws(CommandError) -> Project {
+        let owner = try deletionTarget(of: path)
+        guard deleting.insert(path).inserted else { throw .invalidArguments("this worktree is already being deleted") }
+        if selected == .worktree(path) { choose(.project(owner.id)) }
+        return owner
+    }
+
+    mutating func endDeletion(of path: String) {
+        deleting.remove(path)
     }
 }
 

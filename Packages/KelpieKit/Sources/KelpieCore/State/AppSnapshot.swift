@@ -40,6 +40,8 @@ public struct WindowSnapshot: Codable, Sendable, Equatable {
     public let frame: CGRect
     public let isSidebarVisible: Bool
     public let isSidebarFocused: Bool
+    public let isInspectorVisible: Bool
+    public let inspectorSection: InspectorSection
     public let canGoBack: Bool
     public let canGoForward: Bool
     public let pullRequestCard: PullRequestCardSnapshot?
@@ -52,6 +54,8 @@ public struct WindowSnapshot: Codable, Sendable, Equatable {
         frame: CGRect,
         isSidebarVisible: Bool = true,
         isSidebarFocused: Bool = false,
+        isInspectorVisible: Bool = false,
+        inspectorSection: InspectorSection = .files,
         canGoBack: Bool = false,
         canGoForward: Bool = false,
         pullRequestCard: PullRequestCardSnapshot? = nil,
@@ -63,6 +67,8 @@ public struct WindowSnapshot: Codable, Sendable, Equatable {
         self.frame = frame
         self.isSidebarVisible = isSidebarVisible
         self.isSidebarFocused = isSidebarFocused
+        self.isInspectorVisible = isInspectorVisible
+        self.inspectorSection = inspectorSection
         self.canGoBack = canGoBack
         self.canGoForward = canGoForward
         self.pullRequestCard = pullRequestCard

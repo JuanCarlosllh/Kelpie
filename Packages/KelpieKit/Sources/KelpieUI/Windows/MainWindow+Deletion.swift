@@ -18,7 +18,14 @@ extension MainWindow {
 
     /// Git is asked again inside the busy guard, so work that appeared after the confirmation is never deleted unseen.
     func deleteWorktree(_ request: WorktreeDeletionRequest) async throws {
-        let project = try workspace.deletionTarget(of: request.path)
+        var next = workspace
+        let project = try next.beginDeletion(of: request.path)
+        save(next)
+        sync()
+        defer {
+            workspace.endDeletion(of: request.path)
+            sync()
+        }
         do {
             try await worktreeTasks.whileBusy(project.id) {
                 let deletion = try await worktreeTasks.deletion(of: request.path, in: project)

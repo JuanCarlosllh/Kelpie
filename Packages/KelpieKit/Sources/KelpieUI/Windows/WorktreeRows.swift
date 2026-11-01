@@ -5,17 +5,19 @@ struct WorktreeRow: Identifiable, Equatable {
     let name: String
     let detail: String
     let isMissing: Bool
+    let isDeleting: Bool
     let pullRequest: PullRequest?
 
     var id: String {
         path
     }
 
-    init(_ worktree: Worktree, isMissing: Bool, pullRequests: [String: PullRequest] = [:]) {
+    init(_ worktree: Worktree, isMissing: Bool, isDeleting: Bool = false, pullRequests: [String: PullRequest] = [:]) {
         path = worktree.path
         name = worktree.path.split(separator: "/").last.map(String.init) ?? "/"
         detail = worktree.checkout
         self.isMissing = isMissing
+        self.isDeleting = isDeleting
         pullRequest = worktree.branch.flatMap { pullRequests[$0] }
     }
 }

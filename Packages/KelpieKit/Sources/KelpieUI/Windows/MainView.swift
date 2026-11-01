@@ -31,6 +31,8 @@ public final class WorkspaceModel {
     var panes: [PaneID: PaneStrip] = [:]
     var sidebar = NavigationSplitViewVisibility.all
     var sidebarFocusRequested = false
+    var isInspectorPresented = false
+    var inspectorSection = InspectorSection.files
     @ObservationIgnored var sidebarWidth: Double?
     @ObservationIgnored var dragging: TerminalID?
     @ObservationIgnored var sidebarHasFocus = false
@@ -41,6 +43,10 @@ public final class WorkspaceModel {
 
     public var isSidebarVisible: Bool {
         sidebar != .detailOnly
+    }
+
+    var shownInspectorSection: InspectorSection? {
+        isInspectorPresented ? inspectorSection : nil
     }
 
     func run(_ descriptor: CommandDescriptor, _ arguments: [String: String] = [:]) {
@@ -61,6 +67,10 @@ public final class WorkspaceModel {
 
     func focusTerminal() {
         window?.focusTerminal()
+    }
+
+    func followInspector() {
+        window?.toolbar.showInspector(shownInspectorSection)
     }
 
     func pullRequest(of space: Space) -> PullRequest? {
@@ -134,7 +144,12 @@ struct MainView: View {
                     }
                 }
         }
+        .inspector(isPresented: Bindable(model).isInspectorPresented) {
+            Inspector(model: model)
+                .inspectorColumnWidth(min: Inspector.widths.lowerBound, ideal: Inspector.standardWidth, max: Inspector.widths.upperBound)
+        }
         .frame(minWidth: 720, minHeight: 440)
         .onChange(of: model.sidebar) { model.pullRequestCard.dismiss() }
+        .onChange(of: model.shownInspectorSection) { model.followInspector() }
     }
 }

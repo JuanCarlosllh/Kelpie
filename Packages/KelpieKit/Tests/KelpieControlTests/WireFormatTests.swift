@@ -188,7 +188,13 @@ struct WireFormatTests {
                     isBase: true,
                     isMissing: false,
                 ),
-                WorktreeSnapshot(project: app, worktree: Worktree(path: path, head: "def", branch: nil, isPrunable: false), isBase: false, isMissing: true),
+                WorktreeSnapshot(
+                    project: app,
+                    worktree: Worktree(path: path, head: "def", branch: nil, isPrunable: false),
+                    isBase: false,
+                    isMissing: true,
+                    isDeleting: true,
+                ),
             ],
         )
 
@@ -197,8 +203,8 @@ struct WireFormatTests {
         #expect(String(bytes: line, encoding: .utf8) == #"{"layouts":[{"project":1,"worktree":"/w/app/acme-1-try-it"}],"projects":[],"selectedProject":1,"#
             + #""selectedWorktree":"/w/app/acme-1-try-it","terminals":[{"hasActivity":false,"id":5,"isFocused":true,"project":1,"title":"sh","#
             + #""workingDirectory":"/w/app/acme-1-try-it","worktree":"/w/app/acme-1-try-it"}],"version":"1","windows":[],"worktrees":["#
-            + #"{"branch":"main","head":"abc","isBase":true,"isMissing":false,"name":"app","path":"/work/app","project":1},"#
-            + #"{"head":"def","isBase":false,"isMissing":true,"name":"acme-1-try-it","path":"/w/app/acme-1-try-it","project":1}]}"# + "\n")
+            + #"{"branch":"main","head":"abc","isBase":true,"isDeleting":false,"isMissing":false,"name":"app","path":"/work/app","project":1},"#
+            + #"{"head":"def","isBase":false,"isDeleting":true,"isMissing":true,"name":"acme-1-try-it","path":"/w/app/acme-1-try-it","project":1}]}"# + "\n")
     }
 
     private func pullRequestLine(_ details: PullRequestDetails) throws -> String? {
@@ -232,7 +238,7 @@ struct WireFormatTests {
         )
 
         #expect(try pullRequestLine(details) == #"{"layouts":[],"projects":[],"terminals":[],"version":"1","windows":[],"worktrees":["#
-            + #"{"branch":"main","head":"abc","isBase":true,"isMissing":false,"name":"app","path":"/work/app","project":1,"#
+            + #"{"branch":"main","head":"abc","isBase":true,"isDeleting":false,"isMissing":false,"name":"app","path":"/work/app","project":1,"#
             + #""pullRequest":{"additions":471,"author":"ana","baseBranch":"main","checks":{"failed":1,"passed":5,"pending":0,"skipped":0},"#
             + #""deletions":4,"number":12,"repository":"acme/app","reviewDecision":"changesRequested","status":"checksFailing","#
             + #""title":"Add the thing","url":"https://github.com/acme/app/pull/12"}}]}"# + "\n")

@@ -38,6 +38,8 @@ public struct RegistryCommands: Commands {
                 .keyboardShortcut("s", modifiers: [.command, .control])
             Button(CommandDescriptor.focusSidebar.title) { window().run(.focusSidebar) }
                 .keyboardShortcut("e", modifiers: [.command, .shift])
+            Button(model.isInspectorPresented ? "Hide Inspector" : "Show Inspector") { window().run(.toggleInspector) }
+                .keyboardShortcut("i", modifiers: [.command, .control])
         }
         // SwiftUI refreshes a disabled state only when the menu opens, so a disabled item would keep its key off.
         CommandMenu("Go") {

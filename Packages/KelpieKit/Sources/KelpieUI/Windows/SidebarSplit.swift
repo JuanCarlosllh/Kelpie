@@ -14,9 +14,7 @@ final class SidebarSplit {
 
     init?(in window: NSWindow, model: WorkspaceModel) {
         window.contentView?.layoutSubtreeIfNeeded()
-        guard let split = window.contentView.flatMap(Self.splitView(in:)),
-              let item = (split.delegate as? NSSplitViewController)?.splitViewItems.first(where: { $0.behavior == .sidebar })
-        else {
+        guard let (split, item) = window.contentView.flatMap(Self.sidebar(in:)) else {
             Log.layout.error("the sidebar split view was not found, so its width is not kept")
             return nil
         }
@@ -32,11 +30,19 @@ final class SidebarSplit {
         item.viewController.view.frame.width
     }
 
+    /// The column holds the floating sidebar and the margin around its glass.
+    var columnWidth: Double {
+        (split.arrangedSubviews.first ?? item.viewController.view).frame.width
+    }
+
     private func resized() {
         model.resizeSidebar(to: width)
     }
 
-    private static func splitView(in view: NSView) -> NSSplitView? {
-        (view as? NSSplitView) ?? view.subviews.lazy.compactMap(splitView(in:)).first
+    /// The inspector wraps the sidebar's split view in a split view of its own.
+    private static func sidebar(in view: NSView) -> (NSSplitView, NSSplitViewItem)? {
+        let item = ((view as? NSSplitView)?.delegate as? NSSplitViewController)?.splitViewItems.first { $0.behavior == .sidebar }
+        if let split = view as? NSSplitView, let item { return (split, item) }
+        return view.subviews.lazy.compactMap(sidebar(in:)).first
     }
 }

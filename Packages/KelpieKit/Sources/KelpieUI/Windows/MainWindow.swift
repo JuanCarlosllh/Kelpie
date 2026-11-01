@@ -27,7 +27,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
     var restoredTerminals: [TerminalID: SavedTerminal]
     var lastSavedLayout: SavedLayout?
     var layoutSaveTask: Task<Void, Never>?
-    private var sidebarSplit: SidebarSplit?
+    private(set) var sidebarSplit: SidebarSplit?
     private var keyObserver: NSObjectProtocol?
 
     public init(
@@ -73,6 +73,8 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         terminals.onFocus = { [weak self] id in self?.surfaceFocused(id) }
         terminals.onActivity = { [weak self] id in self?.noteActivity(id) }
         toolbar.toggleSidebar = { [weak self] in self?.run(.toggleSidebar) }
+        toolbar.toggleInspector = { [weak self] in self?.run(.toggleInspector) }
+        toolbar.selectInspectorSection = { [weak self] in self?.run(.selectInspectorSection, ["section": $0.rawValue]) }
         toolbar.takeStep = { [weak self] in self?.run($0.command) }
         watchSideButtons()
         worktreeTasks.onChange = { [weak self] in self?.sync() }
@@ -189,7 +191,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         show()
     }
 
-    private func save(_ next: Workspace) {
+    func save(_ next: Workspace) {
         do {
             try store.commit(next, to: &workspace)
         } catch {
