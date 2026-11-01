@@ -98,6 +98,22 @@ struct ClaudeCodeTests {
         #expect(ClaudeCode.options(from: argv) == options)
     }
 
+    private func saved(_ session: String, options: [String] = ["--chrome"]) -> SavedAgent {
+        SavedAgent(kind: claude.kind, session: session, folder: "/work/app", options: options)
+    }
+
+    @Test func theResumeCommandRepeatsTheFlagsThenNamesTheSession() {
+        #expect(claude.resumeCommand(saved("abc-123")) == "'claude' '--chrome' '--resume' 'abc-123'")
+        #expect(claude.resumeCommand(saved("abc-123", options: ["--append-system-prompt", "it's"]))
+            == #"'claude' '--append-system-prompt' 'it'\''s' '--resume' 'abc-123'"#)
+    }
+
+    /// The session ID comes from a hook, so anything but a plain ID never reaches a shell command.
+    @Test(arguments: ["", "a'b", "a b", "$(rm)", "a;b", String(repeating: "a", count: 65)])
+    func aSessionThatIsNoPlainIDIsNotResumed(session: String) {
+        #expect(claude.resumeCommand(saved(session)) == nil)
+    }
+
     /// A value flag that the tables miss would turn its value into a dropped prompt. Run with KELPIE_LIVE_CLAUDE=1.
     @Test(.enabled(if: ProcessInfo.processInfo.environment["KELPIE_LIVE_CLAUDE"] == "1"))
     func everyValueFlagOfTheInstalledClaudeIsKnown() throws {

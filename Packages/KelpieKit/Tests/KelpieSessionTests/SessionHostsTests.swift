@@ -104,7 +104,7 @@ struct SessionHostsTests {
     }
 
     @Test func quotingKeepsSingleQuotesIntact() {
-        #expect(SessionHosts.quoted("it's") == #"'it'\''s'"#)
-        #expect(SessionHosts.quoted("plain") == "'plain'")
+        #expect(ShellWords.quoted("it's") == #"'it'\''s'"#)
+        #expect(ShellWords.quoted("plain") == "'plain'")
     }
 }

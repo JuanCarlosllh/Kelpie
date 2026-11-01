@@ -42,6 +42,12 @@ public struct ClaudeCode: AgentIntegration {
         let source: String?
     }
 
+    /// The session ID comes from a hook, so it must be a plain ID before it reaches a shell.
+    public func resumeCommand(_ agent: SavedAgent) -> String? {
+        guard agent.session.wholeMatch(of: /[A-Za-z0-9-]{1,64}/) != nil else { return nil }
+        return (["claude"] + agent.options + ["--resume", agent.session]).map(ShellWords.quoted).joined(separator: " ")
+    }
+
     /// Flags of `claude --help` 2.1.314 by the words they take, as Commander reads them.
     static let valued: Set<String> = [
         "--agent", "--agents", "--append-system-prompt", "--autocompact", "--debug-file", "--effort", "--environment",

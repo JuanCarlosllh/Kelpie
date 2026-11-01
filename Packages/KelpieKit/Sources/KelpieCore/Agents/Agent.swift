@@ -133,4 +133,6 @@ public protocol AgentIntegration: Sendable {
     var kind: AgentKind { get }
     func environment(resources: String, inherited: [String: String]) -> [String: String]
     func report(_ hook: AgentHook) -> AgentReport?
+    /// The shell command that resumes a saved agent, or nil when it cannot be resumed safely.
+    func resumeCommand(_ agent: SavedAgent) -> String?
 }
