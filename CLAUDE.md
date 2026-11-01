@@ -125,6 +125,7 @@ Every user action is a command in `CommandRegistry`. Menus, shortcuts and the so
 - An `NSEvent` made from a new `CGEvent` has window number 0. To send a side button with lldb, make a mouse event for the window, copy its `CGEvent`, set `kCGMouseEventButtonNumber`, and convert it back.
 - `make run` without `KELPIE_WORKSPACES` creates worktrees in the real `~/kelpie/workspaces`. Set it to a temporary folder for experiments.
 - SwiftUI writes the sidebar's `NSSplitViewItem` limits from `navigationSplitViewColumnWidth` on every update, so limits set on the item are lost. `SidebarSplit` only reads the width after a drag. lldb stops on an exception inside `setPosition:ofDividerAt:`, so test a drag in the running app with mouse events.
+- SwiftUI's inspector writes its `isPresented` binding when its animation ends, so a toggle during the animation is lost and the panel stays as the first toggle left it. The model still matches the panel. `make smoke` waits after each change.
 - The sidebar is our own `ScrollView` and `VStack`, not a `List`. On macOS 26 a `List` does not animate inserted or removed rows. `SidebarRow.rows` builds one flat list with stable IDs for transitions, scrolling and keyboard stops.
 - `TerminalStack` gives the keys to the focused terminal when it changes. It does not when the sidebar has focus and the space changed, so arrow keys stay in the sidebar.
 - To give the keys back from the sidebar, make the terminal first responder and let SwiftUI follow. Writing `isFocused = false` resigns the terminal too, and the window keeps the keys.
