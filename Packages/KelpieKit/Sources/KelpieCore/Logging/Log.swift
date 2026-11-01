@@ -10,4 +10,5 @@ public enum Log {
     public static let sessions = Logger(subsystem: subsystem, category: "sessions")
     public static let layout = Logger(subsystem: subsystem, category: "layout")
     public static let settings = Logger(subsystem: subsystem, category: "settings")
+    public static let editor = Logger(subsystem: subsystem, category: "editor")
 }
