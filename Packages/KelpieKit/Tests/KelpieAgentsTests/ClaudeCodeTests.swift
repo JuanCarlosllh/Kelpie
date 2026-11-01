@@ -15,6 +15,10 @@ struct ClaudeCodeTests {
         """.utf8)
     }
 
+    private func report(_ arguments: [String], _ input: Data, environment: [String: String] = [:], argv: [String]? = nil) -> AgentReport? {
+        claude.report(AgentHook(arguments: arguments, input: input, environment: environment, agentArguments: argv))
+    }
+
     @Test(arguments: [
         ("SessionStart", #""source":"startup""#, AgentChange.idle),
         ("SessionStart", #""source":"resume""#, .idle),
@@ -31,7 +35,7 @@ struct ClaudeCodeTests {
         ("SessionEnd", #""reason":"prompt_input_exit""#, .ended),
     ])
     func eachHookMapsToItsChange(event: String, extra: String, change: AgentChange) {
-        let report = claude.report(arguments: ["4242"], input: hook(event, extra))
+        let report = report(["4242"], hook(event, extra))
 
         #expect(report == AgentReport(kind: AgentKind(rawValue: "claude"), agentSession: "abc123", processID: 4242, change: change))
     }
@@ -48,17 +52,74 @@ struct ClaudeCodeTests {
         ("SomethingNew", ""),
     ])
     func otherEventsGiveNoReport(event: String, extra: String) {
-        #expect(claude.report(arguments: ["4242"], input: hook(event, extra)) == nil)
+        #expect(report(["4242"], hook(event, extra)) == nil)
     }
 
     @Test(arguments: [[], ["claude"], ["0"], ["-3"]] as [[String]])
     func aMissingOrInvalidProcessGivesNoReport(arguments: [String]) {
-        #expect(claude.report(arguments: arguments, input: hook("Stop")) == nil)
+        #expect(report(arguments, hook("Stop")) == nil)
     }
 
     @Test(arguments: ["", "not json", #"{"hook_event_name":"Stop"}"#, #"{"session_id":"","hook_event_name":"Stop"}"#])
     func dataWithoutAnEventAndASessionGivesNoReport(input: String) {
-        #expect(claude.report(arguments: ["4242"], input: Data(input.utf8)) == nil)
+        #expect(report(["4242"], Data(input.utf8)) == nil)
+    }
+
+    /// The spike of story 098 showed that the hook folder and PWD follow a cd in Bash, and that CLAUDE_PROJECT_DIR does not.
+    @Test func theReportCarriesTheProjectFolderAndTheFlagsToKeep() {
+        let full = report(
+            ["4242"], hook("Stop"),
+            environment: ["CLAUDE_PROJECT_DIR": "/work/app", "PWD": "/work/app/sub"],
+            argv: ["claude", "--chrome", "fix it"],
+        )
+        let bare = report(["4242"], hook("Stop"), environment: ["CLAUDE_PROJECT_DIR": ""])
+
+        #expect(full?.folder == "/work/app")
+        #expect(full?.options == ["--chrome"])
+        #expect(bare?.folder == nil)
+        #expect(bare?.options == nil)
+    }
+
+    /// Resume repeats the flags the user chose, and never the prompt or the session they picked at the start.
+    @Test(arguments: [
+        (["claude", "--chrome", "--dangerously-skip-permissions", "fix it"], ["--chrome", "--dangerously-skip-permissions"]),
+        (["claude", "--model", "opus", "-r", "abc", "hi"], ["--model", "opus"]),
+        (["claude", "--add-dir", "a", "b", "--chrome"], ["--add-dir", "a", "b", "--chrome"]),
+        (["claude", "-c"], []),
+        (["claude", "-d", "hooks"], ["-d", "hooks"]),
+        (["claude", "--permission-mode=plan", "--", "-x"], ["--permission-mode=plan"]),
+        (["claude", "--session-id", "u-1", "--fork-session", "-w", "spike", "--name", "work"], ["--name", "work"]),
+        (["claude", "-p", "hi"], nil),
+        (["claude", "--model", "sonnet", "--print"], nil),
+        (["node", "/x/cli.js", "--chrome"], ["--chrome"]),
+        ([], []),
+    ] as [([String], [String]?)])
+    func theFlagsToKeepDropTheSessionChoiceAndThePrompt(argv: [String], options: [String]?) {
+        #expect(ClaudeCode.options(from: argv) == options)
+    }
+
+    /// A value flag that the tables miss would turn its value into a dropped prompt. Run with KELPIE_LIVE_CLAUDE=1.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["KELPIE_LIVE_CLAUDE"] == "1"))
+    func everyValueFlagOfTheInstalledClaudeIsKnown() throws {
+        let help = Process()
+        help.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+        help.arguments = ["claude", "--help"]
+        let output = Pipe()
+        help.standardOutput = output
+        try help.run()
+        let text = try #require(String(bytes: output.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8))
+        help.waitUntilExit()
+        var checked: [String] = []
+        var missing: [String] = []
+        for line in text.split(separator: "\n") {
+            guard let match = line.firstMatch(of: /^ {2}(?:(-\w), )?(--[\w-]+)(?:, (--[\w-]+))? ([<\[])[^>\]]*?(\.\.\.)?[>\]]/) else { continue }
+            let table = match.4 == "[" ? ClaudeCode.optional : match.5 == nil ? ClaudeCode.valued : ClaudeCode.listed
+            let names = [match.1, match.2, match.3].compactMap(\.self).map(String.init)
+            checked += names
+            missing += names.filter { !table.contains($0) }
+        }
+        #expect(checked.contains("--model") && checked.contains("--add-dir") && checked.contains("--resume"), "parsed: \(checked)")
+        #expect(missing.isEmpty, "flags missing from their table: \(missing)")
     }
 
     @Test(arguments: [

@@ -16,11 +16,12 @@ struct ReportModeTests {
         #"{"session_id":"s1","transcript_path":"/tmp/t.jsonl","cwd":"/tmp","hook_event_name":"\#(event)"}"#
     }
 
-    private func report(_ arguments: [String], input: String, socket: String?) throws -> Run {
+    private func report(_ arguments: [String], input: String, socket: String?, environment: [String: String] = [:]) throws -> Run {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: SessionExecutable.path)
         process.arguments = ["report"] + arguments
         process.environment = ["PATH": "/usr/bin:/bin"].merging(socket.map { [AgentReporter.socketVariable: $0] } ?? [:]) { $1 }
+            .merging(environment) { $1 }
         let stdin = Pipe()
         let output = Pipe()
         process.standardInput = stdin
@@ -47,6 +48,20 @@ struct ReportModeTests {
         #expect(run.status == 0)
         #expect(run.output.isEmpty)
         #expect(try host.currentAgent()?.state == .running)
+    }
+
+    /// Claude Code gives no hook its own flags, so the report reads them from the agent process.
+    @Test func theReportCarriesTheFlagsOfTheAgentProcessAndItsProjectFolder() throws {
+        let host = try HostFixture.start(command: #"bash -c 'sleep 300; :' bash --chrome 'a prompt' & echo "agent=$!=end"; exec sleep 600"#)
+        defer { host.end() }
+        let (relay, agent) = try host.agentProcess()
+        defer { relay.close() }
+
+        _ = try report(["claude", String(agent)], input: hook("SessionStart"), socket: host.socketPath, environment: ["CLAUDE_PROJECT_DIR": "/work/app"])
+
+        let status = try host.currentAgent()
+        #expect(status?.options == ["--chrome"])
+        #expect(status?.folder == "/work/app")
     }
 
     @Test func reportsInARowApplyInOrder() throws {

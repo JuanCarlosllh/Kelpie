@@ -27,12 +27,18 @@ public struct AgentReport: Codable, Equatable, Sendable {
     public let agentSession: String
     public let processID: Int32
     public let change: AgentChange
+    /// Where the agent started, so a resume works in the same project.
+    public let folder: String?
+    /// The flags to repeat on resume. Nil when the agent cannot be resumed.
+    public let options: [String]?
 
-    public init(kind: AgentKind, agentSession: String, processID: Int32, change: AgentChange) {
+    public init(kind: AgentKind, agentSession: String, processID: Int32, change: AgentChange, folder: String? = nil, options: [String]? = nil) {
         self.kind = kind
         self.agentSession = agentSession
         self.processID = processID
         self.change = change
+        self.folder = folder
+        self.options = options
     }
 }
 
@@ -42,13 +48,25 @@ public struct AgentStatus: Codable, Equatable, Sendable {
     public let since: Date
     public let processID: Int32
     public let agentSession: String
+    public let folder: String?
+    public let options: [String]?
 
-    public init(kind: AgentKind, state: AgentState, since: Date, processID: Int32, agentSession: String) {
+    public init(
+        kind: AgentKind,
+        state: AgentState,
+        since: Date,
+        processID: Int32,
+        agentSession: String,
+        folder: String? = nil,
+        options: [String]? = nil,
+    ) {
         self.kind = kind
         self.state = state
         self.since = since
         self.processID = processID
         self.agentSession = agentSession
+        self.folder = folder
+        self.options = options
     }
 }
 
@@ -70,7 +88,15 @@ public extension AgentStatus {
         }
         guard let state else { return report.change == .ended && current?.agentSession == report.agentSession ? nil : current }
         if let current, current.agentSession == report.agentSession, current.state == state { return current }
-        return AgentStatus(kind: report.kind, state: state, since: now, processID: report.processID, agentSession: report.agentSession)
+        return AgentStatus(
+            kind: report.kind,
+            state: state,
+            since: now,
+            processID: report.processID,
+            agentSession: report.agentSession,
+            folder: report.folder,
+            options: report.options,
+        )
     }
 
     /// Escape or Ctrl-C interrupts a turn or cancels a dialog, and Return or a typed key answers a dialog.
@@ -81,7 +107,24 @@ public extension AgentStatus {
         default: nil
         }
         guard let next else { return self }
-        return AgentStatus(kind: kind, state: next, since: now, processID: processID, agentSession: agentSession)
+        return AgentStatus(kind: kind, state: next, since: now, processID: processID, agentSession: agentSession, folder: folder, options: options)
+    }
+}
+
+/// What one hook run gives the report mode.
+public struct AgentHook: Sendable {
+    /// The words after the kind on the hook command line.
+    public let arguments: [String]
+    public let input: Data
+    public let environment: [String: String]
+    /// The argv of the agent process, nil when it could not be read.
+    public let agentArguments: [String]?
+
+    public init(arguments: [String], input: Data, environment: [String: String], agentArguments: [String]?) {
+        self.arguments = arguments
+        self.input = input
+        self.environment = environment
+        self.agentArguments = agentArguments
     }
 }
 
@@ -89,5 +132,5 @@ public extension AgentStatus {
 public protocol AgentIntegration: Sendable {
     var kind: AgentKind { get }
     func environment(resources: String, inherited: [String: String]) -> [String: String]
-    func report(arguments: [String], input: Data) -> AgentReport?
+    func report(_ hook: AgentHook) -> AgentReport?
 }
