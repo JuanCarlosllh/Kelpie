@@ -19,6 +19,20 @@ extension MainWindow {
         }
     }
 
+    /// Runs on every `sync()`. GitHub is asked only for a section somebody can see, and the poll keeps it current.
+    func updatePullRequestPanel() {
+        let panel = PullRequestPanel.resolve(
+            workspace.selected,
+            in: workspace,
+            sidebar: pullRequestTasks.sidebar(of:),
+            activities: pullRequestTasks.activities,
+        )
+        if model.pullRequestPanel != panel { model.pullRequestPanel = panel }
+        let isSeen = model.shownInspectorSection == .pullRequest && NSApp.isActive && window.isVisible
+        guard isSeen, case let .shown(pullRequest, _, _) = panel else { return pullRequestTasks.scheduleActivity(of: nil) }
+        pullRequestTasks.scheduleActivity(of: pullRequest.id)
+    }
+
     func togglePullRequestCard(of space: Space?) throws(CommandError) {
         try model.pullRequestCard.toggle(space ?? workspace.selected)
     }

@@ -48,6 +48,7 @@ extension MainWindow {
                 canGoBack: history.canGoBack,
                 canGoForward: history.canGoForward,
                 pullRequestCard: model.pullRequestCard.snapshot,
+                pullRequestPanel: model.shownInspectorSection == .pullRequest ? model.pullRequestPanel.snapshot(of: workspace.selected) : nil,
             )]
             : []
         return AppSnapshot(

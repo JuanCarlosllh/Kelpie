@@ -1,3 +1,4 @@
+import Foundation
 import KelpieCore
 
 /// The text of the pull request card. Plain Strings, so a number is never grouped by locale.
@@ -21,6 +22,12 @@ struct PullRequestCardContent: Equatable {
         review = details.reviewDecision.map(Self.review)
         threads = pullRequest.threads.flatMap(Self.threads)
         branch = "into \(details.baseBranch) · +\(details.additions) \u{2212}\(details.deletions)"
+    }
+
+    /// Relative to now, so views build it when they draw.
+    static func byline(_ pullRequest: PullRequest) -> String {
+        let updated = "updated \(pullRequest.updatedAt.formatted(.relative(presentation: .named, unitsStyle: .abbreviated)))"
+        return pullRequest.details.author.map { "\($0) · \(updated)" } ?? updated
     }
 
     private static func checks(_ counts: CheckCounts) -> Line? {

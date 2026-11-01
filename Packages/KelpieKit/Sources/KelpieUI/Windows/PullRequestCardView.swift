@@ -55,7 +55,7 @@ struct PullRequestCardView: View {
                 }
                 Text(verbatim: content.branch)
                     .foregroundStyle(.secondary)
-                Text(verbatim: byline(pullRequest))
+                Text(verbatim: PullRequestCardContent.byline(pullRequest))
                     .foregroundStyle(.secondary)
             }
             .font(.subheadline)
@@ -66,11 +66,6 @@ struct PullRequestCardView: View {
         .frame(width: PullRequestCard.width, alignment: .leading)
         .glassEffect(in: .rect(cornerRadius: 14))
         .accessibilityElement(children: .contain)
-    }
-
-    private func byline(_ pullRequest: PullRequest) -> String {
-        let updated = "updated \(pullRequest.updatedAt.formatted(.relative(presentation: .named, unitsStyle: .abbreviated)))"
-        return pullRequest.details.author.map { "\($0) · \(updated)" } ?? updated
     }
 
     private func ink(_ tint: StatusTint) -> Color {

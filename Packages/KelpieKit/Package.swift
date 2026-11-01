@@ -50,7 +50,7 @@ let package = Package(
         .testTarget(name: "KelpieGitTests", dependencies: ["KelpieGit", "KelpieCore"]),
         .testTarget(name: "KelpieSessionTests", dependencies: ["KelpieSession", "KelpiePTY", "KelpieCore", "KelpieSessionCLI"]),
         .testTarget(name: "KelpieSessionHostTests", dependencies: ["KelpieSessionHost"]),
-        .testTarget(name: "KelpieUITests", dependencies: ["KelpieUI", "KelpieCore", "KelpieStore", "KelpieTerminal"]),
+        .testTarget(name: "KelpieUITests", dependencies: ["KelpieUI", "KelpieCore", "KelpieStore", "KelpieTerminal", "KelpieGit"]),
         .testTarget(name: "KelpieAgentsTests", dependencies: ["KelpieAgents", "KelpieCore"]),
     ],
 )

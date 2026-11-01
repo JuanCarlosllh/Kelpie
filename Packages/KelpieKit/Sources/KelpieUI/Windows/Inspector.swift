@@ -14,8 +14,13 @@ struct Inspector: View {
     let model: WorkspaceModel
 
     var body: some View {
-        ContentUnavailableView(model.inspectorSection.title, systemImage: model.inspectorSection.symbol)
-            .frame(maxHeight: .infinity)
-            .overlay(alignment: .top) { Divider().allowsHitTesting(false) }
+        Group {
+            switch model.inspectorSection {
+            case .pullRequest: PullRequestSection(model: model)
+            case .files, .sourceControl: ContentUnavailableView(model.inspectorSection.title, systemImage: model.inspectorSection.symbol)
+            }
+        }
+        .frame(maxHeight: .infinity)
+        .overlay(alignment: .top) { Divider().allowsHitTesting(false) }
     }
 }
