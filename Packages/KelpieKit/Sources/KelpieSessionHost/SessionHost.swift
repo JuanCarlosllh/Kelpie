@@ -223,9 +223,10 @@ final class HostLoop {
         reportExit()
     }
 
+    /// A host that is ended reports no exit, so its tab stays for the next launch, as after a crash.
     func reportExit() {
         guard let exitCode else { return }
-        guard let relay, let client = clients[relay] else {
+        guard !ending, let relay, let client = clients[relay] else {
             if ending { done = true }
             return
         }

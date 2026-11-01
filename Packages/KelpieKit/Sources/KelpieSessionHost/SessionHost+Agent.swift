@@ -10,8 +10,9 @@ extension HostLoop {
         setAgent(AgentStatus.after(report, current: agent, now: Date()))
     }
 
+    /// The end of the host keeps the last status, so the app can still resume an agent that the hang-up killed.
     func setAgent(_ next: AgentStatus?) {
-        guard next != agent else { return }
+        guard next != agent, !ending else { return }
         let previous = agent
         agent = next
         for client in clients.values where client.role == .control {

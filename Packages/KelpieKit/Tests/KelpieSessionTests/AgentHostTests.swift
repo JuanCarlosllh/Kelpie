@@ -54,6 +54,24 @@ struct AgentHostTests {
         #expect(host.isRunning)
     }
 
+    /// The app keeps a resume point for an agent that its host's end killed, so no clear may reach it first.
+    @Test func anAgentKilledByTheEndOfItsHostIsNotCleared() throws {
+        let host = try HostFixture.start(command: #"sleep 300 & echo "agent=$!=end"; trap '' HUP; while :; do sleep 1; done"#)
+        defer { host.end() }
+        let (relay, process) = try host.agentProcess()
+        defer { relay.close() }
+        let watcher = try host.control()
+        defer { watcher.close() }
+        try host.report(.running, process: process)
+        #expect(watcher.agents(count: 2).last??.state == .running)
+
+        kill(host.pid, SIGTERM)
+
+        #expect(host.waitForExit(timeout: .seconds(4)))
+        #expect(kill(process, 0) != 0)
+        #expect(watcher.agents(count: 3).count == 2)
+    }
+
     @Test func aProcessOutsideTheTerminalIsIgnored() throws {
         let host = try HostFixture.start(command: HostFixture.agentCommand)
         defer { host.end() }
