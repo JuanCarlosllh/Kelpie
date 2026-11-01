@@ -13,7 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let registry = CommandRegistry()
     let model = WorkspaceModel()
     private lazy var settingsFile = SettingsFile.resolve(
-        environment: ProcessInfo.processInfo.environment,
+        environment: Self.environment,
         home: NSHomeDirectory(),
         variant: Self.variant.rawValue,
     )
@@ -33,11 +33,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         registry: registry,
         terminals: terminals,
         sessions: sessions ?? Self.sessionsOrQuit(),
-        store: ProjectFile.resolve(environment: ProcessInfo.processInfo.environment, home: NSHomeDirectory(), variant: Self.variant.rawValue),
-        layoutStore: LayoutFile.resolve(environment: ProcessInfo.processInfo.environment, home: NSHomeDirectory(), variant: Self.variant.rawValue),
+        store: ProjectFile.resolve(environment: Self.environment, home: NSHomeDirectory(), variant: Self.variant.rawValue),
+        layoutStore: LayoutFile.resolve(environment: Self.environment, home: NSHomeDirectory(), variant: Self.variant.rawValue),
         worktrees: GitWorktrees { [terminals] in await terminals.shellEnvironment() },
         pullRequests: GitHubPullRequests { [terminals] in await terminals.shellEnvironment() },
-        workspacesRoot: GitWorktrees.root(environment: ProcessInfo.processInfo.environment, home: NSHomeDirectory()),
+        workspacesRoot: GitWorktrees.root(environment: Self.environment, home: NSHomeDirectory()),
         model: model,
     )
     private var server: ControlServer?
@@ -98,8 +98,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let windows = AppWindows(main: window, settings: settings)
         let responder = ControlResponder(registry: registry, state: windows, capture: windows, terminals: window, identity: identity)
         do {
-            let environment = ProcessInfo.processInfo.environment
-            let path = try SocketPath.resolve(environment: environment, home: NSHomeDirectory(), variant: Self.variant)
+            let path = try SocketPath.resolve(environment: Self.environment, home: NSHomeDirectory(), variant: Self.variant)
             return try ControlServer.start(at: path, responder: responder)
         } catch {
             Log.control.fault("control server not started: \(String(describing: error), privacy: .public)")
@@ -110,7 +109,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private static func resolveSessions() throws(SessionHostsError) -> SessionHosts {
         let helper = Bundle.main.url(forAuxiliaryExecutable: "kelpie-session")?.path ?? Bundle.main.bundlePath + "/Contents/MacOS/kelpie-session"
         return try SessionHosts.resolve(
-            environment: ProcessInfo.processInfo.environment,
+            environment: Self.environment,
             home: NSHomeDirectory(),
             variant: variant.rawValue,
             executable: helper,
@@ -128,6 +127,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let build = info["CFBundleVersion"] as? String ?? "?"
         return "\(marketing) (\(build))"
     }
+
+    /// A debug app opened by login, the Dock or Finder gets no variables from scripts/run.sh, so it finds its checkout's files itself.
+    private static let environment: [String: String] = {
+        let given = ProcessInfo.processInfo.environment
+        guard variant == .debug else { return given }
+        return CheckoutEnvironment.merged(given, defaults: CheckoutEnvironment.defaults(bundle: Bundle.main.bundleURL, home: NSHomeDirectory()))
+    }()
 
     private static var variant: BuildVariant {
         #if DEBUG
