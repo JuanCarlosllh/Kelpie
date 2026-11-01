@@ -135,11 +135,10 @@ struct MainView: View {
                         )
                     }
                 }
-                .frame(minWidth: Inspector.terminalFloor)
-                .inspector(isPresented: Bindable(model).isInspectorPresented) {
-                    Inspector(model: model)
-                        .inspectorColumnWidth(min: Inspector.widths.lowerBound, ideal: Inspector.standardWidth, max: Inspector.widths.upperBound)
-                }
+        }
+        .inspector(isPresented: Bindable(model).isInspectorPresented) {
+            Inspector(model: model)
+                .inspectorColumnWidth(min: Inspector.widths.lowerBound, ideal: Inspector.standardWidth, max: Inspector.widths.upperBound)
         }
         .frame(minWidth: 720, minHeight: 440)
         .onChange(of: model.sidebar) { model.pullRequestCard.dismiss() }

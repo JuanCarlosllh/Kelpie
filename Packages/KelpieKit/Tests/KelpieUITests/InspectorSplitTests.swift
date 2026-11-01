@@ -1,6 +1,7 @@
 import AppKit
 import KelpieCore
 @testable import KelpieUI
+import SwiftUI
 import Testing
 
 /// SwiftUI builds the inspector as a nested AppKit split, so these run against a real window.
@@ -16,12 +17,7 @@ final class InspectorSplitTests {
         windows.append(window)
         let content = try #require(window.contentView)
         content.layoutSubtreeIfNeeded()
-        return try (window, #require(Self.inspector(in: content)))
-    }
-
-    private static func inspector(in view: NSView) -> NSSplitViewItem? {
-        let items = ((view as? NSSplitView)?.delegate as? NSSplitViewController)?.splitViewItems ?? []
-        return items.first { $0.behavior == .inspector } ?? view.subviews.lazy.compactMap(inspector(in:)).first
+        return try (window, #require(Inspector.splitItem(in: content)))
     }
 
     @Test func aFirstLaunchShowsTheTerminalsWithoutTheInspector() throws {
@@ -49,6 +45,27 @@ final class InspectorSplitTests {
 
         #expect(!inspector.isCollapsed)
         #expect(stack.superview === host)
+    }
+
+    /// A window narrower than this pushes the sidebar out of view.
+    @Test func theRoomRuleMatchesTheWidthTheOpenInspectorNeeds() throws {
+        model.isInspectorPresented = true
+        let (window, _) = try open()
+        let sidebar = try #require(SidebarSplit(in: window, model: model))
+
+        let needed = try #require(window.contentView).fittingSize.width
+
+        #expect(abs(needed - InspectorRoom.width(sidebar: sidebar.columnWidth, inspector: Inspector.standardWidth)) < 0.5)
+    }
+
+    @Test func theSectionIconsSitAtTheTopOfThePanel() {
+        let panel = NSHostingView(rootView: Inspector(model: model))
+        panel.frame = NSRect(x: 0, y: 0, width: Inspector.standardWidth, height: 600)
+        panel.layoutSubtreeIfNeeded()
+        let icons = panel.subviews.map { $0.convert($0.bounds, to: panel) }
+
+        #expect(icons.count == InspectorSection.allCases.count)
+        #expect(icons.allSatisfy { panel.isFlipped && $0.maxY <= TerminalStack.stripHeight })
     }
 
     @Test func everyInspectorIconExistsInSFSymbols() {

@@ -26,7 +26,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
     var restoredTerminals: [TerminalID: SavedTerminal]
     var lastSavedLayout: SavedLayout?
     var layoutSaveTask: Task<Void, Never>?
-    private var sidebarSplit: SidebarSplit?
+    private(set) var sidebarSplit: SidebarSplit?
     private var keyObserver: NSObjectProtocol?
 
     public init(
