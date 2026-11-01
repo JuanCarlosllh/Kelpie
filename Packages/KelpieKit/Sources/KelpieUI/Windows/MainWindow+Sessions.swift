@@ -63,7 +63,7 @@ extension MainWindow {
     }
 
     private func currentLayout() -> SavedLayout {
-        workspace.layout { id in
+        var layout = workspace.layout { id in
             let status = terminals.status(of: id)
             let saved = restoredTerminals[id]
             return TerminalDetails(
@@ -72,6 +72,8 @@ extension MainWindow {
                 hasExited: status?.exitCode != nil,
             )
         }
+        layout.sidebarWidth = model.sidebarWidth
+        return layout
     }
 
     private func write(_ layout: SavedLayout) {

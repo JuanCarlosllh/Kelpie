@@ -26,6 +26,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
     var restoredTerminals: [TerminalID: SavedTerminal]
     var lastSavedLayout: SavedLayout?
     var layoutSaveTask: Task<Void, Never>?
+    private var sidebarSplit: SidebarSplit?
     private var keyObserver: NSObjectProtocol?
 
     public init(
@@ -56,9 +57,11 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         let restore = layoutStore.load()?.restoring(running: sessions.running(), projects: saved.projects, home: home, folderExists: Folder.exists)
         workspace = Workspace(saved: saved, layout: restore?.layout ?? SavedLayout())
         restoredTerminals = Dictionary((restore?.layout.terminals ?? []).map { ($0.id, $0) }) { first, _ in first }
+        model.sidebarWidth = restore?.layout.sidebarWidth
         stack = TerminalStack(model: model)
         window = WindowChrome.window(hosting: MainView(model: model, stack: stack), toolbar: toolbar)
         window.setContentSize(NSSize(width: 1100, height: 720))
+        sidebarSplit = SidebarSplit(in: window, model: model)
         window.isRestorable = false
         window.isReleasedWhenClosed = false
         window.center()

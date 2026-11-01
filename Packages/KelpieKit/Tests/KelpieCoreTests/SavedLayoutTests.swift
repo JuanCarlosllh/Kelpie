@@ -233,6 +233,24 @@ struct SavedLayoutTests {
         #expect(workspace.session(of: placed.id) == nil)
     }
 
+    @Test func theSidebarWidthSurvivesARelaunchAndAnOlderFileLoadsWithoutOne() throws {
+        let layout = SavedLayout(lastTerminalID: 1, lastPaneID: 1, spaces: [space(.scratchpad, leaf(1, [1]))], terminals: [entry(1)], sidebarWidth: 312)
+        let reloaded = try JSONDecoder().decode(SavedLayout.self, from: encoded(layout))
+
+        #expect(reloaded.restoring(running: [], projects: [], home: "/h", folderExists: { _ in true }).layout.sidebarWidth == 312)
+        #expect(try decoded(#"{"version":1,"lastTerminalID":0,"lastPaneID":0,"spaces":[],"terminals":[]}"#).sidebarWidth == nil)
+    }
+
+    /// A drag reports a width on every frame, so a new width waits for the delayed save.
+    @Test func aSidebarWidthChangeIsNotWrittenAtOnce() throws {
+        let before = try populated().layout(details: details)
+        var after = before
+        after.sidebarWidth = 360
+
+        #expect(after != before)
+        #expect(!after.needsImmediateSave(from: before))
+    }
+
     @Test func theEncodingIsByteIdenticalAcrossCalls() throws {
         let workspace = try populated()
 

@@ -31,6 +31,7 @@ public final class WorkspaceModel {
     var panes: [PaneID: PaneStrip] = [:]
     var sidebar = NavigationSplitViewVisibility.all
     var sidebarFocusRequested = false
+    @ObservationIgnored var sidebarWidth: Double?
     @ObservationIgnored var dragging: TerminalID?
     @ObservationIgnored var sidebarHasFocus = false
     @ObservationIgnored weak var window: MainWindow?
@@ -55,6 +56,12 @@ public final class WorkspaceModel {
 
     func focusTerminal() {
         window?.focusTerminal()
+    }
+
+    func resizeSidebar(to width: Double) {
+        guard isSidebarVisible else { return }
+        sidebarWidth = width
+        window?.saveLayout()
     }
 
     func toggle(_ project: ProjectID) {
@@ -96,7 +103,11 @@ struct MainView: View {
     var body: some View {
         NavigationSplitView(columnVisibility: Bindable(model).sidebar) {
             Sidebar(model: model)
-                .navigationSplitViewColumnWidth(min: 200, ideal: 240)
+                .navigationSplitViewColumnWidth(
+                    min: SidebarSplit.widths.lowerBound,
+                    ideal: model.sidebarWidth ?? SidebarSplit.standardWidth,
+                    max: SidebarSplit.widths.upperBound,
+                )
         } detail: {
             TerminalStackPane(stack: stack)
                 .overlay(alignment: .top) { Divider().allowsHitTesting(false) }
