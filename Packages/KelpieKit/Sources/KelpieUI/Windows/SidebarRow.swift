@@ -86,6 +86,12 @@ extension SidebarRow {
         header(of: selected, in: rows, model: model)?.expansion.flatMap { $0.isExpanded ? nil : $0.project }
     }
 
+    static func spaced(in rows: [SidebarRow]) -> Set<String> {
+        Set(zip(rows, rows.dropFirst()).compactMap { above, row in
+            above.isChild && !row.isChild ? row.id : nil
+        })
+    }
+
     var isHeader: Bool {
         expansion != nil
     }

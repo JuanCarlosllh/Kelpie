@@ -83,6 +83,20 @@ struct SidebarRowTests {
         ])
     }
 
+    @Test func onlyTheEndOfAnOpenProjectGetsSpaceSoItsHeaderStaysWithTheListAbove() {
+        let open = SidebarRow.rows(for: model(listing: true), collapsed: [])
+        let openSecond = [.project(notes, isMissing: false)] + open.dropLast()
+
+        #expect(SidebarRow.spaced(in: open) == ["project-2"])
+        #expect(SidebarRow.spaced(in: openSecond).isEmpty)
+    }
+
+    @Test func closedProjectsStayOneTightListAndTheFirstRowNeverMovesDown() {
+        let rows = SidebarRow.rows(for: model(listing: true), collapsed: [app.id])
+
+        #expect(SidebarRow.spaced(in: rows).isEmpty)
+    }
+
     @Test func aProjectKeepsItsRowWhenGitListsItSoTheSidebarOnlyInsertsRowsBelowIt() {
         let before = SidebarRow.rows(for: model(listing: false), collapsed: []).map(\.id)
         let after = SidebarRow.rows(for: model(listing: true), collapsed: []).map(\.id)

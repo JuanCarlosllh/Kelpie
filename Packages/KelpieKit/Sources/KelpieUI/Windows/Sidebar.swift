@@ -3,6 +3,7 @@ import SwiftUI
 
 struct Sidebar: View {
     private static let childIndent = 8.0
+    private static let projectGap = 12.0
 
     let model: WorkspaceModel
     @FocusState private var isFocused: Bool
@@ -11,6 +12,7 @@ struct Sidebar: View {
 
     var body: some View {
         let highlighted = highlightedID
+        let spaced = SidebarRow.spaced(in: rows)
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
@@ -30,6 +32,7 @@ struct Sidebar: View {
                                 content(of: row)
                             }
                         }
+                        .padding(.top, spaced.contains(row.id) ? Self.projectGap : 0)
                         .onTapGesture { tap(row) }
                         .accessibilityAction { tap(row) }
                         .accessibilityValue(row.accessibilityValue)
@@ -181,6 +184,7 @@ private struct ProjectRow: View {
 
     var body: some View {
         Label(project.name, systemImage: isMissing ? "exclamationmark.triangle" : "folder")
+            .bold()
             .foregroundStyle(isMissing ? .secondary : .primary)
             .help(isMissing ? "The folder of this project is missing." : project.folder)
     }
@@ -198,6 +202,7 @@ private struct ProjectHeader: View {
     var body: some View {
         HStack(spacing: 6) {
             Label(project.name, systemImage: "folder")
+                .bold()
                 .help(project.folder)
             if isHovered || isCreating {
                 Spacer()
