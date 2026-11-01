@@ -23,7 +23,7 @@ enum PullRequestResponse {
         }
     }
 
-    private static func parse<Payload: Decodable>(_ output: String) throws(PullRequestError) -> Envelope<Payload> {
+    static func parse<Payload: Decodable>(_ output: String) throws(PullRequestError) -> Envelope<Payload> {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         do {
@@ -44,11 +44,11 @@ extension PullRequestError {
     }
 }
 
-private struct Envelope<Payload: Decodable>: Decodable {
+struct Envelope<Payload: Decodable>: Decodable {
     let data: Payload?
 }
 
-private struct Nodes<Node: Decodable>: Decodable {
+struct Nodes<Node: Decodable>: Decodable {
     let nodes: [Node]
 }
 
@@ -163,6 +163,6 @@ private struct ThreadComment: Decodable {
     let author: Login?
 }
 
-private struct Login: Decodable {
+struct Login: Decodable {
     let login: String
 }

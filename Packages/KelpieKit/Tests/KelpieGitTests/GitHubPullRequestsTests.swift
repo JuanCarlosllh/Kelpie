@@ -82,6 +82,41 @@ struct GitHubPullRequestsTests {
         await #expect(throws: PullRequestError.notAuthenticated) { try await signedOut.pullRequests(for: ["main"], in: repo) }
     }
 
+    private func fakeGh(printing output: String, exiting status: Int32) throws -> GitHubPullRequests {
+        let bin = "\(folder)/bin"
+        try FileManager.default.createDirectory(atPath: bin, withIntermediateDirectories: true)
+        try output.write(toFile: "\(folder)/reply.json", atomically: true, encoding: .utf8)
+        try "#!/bin/sh\ncat '\(folder)/reply.json'\nexit \(status)\n".write(toFile: "\(bin)/gh", atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: "\(bin)/gh")
+        return Self.adapter(["PATH": "\(bin):\(Self.withoutGh)"])
+    }
+
+    /// gh exits 1 when GitHub reports an error beside its data, such as a team the viewer cannot see.
+    @Test func aPartialReplyStillGivesTheActivity() async throws {
+        let activity = try await fakeGh(printing: ActivityFixture.partial, exiting: 1).activity(of: "PR_50")
+
+        #expect(activity.id == "PR_50")
+    }
+
+    @Test func aFailedGhWithoutDataFails() async throws {
+        await #expect(throws: PullRequestError.failed) {
+            try await fakeGh(printing: #"{"errors":[{"message":"Something went wrong"}]}"#, exiting: 1).activity(of: "PR_50")
+        }
+    }
+
+    @Test func aSignedOutGhStaysSignedOutForTheActivity() async throws {
+        await #expect(throws: PullRequestError.notAuthenticated) {
+            try await fakeGh(printing: "", exiting: 4).activity(of: "PR_50")
+        }
+    }
+
+    @Test(.enabled(if: isLive && ghInstalled))
+    func aLivePullRequestReadsItsActivity() async throws {
+        let activity = try await Self.adapter().activity(of: "PR_kwDOAAAAAA8AAAABAAAAAA")
+
+        #expect(activity.id == "PR_kwDOAAAAAA8AAAABAAAAAA")
+    }
+
     @Test(.enabled(if: isLive && ghInstalled))
     func aLiveBranchReadsItsMergedPullRequest() async throws {
         let repo = try repository(origin: "https://github.com/acme/status-tray.git")

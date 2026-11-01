@@ -23,6 +23,10 @@ public final class GitHubPullRequests: PullRequestFinding {
         return try await PullRequestResponse.threads(gh(PullRequestQuery.threadArguments(ids: ids)))
     }
 
+    public func activity(of id: String) async throws(PullRequestError) -> PullRequestActivity {
+        try await PullRequestActivityResponse.decode(gh(PullRequestActivityQuery.arguments(id: id), acceptsPartialReply: true))
+    }
+
     /// A folder without an origin, or outside git, has no pull requests.
     private func origin(of folder: String) async throws(PullRequestError) -> GitHubRepository? {
         let result = try await run("git", ["-C", folder, "remote", "get-url", "origin"])
@@ -31,12 +35,12 @@ public final class GitHubPullRequests: PullRequestFinding {
     }
 
     /// Standard output is never logged: it holds titles of private repositories.
-    private func gh(_ arguments: [String]) async throws(PullRequestError) -> String {
+    /// gh exits 1 when GitHub answers with errors beside its data, so a partial reply leaves the decoder to judge.
+    private func gh(_ arguments: [String], acceptsPartialReply: Bool = false) async throws(PullRequestError) -> String {
         let result = try await run("gh", arguments)
-        guard result.status == 0 else {
-            Log.git.debug("gh exited \(result.status, privacy: .public): \(result.errors, privacy: .private)")
-            throw PullRequestError(status: result.status)
-        }
+        guard result.status != 0 else { return result.output }
+        Log.git.debug("gh exited \(result.status, privacy: .public): \(result.errors, privacy: .private)")
+        guard acceptsPartialReply, result.status == 1, !result.output.isEmpty else { throw PullRequestError(status: result.status) }
         return result.output
     }
 
