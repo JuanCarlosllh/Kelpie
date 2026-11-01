@@ -131,17 +131,7 @@ private struct Contexts: Decodable {
 
     var counts: CheckCounts {
         ((checkRunCountsByState ?? []) + (statusContextCountsByState ?? [])).reduce(into: CheckCounts()) { counts, entry in
-            counts[keyPath: Self.bucket(entry.state)] += entry.count
-        }
-    }
-
-    /// Anything GitHub adds later counts as pending, so it never reads as passed.
-    private static func bucket(_ state: String) -> WritableKeyPath<CheckCounts, Int> {
-        switch state {
-        case "SUCCESS", "NEUTRAL": \.passed
-        case "FAILURE", "ERROR", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STARTUP_FAILURE": \.failed
-        case "SKIPPED", "STALE": \.skipped
-        default: \.pending
+            counts.add(CheckOutcome(github: entry.state), count: entry.count)
         }
     }
 }
