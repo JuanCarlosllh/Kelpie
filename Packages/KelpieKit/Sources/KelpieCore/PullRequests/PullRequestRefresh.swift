@@ -11,6 +11,14 @@ public struct PullRequestRefresh: Sendable {
 
     public init() {}
 
+    public var lastError: PullRequestError? {
+        error
+    }
+
+    public func hasAsked(_ branch: String) -> Bool {
+        asked?.branches.contains(branch) ?? false
+    }
+
     public func isDue(branches: Set<String>, now: ContinuousClock.Instant) -> Bool {
         guard let asked else { return true }
         return asked.branches != branches || now - asked.at >= Self.minimumAge
