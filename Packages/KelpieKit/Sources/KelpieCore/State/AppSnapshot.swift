@@ -45,6 +45,8 @@ public struct WindowSnapshot: Codable, Sendable, Equatable {
     public let canGoBack: Bool
     public let canGoForward: Bool
     public let pullRequestCard: PullRequestCardSnapshot?
+    /// Set while the inspector shows its Pull Request section.
+    public let pullRequestPanel: PullRequestPanelSnapshot?
 
     public init(
         number: Int,
@@ -59,6 +61,7 @@ public struct WindowSnapshot: Codable, Sendable, Equatable {
         canGoBack: Bool = false,
         canGoForward: Bool = false,
         pullRequestCard: PullRequestCardSnapshot? = nil,
+        pullRequestPanel: PullRequestPanelSnapshot? = nil,
     ) {
         self.number = number
         self.title = title
@@ -72,6 +75,7 @@ public struct WindowSnapshot: Codable, Sendable, Equatable {
         self.canGoBack = canGoBack
         self.canGoForward = canGoForward
         self.pullRequestCard = pullRequestCard
+        self.pullRequestPanel = pullRequestPanel
     }
 }
 
