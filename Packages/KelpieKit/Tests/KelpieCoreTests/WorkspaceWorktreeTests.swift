@@ -201,6 +201,54 @@ struct WorkspaceWorktreeTests {
         #expect(workspace.selected == .project(app))
     }
 
+    @Test func deletingTheSelectedWorktreeSelectsItsProjectAtOnce() throws {
+        var workspace = repository()
+        try workspace.select(.worktree(feature))
+
+        #expect(try workspace.beginDeletion(of: feature).id == app)
+        #expect(workspace.selected == .project(app))
+        #expect(workspace.isDeleting(.worktree(feature)))
+        #expect(!workspace.isDeleting(.project(app)))
+        #expect(!workspace.isDeleting(.scratchpad))
+    }
+
+    @Test func deletingAnotherWorktreeKeepsTheSelectionAndSavesNothing() throws {
+        var workspace = repository()
+        workspace.update([main, worktree(feature), worktree("/w/app/other")], of: app)
+        try workspace.select(.worktree("/w/app/other"))
+        let saved = workspace.saved
+
+        _ = try workspace.beginDeletion(of: feature)
+
+        #expect(workspace.selected == .worktree("/w/app/other"))
+        #expect(workspace.saved == saved)
+    }
+
+    @Test func aWorktreeIsDeletedOnceAndOnlyARowCanBe() throws {
+        var workspace = repository()
+        _ = try workspace.beginDeletion(of: feature)
+
+        #expect(throws: CommandError.invalidArguments("this worktree is already being deleted")) { try workspace.beginDeletion(of: feature) }
+        for path in ["/work/app", "/w/other"] {
+            #expect(throws: CommandError.invalidArguments("no worktree with this path")) { try workspace.beginDeletion(of: path) }
+        }
+    }
+
+    @Test func aDeletingWorktreeAndItsTerminalsCannotBeSelectedUntilTheDeletionEnds() throws {
+        var workspace = repository()
+        workspace.attach(one, to: .worktree(feature))
+        _ = try workspace.beginDeletion(of: feature)
+
+        #expect(throws: CommandError.invalidArguments("this worktree is being deleted")) { try workspace.select(.worktree(feature)) }
+        #expect(throws: TerminalError.worktreeDeleting) { try workspace.selectTerminal(one) }
+        #expect(workspace.selected == .project(app))
+
+        workspace.endDeletion(of: feature)
+
+        try workspace.selectTerminal(one)
+        #expect(workspace.selected == .worktree(feature))
+    }
+
     @Test func aNewWorktreeGoesToTheNamedProjectOrTheSelectedOne() throws {
         var workspace = repository()
 

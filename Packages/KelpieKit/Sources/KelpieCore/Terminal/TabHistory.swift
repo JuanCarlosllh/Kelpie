@@ -46,7 +46,7 @@ public struct TabHistory: Equatable, Sendable {
         var kept: [TerminalID] = []
         var current = 0
         for (offset, tab) in tabs.enumerated() {
-            if workspace.space(of: tab) != nil, kept.last != tab { kept.append(tab) }
+            if workspace.isReachable(tab), kept.last != tab { kept.append(tab) }
             if offset == index { current = max(kept.count - 1, 0) }
         }
         tabs = kept
