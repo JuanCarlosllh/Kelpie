@@ -5,22 +5,36 @@ import KelpieCore
 final class WindowToolbar: NSObject, NSToolbarDelegate {
     static let sidebarToggle = NSToolbarItem.Identifier("dev.kelpie.sidebar.toggle")
     static let history = NSToolbarItem.Identifier("dev.kelpie.history")
-    static let inspectorToggle = NSToolbarItem.Identifier("dev.kelpie.inspector.toggle")
+    static let inspectorSections = NSToolbarItem.Identifier("dev.kelpie.inspector.sections")
 
     var toggleSidebar: () -> Void = {}
     var toggleInspector: () -> Void = {}
+    var selectInspectorSection: (InspectorSection) -> Void = { _ in }
     var takeStep: (HistoryStep) -> Void = { _ in }
     /// Kept here because the first sync shows the history before AppKit asks for the group.
     let back = WindowToolbar.item(for: .back)
     let forward = WindowToolbar.item(for: .forward)
+    let sections = WindowToolbar.sectionGroup()
     private var canGoBack = false
     private var canGoForward = false
+    private var shownSection: InspectorSection?
 
     override init() {
         super.init()
         for item in [back, forward] {
             item.target = self
             item.action = #selector(historyClicked)
+        }
+        sections.target = self
+        sections.action = #selector(sectionClicked)
+        showInspector(nil)
+    }
+
+    /// The shown section is highlighted, and none while the inspector is hidden.
+    func showInspector(_ section: InspectorSection?) {
+        shownSection = section
+        for (index, each) in InspectorSection.allCases.enumerated() {
+            sections.setSelected(each == section, at: index)
         }
     }
 
@@ -32,7 +46,7 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
     }
 
     func toolbarDefaultItemIdentifiers(_: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [Self.sidebarToggle, .sidebarTrackingSeparator, Self.history, .flexibleSpace, .inspectorTrackingSeparator, .flexibleSpace, Self.inspectorToggle]
+        [Self.sidebarToggle, .sidebarTrackingSeparator, Self.history, .flexibleSpace, .inspectorTrackingSeparator, .flexibleSpace, Self.inspectorSections]
     }
 
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
@@ -43,7 +57,7 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
         switch identifier {
         case Self.sidebarToggle: sidebarToggleItem()
         case Self.history: historyGroup()
-        case Self.inspectorToggle: inspectorToggleItem()
+        case Self.inspectorSections: sections
         default: nil
         }
     }
@@ -59,15 +73,21 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
         return item
     }
 
-    private func inspectorToggleItem() -> NSToolbarItem {
-        let item = NSToolbarItem(itemIdentifier: Self.inspectorToggle)
-        item.label = "Inspector"
-        item.toolTip = "Show or hide the inspector"
-        item.image = NSImage(systemSymbolName: "sidebar.right", accessibilityDescription: CommandDescriptor.toggleInspector.title)
-        item.isBordered = true
-        item.target = self
-        item.action = #selector(inspectorToggleClicked)
-        return item
+    private static func sectionGroup() -> NSToolbarItemGroup {
+        let sections = InspectorSection.allCases
+        let group = NSToolbarItemGroup(
+            itemIdentifier: inspectorSections,
+            images: sections.map { NSImage(systemSymbolName: $0.symbol, accessibilityDescription: $0.title) ?? NSImage() },
+            selectionMode: .selectAny,
+            labels: sections.map(\.title),
+            target: nil,
+            action: nil,
+        )
+        group.label = "Inspector"
+        for (item, section) in zip(group.subitems, sections) {
+            item.toolTip = "Show \(section.title) in the inspector"
+        }
+        return group
     }
 
     private func historyGroup() -> NSToolbarItemGroup {
@@ -91,8 +111,17 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
         toggleSidebar()
     }
 
-    @objc private func inspectorToggleClicked() {
-        toggleInspector()
+    /// A single selection group cannot clear its selection, so a click flips one segment of a multiple selection group.
+    @objc private func sectionClicked(_ group: NSToolbarItemGroup) {
+        let shown = shownSection.flatMap(InspectorSection.allCases.firstIndex(of:))
+        guard let index = InspectorSection.allCases.indices.first(where: { group.isSelected(at: $0) != ($0 == shown) }) else { return }
+        let section = InspectorSection.allCases[index]
+        showInspector(shownSection)
+        if section == shownSection {
+            toggleInspector()
+        } else {
+            selectInspectorSection(section)
+        }
     }
 
     @objc private func historyClicked(_ sender: NSToolbarItem) {

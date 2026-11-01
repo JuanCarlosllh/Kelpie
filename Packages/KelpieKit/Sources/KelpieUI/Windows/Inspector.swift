@@ -14,27 +14,8 @@ struct Inspector: View {
     let model: WorkspaceModel
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 18) {
-                ForEach(InspectorSection.allCases, id: \.self) { section in
-                    let isSelected = section == model.inspectorSection
-                    Button {
-                        model.run(.selectInspectorSection, ["section": section.rawValue])
-                    } label: {
-                        Image(systemName: section.symbol)
-                            .foregroundStyle(isSelected ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-                    }
-                    .buttonStyle(.borderless)
-                    .help(section.title)
-                    .accessibilityLabel(section.title)
-                    .accessibilityAddTraits(isSelected ? .isSelected : [])
-                }
-            }
-            .frame(maxWidth: .infinity, minHeight: TerminalStack.stripHeight)
-            Divider()
-            ContentUnavailableView(model.inspectorSection.title, systemImage: model.inspectorSection.symbol)
-                .frame(maxHeight: .infinity)
-        }
-        .overlay(alignment: .top) { Divider().allowsHitTesting(false) }
+        ContentUnavailableView(model.inspectorSection.title, systemImage: model.inspectorSection.symbol)
+            .frame(maxHeight: .infinity)
+            .overlay(alignment: .top) { Divider().allowsHitTesting(false) }
     }
 }

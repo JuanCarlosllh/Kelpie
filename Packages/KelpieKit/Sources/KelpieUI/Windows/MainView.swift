@@ -45,6 +45,10 @@ public final class WorkspaceModel {
         sidebar != .detailOnly
     }
 
+    var shownInspectorSection: InspectorSection? {
+        isInspectorPresented ? inspectorSection : nil
+    }
+
     func run(_ descriptor: CommandDescriptor, _ arguments: [String: String] = [:]) {
         window?.run(descriptor, arguments)
     }
@@ -63,6 +67,10 @@ public final class WorkspaceModel {
 
     func focusTerminal() {
         window?.focusTerminal()
+    }
+
+    func followInspector() {
+        window?.toolbar.showInspector(shownInspectorSection)
     }
 
     func pullRequest(of space: Space) -> PullRequest? {
@@ -142,5 +150,6 @@ struct MainView: View {
         }
         .frame(minWidth: 720, minHeight: 440)
         .onChange(of: model.sidebar) { model.pullRequestCard.dismiss() }
+        .onChange(of: model.shownInspectorSection) { model.followInspector() }
     }
 }

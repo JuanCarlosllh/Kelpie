@@ -1,4 +1,5 @@
 import AppKit
+import KelpieCore
 @testable import KelpieUI
 import SwiftUI
 import Testing
@@ -64,12 +65,12 @@ struct WindowChromeTests {
 
         #expect(try #require(window.toolbar).items.map(\.itemIdentifier) == [
             WindowToolbar.sidebarToggle, .sidebarTrackingSeparator, WindowToolbar.history,
-            .flexibleSpace, .inspectorTrackingSeparator, .flexibleSpace, WindowToolbar.inspectorToggle,
+            .flexibleSpace, .inspectorTrackingSeparator, .flexibleSpace, WindowToolbar.inspectorSections,
         ])
     }
 
-    /// Without the tracking separator the toggle stays over the terminals when the inspector opens.
-    @Test func theInspectorToggleSitsAboveTheInspector() throws {
+    /// Without the tracking separator the sections stay over the terminals when the inspector opens.
+    @Test func theInspectorSectionsSitAboveTheInspector() throws {
         let model = WorkspaceModel()
         let window = WindowChrome.window(hosting: MainView(model: model, stack: TerminalStack(model: model)), toolbar: WindowToolbar())
         window.setContentSize(NSSize(width: 1100, height: 720))
@@ -80,16 +81,49 @@ struct WindowChromeTests {
         #expect((separator.splitView.delegate as? NSSplitViewController)?.splitViewItems.last?.behavior == .inspector)
     }
 
-    @Test func theInspectorToggleRunsTheToggleAction() throws {
+    @Test func theSectionButtonsFollowTheSectionOrder() throws {
+        let toolbar = WindowToolbar()
+        let window = WindowChrome.window(hosting: Titled(title: "Scratchpad"), toolbar: toolbar)
+        let group = try #require(window.toolbar?.items.first { $0.itemIdentifier == WindowToolbar.inspectorSections } as? NSToolbarItemGroup)
+
+        #expect(group === toolbar.sections)
+        #expect(group.subitems.map(\.label) == InspectorSection.allCases.map(\.title))
+    }
+
+    /// As in Keynote, a section button opens its section, and the shown section's button closes the inspector.
+    @Test func aSectionButtonOpensItsSectionOrClosesTheShownOne() throws {
         var toggles = 0
+        var selected: [InspectorSection] = []
         let toolbar = WindowToolbar()
         toolbar.toggleInspector = { toggles += 1 }
-        let window = WindowChrome.window(hosting: Titled(title: "Scratchpad"), toolbar: toolbar)
-        let item = try #require(window.toolbar?.items.first { $0.itemIdentifier == WindowToolbar.inspectorToggle })
+        toolbar.selectInspectorSection = { selected.append($0) }
+        _ = WindowChrome.window(hosting: Titled(title: "Scratchpad"), toolbar: toolbar)
+        let click = { (section: InspectorSection) in
+            let index = try #require(InspectorSection.allCases.firstIndex(of: section))
+            toolbar.sections.setSelected(!toolbar.sections.isSelected(at: index), at: index)
+            try NSApp.sendAction(#require(toolbar.sections.action), to: toolbar.sections.target, from: toolbar.sections)
+        }
 
-        try NSApp.sendAction(#require(item.action), to: item.target, from: item)
+        try click(.sourceControl)
+        toolbar.showInspector(.files)
+        try click(.pullRequest)
+        toolbar.showInspector(.pullRequest)
+        try click(.pullRequest)
 
+        #expect(selected == [.sourceControl, .pullRequest])
         #expect(toggles == 1)
+    }
+
+    @Test func onlyTheShownSectionIsHighlighted() {
+        let toolbar = WindowToolbar()
+        _ = WindowChrome.window(hosting: Titled(title: "Scratchpad"), toolbar: toolbar)
+        let highlighted = { InspectorSection.allCases.indices.filter { toolbar.sections.isSelected(at: $0) } }
+
+        #expect(highlighted().isEmpty)
+        toolbar.showInspector(.pullRequest)
+        #expect(highlighted() == [2])
+        toolbar.showInspector(nil)
+        #expect(highlighted().isEmpty)
     }
 
     /// AppKit places navigational items before the title, as Finder does with its back and forward buttons.

@@ -58,18 +58,17 @@ final class InspectorSplitTests {
         #expect(abs(needed - InspectorRoom.width(sidebar: sidebar.columnWidth, inspector: Inspector.standardWidth)) < 0.5)
     }
 
-    @Test func theSectionIconsSitAtTheTopOfThePanel() {
+    /// The sections switch from the title bar, so no second row of icons sits under it.
+    @Test func thePanelHoldsNoSectionControls() {
         let panel = NSHostingView(rootView: Inspector(model: model))
         panel.frame = NSRect(x: 0, y: 0, width: Inspector.standardWidth, height: 600)
         panel.layoutSubtreeIfNeeded()
-        let icons = panel.subviews.map { $0.convert($0.bounds, to: panel) }
 
-        #expect(icons.count == InspectorSection.allCases.count)
-        #expect(icons.allSatisfy { panel.isFlipped && $0.maxY <= TerminalStack.stripHeight })
+        #expect(panel.subviews.isEmpty)
     }
 
     @Test func everyInspectorIconExistsInSFSymbols() {
-        for symbol in ["sidebar.right"] + InspectorSection.allCases.map(\.symbol) {
+        for symbol in InspectorSection.allCases.map(\.symbol) {
             #expect(NSImage(systemSymbolName: symbol, accessibilityDescription: nil) != nil, "\(symbol) renders blank")
         }
     }
