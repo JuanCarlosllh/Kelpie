@@ -340,6 +340,7 @@ repo_git -C "$doomed" commit -q -m open
 echo dirt >"$doomed/dirt.txt"
 must_fail --timeout 60 worktree.delete "worktree=$doomed"
 [[ -d "$doomed" && -n "$(repo_git branch --list open-work)" ]] && has_terminal "$doomed_terminal" || fail "a refused worktree.delete changed something"
+[[ "$(state "[.worktrees[] | select(.path == \"$doomed\")][0].isDeleting")" == false ]] || fail "a refused worktree.delete left its row deleting"
 must_fail --timeout 60 worktree.delete "worktree=$doomed" branches=main force=true
 must_fail worktree.delete "worktree=$repo" force=true
 must_fail worktree.delete "worktree=$KELPIE_WORKSPACES/app/never" force=true
@@ -362,6 +363,22 @@ bin/kelpie invoke --timeout 60 worktree.delete "worktree=$lone" force=true >/dev
 bin/kelpie invoke --timeout 60 worktree.delete "worktree=$outside" >/dev/null || fail "worktree.delete of a worktree git no longer lists failed"
 ! has_terminal "$outside_terminal" || fail "worktree.delete left the terminal of an unlisted worktree running"
 [[ "$(state "[.worktrees[] | select(.path == \"$outside\")] | length")" == 0 ]] || fail "worktree.delete kept the row of an unlisted worktree"
+fading_status="$(mktemp -d)/slow-status.sh"
+printf '#!/bin/sh\nsleep 3\nexit 1\n' >"$fading_status" && chmod +x "$fading_status"
+bin/kelpie invoke --timeout 60 worktree.create name=fading >/dev/null || fail "worktree.create before the deleting checks failed"
+fading="$(cd "$KELPIE_WORKSPACES/app/fading" && pwd -P)" || fail "worktree.create made no fading folder"
+fading_terminal="$(newest)"
+repo_git config core.fsmonitor "$fading_status"
+bin/kelpie invoke --timeout 60 worktree.delete "worktree=$fading" >/dev/null &
+deleting=$!
+wait_state "[.worktrees[] | select(.path == \"$fading\")][0].isDeleting" true "a worktree being deleted did not report isDeleting"
+[[ "$(state .selectedWorktree)" == null && "$(state .selectedProject)" == "$repo_project" ]] || fail "a worktree being deleted stayed selected"
+must_fail space.select "space=$fading"
+must_fail terminal.select "terminal=$fading_terminal"
+[[ "$(state .selectedWorktree)" == null ]] || fail "a worktree being deleted could be selected"
+wait "$deleting" || fail "worktree.delete of a fading worktree failed"
+repo_git config --unset core.fsmonitor
+[[ "$(state "[.worktrees[] | select(.path == \"$fading\")] | length")" == 0 ]] || fail "worktree.delete kept the row of a fading worktree"
 
 bin/kelpie invoke space.select "space=$created" >/dev/null || fail "space.select of the new worktree failed"
 make -s run >/dev/null
