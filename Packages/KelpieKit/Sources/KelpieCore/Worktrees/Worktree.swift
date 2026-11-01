@@ -3,12 +3,14 @@ public struct Worktree: Codable, Sendable, Equatable {
     public let head: String
     public let branch: String?
     public let isPrunable: Bool
+    public let isLocked: Bool
 
-    public init(path: String, head: String, branch: String?, isPrunable: Bool) {
+    public init(path: String, head: String, branch: String?, isPrunable: Bool, isLocked: Bool = false) {
         self.path = path
         self.head = head
         self.branch = branch
         self.isPrunable = isPrunable
+        self.isLocked = isLocked
     }
 }
 
@@ -25,7 +27,7 @@ public enum WorktreeList {
             }
             guard let path = fields["worktree"], fields["bare"] == nil else { return nil }
             let branch = fields["branch"].map { $0.hasPrefix(branchPrefix) ? String($0.dropFirst(branchPrefix.count)) : $0 }
-            return Worktree(path: path, head: fields["HEAD"] ?? "", branch: branch, isPrunable: fields["prunable"] != nil)
+            return Worktree(path: path, head: fields["HEAD"] ?? "", branch: branch, isPrunable: fields["prunable"] != nil, isLocked: fields["locked"] != nil)
         }
     }
 }

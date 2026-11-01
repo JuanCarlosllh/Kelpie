@@ -164,6 +164,43 @@ struct WorkspaceWorktreeTests {
         #expect(!workspace.contains(.worktree(feature)))
     }
 
+    @Test func onlyAWorktreeRowCanBeDeleted() throws {
+        let workspace = repository()
+
+        #expect(try workspace.deletionTarget(of: feature).id == app)
+        for path in ["/work/app", "/w/other"] {
+            #expect(throws: CommandError.invalidArguments("no worktree with this path")) { try workspace.deletionTarget(of: path) }
+        }
+    }
+
+    @Test(arguments: ["/w/app/feature", "/w/app/feature/packages/web"])
+    func aWorktreeThatHoldsTheFolderOfAProjectIsKept(folder: String) {
+        var workspace = repository()
+        workspace.add(folder: folder)
+
+        #expect(throws: CommandError.invalidArguments("this worktree holds the folder of a project")) { try workspace.deletionTarget(of: feature) }
+    }
+
+    @Test func aWorktreeGitDroppedCanBeDeletedWhileItsTerminalsRun() throws {
+        var workspace = repository()
+        workspace.attach(one, to: .worktree(feature))
+
+        workspace.update([main], of: app)
+
+        #expect(try workspace.deletionTarget(of: feature).id == app)
+    }
+
+    @Test func aDeletedSelectedWorktreeLeavesItsProjectSelected() throws {
+        var workspace = repository()
+        workspace.attach(one, to: .worktree(feature))
+        try workspace.select(.worktree(feature))
+
+        workspace.detach(one)
+        workspace.update([main], of: app)
+
+        #expect(workspace.selected == .project(app))
+    }
+
     @Test func aNewWorktreeGoesToTheNamedProjectOrTheSelectedOne() throws {
         var workspace = repository()
 

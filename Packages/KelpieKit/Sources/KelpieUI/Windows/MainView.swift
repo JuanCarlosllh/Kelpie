@@ -24,7 +24,7 @@ public final class WorkspaceModel {
     var selected = Space.scratchpad
     var missing: Set<ProjectID> = []
     var repositories: [ProjectID: RepositoryRows] = [:]
-    var creating: Set<ProjectID> = []
+    var busy: Set<ProjectID> = []
     var collapsed: Set<ProjectID> = []
     var agents: [Space: [AgentLine]] = [:]
     var agentsCollapsed: Set<Space> = []
@@ -52,6 +52,10 @@ public final class WorkspaceModel {
 
     func createWorktree(in project: ProjectID) {
         window?.chooseWorktree(in: project)
+    }
+
+    func deleteWorktree(_ path: String) {
+        window?.confirmDeletion(of: path)
     }
 
     func focusTerminal() {

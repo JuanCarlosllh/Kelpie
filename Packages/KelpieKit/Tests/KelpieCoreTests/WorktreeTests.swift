@@ -8,9 +8,18 @@ struct WorktreeTests {
         ("release_2.1", "release_2.1"),
         ("..hidden..", "hidden"),
         ("Café Crème", "caf-cr-me"),
+        ("  Fix login  bug ", "fix-login-bug"),
     ])
     func theFolderIsALowercaseSlugThatIsSafeInAPathAndAShell(typed: String, folder: String) throws {
         #expect(try WorktreeName(typed).folder == folder)
+    }
+
+    @Test(arguments: [
+        ("ACME-1/Try-It", "ACME-1/Try-It"),
+        ("  Fix login  bug ", "Fix-login-bug"),
+    ])
+    func theBranchIsTheNameAsTypedWithWhitespaceAsDashes(typed: String, branch: String) throws {
+        #expect(try WorktreeName(typed).branch == branch)
     }
 
     @Test(arguments: ["", "   ", "///", ".", "..", "_", "-.-"])
@@ -35,7 +44,7 @@ struct WorktreeTests {
         #expect(WorktreeList.parse(output) == [
             Worktree(path: "/work/kelpie", head: "aaa", branch: "main", isPrunable: false),
             Worktree(path: "/work/with space", head: "bbb", branch: nil, isPrunable: false),
-            Worktree(path: "/work/locked", head: "ccc", branch: "ACME-1/x", isPrunable: false),
+            Worktree(path: "/work/locked", head: "ccc", branch: "ACME-1/x", isPrunable: false, isLocked: true),
             Worktree(path: "/work/gone", head: "ddd", branch: nil, isPrunable: true),
         ])
     }

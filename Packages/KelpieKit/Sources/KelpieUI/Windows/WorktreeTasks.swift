@@ -3,7 +3,7 @@ import KelpieCore
 @MainActor
 final class WorktreeTasks {
     private let worktrees: any WorktreeManaging
-    private(set) var creating: Set<ProjectID> = []
+    private(set) var busy: Set<ProjectID> = []
     var onChange: (() -> Void)?
     private var refreshes = 0
     private var applied: [ProjectID: Int] = [:]
@@ -12,15 +12,27 @@ final class WorktreeTasks {
         self.worktrees = worktrees
     }
 
-    /// Git takes lock files in the repository, so one project runs one create at a time.
-    func add(at path: String, in project: Project) async throws(WorktreeError) {
-        guard creating.insert(project.id).inserted else { throw .busy }
+    /// Git takes lock files in the repository, so one project creates or deletes one worktree at a time.
+    func whileBusy<T>(_ project: ProjectID, _ work: () async throws -> T) async throws -> T {
+        guard busy.insert(project).inserted else { throw WorktreeError.busy }
         onChange?()
         defer {
-            creating.remove(project.id)
+            busy.remove(project)
             onChange?()
         }
-        try await worktrees.add(at: path, in: project.folder)
+        return try await work()
+    }
+
+    func add(at path: String, branch: String, in project: Project) async throws {
+        try await whileBusy(project.id) { try await worktrees.add(at: path, branch: branch, in: project.folder) }
+    }
+
+    func deletion(of path: String, in project: Project) async throws(WorktreeError) -> WorktreeDeletion {
+        try await worktrees.deletion(of: path, in: project.folder)
+    }
+
+    func delete(at path: String, in project: Project, branches: [String]) async throws(WorktreeError) {
+        try await worktrees.delete(at: path, in: project.folder, branches: branches)
     }
 
     /// Projects are listed in parallel, and an older refresh that finishes late never replaces a newer list.
