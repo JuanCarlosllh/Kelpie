@@ -36,7 +36,7 @@ public final class SessionHosts: SessionHosting {
     public func relay(_ launch: TerminalLaunch, session: SessionID) -> TerminalLaunch {
         let words = [executable, "attach", folder, session.rawValue] + (launch.command.map { [$0] } ?? [])
         return TerminalLaunch(
-            command: words.map(Self.quoted).joined(separator: " "),
+            command: words.map(ShellWords.quoted).joined(separator: " "),
             workingDirectory: launch.workingDirectory,
             environment: launch.environment,
         )
@@ -76,7 +76,7 @@ public final class SessionHosts: SessionHosting {
         close(fd)
     }
 
-    public func watchAgent(of session: SessionID, update: @escaping @MainActor @Sendable (AgentStatus?) -> Void) {
+    public func watchAgent(of session: SessionID, update: @escaping @MainActor @Sendable (AgentUpdate) -> Void) {
         channels[session]?.cancel()
         let channel = AgentChannel(path: SessionRecord.socketPath(in: folder, id: session)) { status in
             DispatchQueue.main.async { MainActor.assumeIsolated { update(status) } }
@@ -87,10 +87,6 @@ public final class SessionHosts: SessionHosting {
 
     public func unwatchAgent(of session: SessionID) {
         channels.removeValue(forKey: session)?.cancel()
-    }
-
-    static func quoted(_ word: String) -> String {
-        "'" + word.replacingOccurrences(of: "'", with: #"'\''"#) + "'"
     }
 
     private static func prepare(_ folder: String) throws(SessionHostsError) {

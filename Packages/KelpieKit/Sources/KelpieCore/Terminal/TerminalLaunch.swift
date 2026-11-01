@@ -15,6 +15,11 @@ public struct TerminalLaunch: Sendable, Equatable {
 public extension TerminalLaunch {
     static let environmentPrefix = "env."
 
+    /// The agent first, then the login shell in its place, so quitting the agent keeps the tab.
+    static func resuming(_ command: String, in folder: String) -> TerminalLaunch {
+        TerminalLaunch(command: command + #"; s="${SHELL:-/bin/zsh}"; exec -a "-${s##*/}" "$s""#, workingDirectory: folder, environment: [:])
+    }
+
     init(arguments: [String: String], home: String, folder: String) throws(CommandError) {
         var command: String?
         var workingDirectory: String?

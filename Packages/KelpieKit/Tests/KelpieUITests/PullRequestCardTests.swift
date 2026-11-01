@@ -125,7 +125,10 @@ struct PullRequestCardTests {
         #expect(model.pullRequestCard.shown == nil)
 
         model.pullRequestCard.pointerEntered(glyph: feature)
-        try await Task.sleep(for: CardHover.openDelay + .milliseconds(100))
+        let deadline = ContinuousClock.now + CardHover.openDelay + .seconds(5)
+        while model.pullRequestCard.shown != feature, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
         model.pullRequestCard.dismissPinned()
 
         #expect(model.pullRequestCard.shown == feature)

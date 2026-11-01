@@ -29,6 +29,20 @@ struct AgentStatusTests {
         ))
     }
 
+    /// Resume needs where the agent started and its flags, whatever state change carried them.
+    @Test func theFolderAndTheFlagsTravelWithTheStatus() {
+        let report = AgentReport(kind: claude, agentSession: "one", processID: 10, change: .waiting, folder: "/work/app", options: ["--chrome"])
+
+        let next = AgentStatus.after(report, current: nil, now: now)
+        let answered = next?.afterInput([0x0D], now: now)
+
+        #expect(next?.folder == "/work/app")
+        #expect(next?.options == ["--chrome"])
+        #expect(answered?.state == .running)
+        #expect(answered?.folder == "/work/app")
+        #expect(answered?.options == ["--chrome"])
+    }
+
     /// `/clear` starts a new agent session in the same process, and its reports must not be lost.
     @Test func aNewSessionOfTheSameProcessReplacesTheStatus() {
         let next = AgentStatus.after(report(.idle, session: "two"), current: status(.running), now: now)

@@ -71,6 +71,19 @@ struct RelayTests {
         #expect(relay.record?.hostPID == record.hostPID, "a dropped connection must never create a new host")
         #expect(try FileManager.default.attributesOfItem(atPath: relay.recordPath)[.modificationDate] as? Date == recordDate)
     }
+
+    /// A shutdown can end the hosts before Kelpie quits. An exit code would make the next launch drop the tab.
+    @Test func aHostEndedBySigtermLeavesTheTabAsALostSessionWithNoExitCode() throws {
+        let relay = try RelayFixture.attach(command: "echo ready; exec sleep 300")
+        defer { relay.end() }
+        #expect(relay.terminal.read(until: "ready"))
+        let record = try #require(relay.record)
+
+        kill(record.hostPID, SIGTERM)
+
+        #expect(relay.terminal.read(until: "session ended", timeout: .seconds(6)))
+        #expect(!relay.text.contains("\u{1B}]133;D"))
+    }
 }
 
 final class RelayFixture {

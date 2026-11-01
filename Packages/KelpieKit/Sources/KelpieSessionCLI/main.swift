@@ -17,7 +17,10 @@ if arguments.count >= 2, arguments[1] == "report" {
     let socket = ProcessInfo.processInfo.environment[AgentReporter.socketVariable] ?? ""
     let integration = arguments.count > 2 ? AgentIntegrations.integration(for: arguments[2]) : nil
     let input = socket.isEmpty || integration == nil ? nil : AgentReporter.readInput()
-    if let integration, let input, let report = integration.report(arguments: Array(arguments.dropFirst(3)), input: input) {
+    let words = Array(arguments.dropFirst(3))
+    let agent = words.first.flatMap(Int32.init).flatMap { ProcessArguments.of($0)?.arguments }
+    let hook = input.map { AgentHook(arguments: words, input: $0, environment: ProcessInfo.processInfo.environment, agentArguments: agent) }
+    if let integration, let hook, let report = integration.report(hook) {
         AgentReporter.send(report, to: socket)
     }
     exit(0)

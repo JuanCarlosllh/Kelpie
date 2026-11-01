@@ -65,6 +65,23 @@ struct SessionHostTests {
         #expect(!FileManager.default.fileExists(atPath: host.recordPath))
     }
 
+    /// Quitting a resumed agent must leave the user in a shell, not close the tab with an exit code.
+    @Test func afterTheResumedAgentExitsTheTabRunsTheLoginShell() throws {
+        let launch = TerminalLaunch.resuming("sh -c 'echo ran; exit 3'", in: "/tmp")
+        let host = try HostFixture.start(command: launch.command)
+        defer { host.end() }
+        let child = try #require(host.record?.childPID)
+        let relay = try host.client()
+        defer { relay.close() }
+        relay.hello()
+
+        #expect(relay.output(until: "ran").contains("ran"))
+        #expect(host.wait(for: { ProcessArguments.of(child)?.arguments == ["-sh"] }, timeout: .seconds(5)))
+        #expect(SessionClient.exitCode(in: relay.frames(timeout: .milliseconds(300)) { _ in false }) == nil)
+        #expect(host.isRunning)
+        #expect(launch.workingDirectory == "/tmp")
+    }
+
     @Test func endHangsUpThenKillsAChildThatIgnoresHangUpAndRemovesTheFiles() throws {
         let host = try HostFixture.start(command: "trap '' HUP; echo ready; exec sleep 300")
         defer { host.end() }

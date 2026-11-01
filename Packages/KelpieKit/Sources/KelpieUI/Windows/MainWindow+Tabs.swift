@@ -9,7 +9,7 @@ extension MainWindow {
             title: status?.title ?? "Terminal",
             exitCode: status?.exitCode,
             hasActivity: activity.terminals.contains(id),
-            agent: agents[id]?.state,
+            agent: agents.live[id]?.state,
         )
     }
 

@@ -23,13 +23,16 @@ public struct SavedTerminal: Codable, Equatable, Sendable {
     public var folder: String
     public var title: String
     public var hasExited: Bool
+    /// In a `LayoutRestore`, only a terminal that starts fresh keeps it, as the agent to resume.
+    public var agent: SavedAgent?
 
-    public init(id: TerminalID, session: SessionID, folder: String, title: String, hasExited: Bool) {
+    public init(id: TerminalID, session: SessionID, folder: String, title: String, hasExited: Bool, agent: SavedAgent? = nil) {
         self.id = id
         self.session = session
         self.folder = folder
         self.title = title
         self.hasExited = hasExited
+        self.agent = agent
     }
 }
 
@@ -38,11 +41,13 @@ public struct TerminalDetails: Equatable, Sendable {
     public var folder: String
     public var title: String
     public var hasExited: Bool
+    public var agent: SavedAgent?
 
-    public init(folder: String, title: String, hasExited: Bool) {
+    public init(folder: String, title: String, hasExited: Bool, agent: SavedAgent? = nil) {
         self.folder = folder
         self.title = title
         self.hasExited = hasExited
+        self.agent = agent
     }
 }
 
@@ -137,9 +142,14 @@ extension PaneNode {
 }
 
 public extension SavedLayout {
-    /// True when terminals, sessions or the tab membership of panes changed, so the file must be written at once.
+    /// True when terminals, sessions, agents to resume or the tab membership of panes changed, so the file must be written at once.
     func needsImmediateSave(from previous: SavedLayout) -> Bool {
         sessionPairs != previous.sessionPairs || spaceKeys != previous.spaceKeys || membership != previous.membership
+            || agents != previous.agents
+    }
+
+    private var agents: [TerminalID: SavedAgent] {
+        Dictionary(terminals.compactMap { terminal in terminal.agent.map { (terminal.id, $0) } }) { first, _ in first }
     }
 
     private var sessionPairs: Set<SessionPair> {

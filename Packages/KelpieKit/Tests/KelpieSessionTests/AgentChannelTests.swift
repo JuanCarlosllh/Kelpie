@@ -6,9 +6,13 @@ import Testing
 
 @MainActor
 final class Updates {
-    var values: [AgentStatus?] = []
+    var values: [AgentUpdate] = []
 
-    func wait(timeout: Duration = .seconds(5), until done: ([AgentStatus?]) -> Bool) async -> Bool {
+    var lastState: AgentState? {
+        if case let .reported(status)? = values.last { status?.state } else { nil }
+    }
+
+    func wait(timeout: Duration = .seconds(5), until done: ([AgentUpdate]) -> Bool) async -> Bool {
         let deadline = ContinuousClock.now + timeout
         while !done(values), ContinuousClock.now < deadline {
             try? await Task.sleep(for: .milliseconds(20))
@@ -36,30 +40,48 @@ struct AgentChannelTests {
         defer { relay.close() }
         let hosts = try hosts(in: host.folder)
         let updates = watch(host.id, with: hosts)
-        #expect(await updates.wait { $0 == [nil] })
+        #expect(await updates.wait { $0 == [.reported(nil)] })
 
         try host.report(.running, process: process)
 
-        #expect(await updates.wait { $0.last??.state == .running })
-        #expect(updates.values.last??.processID == process)
+        #expect(await updates.wait { _ in updates.lastState == .running })
+        guard case let .reported(status)? = updates.values.last else { return }
+        #expect(status?.processID == process)
     }
 
-    @Test func theEndOfTheHostClearsTheAgentOnce() async throws {
+    @Test func anAgentThatEndsWhileItsHostRunsIsReportedAsNone() async throws {
+        let host = try HostFixture.start(command: HostFixture.agentCommand)
+        defer { host.end() }
+        let (relay, process) = try host.agentProcess()
+        defer { relay.close() }
+        let hosts = try hosts(in: host.folder)
+        let updates = watch(host.id, with: hosts)
+        try host.report(.running, process: process)
+        #expect(await updates.wait { _ in updates.lastState == .running })
+
+        kill(process, SIGKILL)
+
+        #expect(await updates.wait { $0.last == .reported(nil) })
+        #expect(host.isRunning)
+    }
+
+    /// The app keeps the resume point of a lost host's agent, so the end must not read as an agent that ended.
+    @Test func theEndOfTheHostIsReportedOnceAsLost() async throws {
         let host = try HostFixture.start(command: HostFixture.agentCommand)
         let (relay, process) = try host.agentProcess()
         defer { relay.close() }
         let hosts = try hosts(in: host.folder)
         let updates = watch(host.id, with: hosts)
         try host.report(.done, process: process)
-        #expect(await updates.wait { $0.last??.state == .done })
+        #expect(await updates.wait { _ in updates.lastState == .done })
+        let done = updates.values.count
 
         kill(host.pid, SIGTERM)
         #expect(host.waitForExit(timeout: .seconds(5)))
 
-        #expect(await updates.wait { $0.last == .some(nil) })
+        #expect(await updates.wait { $0.last == .lost })
         try? await Task.sleep(for: .milliseconds(500))
-        let afterDone = updates.values.split { $0?.state == .done }.last.map(Array.init)
-        #expect(afterDone == [nil], "updates: \(updates.values)")
+        #expect(Array(updates.values.dropFirst(done)) == [.lost], "updates: \(updates.values)")
         host.end()
     }
 
@@ -77,7 +99,7 @@ struct AgentChannelTests {
         defer { relay.close() }
         try host.report(.waiting, process: process)
 
-        #expect(await updates.wait { $0.last??.state == .waiting })
+        #expect(await updates.wait { _ in updates.lastState == .waiting })
     }
 
     /// A lost session comes back under the same ID when its relay starts a new host.
@@ -89,11 +111,11 @@ struct AgentChannelTests {
         let updates = watch(id, with: hosts)
         let (firstRelay, firstProcess) = try first.agentProcess()
         try first.report(.running, process: firstProcess)
-        #expect(await updates.wait { $0.last??.state == .running })
+        #expect(await updates.wait { _ in updates.lastState == .running })
         firstRelay.close()
         kill(first.pid, SIGTERM)
         #expect(first.waitForExit(timeout: .seconds(5)))
-        #expect(await updates.wait { $0.last == .some(nil) })
+        #expect(await updates.wait { $0.last == .lost })
 
         let second = try HostFixture.start(command: HostFixture.agentCommand, folder: folder, id: id)
         defer { second.end() }
@@ -101,7 +123,7 @@ struct AgentChannelTests {
         defer { relay.close() }
         try second.report(.waiting, process: process)
 
-        #expect(await updates.wait { $0.last??.state == .waiting })
+        #expect(await updates.wait { _ in updates.lastState == .waiting })
     }
 
     @Test func noUpdateArrivesAfterUnwatch() async throws {
@@ -111,12 +133,12 @@ struct AgentChannelTests {
         defer { relay.close() }
         let hosts = try hosts(in: host.folder)
         let updates = watch(host.id, with: hosts)
-        #expect(await updates.wait { $0 == [nil] })
+        #expect(await updates.wait { $0 == [.reported(nil)] })
 
         hosts.unwatchAgent(of: host.id)
         try host.report(.running, process: process)
         try? await Task.sleep(for: .milliseconds(300))
 
-        #expect(updates.values == [nil])
+        #expect(updates.values == [.reported(nil)])
     }
 }

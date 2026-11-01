@@ -251,6 +251,40 @@ struct SavedLayoutTests {
         #expect(!after.needsImmediateSave(from: before))
     }
 
+    private func agent(_ session: String) -> SavedAgent {
+        SavedAgent(kind: AgentKind(rawValue: "claude"), session: session, folder: "/work/app", options: ["--chrome"])
+    }
+
+    private func details(agent: SavedAgent?) -> (TerminalID) -> TerminalDetails {
+        { TerminalDetails(folder: "/f", title: "t", hasExited: false, agent: $0.rawValue == 1 ? agent : nil) }
+    }
+
+    /// A restart ends every host, so the agent of a tab must be in the file to come back.
+    @Test func theAgentOfATabSurvivesARelaunchAndAnOlderEntryLoadsWithoutOne() throws {
+        let layout = try populated().layout(details: details(agent: agent("one")))
+        let reloaded = try JSONDecoder().decode(SavedLayout.self, from: encoded(layout))
+        let older = try decoded("""
+        {"version":1,"lastTerminalID":1,"lastPaneID":1,"terminals":[
+        {"id":1,"session":"0123456789ab","folder":"/f","title":"t","hasExited":false}],"spaces":[]}
+        """)
+
+        #expect(reloaded.terminals.first { $0.id == terminal(1) }?.agent == agent("one"))
+        #expect(older.terminals.map(\.agent) == [nil])
+    }
+
+    /// `/clear` and a quit agent change what a restart resumes, so they are written at once. A state change is not saved.
+    @Test func aNewOrEndedAgentSessionIsWrittenAtOnce() throws {
+        let workspace = try populated()
+        let none = workspace.layout(details: details(agent: nil))
+        let one = workspace.layout(details: details(agent: agent("one")))
+        let two = workspace.layout(details: details(agent: agent("two")))
+
+        #expect(one.needsImmediateSave(from: none))
+        #expect(two.needsImmediateSave(from: one))
+        #expect(none.needsImmediateSave(from: two))
+        #expect(!one.needsImmediateSave(from: workspace.layout(details: details(agent: agent("one")))))
+    }
+
     @Test func theEncodingIsByteIdenticalAcrossCalls() throws {
         let workspace = try populated()
 

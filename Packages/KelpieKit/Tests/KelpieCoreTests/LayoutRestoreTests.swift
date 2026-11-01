@@ -87,6 +87,20 @@ struct LayoutRestoreTests {
         #expect(result.layout.spaces == saved.spaces)
     }
 
+    /// A running host reports its own agent, so only a tab that starts fresh resumes the saved one.
+    @Test func aFreshTerminalKeepsItsAgentToResumeAndARunningOneLeavesItToItsHost() {
+        let agent = SavedAgent(kind: AgentKind(rawValue: "claude"), session: "one", folder: "/work/app", options: [])
+        let terminals = [1, 2].map {
+            SavedTerminal(id: terminal($0), session: session($0), folder: "/f", title: "t\($0)", hasExited: false, agent: agent)
+        }
+        let saved = SavedLayout(lastTerminalID: 2, lastPaneID: 1, spaces: [space(.scratchpad, leaf(1, [1, 2]), focused: 1)], terminals: terminals)
+
+        let result = restoring(saved, running: [record(1, folder: "/f")])
+
+        #expect(result.fresh == [terminal(2)])
+        #expect(result.layout.terminals.map(\.agent) == [nil, agent])
+    }
+
     @Test func anExitedTabWithoutAHostIsDroppedAndItsEmptyPaneCollapsesIntoTheSibling() {
         let root = PaneNode.split(.right, ratio: 0.3, first: leaf(1, [1, 2]), second: leaf(2, [3]))
         let saved = SavedLayout(

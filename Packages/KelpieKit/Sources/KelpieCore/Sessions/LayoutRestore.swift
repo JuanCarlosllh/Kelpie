@@ -34,7 +34,11 @@ private struct LayoutReconciler {
         var seen: Set<TerminalID> = []
         layout.terminals = layout.terminals.compactMap { entry in
             guard let space = placed[entry.id], seen.insert(entry.id).inserted else { return nil }
-            guard !running.contains(entry.session) else { return entry }
+            guard !running.contains(entry.session) else {
+                var joined = entry
+                joined.agent = nil
+                return joined
+            }
             fresh.insert(entry.id)
             var restarted = entry
             restarted.folder = startFolder(of: entry, in: space)

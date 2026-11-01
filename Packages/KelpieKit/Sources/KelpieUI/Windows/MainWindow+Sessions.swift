@@ -4,7 +4,7 @@ import KelpieCore
 extension MainWindow {
     static let layoutSaveDelay: Duration = .milliseconds(500)
 
-    /// Opens a relay for every saved tab. A host that runs is joined, a host that is gone gets a login shell in the saved folder.
+    /// Opens a relay for every saved tab. A host that runs is joined. A host that is gone gets its agent resumed, or a login shell in the saved folder.
     public func restore() async {
         window.contentView?.layoutSubtreeIfNeeded()
         for space in allSpaces {
@@ -24,7 +24,8 @@ extension MainWindow {
         guard let session = workspace.session(of: id) else { return workspace.detach(id) }
         let saved = restoredTerminals[id]
         let folder = saved.flatMap { Folder.exists($0.folder) ? $0.folder : nil } ?? workspace.startFolder(of: space, home: home)
-        let relay = sessions.relay(TerminalLaunch(command: nil, workingDirectory: folder, environment: [:]), session: session)
+        let launch = saved?.agent.flatMap { resuming($0, folder: folder) } ?? TerminalLaunch(command: nil, workingDirectory: folder, environment: [:])
+        let relay = sessions.relay(launch, session: session)
         do {
             let view = try await terminals.open(relay, id: id, title: saved?.title ?? "Terminal", frame: stack.frame(for: pane, in: layout))
             stack.add(view)
@@ -33,6 +34,12 @@ extension MainWindow {
             Log.sessions.error("terminal \(id.rawValue, privacy: .public) was not restored: \(String(describing: error), privacy: .public)")
             workspace.detach(id)
         }
+    }
+
+    /// A resumed agent works in the folder it starts in, so it starts in its own project folder while that exists.
+    private func resuming(_ agent: SavedAgent, folder: String) -> TerminalLaunch? {
+        guard let command = agentIntegrations.first(where: { $0.kind == agent.kind })?.resumeCommand(agent) else { return nil }
+        return TerminalLaunch.resuming(command, in: agent.folder.flatMap { Folder.exists($0) ? $0 : nil } ?? folder)
     }
 
     /// Terminal, session and tab changes are written at once. Focus, size and title changes wait half a second.
@@ -70,6 +77,7 @@ extension MainWindow {
                 folder: status?.workingDirectory ?? saved?.folder ?? home,
                 title: status?.title ?? saved?.title ?? "Terminal",
                 hasExited: status?.exitCode != nil,
+                agent: agents.resumable[id],
             )
         }
         layout.sidebarWidth = model.sidebarWidth
