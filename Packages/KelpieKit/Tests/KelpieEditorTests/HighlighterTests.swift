@@ -63,6 +63,23 @@ struct HighlighterTests {
         #expect(changed.contains { NSLocationInRange(laterLine, $0) })
     }
 
+    /// Rebuilding the line table on every keystroke costs milliseconds in a large file, so edits update it in place.
+    @Test func lineStartsFollowRandomEdits() {
+        var generator = SeededGenerator(state: 7)
+        let text = NSMutableString(string: Self.swiftSample)
+        var lines = LineStarts(text as String)
+
+        for _ in 0 ..< 200 {
+            let location = Int.random(in: 0 ... text.length, using: &generator)
+            let length = min(Int.random(in: 0 ... 12, using: &generator), text.length - location)
+            let insert = ["\n", "a\nb", "", "xyz", "\n\n"].randomElement(using: &generator) ?? ""
+            text.replaceCharacters(in: NSRange(location: location, length: length), with: insert)
+            lines.replace(NSRange(location: location, length: length), with: insert)
+
+            #expect(lines == LineStarts(text as String))
+        }
+    }
+
     @Test func incrementalHighlightsMatchAFreshParseAfterRandomEdits() throws {
         let grammar = try #require(Grammar(id: "swift"))
         let snippets = ["let ", "\"", "// note\n", "func g() {}\n", "}", "{", " 42", "\n", "é", "/*", "*/"]

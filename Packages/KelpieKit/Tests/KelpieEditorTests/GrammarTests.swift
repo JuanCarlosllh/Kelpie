@@ -31,6 +31,14 @@ struct GrammarTests {
         #expect(Grammar(path: path) == nil)
     }
 
+    /// The Swift highlight query takes about 0.3 s to compile, which every opened file would otherwise pay on the main thread.
+    @Test func aLanguageCompilesItsQueryOnce() throws {
+        let first = try #require(Grammar(id: "swift")?.configuration.queries[.highlights])
+        let second = try #require(Grammar(path: "/work/Other.swift")?.configuration.queries[.highlights])
+
+        #expect(first === second)
+    }
+
     @Test(arguments: samples)
     func eachGrammarParsesItsSampleAndHighlightsIt(id: String, source: String) throws {
         let grammar = try #require(Grammar(id: id))

@@ -44,20 +44,25 @@ public struct Highlight: Equatable, Sendable {
 }
 
 /// Keeps a syntax tree in step with the text, so an edit reparses only what it touched.
+///
+/// The text is read through `NSString`, because SwiftTreeSitter's `String` readers map every chunk with `Range(_:in:)`,
+/// which costs 50 ms per keystroke near the top of a 400 KB file that a text storage bridged in.
 public final class Highlighter {
+    private static let chunk = 1024
+
     private let grammar: Grammar
     private let parser = Parser()
     private var tree: MutableTree?
-    private var text: String
+    private var text: NSString
     private var lines: LineStarts
 
     public init(grammar: Grammar, text: String) {
         self.grammar = grammar
-        self.text = text
+        self.text = text as NSString
         lines = LineStarts(text)
         do {
             try parser.setLanguage(grammar.configuration.language)
-            tree = parser.parse(text)
+            tree = parse(after: nil)
         } catch {
             Log.editor.error("grammar \(grammar.id, privacy: .public) did not load: \(String(describing: error), privacy: .public)")
         }
@@ -67,8 +72,8 @@ public final class Highlighter {
     public func edit(replacing range: NSRange, with length: Int, in text: String) -> [NSRange] {
         let startPoint = lines.point(at: range.location)
         let oldEndPoint = lines.point(at: NSMaxRange(range))
-        self.text = text
-        lines = LineStarts(text)
+        self.text = text as NSString
+        lines.replace(range, with: self.text.substring(with: NSRange(location: range.location, length: length)))
         guard let old = tree else { return [] }
         old.edit(InputEdit(
             startByte: range.location * 2,
@@ -78,7 +83,7 @@ public final class Highlighter {
             oldEndPoint: oldEndPoint,
             newEndPoint: lines.point(at: range.location + length),
         ))
-        guard let new = parser.parse(tree: old, string: text) else { return [] }
+        guard let new = parse(after: old) else { return [] }
         tree = new
         let changed = new.changedRanges(from: old).map { range in
             NSRange(location: Int(range.bytes.lowerBound) / 2, length: Int(range.bytes.upperBound - range.bytes.lowerBound) / 2)
@@ -91,7 +96,9 @@ public final class Highlighter {
         guard let tree, let query = grammar.configuration.queries[.highlights] else { return [] }
         let cursor = query.execute(in: tree)
         cursor.setRange(range)
-        let captures = cursor.resolve(with: .init(string: text))
+        let text = text
+        let context = Predicate.Context { range, _ in NSMaxRange(range) <= text.length ? text.substring(with: range) : nil }
+        let captures = cursor.resolve(with: context)
             .flatMap(\.captures)
             .filter { $0.range.length > 0 }
             .sorted { ($0.range.location, -$0.range.length, $0.patternIndex) < ($1.range.location, -$1.range.length, $1.patternIndex) }
@@ -101,27 +108,24 @@ public final class Highlighter {
             return Highlight(range: capture.range, kind: kind)
         }
     }
+
+    private func parse(after old: MutableTree?) -> MutableTree? {
+        let text = text
+        return parser.parse(tree: old) { offset, _ in
+            let location = offset / 2
+            guard location < text.length else { return nil }
+            let range = NSRange(location: location, length: min(Self.chunk, text.length - location))
+            var units = [unichar](repeating: 0, count: range.length)
+            text.getCharacters(&units, range: range)
+            return units.withUnsafeBytes { Data($0) }
+        }
+    }
 }
 
-/// Tree-sitter positions count rows by line feed and columns in bytes, two per UTF-16 unit.
-struct LineStarts {
-    private let starts: [Int]
-
-    init(_ text: String) {
-        var starts = [0]
-        for (offset, unit) in text.utf16.enumerated() where unit == 0x0A {
-            starts.append(offset + 1)
-        }
-        self.starts = starts
-    }
-
+extension LineStarts {
+    /// Tree-sitter counts rows by line feed and columns in bytes, two per UTF-16 unit.
     func point(at offset: Int) -> Point {
-        var low = 0
-        var high = starts.count - 1
-        while low < high {
-            let middle = (low + high + 1) / 2
-            if starts[middle] <= offset { low = middle } else { high = middle - 1 }
-        }
-        return Point(row: low, column: (offset - starts[low]) * 2)
+        let row = line(at: offset)
+        return Point(row: row, column: (offset - starts[row]) * 2)
     }
 }

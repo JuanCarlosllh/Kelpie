@@ -1,6 +1,7 @@
 import Foundation
 import KelpieCore
 import SwiftTreeSitter
+import Synchronization
 import TreeSitterBash
 import TreeSitterGo
 import TreeSitterJavaScript
@@ -23,16 +24,26 @@ public struct Grammar: Sendable {
     }
 
     init?(id: String) {
-        guard let language = Self.languages[id],
+        guard let configuration = Self.loaded.withLock({ $0[id] }) ?? Self.load(id) else { return nil }
+        self.id = id
+        self.configuration = configuration
+    }
+
+    /// Queries are immutable once compiled, so every editor of a language shares one.
+    private static let loaded = Mutex<[String: LanguageConfiguration]>([:])
+
+    private static func load(_ id: String) -> LanguageConfiguration? {
+        guard let language = languages[id],
               let queries = Bundle.module.url(forResource: id, withExtension: nil, subdirectory: "queries")
         else { return nil }
         do {
-            configuration = try LanguageConfiguration(language(), name: id, queriesURL: queries)
+            let configuration = try LanguageConfiguration(language(), name: id, queriesURL: queries)
+            loaded.withLock { $0[id] = configuration }
+            return configuration
         } catch {
             Log.editor.error("grammar \(id, privacy: .public) has a broken query: \(String(describing: error), privacy: .public)")
             return nil
         }
-        self.id = id
     }
 
     private static let languages: [String: @Sendable () -> OpaquePointer] = [
