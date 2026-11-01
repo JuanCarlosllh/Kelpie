@@ -33,11 +33,12 @@ struct Sidebar: View {
                             }
                         }
                         .padding(.top, spaced.contains(row.id) ? Self.projectGap : 0)
+                        .disabled(row.isDeleting)
                         .onTapGesture { tap(row) }
                         .accessibilityAction { tap(row) }
                         .accessibilityValue(row.accessibilityValue)
-                        .accessibilityActions { actions(for: row) }
-                        .contextMenu { menu(for: row) }
+                        .accessibilityActions { if !row.isDeleting { actions(for: row) } }
+                        .contextMenu { if !row.isDeleting { menu(for: row) } }
                         .id(row.id)
                         .transition(.opacity.combined(with: .move(edge: .top)))
                         // Rows slide in from under their header, so the header keeps the hover.
@@ -152,6 +153,7 @@ struct Sidebar: View {
     }
 
     private func tap(_ row: SidebarRow) {
+        guard !row.isDeleting else { return }
         if case let .header(project, _, _) = row { return toggle(project.id) }
         if let space = row.space { leave(to: space) }
     }
@@ -271,23 +273,35 @@ private struct WorktreeRowView: View {
         Label {
             VStack(alignment: .leading, spacing: 4) {
                 Text(row.name)
-                    .foregroundStyle(row.isMissing ? .secondary : .primary)
+                    .foregroundStyle(isDimmed ? .secondary : .primary)
                 HStack(spacing: 6) {
-                    Text(row.detail)
+                    Text(row.isDeleting ? "Deleting…" : row.detail)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                     Spacer(minLength: 0)
-                    if let pullRequest = row.pullRequest {
+                    if row.isDeleting {
+                        ProgressView()
+                            .controlSize(.mini)
+                    } else if let pullRequest = row.pullRequest {
                         PullRequestBadge(pullRequest: pullRequest, space: .worktree(row.path), model: model)
                     }
                 }
             }
         } icon: {
             Image(systemName: row.isMissing ? "exclamationmark.triangle" : "arrow.triangle.branch")
-                .foregroundStyle(row.isMissing ? .secondary : .primary)
+                .foregroundStyle(isDimmed ? .secondary : .primary)
         }
         .padding(.vertical, 6)
-        .help(row.isMissing ? "The folder of this worktree is missing." : "\(row.detail)\n\(row.path)")
+        .help(help)
+    }
+
+    private var isDimmed: Bool {
+        row.isMissing || row.isDeleting
+    }
+
+    private var help: String {
+        if row.isDeleting { return "Kelpie is deleting this worktree." }
+        return row.isMissing ? "The folder of this worktree is missing." : "\(row.detail)\n\(row.path)"
     }
 }
 
