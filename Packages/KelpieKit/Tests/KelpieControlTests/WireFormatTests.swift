@@ -201,7 +201,7 @@ struct WireFormatTests {
             + #"{"head":"def","isBase":false,"isMissing":true,"name":"acme-1-try-it","path":"/w/app/acme-1-try-it","project":1}]}"# + "\n")
     }
 
-    @Test func aWorktreeReportsItsPullRequestSoScriptsCanReadItsStatus() throws {
+    private func pullRequestLine(_ details: PullRequestDetails) throws -> String? {
         let pullRequest = try PullRequest(
             id: "PR_12",
             number: 12,
@@ -213,15 +213,50 @@ struct WireFormatTests {
             mergeable: .mergeable,
             mergeState: .clean,
             checks: .failure,
+            details: details,
         )
         let base = Worktree(path: "/work/app", head: "abc", branch: "main", isPrunable: false)
         let worktree = WorktreeSnapshot(project: ProjectID(rawValue: 1), worktree: base, isBase: true, isMissing: false, pullRequest: pullRequest)
+        return try String(bytes: LineCodec.encode(AppSnapshot(version: "1", windows: [], worktrees: [worktree])), encoding: .utf8)
+    }
 
-        let line = try LineCodec.encode(AppSnapshot(version: "1", windows: [], worktrees: [worktree]))
+    @Test func aWorktreeReportsItsPullRequestSoScriptsCanReadItsStatus() throws {
+        let details = PullRequestDetails(
+            repository: "acme/app",
+            baseBranch: "main",
+            author: "ana",
+            reviewDecision: .changesRequested,
+            additions: 471,
+            deletions: 4,
+            checkCounts: CheckCounts(passed: 5, failed: 1),
+        )
 
-        #expect(String(bytes: line, encoding: .utf8) == #"{"layouts":[],"projects":[],"terminals":[],"version":"1","windows":[],"worktrees":["#
+        #expect(try pullRequestLine(details) == #"{"layouts":[],"projects":[],"terminals":[],"version":"1","windows":[],"worktrees":["#
             + #"{"branch":"main","head":"abc","isBase":true,"isMissing":false,"name":"app","path":"/work/app","project":1,"#
-            + #""pullRequest":{"number":12,"status":"checksFailing","title":"Add the thing","url":"https://github.com/acme/app/pull/12"}}]}"# + "\n")
+            + #""pullRequest":{"additions":471,"author":"ana","baseBranch":"main","checks":{"failed":1,"passed":5,"pending":0,"skipped":0},"#
+            + #""deletions":4,"number":12,"repository":"acme/app","reviewDecision":"changesRequested","status":"checksFailing","#
+            + #""title":"Add the thing","url":"https://github.com/acme/app/pull/12"}}]}"# + "\n")
+    }
+
+    /// A missing value stays out, so a script never reads an empty login or a zero count as real.
+    @Test func aPullRequestWithoutAuthorReviewOrChecksLeavesThemOut() throws {
+        let details = PullRequestDetails(
+            repository: "acme/app", baseBranch: "main", author: nil, reviewDecision: nil, additions: 0, deletions: 0, checkCounts: nil,
+        )
+
+        let line = try #require(try pullRequestLine(details))
+
+        #expect(![#""author":"#, #""reviewDecision":"#, #""checks":"#].contains { line.contains($0) })
+        #expect(line.contains(#""additions":0"#))
+    }
+
+    @Test func aWindowReportsThePullRequestCardItShows() throws {
+        let card = PullRequestCardSnapshot(window: 43, space: "/w/app/x", number: 639, isPinned: true)
+        let window = WindowSnapshot(number: 42, title: "Kelpie", isKey: true, frame: .zero, pullRequestCard: card)
+
+        let line = try LineCodec.encode(AppSnapshot(version: "1", windows: [window]))
+
+        #expect(String(bytes: line, encoding: .utf8)?.contains(#""pullRequestCard":{"isPinned":true,"number":639,"space":"/w/app/x","window":43}"#) == true)
     }
 
     @Test func binaryPayloadsNeverBreakLineFraming() throws {

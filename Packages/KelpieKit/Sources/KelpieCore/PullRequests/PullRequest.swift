@@ -12,6 +12,7 @@ public struct PullRequest: Sendable, Equatable {
     public let mergeState: MergeStateStatus
     /// Nil when the repository has no CI, which is not the same as checks running.
     public let checks: CheckState?
+    public let details: PullRequestDetails
     /// Nil when the threads were not looked up, which is not the same as none.
     public var threads: ReviewThreadTally?
 
@@ -26,6 +27,7 @@ public struct PullRequest: Sendable, Equatable {
         mergeable: Mergeable,
         mergeState: MergeStateStatus,
         checks: CheckState?,
+        details: PullRequestDetails,
         threads: ReviewThreadTally? = nil,
     ) {
         self.id = id
@@ -38,6 +40,7 @@ public struct PullRequest: Sendable, Equatable {
         self.mergeable = mergeable
         self.mergeState = mergeState
         self.checks = checks
+        self.details = details
         self.threads = threads
     }
 

@@ -3,7 +3,9 @@ enum PullRequestQuery {
     static let botLogin = "octo-reviewer"
 
     private static let node = "id number title url state isDraft updatedAt mergeable mergeStateStatus "
-        + "commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }"
+        + "baseRefName additions deletions reviewDecision author { login } repository { nameWithOwner } "
+        + "commits(last: 1) { nodes { commit { statusCheckRollup { state contexts(first: 0) "
+        + "{ checkRunCountsByState { state count } statusContextCountsByState { state count } } } } } }"
     private static let threads = "query($ids: [ID!]!) { nodes(ids: $ids) { ... on PullRequest { id reviewThreads(first: 100) "
         + "{ nodes { isResolved comments(first: 1) { nodes { author { login } } } } } } } }"
 

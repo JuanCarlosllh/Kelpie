@@ -49,8 +49,14 @@ struct Sidebar: View {
             .focusable(interactions: .edit)
             .focusEffectDisabled()
             .focused($isFocused)
-            .onChange(of: isFocused) { _, focused in model.sidebarHasFocus = focused }
-            .onChange(of: model.selected) { model.sidebarHasFocus = isFocused }
+            .onChange(of: isFocused) { _, focused in
+                model.sidebarHasFocus = focused
+                if !focused { model.pullRequestCard.dismissPinned() }
+            }
+            .onChange(of: model.selected) {
+                model.sidebarHasFocus = isFocused
+                model.pullRequestCard.dismissPinned()
+            }
             .onChange(of: model.sidebarFocusRequested, initial: true) { _, requested in
                 guard requested else { return }
                 model.sidebarFocusRequested = false
@@ -66,6 +72,7 @@ struct Sidebar: View {
                 if let project = SidebarRow.expanding(model.selected, in: rows, model: model) { toggle(project) }
                 return .handled
             }
+            .onKeyPress(.space) { previewPullRequest() }
             .onKeyPress(keys: [.return, .tab, .escape]) { _ in
                 leave(to: model.selected)
                 return .handled
@@ -129,6 +136,9 @@ struct Sidebar: View {
         }
         AgentActions(model: model, space: row.space)
         OpenPullRequestButton(row: row, model: model)
+        if row.pullRequest != nil, let space = row.space {
+            Button(CommandDescriptor.previewPullRequest.title) { model.run(.previewPullRequest, ["space": space.argument]) }
+        }
         if case let .worktree(worktree) = row {
             DeleteWorktreeButton(path: worktree.path, model: model)
         }
@@ -148,6 +158,13 @@ struct Sidebar: View {
 
     private func toggle(_ project: ProjectID) {
         withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { model.toggle(project) }
+    }
+
+    /// A failed window command shows an alert, so a row without a pull request leaves Space alone.
+    private func previewPullRequest() -> KeyPress.Result {
+        guard rows.first(where: { $0.id == highlightedID })?.pullRequest != nil else { return .ignored }
+        model.run(.previewPullRequest, ["space": model.selected.argument])
+        return .handled
     }
 
     private func move(_ offset: Int) -> KeyPress.Result {

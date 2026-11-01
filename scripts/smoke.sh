@@ -304,6 +304,9 @@ must_fail --timeout 60 worktree.create "project=$panes_project" name=outside-git
 must_fail --timeout 60 worktree.create name=main
 must_fail --timeout 60 worktree.create name=a..b
 [[ ! -e "$KELPIE_WORKSPACES/app/main" && ! -e "$KELPIE_WORKSPACES/app/a..b" ]] || fail "a worktree.create with a bad branch name left a folder"
+must_fail pullRequest.preview space=scratchpad
+must_fail pullRequest.preview "space=$created"
+[[ -z "$(state '.windows[0].pullRequestCard // empty')" ]] || fail "a space without a pull request showed the pull request card"
 printf '#!/bin/sh\nsleep 2\n' >"$repo/.git/hooks/post-checkout"
 chmod +x "$repo/.git/hooks/post-checkout"
 bin/kelpie invoke --timeout 60 worktree.create name=slow >/dev/null &

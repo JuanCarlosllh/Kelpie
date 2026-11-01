@@ -11,6 +11,7 @@ public extension CommandDescriptor {
     static let createWorktree = CommandDescriptor(id: "worktree.create", title: "New Worktree…")
     static let deleteWorktree = CommandDescriptor(id: "worktree.delete", title: "Delete Worktree…")
     static let openPullRequest = CommandDescriptor(id: "pullRequest.open", title: "Open Pull Request")
+    static let previewPullRequest = CommandDescriptor(id: "pullRequest.preview", title: "Show Pull Request Details")
     static let splitPane = CommandDescriptor(id: "pane.split", title: "Split Pane")
     static let moveTerminal = CommandDescriptor(id: "terminal.move", title: "Move Terminal")
     static let focusPane = CommandDescriptor(id: "pane.focus", title: "Focus Pane")

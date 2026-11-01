@@ -94,6 +94,7 @@ struct GitHubPullRequestsTests {
         #expect(found.count == 1)
         #expect(merged.number == 1)
         #expect(merged.status == .merged)
+        #expect(merged.details.repository == "acme/status-tray")
         #expect(threads[merged.id] == ReviewThreadTally(unresolved: 0, unresolvedByBots: 0))
     }
 }

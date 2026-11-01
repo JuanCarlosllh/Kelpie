@@ -2,6 +2,8 @@ import AppKit
 @testable import KelpieUI
 import Testing
 
+/// HIToolbox sets itself up lazily and not thread-safely, so parallel `NSEvent(cgEvent:)` calls corrupted the heap.
+@MainActor
 struct HistoryStepTests {
     private static func button(_ number: UInt32) throws -> Int {
         let mouseButton = try #require(CGMouseButton(rawValue: number))

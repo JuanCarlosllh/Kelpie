@@ -45,6 +45,7 @@ extension MainWindow {
                 isSidebarFocused: model.sidebarHasFocus,
                 canGoBack: history.canGoBack,
                 canGoForward: history.canGoForward,
+                pullRequestCard: model.pullRequestCard.snapshot,
             )]
             : []
         return AppSnapshot(

@@ -9,14 +9,36 @@ struct GitHubWireTests {
     {"data":{"repository":{"b0":{"nodes":[{"id":"PR_kwDOAAAAAA8AAAABAAAAAA","number":1,
     "title":":sparkles: add a side panel mode",
     "url":"https://github.com/acme/status-tray/pull/1","state":"MERGED","isDraft":false,"updatedAt":"2026-10-14T11:34:05Z",
-    "mergeable":"UNKNOWN","mergeStateStatus":"UNKNOWN","commits":{"nodes":[{"commit":{"statusCheckRollup":null}}]}}]},"b1":{"nodes":[]}}}}
+    "mergeable":"UNKNOWN","mergeStateStatus":"UNKNOWN","baseRefName":"main","additions":962,"deletions":80,"reviewDecision":"APPROVED",
+    "author":{"login":"teammate"},"repository":{"nameWithOwner":"acme/status-tray"},
+    "commits":{"nodes":[{"commit":{"statusCheckRollup":null}}]}}]},"b1":{"nodes":[]}}}}
     """#
 
-    private static func node(id: String, number: Int, state: String, updatedAt: String, checks: String? = "SUCCESS") -> String {
-        let rollup = checks.map { #"{"state":"\#($0)"}"# } ?? "null"
+    private static func node(
+        id: String = "PR_1",
+        number: Int = 1,
+        state: String = "OPEN",
+        updatedAt: String = "2026-10-01T00:00:00Z",
+        checks: String? = "SUCCESS",
+        mergeable: String = "MERGEABLE",
+        mergeState: String = "BLOCKED",
+        reviewDecision: String? = nil,
+        author: String? = "alice",
+        runs: String = "[]",
+        statuses: String = "[]",
+    ) -> String {
+        let contexts = #"{"checkRunCountsByState":\#(runs),"statusContextCountsByState":\#(statuses)}"#
+        let rollup = checks.map { #"{"state":"\#($0)","contexts":\#(contexts)}"# } ?? "null"
+        let decision = reviewDecision.map { #""\#($0)""# } ?? "null"
+        let login = author.map { #"{"login":"\#($0)"}"# } ?? "null"
         return #"{"id":"\#(id)","number":\#(number),"title":"t","url":"https://github.com/o/r/pull/\#(number)","state":"\#(state)","isDraft":false,"#
-            + #""updatedAt":"\#(updatedAt)","mergeable":"MERGEABLE","mergeStateStatus":"BLOCKED","#
-            + #""commits":{"nodes":[{"commit":{"statusCheckRollup":\#(rollup)}}]}}"#
+            + #""updatedAt":"\#(updatedAt)","mergeable":"\#(mergeable)","mergeStateStatus":"\#(mergeState)","#
+            + #""baseRefName":"main","additions":12,"deletions":3,"reviewDecision":\#(decision),"author":\#(login),"#
+            + #""repository":{"nameWithOwner":"o/r"},"commits":{"nodes":[{"commit":{"statusCheckRollup":\#(rollup)}}]}}"#
+    }
+
+    private static func decode(_ node: String) throws -> PullRequest {
+        try #require(try PullRequestResponse.decode(#"{"data":{"repository":{"b0":{"nodes":[\#(node)]}}}}"#, branches: ["x"])["x"])
     }
 
     @Test(arguments: [
@@ -96,18 +118,72 @@ struct GitHubWireTests {
 
     /// An unknown value must never read as shipped or as ready.
     @Test func valuesGitHubAddsLaterTakeTheirSafeFallback() throws {
-        let node = #"{"id":"PR_1","number":1,"title":"t","url":"https://github.com/o/r/pull/1","state":"ARCHIVED","isDraft":false,"#
-            + #""updatedAt":"2026-10-01T00:00:00Z","mergeable":"MAYBE","mergeStateStatus":"QUEUED","#
-            + #""commits":{"nodes":[{"commit":{"statusCheckRollup":{"state":"SKIPPED"}}}]}}"#
-        let response = #"{"data":{"repository":{"b0":{"nodes":[\#(node)]}}}}"#
-
-        let pullRequest = try #require(try PullRequestResponse.decode(response, branches: ["x"])["x"])
+        let pullRequest = try Self.decode(Self.node(state: "ARCHIVED", checks: "SKIPPED", mergeable: "MAYBE", mergeState: "QUEUED"))
 
         #expect(pullRequest.state == .open)
         #expect(pullRequest.mergeable == .unknown)
         #expect(pullRequest.mergeState == .unknown)
         #expect(pullRequest.checks == .pending)
         #expect(pullRequest.status == .checksPending)
+    }
+
+    @Test func theQueryAsksForTheDetailsOfTheCard() throws {
+        let arguments = PullRequestQuery.arguments(repository: GitHubRepository(owner: "acme", name: "widget"), branches: ["x"])
+        let document = try #require(arguments.first { $0.hasPrefix("query=") })
+
+        for field in [
+            "baseRefName",
+            "additions",
+            "deletions",
+            "reviewDecision",
+            "author { login }",
+            "repository { nameWithOwner }",
+            "checkRunCountsByState { state count }",
+            "statusContextCountsByState { state count }",
+        ] {
+            #expect(document.contains(field), "missing \(field)")
+        }
+    }
+
+    @Test func aRecordedResponseCarriesTheDetailsOfThePullRequest() throws {
+        let merged = try #require(try PullRequestResponse.decode(Self.recorded, branches: ["window-mode"])["window-mode"])
+
+        #expect(merged.details == PullRequestDetails(
+            repository: "acme/status-tray",
+            baseBranch: "main",
+            author: "teammate",
+            reviewDecision: .approved,
+            additions: 962,
+            deletions: 80,
+            checkCounts: nil,
+        ))
+    }
+
+    /// Anything GitHub adds later counts as pending, so a check never reads as passed before it has.
+    @Test func checkCountsLandInTheirBuckets() throws {
+        let runs = #"[{"state":"SUCCESS","count":3},{"state":"NEUTRAL","count":1},{"state":"FAILURE","count":1},"#
+            + #"{"state":"TIMED_OUT","count":1},{"state":"CANCELLED","count":0},{"state":"SKIPPED","count":2},{"state":"STALE","count":1},"#
+            + #"{"state":"IN_PROGRESS","count":1},{"state":"COMPLETED","count":1},{"state":"BRAND_NEW","count":1}]"#
+        let statuses = #"[{"state":"SUCCESS","count":2},{"state":"ERROR","count":1},{"state":"EXPECTED","count":1}]"#
+
+        let pullRequest = try Self.decode(Self.node(runs: runs, statuses: statuses))
+
+        #expect(pullRequest.details.checkCounts == CheckCounts(passed: 6, failed: 3, pending: 4, skipped: 3))
+    }
+
+    @Test(arguments: [
+        ("APPROVED", ReviewDecision?.some(.approved)),
+        ("CHANGES_REQUESTED", .changesRequested),
+        ("REVIEW_REQUIRED", .reviewRequired),
+        ("SOMETHING_NEW", .reviewRequired),
+        (nil, nil),
+    ])
+    func reviewDecisionsNeverReadAsApprovedUnlessGitHubSaysSo(github: String?, expected: ReviewDecision?) throws {
+        #expect(try Self.decode(Self.node(reviewDecision: github)).details.reviewDecision == expected)
+    }
+
+    @Test func aDeletedAuthorHasNoLogin() throws {
+        #expect(try Self.decode(Self.node(author: nil)).details.author == nil)
     }
 
     @Test(arguments: ["", "not json", #"{"errors":[{"message":"Could not resolve to a Repository"}],"data":{"repository":null}}"#])
