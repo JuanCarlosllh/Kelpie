@@ -31,6 +31,8 @@ public final class WorkspaceModel {
     var panes: [PaneID: PaneStrip] = [:]
     var sidebar = NavigationSplitViewVisibility.all
     var sidebarFocusRequested = false
+    var isInspectorPresented = false
+    var inspectorSection = InspectorSection.files
     @ObservationIgnored var sidebarWidth: Double?
     @ObservationIgnored var dragging: TerminalID?
     @ObservationIgnored var sidebarHasFocus = false
@@ -132,6 +134,11 @@ struct MainView: View {
                             description: Text("Open a terminal here with Command-T."),
                         )
                     }
+                }
+                .frame(minWidth: Inspector.terminalFloor)
+                .inspector(isPresented: Bindable(model).isInspectorPresented) {
+                    Inspector(model: model)
+                        .inspectorColumnWidth(min: Inspector.widths.lowerBound, ideal: Inspector.standardWidth, max: Inspector.widths.upperBound)
                 }
         }
         .frame(minWidth: 720, minHeight: 440)
