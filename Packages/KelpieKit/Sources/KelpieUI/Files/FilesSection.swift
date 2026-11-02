@@ -29,8 +29,6 @@ struct FilesSection: View {
                     Text(verbatim: note).font(.caption).foregroundStyle(.secondary).padding(8)
                 }
             }
-        } else if filter.isListing {
-            ProgressView().controlSize(.small).frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             FileOutline(model: model, tree: model.files)
         }

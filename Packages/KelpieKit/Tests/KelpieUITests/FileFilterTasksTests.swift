@@ -77,4 +77,32 @@ struct FileFilterTasksTests {
         await filter("ne", rereading: true)
         #expect(model.fileFilter.results?.rows(limit: 10) == ["new.txt"])
     }
+
+    /// Swapping the list for a spinner and back made it flicker, so a read leaves the last results on screen.
+    @Test func aReadKeepsTheLastResultsOnScreenUntilTheNewOnesArrive() async {
+        await filter("set")
+
+        let reading = tasks.filter("set", root: root, visibility: FileVisibility(), rereading: true)
+
+        #expect(model.fileFilter.isListing)
+        #expect(model.fileFilter.results?.rows(limit: 10) == ["src/", "src/SetAsDefault.tsx"])
+        await reading.value
+        #expect(!model.fileFilter.isListing)
+    }
+
+    /// Results of another space would open its files from here, so they go at once and the new space's tree shows.
+    @Test func anotherSpaceDropsTheResultsOfTheLastOne() async throws {
+        await filter("set")
+        let other = try #require(Folder.realPath(FileManager.default.url(
+            for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: URL(fileURLWithPath: NSTemporaryDirectory()), create: true,
+        ).path))
+        try Self.make("SetUp.md", in: other)
+
+        let reading = tasks.filter("set", root: other, visibility: FileVisibility())
+
+        #expect(model.fileFilter.results == nil)
+        await reading.value
+        #expect(model.fileFilter.results?.root == other)
+        #expect(model.fileFilter.results?.rows(limit: 10) == ["SetUp.md"])
+    }
 }

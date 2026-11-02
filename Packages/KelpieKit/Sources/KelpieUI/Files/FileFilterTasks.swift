@@ -45,6 +45,9 @@ final class FileFilterTasks {
         let reused = rereading || wasBlank ? nil : cached
         model.fileFilter.query = query
         model.fileFilter.isListing = reused == nil
+        if model.fileFilter.results?.root != root {
+            model.fileFilter.results = nil
+        }
         return Task {
             let files: FileListing
             if let reused {

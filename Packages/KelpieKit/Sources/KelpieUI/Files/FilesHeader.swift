@@ -7,10 +7,7 @@ struct FilesHeader: View {
     var body: some View {
         HStack(spacing: 6) {
             FileFilterField(text: model.fileFilter.query, onChange: model.filterFiles, onDown: model.focusFileList, onLeave: model.focusTerminal)
-            Button("Refresh", systemImage: "arrow.clockwise") { model.run(.refreshFiles) }
-                .labelStyle(.iconOnly)
-                .buttonStyle(.borderless)
-                .help("Refresh")
+            RefreshButton(model: model)
             Menu("More", systemImage: "ellipsis.circle") { FilesMenu(model: model) }
                 .labelStyle(.iconOnly)
                 .menuStyle(.borderlessButton)
@@ -20,6 +17,33 @@ struct FilesHeader: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
+    }
+}
+
+/// Turns into a spinner, as Safari's reload button does, but only when a read is slow enough to notice.
+private struct RefreshButton: View {
+    private static let patience: Duration = .milliseconds(200)
+
+    let model: WorkspaceModel
+    @State private var isSlow = false
+
+    var body: some View {
+        Button("Refresh", systemImage: "arrow.clockwise") { model.run(.refreshFiles) }
+            .labelStyle(.iconOnly)
+            .buttonStyle(.borderless)
+            .help("Refresh")
+            .opacity(isSlow ? 0 : 1)
+            .accessibilityHidden(isSlow)
+            .overlay {
+                if isSlow {
+                    ProgressView().controlSize(.small).accessibilityLabel("Reading files")
+                }
+            }
+            .task(id: model.fileFilter.isListing) {
+                isSlow = false
+                guard model.fileFilter.isListing, await (try? Task.sleep(for: Self.patience)) != nil else { return }
+                isSlow = true
+            }
     }
 }
 
