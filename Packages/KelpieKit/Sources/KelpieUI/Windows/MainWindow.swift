@@ -11,7 +11,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
     let terminals: GhosttyTerminals
     let sessions: any SessionHosting
     let layoutStore: any LayoutStoring
-    private let store: any ProjectStoring
+    let store: any ProjectStoring
     let worktreeTasks: WorktreeTasks
     let pullRequestTasks: PullRequestTasks
     private let workspacesRoot: String
