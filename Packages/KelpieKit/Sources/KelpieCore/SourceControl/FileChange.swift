@@ -1,10 +1,10 @@
 import Foundation
 
-public enum ChangeStatus: String, Sendable {
+public enum ChangeStatus: String, Codable, Sendable {
     case added, modified, deleted, renamed, untracked, conflicted
 }
 
-public struct FileChange: Equatable, Sendable, Identifiable {
+public struct FileChange: Codable, Equatable, Sendable, Identifiable {
     /// Relative to the root of the worktree.
     public let path: String
     public let previousPath: String?
@@ -26,7 +26,7 @@ public struct FileChange: Equatable, Sendable, Identifiable {
     }
 }
 
-public struct BranchCommit: Equatable, Sendable, Identifiable {
+public struct BranchCommit: Codable, Equatable, Sendable, Identifiable {
     public let hash: String
     public let author: String
     public let date: Date
