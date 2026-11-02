@@ -3,23 +3,29 @@ import KelpieCore
 import SwiftTreeSitter
 import Synchronization
 import TreeSitterBash
+import TreeSitterCSS
 import TreeSitterDockerfile
 import TreeSitterGo
 import TreeSitterGoMod
 import TreeSitterGosum
+import TreeSitterGraphQL
 import TreeSitterHCL
+import TreeSitterHTML
 import TreeSitterJava
 import TreeSitterJavaScript
 import TreeSitterJSON
 import TreeSitterMake
 import TreeSitterMarkdown
+import TreeSitterProto
 import TreeSitterPython
 import TreeSitterRust
+import TreeSitterSCSS
 import TreeSitterSQL
 import TreeSitterSwift
 import TreeSitterTOML
 import TreeSitterTSX
 import TreeSitterTypeScript
+import TreeSitterXML
 import TreeSitterYAML
 
 /// A tree-sitter language with the highlight query that Kelpie bundles for it.
@@ -99,6 +105,12 @@ public struct Grammar: Sendable {
         "make": { tree_sitter_make() },
         "gomod": { tree_sitter_gomod() },
         "gosum": { tree_sitter_gosum() },
+        "html": { tree_sitter_html() },
+        "xml": { tree_sitter_xml() },
+        "css": { tree_sitter_css() },
+        "scss": { tree_sitter_scss() },
+        "proto": { tree_sitter_proto() },
+        "graphql": { tree_sitter_graphql() },
     ]
 
     private static let names: [String: String] = [
@@ -132,5 +144,11 @@ public struct Grammar: Sendable {
         "toml": "toml",
         "dockerfile": "dockerfile",
         "mk": "make",
+        "html": "html", "htm": "html",
+        "xml": "xml", "csproj": "xml", "props": "xml", "targets": "xml", "xsd": "xml", "svg": "xml", "plist": "xml",
+        "css": "css",
+        "scss": "scss",
+        "proto": "proto",
+        "graphql": "graphql", "graphqls": "graphql", "gql": "graphql",
     ]
 }

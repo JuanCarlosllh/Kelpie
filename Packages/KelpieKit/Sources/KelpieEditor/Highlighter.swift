@@ -21,8 +21,8 @@ public enum HighlightKind: String, Sendable {
         "punctuation": .punctuation,
         "tag": .tag,
         "attribute": .attribute,
-        "text.title": .heading,
-        "text.uri": .link, "text.reference": .link,
+        "text.title": .heading, "markup.heading": .heading,
+        "text.uri": .link, "text.reference": .link, "markup.link": .link, "markup.raw": .string, "module": .type,
     ]
 
     /// The most specific known name wins, so `variable.builtin` is a keyword while `variable.parameter` is a variable.

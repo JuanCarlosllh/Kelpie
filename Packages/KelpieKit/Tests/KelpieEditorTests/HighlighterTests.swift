@@ -44,27 +44,55 @@ struct HighlighterTests {
         #expect(kind(at: 15, in: found) == .comment)
     }
 
-    /// The SQL query is written for Neovim: older capture names such as `@float`, and a later pattern that overrides an earlier one.
-    @Test(arguments: [
-        ("rust", "fn f() { let s = \"x\"; } // c\n", [(0, HighlightKind.keyword), (17, .string), (24, .comment)]),
-        ("java", "class A { String s = \"x\"; } // c\n", [(0, HighlightKind.keyword), (22, .string), (28, .comment)]),
-        (
+    struct Sample: Sendable, CustomTestStringConvertible {
+        let grammar: String
+        let text: String
+        let expected: [(Int, HighlightKind)]
+
+        init(_ grammar: String, _ text: String, _ expected: [(Int, HighlightKind)]) {
+            self.grammar = grammar
+            self.text = text
+            self.expected = expected
+        }
+
+        var testDescription: String {
+            grammar
+        }
+    }
+
+    private static let newLanguages: [Sample] = [
+        Sample("rust", "fn f() { let s = \"x\"; } // c\n", [(0, .keyword), (17, .string), (24, .comment)]),
+        Sample("java", "class A { String s = \"x\"; } // c\n", [(0, .keyword), (22, .string), (28, .comment)]),
+        Sample(
             "sql",
             "SELECT count(x), 1.5 FROM t WHERE a = 'x'; -- c\n",
-            [(0, HighlightKind.keyword), (7, .function), (17, .number), (28, .keyword), (39, .string), (45, .comment)],
+            [(0, .keyword), (7, .function), (17, .number), (28, .keyword), (39, .string), (45, .comment)],
         ),
-        ("terraform", "resource \"x\" \"y\" { a = \"s\" } # c\n", [(0, HighlightKind.keyword), (24, .string), (29, .comment)]),
-        ("toml", "[table]\nkey = \"s\" # c\n", [(8, HighlightKind.property), (14, .string), (18, .comment)]),
-        ("dockerfile", "# c\nFROM alpine\nENV A=\"x\"\n", [(0, HighlightKind.comment), (4, .keyword), (16, .keyword), (22, .string)]),
-        ("make", "include a.mk\n# c\n", [(0, HighlightKind.keyword), (13, .comment)]),
-        ("gomod", "module x\n// c\ngo 1.22\n", [(0, HighlightKind.keyword), (9, .comment), (14, .keyword)]),
-        ("gosum", "a v1.0.0 h1:abc=\n", [(12, HighlightKind.constant)]),
-    ])
-    func newLanguagesColourTheirKeywordsStringsAndComments(grammar: String, text: String, expected: [(Int, HighlightKind)]) throws {
-        let found = try highlights(text, grammar: grammar)
+        Sample("terraform", "resource \"x\" \"y\" { a = \"s\" } # c\n", [(0, .keyword), (24, .string), (29, .comment)]),
+        Sample("toml", "[table]\nkey = \"s\" # c\n", [(8, .property), (14, .string), (18, .comment)]),
+        Sample("dockerfile", "# c\nFROM alpine\nENV A=\"x\"\n", [(0, .comment), (4, .keyword), (16, .keyword), (22, .string)]),
+        Sample("make", "include a.mk\n# c\n", [(0, .keyword), (13, .comment)]),
+        Sample("gomod", "module x\n// c\ngo 1.22\n", [(0, .keyword), (9, .comment), (14, .keyword)]),
+        Sample("gosum", "a v1.0.0 h1:abc=\n", [(12, .constant)]),
+        Sample("html", "<!-- c -->\n<div class=\"a\">Hi</div>\n", [(0, .comment), (12, .tag), (16, .attribute), (23, .string)]),
+        Sample("xml", "<!-- c -->\n<a b=\"x\">t</a>\n", [(0, .comment), (12, .tag), (14, .property), (17, .string)]),
+        Sample("css", "/* c */\n.a { color: red; }\n", [(0, .comment), (13, .property)]),
+        Sample("scss", "// c\n$x: 1px;\n.a { width: $x; }\n", [(0, .comment), (19, .property)]),
+        Sample(
+            "proto",
+            "syntax = \"proto3\";\n// c\nmessage A { string b = 1; }\n",
+            [(0, .keyword), (9, .string), (19, .comment), (24, .keyword), (36, .type)],
+        ),
+        Sample("graphql", "# c\nquery Q { user(id: 1) { name } }\n", [(0, .comment), (4, .keyword)]),
+    ]
 
-        for (offset, kind) in expected {
-            #expect(self.kind(at: offset, in: found) == kind, "\(grammar) at \(offset)")
+    /// The SQL query is written for Neovim: older capture names such as `@float`, and a later pattern that overrides an earlier one.
+    @Test(arguments: newLanguages)
+    func newLanguagesColourTheirKeywordsStringsAndComments(sample: Sample) throws {
+        let found = try highlights(sample.text, grammar: sample.grammar)
+
+        for (offset, kind) in sample.expected {
+            #expect(self.kind(at: offset, in: found) == kind, "\(sample.grammar) at \(offset)")
         }
     }
 

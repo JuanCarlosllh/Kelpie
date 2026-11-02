@@ -25,6 +25,12 @@ struct GrammarTests {
         ("make", "CC = cc\n# c\nall: main.o\n\t$(CC) -o app main.o\n"),
         ("gomod", "module example.com/app\n\ngo 1.22\n\nrequire github.com/x/y v1.2.3 // indirect\n"),
         ("gosum", "github.com/x/y v1.2.3 h1:abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG=\n"),
+        ("html", "<!-- c -->\n<div class=\"a\">Hi</div>\n"),
+        ("xml", "<?xml version=\"1.0\"?>\n<!-- c -->\n<a b=\"x\">t</a>\n"),
+        ("css", "/* c */\n.a { color: red; }\n"),
+        ("scss", "// c\n$x: 1px;\n.a { width: $x; }\n"),
+        ("proto", "syntax = \"proto3\";\n// c\nmessage A { string b = 1; }\n"),
+        ("graphql", "# c\nquery Q { user(id: 1) { name } }\n"),
     ]
 
     @Test(arguments: [
@@ -36,6 +42,9 @@ struct GrammarTests {
         ("main.tf", "terraform"), ("prod.tfvars", "terraform"), ("config.hcl", "hcl"), ("Cargo.toml", "toml"), ("Cargo.lock", "toml"),
         ("Dockerfile", "dockerfile"), ("Dockerfile.dev", "dockerfile"), ("api.dockerfile", "dockerfile"), ("Containerfile", "dockerfile"),
         ("Makefile", "make"), ("makefile", "make"), ("GNUmakefile", "make"), ("rules.mk", "make"), ("go.mod", "gomod"), ("go.sum", "gosum"),
+        ("index.html", "html"), ("page.htm", "html"), ("pom.xml", "xml"), ("App.csproj", "xml"), ("Directory.Build.props", "xml"),
+        ("icon.svg", "xml"), ("Info.plist", "xml"), ("site.css", "css"), ("site.scss", "scss"), ("api.proto", "proto"),
+        ("schema.graphql", "graphql"), ("schema.graphqls", "graphql"), ("query.gql", "graphql"),
     ])
     func anExtensionPicksItsGrammar(path: String, id: String) {
         #expect(Grammar(path: "/work/\(path)")?.id == id)

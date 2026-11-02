@@ -16,6 +16,9 @@ let grammars: [(package: String, url: String, version: Version, product: String)
     ("tree-sitter-make", "https://github.com/tree-sitter-grammars/tree-sitter-make", "1.1.1", "TreeSitterMake"),
     ("tree-sitter-go-mod", "https://github.com/camdencheek/tree-sitter-go-mod", "1.1.0", "TreeSitterGoMod"),
     ("tree-sitter-go-sum", "https://github.com/tree-sitter-grammars/tree-sitter-go-sum", "1.0.0", "TreeSitterGosum"),
+    ("tree-sitter-html", "https://github.com/tree-sitter/tree-sitter-html", "0.23.2", "TreeSitterHTML"),
+    ("tree-sitter-xml", "https://github.com/tree-sitter-grammars/tree-sitter-xml", "0.7.0", "TreeSitterXML"),
+    ("tree-sitter-proto", "https://github.com/coder3101/tree-sitter-proto", "0.6.0", "TreeSitterProto"),
 ]
 
 /// Their manifests find scanner.c relative to the working directory, which SwiftPM does not set to the package, so they are vendored.
@@ -24,6 +27,9 @@ let vendoredGrammars: [(target: String, folder: String)] = [
     ("TreeSitterPython", "python"),
     ("TreeSitterYAML", "yaml"),
     ("TreeSitterSQL", "sql"),
+    ("TreeSitterCSS", "css"),
+    ("TreeSitterSCSS", "scss"),
+    ("TreeSitterGraphQL", "graphql"),
 ]
 
 let package = Package(
@@ -81,7 +87,7 @@ let package = Package(
             name: grammar.target,
             path: "Grammars/\(grammar.folder)",
             exclude: ["LICENSE"],
-            sources: ["src/parser.c", "src/scanner.c"],
+            sources: ["src"],
             cSettings: [.headerSearchPath("src"), .unsafeFlags(["-w"])],
         )
     } + [
