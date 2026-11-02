@@ -24,6 +24,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
     var agents = TerminalAgents()
     let agentIntegrations: [any AgentIntegration]
     let documentKinds: [any DocumentKind]
+    let folders: any FolderReading
     let tabs = TabContents()
     var history = TabHistory()
     var restoredTerminals: [TerminalID: SavedTerminal]
@@ -45,6 +46,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         workspacesRoot: String,
         agentIntegrations: [any AgentIntegration],
         documentKinds: [any DocumentKind],
+        folders: any FolderReading,
         model: WorkspaceModel,
     ) {
         self.version = version
@@ -59,6 +61,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         self.workspacesRoot = workspacesRoot
         self.agentIntegrations = agentIntegrations
         self.documentKinds = documentKinds
+        self.folders = folders
         self.model = model
         let saved = store.load()
         let restore = Self.restoring(layoutStore.load(), sessions: sessions, projects: saved.projects, home: home, kinds: documentKinds)
@@ -251,6 +254,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         model.repositories = repositoryRows()
         model.busy = worktreeTasks.busy
         model.agents = agentLines()
+        showFiles()
         model.panes = layout.panes.reduce(into: [:]) { strips, pane in
             strips[pane.id] = PaneStrip(tabs: pane.tabs.map(tab), selected: pane.selected, isFocused: pane.id == layout.focused)
         }

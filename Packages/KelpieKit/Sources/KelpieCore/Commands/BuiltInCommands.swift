@@ -27,4 +27,5 @@ public extension CommandDescriptor {
     static let openSettings = CommandDescriptor(id: "settings.open", title: "Settings…")
     static let setSetting = CommandDescriptor(id: "settings.set", title: "Change Setting")
     static let resetSetting = CommandDescriptor(id: "settings.reset", title: "Reset Setting")
+    static let openFile = CommandDescriptor(id: "file.open", title: "Open File")
 }

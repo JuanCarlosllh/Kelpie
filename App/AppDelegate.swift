@@ -40,6 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         workspacesRoot: GitWorktrees.root(environment: Self.environment, home: NSHomeDirectory()),
         agentIntegrations: AgentIntegrations.all,
         documentKinds: DocumentKinds.all,
+        folders: GitFolders { [terminals] in await terminals.shellEnvironment() },
         model: model,
     )
     private var server: ControlServer?

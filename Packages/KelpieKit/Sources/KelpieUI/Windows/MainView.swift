@@ -34,6 +34,7 @@ public final class WorkspaceModel {
     var sidebarFocusRequested = false
     var isInspectorPresented = false
     var inspectorSection = InspectorSection.files
+    var files = FileTree()
     @ObservationIgnored var sidebarWidth: Double?
     @ObservationIgnored var dragging: TabID?
     @ObservationIgnored var sidebarHasFocus = false
@@ -68,6 +69,18 @@ public final class WorkspaceModel {
 
     func focusTerminal() {
         window?.focusTerminal()
+    }
+
+    func expandFolder(_ path: String) {
+        window?.expandFolder(path)
+    }
+
+    func collapseFolder(_ path: String) {
+        window?.collapseFolder(path)
+    }
+
+    func openFile(_ path: String) {
+        window?.openFromTree(path)
     }
 
     func followInspector() {
