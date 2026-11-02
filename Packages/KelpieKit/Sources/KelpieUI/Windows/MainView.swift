@@ -35,6 +35,7 @@ public final class WorkspaceModel {
     var isInspectorPresented = false
     var inspectorSection = InspectorSection.files
     var pullRequestPanel = PullRequestPanel.absent(.scratchpad)
+    var sourceControlPanel = SourceControlPanel.absent(.scratchpad)
     var files = FileTree()
     @ObservationIgnored var sidebarWidth: Double?
     @ObservationIgnored var dragging: TabID?
@@ -87,6 +88,7 @@ public final class WorkspaceModel {
     func followInspector() {
         window?.toolbar.showInspector(shownInspectorSection)
         window?.updatePullRequestPanel()
+        window?.updateSourceControlPanel()
     }
 
     func pullRequest(of space: Space) -> PullRequest? {

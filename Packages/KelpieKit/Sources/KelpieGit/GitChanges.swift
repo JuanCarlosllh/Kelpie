@@ -8,7 +8,7 @@ public final class GitChanges: ChangeReading {
     static let fileLimit = 8 << 20
     private static let timeout: Duration = .seconds(10)
     private static let notRepository: Int32 = 128
-    private static let pinned = [
+    static let pinned = [
         "--no-optional-locks",
         "--literal-pathspecs",
         "-c",
@@ -48,6 +48,22 @@ public final class GitChanges: ChangeReading {
         let first = try await read()
         guard try await head() != first.head else { return first }
         return try await read()
+    }
+
+    public func folders(of folder: String) async throws(ChangeError) -> RepositoryFolders {
+        let result = try await git(["-C", folder, "rev-parse", "--show-toplevel", "--absolute-git-dir"])
+        guard result.status == 0 else { throw result.status == Self.notRepository ? .notRepository : .failed }
+        let lines = result.output.split(separator: "\n").map(String.init)
+        guard lines.count == 2 else { throw .failed }
+        return RepositoryFolders(root: lines[0], gitDir: lines[1])
+    }
+
+    /// `check-ignore` refuses `--literal-pathspecs`, and reads its stdin as paths anyway.
+    public func ignored(_ paths: [String], in root: String) async -> Set<String> {
+        let input = Data(paths.joined(separator: "\0").utf8)
+        let options = Self.pinned.filter { $0 != "--literal-pathspecs" }
+        guard let result = try? await git(["-C", root, "check-ignore", "-z", "--stdin"], input: input, options: options), result.status == 0 else { return [] }
+        return Set(result.data.split(separator: 0).compactMap { String(bytes: $0, encoding: .utf8) })
     }
 
     /// Copied for each read, because a commit between two reads changes which files are untracked.
@@ -106,13 +122,10 @@ public final class GitChanges: ChangeReading {
     }
 
     /// Nil before the first `git add`, when there is no index to refresh.
+    /// Bytes, not `copyItem`: FSEvents reports an APFS clone as a change to the real index.
     static func copy(index: String) -> String? {
         let copy = (NSTemporaryDirectory() as NSString).appendingPathComponent("kelpie-index-\(UUID().uuidString)")
-        do {
-            try FileManager.default.copyItem(atPath: index, toPath: copy)
-        } catch {
-            return nil
-        }
+        guard let data = FileManager.default.contents(atPath: index), FileManager.default.createFile(atPath: copy, contents: data) else { return nil }
         return copy
     }
 
@@ -169,7 +182,7 @@ public final class GitChanges: ChangeReading {
     }
 
     /// Takes `-C <folder>` first, so the subcommand is the third argument.
-    func git(_ arguments: [String], index: String? = nil) async throws(ChangeError) -> GitResult {
+    func git(_ arguments: [String], index: String? = nil, input: Data? = nil, options: [String] = pinned) async throws(ChangeError) -> GitResult {
         var variables = await environment()
         for name in GitWorktrees.redirects {
             variables[name] = nil
@@ -179,7 +192,7 @@ public final class GitChanges: ChangeReading {
         let command = arguments[2]
         let result: GitResult
         do {
-            result = try await GitProcess.run(Self.pinned + arguments, environment: variables, timeout: Self.timeout)
+            result = try await GitProcess.run(options + arguments, environment: variables, timeout: Self.timeout, input: input)
         } catch {
             Log.git.error("git \(command, privacy: .public) did not start: \(String(describing: error), privacy: .private)")
             throw .failed

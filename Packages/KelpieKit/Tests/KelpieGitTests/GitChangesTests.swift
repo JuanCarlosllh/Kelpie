@@ -149,6 +149,27 @@ struct GitChangesTests {
         #expect(!FileManager.default.fileExists(atPath: "\(index).lock"))
     }
 
+    /// A linked worktree keeps HEAD and its index in its own git folder, which is where a commit shows first.
+    @Test func aLinkedWorktreeNamesItsOwnGitFolder() async throws {
+        let repo = try fixture.repository()
+        let linked = "\(fixture.folder)/linked"
+        try fixture.run("worktree", "add", "-q", "-b", "other", linked, in: repo)
+
+        let folders = try await git.folders(of: linked)
+
+        #expect(folders.root == linked)
+        #expect(folders.gitDir == "\(repo)/.git/worktrees/linked")
+    }
+
+    @Test func onlyIgnoredPathsAreNamedIgnored() async throws {
+        let repo = try fixture.repository()
+        try fixture.commit("build/\n", to: ".gitignore", in: repo)
+
+        let ignored = await git.ignored(["\(repo)/build/out.o", "\(repo)/a.txt", "\(repo)/new.txt"], in: repo)
+
+        #expect(ignored == ["\(repo)/build/out.o"])
+    }
+
     @Test func aHeadThatMovedDuringTheReadIsReadAgain() async throws {
         let reads = ReadLog(heads: ["first", "second"])
         let changes = try await GitChanges.settled { () async throws(ChangeError) in

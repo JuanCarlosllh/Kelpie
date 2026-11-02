@@ -14,6 +14,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
     private let store: any ProjectStoring
     let worktreeTasks: WorktreeTasks
     let pullRequestTasks: PullRequestTasks
+    let sourceControlTasks: SourceControlTasks
     private let workspacesRoot: String
     let model: WorkspaceModel
     let toolbar = WindowToolbar()
@@ -47,6 +48,8 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         agentIntegrations: [any AgentIntegration],
         documentKinds: [any DocumentKind],
         folders: any FolderReading,
+        changes: any ChangeReading,
+        watcher: any FolderWatching,
         model: WorkspaceModel,
     ) {
         self.version = version
@@ -58,6 +61,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         self.layoutStore = layoutStore
         worktreeTasks = WorktreeTasks(worktrees: worktrees)
         pullRequestTasks = PullRequestTasks(finder: pullRequests)
+        sourceControlTasks = SourceControlTasks(reader: changes, watcher: watcher)
         self.workspacesRoot = workspacesRoot
         self.agentIntegrations = agentIntegrations
         self.documentKinds = documentKinds
@@ -86,6 +90,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         watchSideButtons()
         worktreeTasks.onChange = { [weak self] in self?.sync() }
         pullRequestTasks.onChange = { [weak self] in self?.sync() }
+        sourceControlTasks.onChange = { [weak self] in self?.sync() }
         model.window = self
         let center = NotificationCenter.default
         keyObserver = center.addObserver(forName: NSWindow.didBecomeKeyNotification, object: window, queue: .main) { [weak self] _ in
@@ -251,6 +256,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         model.missing = Set(workspace.projects.filter { !Folder.exists($0.folder) }.map(\.id))
         model.repositories = repositoryRows()
         updatePullRequestPanel()
+        updateSourceControlPanel()
         model.busy = worktreeTasks.busy
         model.agents = agentLines()
         showFiles()

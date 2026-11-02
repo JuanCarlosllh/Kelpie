@@ -41,6 +41,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         agentIntegrations: AgentIntegrations.all,
         documentKinds: DocumentKinds.all,
         folders: GitFolders { [terminals] in await terminals.shellEnvironment() },
+        changes: GitChanges { [terminals] in await terminals.shellEnvironment() },
+        watcher: FolderEvents(),
         model: model,
     )
     private var server: ControlServer?

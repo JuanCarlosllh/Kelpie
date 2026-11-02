@@ -1,6 +1,20 @@
 public protocol ChangeReading: Sendable {
     func changes(in folder: String) async throws(ChangeError) -> SpaceChanges
     func diff(of target: DiffTarget) async throws(ChangeError) -> FileDiff
+    func folders(of folder: String) async throws(ChangeError) -> RepositoryFolders
+    /// The paths that git ignores. A path git cannot judge counts as not ignored, so a change is never missed.
+    func ignored(_ paths: [String], in root: String) async -> Set<String>
+}
+
+/// What to watch for a space: its working files, and the git folder where its HEAD, index and logs live.
+public struct RepositoryFolders: Equatable, Sendable {
+    public let root: String
+    public let gitDir: String
+
+    public init(root: String, gitDir: String) {
+        self.root = root
+        self.gitDir = gitDir
+    }
 }
 
 public enum ChangeError: Error, Equatable, CustomStringConvertible {
