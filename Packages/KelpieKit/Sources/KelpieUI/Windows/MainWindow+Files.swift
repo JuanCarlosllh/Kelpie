@@ -2,7 +2,11 @@ import AppKit
 import KelpieCore
 import KelpieEditor
 
-extension MainWindow {
+extension MainWindow: FileListConfiguring {
+    public func apply(_ visibility: FileVisibility) {
+        model.fileVisibility = visibility
+    }
+
     /// The Files section shows the folder of the selected space. The Scratchpad has none.
     func showFiles() {
         let root = workspace.selected == .scratchpad ? nil : workspace.startFolder(of: workspace.selected, home: home)

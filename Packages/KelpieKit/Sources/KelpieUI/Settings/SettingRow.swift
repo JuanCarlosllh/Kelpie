@@ -13,7 +13,7 @@ struct SettingRow: View {
                 Button("Reset", systemImage: "arrow.uturn.backward") { model.revert(setting.key) }
                     .labelStyle(.iconOnly)
                     .buttonStyle(.borderless)
-                    .help("Use the Ghostty value")
+                    .help(setting.fallback == nil ? "Use the Ghostty value" : "Use the default value")
                     .opacity(isChanged && isHovering ? 1 : 0)
                     .disabled(!isChanged)
                 SettingControl(model: model, setting: setting)

@@ -11,11 +11,13 @@ public final class SettingsModel {
     @ObservationIgnored weak var window: SettingsWindow?
     @ObservationIgnored private let store: any SettingsStoring
     @ObservationIgnored private let terminal: any TerminalConfiguring
+    @ObservationIgnored private let files: any FileListConfiguring
 
-    public init(values: SettingValues, store: any SettingsStoring, terminal: any TerminalConfiguring) {
+    public init(values: SettingValues, store: any SettingsStoring, terminal: any TerminalConfiguring, files: any FileListConfiguring) {
         self.values = values
         self.store = store
         self.terminal = terminal
+        self.files = files
     }
 
     /// Nil while the search field is empty, so the window shows the selected section.
@@ -54,7 +56,8 @@ public final class SettingsModel {
     }
 
     func inherited(_ key: SettingKey) -> InheritedSetting {
-        terminal.inherited(key)
+        guard let fallback = BuiltInSettings.descriptor(key)?.fallback else { return terminal.inherited(key) }
+        return InheritedSetting(value: fallback, isFromGhosttyConfig: false)
     }
 
     func shown(_ key: SettingKey) -> SettingValue? {
@@ -66,6 +69,7 @@ public final class SettingsModel {
             let changed = try next(values)
             try store.save(changed)
             values = changed
+            files.apply(FileVisibility(values: changed))
             try terminal.apply(changed)
             failures[key] = nil
         } catch {
