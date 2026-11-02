@@ -123,6 +123,11 @@ private struct PullRequestDetailView: View {
                 if let more = content.moreThreads { Text(verbatim: more).foregroundStyle(.secondary) }
             }
         }
+        if !activity.comments.isEmpty || activity.hasMoreComments {
+            group("Comments", count: activity.comments.count) {
+                PullRequestComments(activity: activity, base: pullRequest.webURL) { open($0) }
+            }
+        }
     }
 
     private func group(_ title: String, count: Int?, @ViewBuilder rows: () -> some View) -> some View {
