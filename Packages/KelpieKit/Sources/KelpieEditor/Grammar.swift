@@ -3,11 +3,13 @@ import KelpieCore
 import SwiftTreeSitter
 import Synchronization
 import TreeSitterBash
+import TreeSitterCSharp
 import TreeSitterCSS
 import TreeSitterDockerfile
 import TreeSitterGo
 import TreeSitterGoMod
 import TreeSitterGosum
+import TreeSitterGoTemplate
 import TreeSitterGraphQL
 import TreeSitterHCL
 import TreeSitterHTML
@@ -49,7 +51,9 @@ public struct Grammar: Sendable {
         let url = URL(filePath: path)
         let name = url.lastPathComponent
         let named = names[name] ?? (name.hasPrefix("Dockerfile.") ? "dockerfile" : nil)
-        return named ?? extensions[url.pathExtension.lowercased()] ?? shebang(text)
+        let outer = url.pathExtension.lowercased()
+        let wrapped = wrappers.contains(outer) ? extensions[url.deletingPathExtension().pathExtension.lowercased()] : nil
+        return named ?? wrapped ?? extensions[outer] ?? shebang(text)
     }
 
     /// `#!/usr/bin/env -S python3 -u` names python3: the program, or the first word after `env` and its options.
@@ -111,6 +115,8 @@ public struct Grammar: Sendable {
         "scss": { tree_sitter_scss() },
         "proto": { tree_sitter_proto() },
         "graphql": { tree_sitter_graphql() },
+        "csharp": { tree_sitter_c_sharp() },
+        "gotmpl": { tree_sitter_gotmpl() },
     ]
 
     private static let names: [String: String] = [
@@ -150,5 +156,9 @@ public struct Grammar: Sendable {
         "scss": "scss",
         "proto": "proto",
         "graphql": "graphql", "graphqls": "graphql", "gql": "graphql",
+        "cs": "csharp",
+        "tpl": "gotmpl", "gotmpl": "gotmpl",
     ]
+    /// `cloudwatch.json.tpl` is JSON with placeholders, so a known extension before one of these wins.
+    private static let wrappers: Set<String> = ["tpl", "tmpl", "template", "example", "sample", "dist"]
 }

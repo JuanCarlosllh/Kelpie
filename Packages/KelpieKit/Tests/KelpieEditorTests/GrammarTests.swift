@@ -31,6 +31,8 @@ struct GrammarTests {
         ("scss", "// c\n$x: 1px;\n.a { width: $x; }\n"),
         ("proto", "syntax = \"proto3\";\n// c\nmessage A { string b = 1; }\n"),
         ("graphql", "# c\nquery Q { user(id: 1) { name } }\n"),
+        ("csharp", "using System;\n// c\nclass A { string s = \"x\"; }\n"),
+        ("gotmpl", "{{/* c */}}\n{{ define \"app\" }}{{ .Values.name }}{{ end }}\n"),
     ]
 
     @Test(arguments: [
@@ -45,12 +47,14 @@ struct GrammarTests {
         ("index.html", "html"), ("page.htm", "html"), ("pom.xml", "xml"), ("App.csproj", "xml"), ("Directory.Build.props", "xml"),
         ("icon.svg", "xml"), ("Info.plist", "xml"), ("site.css", "css"), ("site.scss", "scss"), ("api.proto", "proto"),
         ("schema.graphql", "graphql"), ("schema.graphqls", "graphql"), ("query.gql", "graphql"),
+        ("Program.cs", "csharp"), ("_helpers.tpl", "gotmpl"), ("chart.gotmpl", "gotmpl"),
+        ("cloudwatch.json.tpl", "json"), ("values.yaml.tmpl", "yaml"), ("config.json.example", "json"), ("main.tf.template", "terraform"),
     ])
     func anExtensionPicksItsGrammar(path: String, id: String) {
         #expect(Grammar(path: "/work/\(path)")?.id == id)
     }
 
-    @Test(arguments: ["/work/notes.txt", "/work/archive.tar.gz", "/work/.env", "/work/user-data.tftpl"])
+    @Test(arguments: ["/work/notes.txt", "/work/archive.tar.gz", "/work/.env", "/work/user-data.tftpl", "/work/.env.example"])
     func otherFilesHaveNoGrammar(path: String) {
         #expect(Grammar(path: path) == nil)
     }

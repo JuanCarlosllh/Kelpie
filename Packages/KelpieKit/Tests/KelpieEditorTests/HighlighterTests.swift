@@ -84,6 +84,8 @@ struct HighlighterTests {
             [(0, .keyword), (9, .string), (19, .comment), (24, .keyword), (36, .type)],
         ),
         Sample("graphql", "# c\nquery Q { user(id: 1) { name } }\n", [(0, .comment), (4, .keyword)]),
+        Sample("csharp", "using System;\n// c\nclass A { string s = \"x\"; }\n", [(0, .keyword), (14, .comment), (19, .keyword), (41, .string)]),
+        Sample("gotmpl", "{{/* c */}}\n{{ define \"app\" }}{{ .Values.name }}{{ end }}\n", [(2, .comment), (15, .keyword), (22, .string)]),
     ]
 
     /// The SQL query is written for Neovim: older capture names such as `@float`, and a later pattern that overrides an earlier one.
