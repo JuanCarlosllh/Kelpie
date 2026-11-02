@@ -19,6 +19,7 @@ struct TerminalTabButton: View {
                 TabIndicatorView(indicator: indicator)
             }
             Text(TabTitle.short(tab.title))
+                .italic(tab.isPreview)
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .foregroundStyle(tab.exitCode == nil ? .primary : .secondary)

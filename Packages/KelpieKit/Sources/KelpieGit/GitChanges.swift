@@ -123,9 +123,18 @@ public final class GitChanges: ChangeReading {
 
     /// Nil before the first `git add`, when there is no index to refresh.
     /// Bytes, not `copyItem`: FSEvents reports an APFS clone as a change to the real index.
+    /// The date stays, because git checks by content only entries as new as the index, and a newer copy hid same-second edits.
     static func copy(index: String) -> String? {
         let copy = (NSTemporaryDirectory() as NSString).appendingPathComponent("kelpie-index-\(UUID().uuidString)")
-        guard let data = FileManager.default.contents(atPath: index), FileManager.default.createFile(atPath: copy, contents: data) else { return nil }
+        let files = FileManager.default
+        guard let data = files.contents(atPath: index),
+              let modified = try? files.attributesOfItem(atPath: index)[.modificationDate] as? Date,
+              files.createFile(atPath: copy, contents: data)
+        else { return nil }
+        guard (try? files.setAttributes([.modificationDate: modified], ofItemAtPath: copy)) != nil else {
+            try? files.removeItem(atPath: copy)
+            return nil
+        }
         return copy
     }
 

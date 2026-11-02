@@ -10,6 +10,7 @@ struct TerminalTab: Identifiable, Equatable {
     let hasActivity: Bool
     let agent: AgentState?
     var isEdited = false
+    var isPreview = false
 }
 
 struct PaneStrip: Equatable {

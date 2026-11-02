@@ -170,6 +170,20 @@ struct GitChangesTests {
         #expect(ignored == ["\(repo)/build/out.o"])
     }
 
+    /// git checks by content an entry as new as the index file, and a newer copy hid a same-size edit made in the second of the last commit.
+    @Test func theIndexCopyKeepsTheDateOfTheIndex() throws {
+        let index = "\(fixture.folder)/index"
+        let past = Date(timeIntervalSince1970: 1_790_000_000)
+        try fixture.write("index bytes", to: "index", in: fixture.folder)
+        try FileManager.default.setAttributes([.modificationDate: past], ofItemAtPath: index)
+
+        let copy = try #require(GitChanges.copy(index: index))
+        defer { try? FileManager.default.removeItem(atPath: copy) }
+
+        #expect(FileManager.default.contents(atPath: copy) == Data("index bytes".utf8))
+        #expect(try FileManager.default.attributesOfItem(atPath: copy)[.modificationDate] as? Date == past)
+    }
+
     @Test func aHeadThatMovedDuringTheReadIsReadAgain() async throws {
         let reads = ReadLog(heads: ["first", "second"])
         let changes = try await GitChanges.settled { () async throws(ChangeError) in

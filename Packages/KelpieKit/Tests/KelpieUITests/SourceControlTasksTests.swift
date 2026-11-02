@@ -79,7 +79,9 @@ struct SourceControlTasksTests {
 
     private func followed() async -> Bool {
         tasks.follow([space: repo])
-        return await eventually(within: .seconds(5)) { tasks.refresh.changes[space] != nil }
+        let read = await eventually(within: .seconds(5)) { tasks.refresh.changes[space] != nil }
+        if !read { Issue.record("no first read, error: \(String(describing: tasks.refresh.errors[space]))") }
+        return read
     }
 
     @Test func aWriteRefreshesAFollowedSpaceWithinTwoSeconds() async throws {

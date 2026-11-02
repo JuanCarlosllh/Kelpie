@@ -24,6 +24,7 @@ extension MainWindow {
             let content = try kind.open(document.location) { [weak self] in self?.sync() }
             stack.add(content.view)
             tabs.add(content, as: document.id)
+            content.attach(as: document.id) { [weak self] descriptor, arguments in self?.run(descriptor, arguments) }
         } catch {
             let kind = document.kind.rawValue
             let id = document.id.rawValue

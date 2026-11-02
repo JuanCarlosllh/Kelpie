@@ -29,4 +29,8 @@ public extension CommandDescriptor {
     static let resetSetting = CommandDescriptor(id: "settings.reset", title: "Reset Setting")
     static let openFile = CommandDescriptor(id: "file.open", title: "Open File")
     static let saveFile = CommandDescriptor(id: "file.save", title: "Save")
+    static let openDiff = CommandDescriptor(id: "diff.open", title: "Open Diff")
+    static let keepDiff = CommandDescriptor(id: "diff.keep", title: "Keep Open")
+    static let nextDiff = CommandDescriptor(id: "diff.next", title: "Next File")
+    static let previousDiff = CommandDescriptor(id: "diff.previous", title: "Previous File")
 }
