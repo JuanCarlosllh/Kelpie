@@ -335,6 +335,8 @@ sleep 1
 # The repository has no GitHub origin, so the sidebar's answer for the new branch is no pull request.
 wait_state '.windows[0].pullRequestPanel.absence' noPullRequest "the Pull Request section of a worktree without a GitHub origin did not say it has none"
 must_fail pullRequest.open "space=$created" check=x
+must_fail pullRequest.open "space=$created" comment=x
+must_fail pullRequest.open "space=$created" link=https://example.com
 bin/kelpie invoke space.select space=scratchpad >/dev/null || fail "space.select of the Scratchpad failed"
 wait_state '.windows[0].pullRequestPanel.absence' scratchpad "the Pull Request section did not say the Scratchpad has no pull request"
 bin/kelpie invoke --timeout 60 space.select "space=$created" >/dev/null || fail "space.select of the new worktree failed"

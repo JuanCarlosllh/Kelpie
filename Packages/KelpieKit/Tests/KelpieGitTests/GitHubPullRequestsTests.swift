@@ -110,15 +110,24 @@ struct GitHubPullRequestsTests {
         }
     }
 
-    /// Answers GraphQL with the activity and REST with the status history, and logs the path of each history ask.
-    private func scriptedGh(activity: String, history: String, historyStatus: Int32 = 0) throws -> GitHubPullRequests {
+    /// Answers GraphQL with the activity, `api emojis` with the emoji table, and REST with the status history.
+    /// It logs the path of each history ask and each emoji ask.
+    private func scriptedGh(
+        activity: String,
+        history: String,
+        historyStatus: Int32 = 0,
+        emoji: String = "{}",
+        emojiStatus: Int32 = 0,
+    ) throws -> GitHubPullRequests {
         let bin = "\(folder)/bin"
         try FileManager.default.createDirectory(atPath: bin, withIntermediateDirectories: true)
         try activity.write(toFile: "\(folder)/activity.json", atomically: true, encoding: .utf8)
         try history.write(toFile: "\(folder)/history.json", atomically: true, encoding: .utf8)
+        try emoji.write(toFile: "\(folder)/emoji.json", atomically: true, encoding: .utf8)
         let script = """
         #!/bin/sh
         if [ "$2" = graphql ]; then cat '\(folder)/activity.json'; exit 0; fi
+        if [ "$2" = emojis ]; then echo emojis >> '\(folder)/emoji.log'; cat '\(folder)/emoji.json'; exit \(emojiStatus); fi
         echo "$4" >> '\(folder)/asks.log'
         cat '\(folder)/history.json'
         exit \(historyStatus)
@@ -132,6 +141,13 @@ struct GitHubPullRequestsTests {
         let log = (try? String(contentsOfFile: "\(folder)/asks.log", encoding: .utf8)) ?? ""
         return log.split(separator: "\n").map(String.init)
     }
+
+    private var emojiAsks: Int {
+        ((try? String(contentsOfFile: "\(folder)/emoji.log", encoding: .utf8)) ?? "").split(separator: "\n").count
+    }
+
+    private static let emojiTable = #"{"rocket":"https://github.githubassets.com/images/icons/emoji/unicode/1f680.png?v8","#
+        + #""wave":"https://github.githubassets.com/images/icons/emoji/unicode/1f44b.png?v8"}"#
 
     private static let failedAt = "2026-10-30T12:59:19Z"
 
@@ -175,6 +191,49 @@ struct GitHubPullRequestsTests {
 
         #expect(activity.checks.count == 5)
         #expect(activity.checks[2].startedAt == nil)
+    }
+
+    /// Timing the statuses rebuilds the activity, and the conversation must come through it.
+    @Test func aTimedActivityKeepsItsComments() async throws {
+        let adapter = try scriptedGh(activity: ActivityFixture.recorded, history: Self.history(failingAt: Self.failedAt, startedAt: "2026-10-30T12:54:10Z"))
+
+        let activity = try await adapter.activity(of: "PR_50")
+
+        #expect(activity.checks[2].startedAt != nil)
+        #expect(activity.comments.map(\.id) == ["IC_1", "IC_2", "IC_3", "PRR_1", "PRR_2", "PRR_4", "PRR_6"])
+    }
+
+    /// The table is read once per launch, and the activity keeps only the names its comments use.
+    @Test func emojiShortcodesAreLookedUpOnce() async throws {
+        let adapter = try scriptedGh(activity: ActivityFixture.recorded, history: "[]", emoji: Self.emojiTable)
+
+        let first = try await adapter.activity(of: "PR_50")
+        let second = try await adapter.activity(of: "PR_50")
+
+        #expect(first.emoji == ["rocket": "🚀"])
+        #expect(second.emoji == first.emoji)
+        #expect(emojiAsks == 1)
+    }
+
+    /// Without the table the shortcodes stay as typed, and the next activity tries again.
+    @Test func aFailedEmojiTableIsAskedAgain() async throws {
+        let adapter = try scriptedGh(activity: ActivityFixture.recorded, history: "[]", emoji: "", emojiStatus: 1)
+
+        let activity = try await adapter.activity(of: "PR_50")
+        _ = try await adapter.activity(of: "PR_50")
+
+        #expect(activity.emoji.isEmpty)
+        #expect(activity.comments.count == 7)
+        #expect(emojiAsks == 2)
+    }
+
+    @Test func commentsWithoutShortcodesAskForNoTable() async throws {
+        let plain = ActivityFixture.recorded.replacingOccurrences(of: ":rocket:", with: "now")
+        let adapter = try scriptedGh(activity: plain, history: "[]", emoji: Self.emojiTable)
+
+        _ = try await adapter.activity(of: "PR_50")
+
+        #expect(emojiAsks == 0)
     }
 
     /// A running status already starts at its pending post, and check runs carry both times.

@@ -10,6 +10,8 @@ public final class GitHubPullRequests: PullRequestFinding {
     private let environment: @Sendable () async -> [String: String]
     /// The status runs of each pull request's head commit, by pull request ID.
     private let runs = Mutex<[String: [String: StatusRun]]>([:])
+    /// GitHub's emoji table, read once a comment needs it. Nil until a read succeeds.
+    private let emoji = Mutex<[String: String]?>(nil)
 
     public init(environment: @escaping @Sendable () async -> [String: String]) {
         self.environment = environment
@@ -28,7 +30,23 @@ public final class GitHubPullRequests: PullRequestFinding {
 
     public func activity(of id: String) async throws(PullRequestError) -> PullRequestActivity {
         let reply = try await PullRequestActivityResponse.decode(gh(PullRequestActivityQuery.arguments(id: id), acceptsPartialReply: true))
-        return await reply.activity(timedBy: statusRuns(of: reply, pullRequest: id))
+        let runs = await statusRuns(of: reply, pullRequest: id)
+        return await reply.activity(timedBy: runs, emoji: emoji(of: reply.activity.comments))
+    }
+
+    /// Only the names the comments use, so the activity stays small. Without the table the shortcodes stay as typed.
+    private func emoji(of comments: [PullRequestComment]) async -> [String: String] {
+        let names = comments.reduce(into: Set<String>()) { $0.formUnion(GitHubEmoji.shortcodes(in: $1.body)) }
+        guard !names.isEmpty else { return [:] }
+        if let known = emoji.withLock({ $0 }) { return known.filter { names.contains($0.key) } }
+        do throws(PullRequestError) {
+            let table = try await GitHubEmoji.table(gh(GitHubEmoji.arguments))
+            emoji.withLock { $0 = table }
+            return table.filter { names.contains($0.key) }
+        } catch {
+            Log.git.debug("emoji table not read: \(error.description, privacy: .public)")
+            return [:]
+        }
     }
 
     /// A finished status never changes, so its history is asked again only when a status ends at a new time.

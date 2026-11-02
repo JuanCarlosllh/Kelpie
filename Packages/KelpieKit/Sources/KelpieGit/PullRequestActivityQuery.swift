@@ -8,11 +8,14 @@ enum PullRequestActivityQuery {
         + "... on Bot { login } ... on Mannequin { login } ... on EnterpriseTeam { slug } }"
     private static let threads = "reviewThreads(first: 100) { totalCount nodes { id isResolved isOutdated path line originalLine "
         + "subjectType comments(first: 1) { nodes { author { login } bodyText url } } } }"
+    private static let author = "author { __typename login avatarUrl(size: 48) }"
+    private static let comments = "comments(last: 50) { totalCount nodes { id \(author) body createdAt url isMinimized } } "
+        + "reviews(last: 50) { nodes { id \(author) body state submittedAt url isMinimized } }"
 
     static let document = "query($id: ID!) { node(id: $id) { ... on PullRequest { id repository { nameWithOwner } "
         + "commits(last: 1) { nodes { commit { oid statusCheckRollup { \(contexts) } } } } "
         + "latestOpinionatedReviews(first: 20) { nodes { author { login } state } } "
-        + "reviewRequests(first: 20) { nodes { \(reviewers) } } \(threads) } } }"
+        + "reviewRequests(first: 20) { nodes { \(reviewers) } } \(threads) \(comments) } } }"
 
     static func arguments(id: String) -> [String] {
         ["api", "graphql", "-f", "query=\(document)", "-f", "id=\(id)"]

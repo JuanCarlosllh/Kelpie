@@ -9,7 +9,7 @@ import Testing
 struct PullRequestTasksTests {
     private static let reply = #"{"data":{"node":{"id":"__ID__","commits":{"nodes":[]},"latestOpinionatedReviews":{"nodes":[]},"#
         + #""reviewRequests":{"nodes":[{"requestedReviewer":{"__typename":"Team","slug":"platform"}}]},"#
-        + #""reviewThreads":{"totalCount":0,"nodes":[]}}}}"#
+        + #""reviewThreads":{"totalCount":0,"nodes":[]},"comments":{"totalCount":0,"nodes":[]},"reviews":{"nodes":[]}}}}"#
 
     private let folder: String
     private let tasks: PullRequestTasks

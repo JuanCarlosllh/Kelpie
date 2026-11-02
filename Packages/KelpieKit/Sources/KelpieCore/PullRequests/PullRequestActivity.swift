@@ -11,6 +11,10 @@ public struct PullRequestActivity: Codable, Sendable, Equatable {
     public let requested: [String]
     public let threads: [PullRequestThread]
     public let hasMoreThreads: Bool
+    public let comments: [PullRequestComment]
+    public let hasMoreComments: Bool
+    /// The character of each emoji shortcode the comments use.
+    public let emoji: [String: String]
 
     public init(
         id: String,
@@ -20,6 +24,9 @@ public struct PullRequestActivity: Codable, Sendable, Equatable {
         requested: [String],
         threads: [PullRequestThread],
         hasMoreThreads: Bool,
+        comments: [PullRequestComment] = [],
+        hasMoreComments: Bool = false,
+        emoji: [String: String] = [:],
     ) {
         self.id = id
         self.checks = checks
@@ -28,6 +35,16 @@ public struct PullRequestActivity: Codable, Sendable, Equatable {
         self.requested = requested
         self.threads = threads
         self.hasMoreThreads = hasMoreThreads
+        self.comments = comments
+        self.hasMoreComments = hasMoreComments
+        self.emoji = emoji
+    }
+
+    /// Newest first. The ID breaks ties, so a refresh never swaps two posts.
+    public var orderedComments: [PullRequestComment] {
+        comments.sorted { left, right in
+            left.createdAt == right.createdAt ? left.id < right.id : left.createdAt > right.createdAt
+        }
     }
 
     /// Failing first, then running. The ID breaks ties, so matrix jobs keep their rows across refreshes.

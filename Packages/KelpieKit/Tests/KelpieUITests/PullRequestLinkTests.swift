@@ -71,12 +71,42 @@ struct PullRequestLinkTests {
                 url: URL(string: "https://example.com/phish"),
             ),
         ]
+        let comments = [
+            comment(
+                "IC_1",
+                body: "[docs](https://docs.example/a) [js](javascript:alert(1)) [rel](/acme/app/pull/1)",
+                url: "https://github.com/acme/app/pull/7#issuecomment-1",
+            ),
+            comment("IC_2", body: "Moved", url: "https://example.com/phish"),
+        ]
         var refresh = PullRequestActivityRefresh()
         refresh.apply(
-            PullRequestActivity(id: "PR_7", checks: checks, moreChecks: 0, reviews: [], requested: [], threads: threads, hasMoreThreads: false),
+            PullRequestActivity(
+                id: "PR_7",
+                checks: checks,
+                moreChecks: 0,
+                reviews: [],
+                requested: [],
+                threads: threads,
+                hasMoreThreads: false,
+                comments: comments,
+            ),
             at: .now,
         )
         return refresh
+    }
+
+    private func comment(_ id: String, body: String, url: String) -> PullRequestComment {
+        PullRequestComment(
+            id: id,
+            author: "ana",
+            isBot: false,
+            avatarURL: nil,
+            body: body,
+            kind: .comment,
+            createdAt: .now,
+            url: URL(string: url),
+        )
     }
 
     private func link(_ item: PullRequestItem) throws(CommandError) -> URL {
@@ -101,6 +131,26 @@ struct PullRequestLinkTests {
 
     @Test func aThreadLinkOffGitHubNeverOpens() {
         #expect(throws: CommandError.invalidArguments("this thread has no GitHub link")) { try link(.thread("T_2")) }
+    }
+
+    @Test func aCommentOpensOnGitHub() throws {
+        #expect(try link(.comment("IC_1", link: nil)).absoluteString == "https://github.com/acme/app/pull/7#issuecomment-1")
+    }
+
+    /// The view asks by the link it drew, and only a web link that the comment holds opens.
+    @Test(arguments: ["https://docs.example/a", "https://github.com/acme/app/pull/1"])
+    func aLinkInTheCommentOpens(url: String) throws {
+        #expect(try link(.comment("IC_1", link: url)).absoluteString == url)
+    }
+
+    @Test(arguments: ["https://elsewhere.example", "javascript:alert(1)", "/acme/app/pull/1"])
+    func aLinkTheCommentDoesNotHoldNeverOpens(url: String) {
+        #expect(throws: CommandError.invalidArguments("this comment has no such link")) { try link(.comment("IC_1", link: url)) }
+    }
+
+    @Test func anUnknownOrOffGitHubCommentFails() {
+        #expect(throws: CommandError.invalidArguments("no such comment on this pull request")) { try link(.comment("IC_9", link: nil)) }
+        #expect(throws: CommandError.invalidArguments("this comment has no GitHub link")) { try link(.comment("IC_2", link: nil)) }
     }
 
     @Test(arguments: [Space.scratchpad, .worktree("/w/app/detached"), .worktree("/w/app/feature")])
