@@ -1,5 +1,6 @@
 import Foundation
 import KelpieCore
+import Synchronization
 
 /// Asks GitHub through `gh`, which owns the credential, so no token ever enters Kelpie.
 public final class GitHubPullRequests: PullRequestFinding {
@@ -7,6 +8,8 @@ public final class GitHubPullRequests: PullRequestFinding {
     private static let redirects = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"]
 
     private let environment: @Sendable () async -> [String: String]
+    /// The status runs of each pull request's head commit, by pull request ID.
+    private let runs = Mutex<[String: [String: StatusRun]]>([:])
 
     public init(environment: @escaping @Sendable () async -> [String: String]) {
         self.environment = environment
@@ -24,7 +27,22 @@ public final class GitHubPullRequests: PullRequestFinding {
     }
 
     public func activity(of id: String) async throws(PullRequestError) -> PullRequestActivity {
-        try await PullRequestActivityResponse.decode(gh(PullRequestActivityQuery.arguments(id: id), acceptsPartialReply: true))
+        let reply = try await PullRequestActivityResponse.decode(gh(PullRequestActivityQuery.arguments(id: id), acceptsPartialReply: true))
+        return await reply.activity(timedBy: statusRuns(of: reply, pullRequest: id))
+    }
+
+    /// A finished status never changes, so its history is asked again only when a status ends at a new time.
+    private func statusRuns(of reply: ActivityReply, pullRequest id: String) async -> [String: StatusRun] {
+        let known = runs.withLock { $0[id] ?? [:] }
+        guard !reply.isTimed(by: known), let repository = reply.repository, let commit = reply.commit else { return known }
+        do throws(PullRequestError) {
+            let fetched = try await CommitStatusHistory.runs(gh(CommitStatusHistory.arguments(repository: repository, commit: commit)))
+            runs.withLock { $0[id] = fetched }
+            return fetched
+        } catch {
+            Log.git.debug("status history not read: \(error.description, privacy: .public)")
+            return known
+        }
     }
 
     /// A folder without an origin, or outside git, has no pull requests.

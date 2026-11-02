@@ -7,7 +7,8 @@ enum ActivityFixture {
     /// Shape recorded from `gh api graphql` on a private pull request on 2026-11-01, scrubbed of its text,
     /// with states edited so one reply covers every branch of the decoder.
     static let recorded = #"""
-    {"data":{"node":{"id":"PR_50","commits":{"nodes":[{"commit":{"statusCheckRollup":{"contexts":{"totalCount":9,"nodes":[
+    {"data":{"node":{"id":"PR_50","repository":{"nameWithOwner":"acme/app"},
+    "commits":{"nodes":[{"commit":{"oid":"0a1b2c3d","statusCheckRollup":{"contexts":{"totalCount":9,"nodes":[
     {"__typename":"CheckRun","id":"CR_1","name":"test / unit","status":"IN_PROGRESS","conclusion":null,"isRequired":false,
     "detailsUrl":"https://github.com/acme/app/actions/runs/1/job/1","url":"https://github.com/acme/app/runs/1",
     "startedAt":"2026-10-30T12:53:13Z","completedAt":null,"title":null,
@@ -51,7 +52,7 @@ enum ActivityFixture {
 
 struct GitHubActivityWireTests {
     private func decode(_ output: String = ActivityFixture.recorded) throws -> PullRequestActivity {
-        try PullRequestActivityResponse.decode(output)
+        try PullRequestActivityResponse.decode(output).activity
     }
 
     @Test func checkRunsAndCommitStatusesBecomeOneList() throws {

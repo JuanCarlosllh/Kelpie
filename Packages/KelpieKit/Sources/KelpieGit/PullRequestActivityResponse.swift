@@ -3,15 +3,66 @@ import KelpieCore
 
 enum PullRequestActivityResponse {
     /// A null node means GitHub no longer shows the pull request to this account.
-    static func decode(_ output: String) throws(PullRequestError) -> PullRequestActivity {
+    static func decode(_ output: String) throws(PullRequestError) -> ActivityReply {
         let envelope: Envelope<ActivityData> = try PullRequestResponse.parse(output)
         guard let node = envelope.data?.node else { throw .failed }
-        return node.activity
+        return node.reply
+    }
+}
+
+/// The activity, and where the history of its commit statuses lives.
+struct ActivityReply: Sendable {
+    let activity: PullRequestActivity
+    let repository: String?
+    let commit: String?
+    /// The end of each finished commit status, by check ID. GraphQL keeps no start for them.
+    let statusEnds: [String: Date]
+
+    func isTimed(by runs: [String: StatusRun]) -> Bool {
+        activity.checks.allSatisfy { check in statusEnds[check.id].map { runs[check.name]?.end == $0 } ?? true }
+    }
+
+    /// A run that ended at another time belongs to another post of the status, so it gives no start.
+    func activity(timedBy runs: [String: StatusRun]) -> PullRequestActivity {
+        let checks = activity.checks.map { check in
+            guard let end = statusEnds[check.id], let run = runs[check.name], run.end == end, let start = run.start else { return check }
+            return check.started(at: start)
+        }
+        return PullRequestActivity(
+            id: activity.id,
+            checks: checks,
+            moreChecks: activity.moreChecks,
+            reviews: activity.reviews,
+            requested: activity.requested,
+            threads: activity.threads,
+            hasMoreThreads: activity.hasMoreThreads,
+        )
+    }
+}
+
+private extension PullRequestCheck {
+    func started(at start: Date) -> PullRequestCheck {
+        PullRequestCheck(
+            id: id,
+            name: name,
+            outcome: outcome,
+            isRequired: isRequired,
+            detailsURL: detailsURL,
+            pageURL: pageURL,
+            source: source,
+            summary: summary,
+            startedAt: start,
+            completedAt: completedAt,
+        )
     }
 }
 
 private struct ActivityData: Decodable {
     let node: ActivityNode?
+}
+
+private struct Repository: Decodable {
+    let nameWithOwner: String
 }
 
 private struct Counted<Node: Decodable>: Decodable {
@@ -21,16 +72,18 @@ private struct Counted<Node: Decodable>: Decodable {
 
 private struct ActivityNode: Decodable {
     let id: String
+    let repository: Repository?
     let commits: Nodes<CommitNode>
     let latestOpinionatedReviews: Nodes<ReviewNode>
     let reviewRequests: Nodes<RequestNode>
     let reviewThreads: Counted<ThreadNode>
 
-    var activity: PullRequestActivity {
-        let contexts = commits.nodes.last?.commit.statusCheckRollup?.contexts
+    var reply: ActivityReply {
+        let commit = commits.nodes.last?.commit
+        let contexts = commit?.statusCheckRollup?.contexts
         let checks = contexts?.nodes.compactMap(\.check) ?? []
         let requested = reviewRequests.nodes.compactMap { $0.requestedReviewer?.name }
-        return PullRequestActivity(
+        let activity = PullRequestActivity(
             id: id,
             checks: checks,
             moreChecks: max(0, (contexts?.totalCount ?? 0) - checks.count),
@@ -38,6 +91,12 @@ private struct ActivityNode: Decodable {
             requested: requested,
             threads: reviewThreads.nodes.filter { !$0.isResolved }.map(\.thread),
             hasMoreThreads: reviewThreads.totalCount > reviewThreads.nodes.count,
+        )
+        return ActivityReply(
+            activity: activity,
+            repository: repository?.nameWithOwner,
+            commit: commit?.oid,
+            statusEnds: Dictionary(contexts?.nodes.compactMap(\.statusEnd) ?? []) { first, _ in first },
         )
     }
 }
@@ -47,6 +106,7 @@ private struct CommitNode: Decodable {
 }
 
 private struct Commit: Decodable {
+    let oid: String?
     let statusCheckRollup: Rollup?
 }
 
@@ -114,6 +174,11 @@ private struct ContextNode: Decodable {
         default:
             return nil
         }
+    }
+
+    var statusEnd: (String, Date)? {
+        guard typename == "StatusContext", let id, let state, let createdAt, CheckOutcome(github: state) != .running else { return nil }
+        return (id, createdAt)
     }
 
     private static func text(_ value: String) -> String? {

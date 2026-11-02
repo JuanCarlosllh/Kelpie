@@ -9,8 +9,8 @@ enum PullRequestActivityQuery {
     private static let threads = "reviewThreads(first: 100) { totalCount nodes { id isResolved isOutdated path line originalLine "
         + "subjectType comments(first: 1) { nodes { author { login } bodyText url } } } }"
 
-    static let document = "query($id: ID!) { node(id: $id) { ... on PullRequest { id "
-        + "commits(last: 1) { nodes { commit { statusCheckRollup { \(contexts) } } } } "
+    static let document = "query($id: ID!) { node(id: $id) { ... on PullRequest { id repository { nameWithOwner } "
+        + "commits(last: 1) { nodes { commit { oid statusCheckRollup { \(contexts) } } } } "
         + "latestOpinionatedReviews(first: 20) { nodes { author { login } state } } "
         + "reviewRequests(first: 20) { nodes { \(reviewers) } } \(threads) } } }"
 
