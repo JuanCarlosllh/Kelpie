@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 /// The payload of a project drag. It holds the process ID, so a project from another Kelpie moves nothing here.
 struct ProjectDrag: Codable, Equatable {
     static let type = UTType(exportedAs: "dev.kelpie.project")
+    static let pasteboardType = NSPasteboard.PasteboardType(type.identifier)
 
     let pid: Int32
     let project: ProjectID

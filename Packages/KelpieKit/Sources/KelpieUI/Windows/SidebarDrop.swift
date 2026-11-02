@@ -1,3 +1,4 @@
+import AppKit
 import KelpieCore
 import SwiftUI
 
@@ -22,10 +23,9 @@ struct ProjectDrop: DropDelegate {
     func performDrop(info: DropInfo) -> Bool {
         let slot = ProjectDrag.slot(at: info.location.y, in: groups)
         marker = nil
-        guard let provider = info.itemProviders(for: [ProjectDrag.type]).first else { return false }
-        _ = provider.loadDataRepresentation(forTypeIdentifier: ProjectDrag.type.identifier) { [model] data, _ in
-            Task { @MainActor in model.dropProject(data, slot: slot) }
-        }
+        // An item provider takes about 330 ms to hand back the payload, and the drag pasteboard answers at once.
+        guard let project = ProjectDrag.project(in: NSPasteboard(name: .drag).data(forType: ProjectDrag.pasteboardType)) else { return false }
+        model.dropProject(project, slot: slot)
         return true
     }
 }

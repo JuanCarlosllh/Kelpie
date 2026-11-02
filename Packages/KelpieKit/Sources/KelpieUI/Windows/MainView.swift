@@ -140,8 +140,7 @@ public final class WorkspaceModel {
     }
 
     /// A drop between project groups moves the project to that slot.
-    func dropProject(_ data: Data?, slot: Int) {
-        guard let project = ProjectDrag.project(in: data) else { return }
+    func dropProject(_ project: ProjectID, slot: Int) {
         let index = ProjectDrag.index(slot: slot, dragging: project, in: projects.map(\.id))
         run(.moveProject, ["project": String(project.rawValue), "index": String(index)])
     }
