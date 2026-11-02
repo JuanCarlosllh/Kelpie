@@ -1,11 +1,11 @@
 import AppKit
 
 /// AppKit gives a drag to the deepest view registered for one of its types, and never to an enclosing one, so the text passes on the drags that its host takes.
-final class EditorTextView: NSTextView {
+class EditorTextView: NSTextView {
     private weak var host: NSView?
 
     override func draggingEntered(_ info: NSDraggingInfo) -> NSDragOperation {
-        host = (enclosingScrollView as? EditorView)?.dragHost(for: info.draggingPasteboard.types ?? [])
+        host = (enclosingScrollView as? any DragHosting)?.dragHost(for: info.draggingPasteboard.types ?? [])
         return host?.draggingEntered(info) ?? super.draggingEntered(info)
     }
 

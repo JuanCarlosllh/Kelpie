@@ -2,7 +2,7 @@ import AppKit
 
 /// A plain-text editor on TextKit 1. Colours are temporary attributes, so they reach the screen but never the text, undo or a save.
 @MainActor
-public final class EditorView: NSScrollView {
+public final class EditorView: NSScrollView, DragHosting {
     static let highlightLimit = 2 << 20
     static let longLine = 10000
     private static let unbounded = CGFloat(Float.greatestFiniteMagnitude)
@@ -48,14 +48,6 @@ public final class EditorView: NSScrollView {
 
     public var text: String {
         textView.string
-    }
-
-    func dragHost(for types: [NSPasteboard.PasteboardType]) -> NSView? {
-        var view = superview
-        while let candidate = view, Set(candidate.registeredDraggedTypes).isDisjoint(with: types) {
-            view = candidate.superview
-        }
-        return view
     }
 
     public func save() throws(TextFileError) {
