@@ -4,6 +4,7 @@ import SwiftUI
 enum TabIndicator: Equatable {
     case exited(success: Bool)
     case agent(AgentState)
+    case edited
     case activity
 
     /// A program that exited has no agent any more, and an agent state says more than an unseen bell.
@@ -12,6 +13,8 @@ enum TabIndicator: Equatable {
             self = .exited(success: code == 0)
         } else if let state = tab.agent {
             self = .agent(state)
+        } else if tab.isEdited {
+            self = .edited
         } else if tab.hasActivity {
             self = .activity
         } else {
@@ -38,6 +41,7 @@ struct TabIndicatorView: View {
         switch indicator {
         case let .agent(state): AgentStateIcon(state: state)
         case let .exited(success): dot(success ? .secondary : .red)
+        case .edited: dot(.primary)
         case .activity: dot(.accentColor)
         }
     }

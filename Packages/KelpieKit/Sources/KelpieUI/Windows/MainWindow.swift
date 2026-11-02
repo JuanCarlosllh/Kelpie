@@ -23,6 +23,8 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
     var activity = TerminalActivity()
     var agents = TerminalAgents()
     let agentIntegrations: [any AgentIntegration]
+    let documentKinds: [any DocumentKind]
+    let tabs = TabContents()
     var history = TabHistory()
     var restoredTerminals: [TerminalID: SavedTerminal]
     var lastSavedLayout: SavedLayout?
@@ -42,6 +44,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         pullRequests: any PullRequestFinding,
         workspacesRoot: String,
         agentIntegrations: [any AgentIntegration],
+        documentKinds: [any DocumentKind],
         model: WorkspaceModel,
     ) {
         self.version = version
@@ -55,10 +58,10 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         pullRequestTasks = PullRequestTasks(finder: pullRequests)
         self.workspacesRoot = workspacesRoot
         self.agentIntegrations = agentIntegrations
+        self.documentKinds = documentKinds
         self.model = model
         let saved = store.load()
-        let restore = layoutStore.load()?
-            .restoring(running: sessions.running(), projects: saved.projects, home: home, documentExists: Self.documentExists, folderExists: Folder.exists)
+        let restore = Self.restoring(layoutStore.load(), sessions: sessions, projects: saved.projects, home: home, kinds: documentKinds)
         workspace = Workspace(saved: saved, layout: restore?.layout ?? SavedLayout())
         restoredTerminals = Dictionary((restore?.layout.terminals ?? []).map { ($0.id, $0) }) { first, _ in first }
         model.sidebarWidth = restore?.layout.sidebarWidth
@@ -238,7 +241,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         followHistory()
         let layout = workspace.layout(of: workspace.selected)
         let keepsSidebarFocus = model.sidebarHasFocus && workspace.selected != model.selected
-        stack.show(layout, views: layout.terminals.reduce(into: [:]) { views, id in views[id] = terminals.view(of: id) }, takesFocus: !keepsSidebarFocus)
+        stack.show(layout, views: tabs.views(of: layout.terminals), takesFocus: !keepsSidebarFocus)
         let title = WindowTitle(of: workspace.selected, in: workspace)
         window.title = title.title
         window.subtitle = title.subtitle

@@ -9,6 +9,7 @@ struct TerminalTab: Identifiable, Equatable {
     let exitCode: UInt32?
     let hasActivity: Bool
     let agent: AgentState?
+    var isEdited = false
 }
 
 struct PaneStrip: Equatable {

@@ -11,7 +11,11 @@ extension MainWindow {
             let layout = workspace.layout(of: space)
             for pane in layout.panes {
                 for id in pane.tabs {
-                    await restore(id, pane: pane.id, layout: layout, space: space)
+                    if let document = workspace.document(id) {
+                        restore(document)
+                    } else {
+                        await restore(id, pane: pane.id, layout: layout, space: space)
+                    }
                 }
             }
         }
@@ -29,6 +33,7 @@ extension MainWindow {
         do {
             let view = try await terminals.open(relay, id: id, title: saved?.title ?? "Terminal", frame: stack.frame(for: pane, in: layout))
             stack.add(view)
+            tabs.add(TerminalContent(id: id, view: view, terminals: terminals), as: id)
             watchAgent(id)
         } catch {
             Log.sessions.error("terminal \(id.rawValue, privacy: .public) was not restored: \(String(describing: error), privacy: .public)")
@@ -40,10 +45,6 @@ extension MainWindow {
     private func resuming(_ agent: SavedAgent, folder: String) -> TerminalLaunch? {
         guard let command = agentIntegrations.first(where: { $0.kind == agent.kind })?.resumeCommand(agent) else { return nil }
         return TerminalLaunch.resuming(command, in: agent.folder.flatMap { Folder.exists($0) ? $0 : nil } ?? folder)
-    }
-
-    static func documentExists(_ document: SavedDocument) -> Bool {
-        document.kind == .file && File.exists(document.location)
     }
 
     /// Terminal, session and tab changes are written at once. Focus, size and title changes wait half a second.
@@ -105,7 +106,7 @@ extension MainWindow {
         forgetAgent(id)
         workspace.detach(id)
         saveLayout(now: true)
-        try? terminals.close(id)
+        tabs.end(id)
         if let session { sessions.end(session) }
     }
 
@@ -133,6 +134,7 @@ extension MainWindow {
                 guard workspace.space(of: id) != nil else { throw .paneRemoved }
             }
             stack.add(view)
+            tabs.add(TerminalContent(id: id, view: view, terminals: terminals), as: id)
             watchAgent(id)
         } catch {
             workspace.detach(id)
@@ -167,6 +169,6 @@ extension MainWindow: TerminalHosting {
     }
 
     public func text(of id: TerminalID?) throws(TerminalError) -> String {
-        try terminals.text(of: resolve(id))
+        try tabs.text(of: resolve(id))
     }
 }

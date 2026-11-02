@@ -3,13 +3,14 @@ import SwiftUI
 
 extension MainWindow {
     func tab(_ id: TabID) -> TerminalTab {
-        let status = terminals.status(of: id)
+        let look = tabs.look(of: id) ?? TabLook(title: "Terminal")
         return TerminalTab(
             id: id,
-            title: status?.title ?? "Terminal",
-            exitCode: status?.exitCode,
+            title: look.title,
+            exitCode: look.exitCode,
             hasActivity: activity.terminals.contains(id),
             agent: agents.live[id]?.state,
+            isEdited: look.isEdited,
         )
     }
 
@@ -28,7 +29,7 @@ extension MainWindow {
     }
 
     func focusTerminal() {
-        guard let view = workspace.focusedTerminal.flatMap(terminals.view(of:)) else { return }
+        guard let view = workspace.focusedTerminal.flatMap(tabs.content(of:))?.focusTarget else { return }
         window.makeFirstResponder(view)
     }
 

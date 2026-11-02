@@ -39,6 +39,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         pullRequests: GitHubPullRequests { [terminals] in await terminals.shellEnvironment() },
         workspacesRoot: GitWorktrees.root(environment: Self.environment, home: NSHomeDirectory()),
         agentIntegrations: AgentIntegrations.all,
+        documentKinds: DocumentKinds.all,
         model: model,
     )
     private var server: ControlServer?

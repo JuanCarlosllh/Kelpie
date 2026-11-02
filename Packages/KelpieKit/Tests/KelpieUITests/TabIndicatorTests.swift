@@ -20,6 +20,13 @@ struct TabIndicatorTests {
         #expect(TabIndicator(tab(exitCode: exitCode, agent: agent, activity: activity)) == expected)
     }
 
+    /// Unsaved edits are the one thing the user can lose, so the dot outranks an unseen change.
+    @Test func anEditedFileShowsItsDotBeforeUnseenActivity() {
+        let edited = TerminalTab(id: TabID(rawValue: 2), title: "main.swift", exitCode: nil, hasActivity: true, agent: nil, isEdited: true)
+
+        #expect(TabIndicator(edited) == .edited)
+    }
+
     @Test func everyStateHasASpokenName() {
         #expect(AgentState.allCases.map(\.spokenName) == ["Idle", "Done", "Running", "Waiting for input"])
     }
