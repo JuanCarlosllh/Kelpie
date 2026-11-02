@@ -9,7 +9,6 @@
       "Bash(scripts/logs.sh:*)",
       "Bash(scripts/debug.sh:*)",
       "Bash(scripts/crash.sh:*)",
-      "Bash(scripts/screenshot.sh:*)",
       "Bash(scripts/socket-path.sh:*)"
     ]
   }

@@ -58,7 +58,7 @@ struct Invoke: ParsableCommand {
 }
 
 struct Screenshot: ParsableCommand {
-    static let configuration = CommandConfiguration(abstract: "Save a PNG of an app window, rendered in-process.")
+    static let configuration = CommandConfiguration(abstract: "Save a PNG of an app window as the window server draws it.")
 
     @Argument(help: "Where to write the PNG.")
     var path: String

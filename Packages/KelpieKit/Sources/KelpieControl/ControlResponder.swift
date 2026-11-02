@@ -43,7 +43,7 @@ public final class ControlResponder: ControlResponding {
         case let .invoke(id, arguments):
             return await invoke(id, arguments: arguments)
         case let .screenshot(window):
-            return screenshot(window)
+            return await screenshot(window)
         case let .terminalText(terminal, lines):
             return terminalText(terminal, lines: lines)
         }
@@ -66,9 +66,9 @@ public final class ControlResponder: ControlResponding {
         }
     }
 
-    private func screenshot(_ window: Int?) -> ControlResponse {
+    private func screenshot(_ window: Int?) async -> ControlResponse {
         do throws(CaptureError) {
-            return try .screenshot(png: capture.capture(window: window))
+            return try await .screenshot(png: capture.capture(window: window))
         } catch {
             switch error {
             case .noWindow: return .failure(reason: .noWindow)
