@@ -7,13 +7,13 @@ Native macOS ADE (agentic development environment) in Swift 6, SwiftUI and AppKi
 ```
 make bootstrap   install xcodegen, xcbeautify, swiftlint, swiftformat and the Metal Toolchain; checks Xcode 27; runs make ghostty
 make ghostty     build GhosttyKit from the commit and Zig in ghostty.pin, once per pin, about 3 minutes cold
-make test        swift test on Packages/KelpieKit, no app needed
-make run         build, launch this checkout's app, return once it answers; prints the ping JSON
+make test        swift test on Packages/KelpieKit, no app needed; FILTER=regex runs only the matching suites and tests
+make run         build, launch this checkout's app in the background, return once it answers; prints the ping JSON
 make stop        quit this checkout's app: app.quit, then TERM, then KILL; the session hosts and their programs keep running
-make smoke       end to end: the window, real terminals, projects, text reads, exit codes, relaunch, quit
+make smoke       end to end on a copy of the app with its own socket: the window, real terminals, projects, text reads, exit codes, relaunch, quit
 make lint        swiftformat --lint and swiftlint --strict
 make format      apply swiftformat
-make check       test, lint, smoke; run before every commit
+make check       test, lint, smoke; the whole suite, only when the user asks for it
 make clean       stop, end this checkout's session hosts, then delete build/, the generated project and .build
 ```
 
@@ -74,9 +74,20 @@ Panes: each space holds a tree of panes, and each pane holds tabs. `invoke pane.
 1. `make run`
 2. Drive it with `bin/kelpie invoke …` and inspect with `bin/kelpie state`.
 3. `bin/kelpie screenshot build/check/shot.png`, then Read the PNG.
-4. `make check` before committing.
+4. Before committing, run the tests that cover the change, as Choosing tests says.
 
 In-process screenshots render Liquid Glass, vibrancy and Metal-backed views flat or blank, and Ghostty terminals are Metal. Check terminal content with `bin/kelpie text`. For real pixels run `scripts/screenshot.sh build/check/real.png`. It needs Screen Recording permission for the terminal app, which is Orca here. If it fails, ask the user to check materials and glass by eye.
+
+## Choosing tests
+
+Run only the tests that cover the change. Never run the whole suite for a small change.
+
+- `make test FILTER=<regex>` runs the suites of the changed types, for example `make test FILTER='WorktreeNameFieldTests|GitWorktreesTests'`. Run all of `make test` only for a change in KelpieCore types that many modules use.
+- `make lint` before each commit.
+- `make smoke` takes about a minute. Run it only when the change alters what only the running app shows: launch, quit and relaunch, sessions, the socket, or a command that the smoke checks and no unit test covers. Run it once when the work is done, not after each edit.
+- `make check` runs all of them. Run it only when the user asks.
+
+Never take the focus from the user. `scripts/run.sh` opens the app with `open -g`, and the app never activates itself. Do not activate it with lldb, `osascript` or a plain `open` without asking first.
 
 ## Debugging
 
@@ -147,7 +158,7 @@ Every user action is a command in `CommandRegistry`. Menus, shortcuts and the so
 - Ghostty never moves a surface view between windows. `TerminalStack` keeps every surface view as its direct subview, sets pane frames from `PaneLayout.frames(in:)` and hides inactive tabs, so a split never reparents a surface. `SurfaceView` sets occlusion from `viewDidHide`.
 - `NSWindow(contentViewController:)` builds the SwiftUI body inside `MainWindow.init`, before `model.window` is set. Views call `WorkspaceModel` methods, never closures stored on the model, or a button keeps a stale action.
 - SwiftFormat removes `self.` inside `Logger` interpolations, and Swift 6 then fails to compile. Read the property into a local first.
-- Terminals get an empty `KELPIE_SOCKET`, `KELPIE_PROJECTS`, `KELPIE_WORKSPACES`, `KELPIE_SESSIONS`, `KELPIE_LAYOUT` and `KELPIE_SETTINGS`. Still, `make run`, `make stop` or `make smoke` from a Kelpie terminal of the same checkout stops the host app. Dogfood from another worktree.
+- Terminals get an empty `KELPIE_SOCKET`, `KELPIE_PROJECTS`, `KELPIE_WORKSPACES`, `KELPIE_SESSIONS`, `KELPIE_LAYOUT` and `KELPIE_SETTINGS`. Still, `make run`, `make stop` and `make clean` from a Kelpie terminal of the same checkout stop the host app, and `scripts/end-sessions.sh` there ends all its sessions, this agent included, because an empty `KELPIE_SESSIONS` falls back to the folder of the checkout. The user runs Kelpie from this checkout, so ask before you run them. `make smoke` runs a copy on its own socket and leaves the host app alone.
 - `make smoke` relaunches the app three times and leaves no hosts behind, because its trap runs `scripts/end-sessions.sh` on the temporary `KELPIE_SESSIONS`. A Unix socket path is limited to 103 bytes, so that folder and the test fixtures live under `/tmp`, never under the long temporary folders of Foundation.
 - The relay reports a program exit as OSC 133;D with the code, and a lost host as "session ended" with no code. `GhosttyTerminals` takes a tab's exit code only from that OSC, so a lost session keeps its tab for the next launch while an exited program drops it.
 - A kqueue read on a pty master stays ready at EOF. The host leaves the device when the other side is gone, or it spins at 100% CPU.
