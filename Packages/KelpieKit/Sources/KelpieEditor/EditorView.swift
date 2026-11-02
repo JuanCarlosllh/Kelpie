@@ -106,7 +106,7 @@ public final class EditorView: NSScrollView {
         let length = (file.text as NSString).length
         if wrapsLines || lines.longestLine(length: length) > Self.longLine {
             wrapLines()
-        } else if length <= Self.highlightLimit, let grammar = Grammar.id(forPath: file.path) {
+        } else if length <= Self.highlightLimit, let grammar = Grammar.id(forPath: file.path, text: file.text) {
             worker = HighlightWorker(grammar: grammar)
         }
     }

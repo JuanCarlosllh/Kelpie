@@ -25,14 +25,39 @@ struct GrammarTests {
         ("app.ts", "typescript"), ("app.tsx", "tsx"), ("main.go", "go"), ("tool.py", "python"), ("package.json", "json"),
         ("run.sh", "bash"), ("run.zsh", "bash"), ("ci.yml", "yaml"), ("ci.yaml", "yaml"), ("README.md", "markdown"), ("NOTES.MD", "markdown"),
         ("lib.rs", "rust"), ("Main.java", "java"), ("schema.sql", "sql"), ("QUERY.SQL", "sql"),
+        ("user.avsc", "json"), ("events.jsonl", "json"), (".prettierrc", "json"), (".eslintrc", "json"),
     ])
     func anExtensionPicksItsGrammar(path: String, id: String) {
         #expect(Grammar(path: "/work/\(path)")?.id == id)
     }
 
-    @Test(arguments: ["/work/notes.txt", "/work/Makefile", "/work/archive.tar.gz"])
+    @Test(arguments: ["/work/notes.txt", "/work/archive.tar.gz", "/work/.env"])
     func otherFilesHaveNoGrammar(path: String) {
         #expect(Grammar(path: path) == nil)
+    }
+
+    /// Git hooks and many scripts have no extension, and only their first line says what they are.
+    @Test(arguments: [
+        ("#!/bin/bash\nset -e\n", "bash"),
+        ("#!/usr/bin/env bash\n", "bash"),
+        ("#!/bin/sh -e\n", "bash"),
+        ("#!/usr/bin/zsh\n", "bash"),
+        ("#!/usr/bin/env -S python3 -u\n", "python"),
+        ("#!/usr/bin/python3\n", "python"),
+        ("#!/usr/bin/env node\n", "javascript"),
+        ("#!/usr/bin/env bash\r\nset -e\r\n", "bash"),
+    ])
+    func aShebangPicksTheGrammarOfAFileWithoutExtension(text: String, id: String) {
+        #expect(Grammar.id(forPath: "/repo/.git/hooks/pre-commit", text: text) == id)
+    }
+
+    @Test(arguments: ["echo hi\n", "#!/usr/bin/env ruby\n", "#!\n", ""])
+    func anUnknownOrMissingShebangPicksNothing(text: String) {
+        #expect(Grammar.id(forPath: "/work/deploy", text: text) == nil)
+    }
+
+    @Test func anExtensionWinsOverAShebang() {
+        #expect(Grammar.id(forPath: "/work/tool.py", text: "#!/bin/bash\n") == "python")
     }
 
     /// The Swift highlight query takes about 0.3 s to compile, which every opened file would otherwise pay on the main thread.

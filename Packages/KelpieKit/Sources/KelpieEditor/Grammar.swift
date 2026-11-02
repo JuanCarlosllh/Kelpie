@@ -32,8 +32,19 @@ public struct Grammar: Sendable {
     }
 
     /// The grammar for a file without compiling its queries, which takes 0.3 s for Swift.
-    static func id(forPath path: String) -> String? {
-        extensions[URL(filePath: path).pathExtension.lowercased()]
+    /// The exact file name first, then the extension, then a shebang on the first line of `text`.
+    static func id(forPath path: String, text: String = "") -> String? {
+        let url = URL(filePath: path)
+        return names[url.lastPathComponent] ?? extensions[url.pathExtension.lowercased()] ?? shebang(text)
+    }
+
+    /// `#!/usr/bin/env -S python3 -u` names python3: the program, or the first word after `env` and its options.
+    private static func shebang(_ text: String) -> String? {
+        guard text.hasPrefix("#!") else { return nil }
+        let words = text.dropFirst(2).prefix { !$0.isNewline }.split(whereSeparator: \.isWhitespace)
+        guard let program = words.first?.split(separator: "/").last else { return nil }
+        let name = program == "env" ? words.dropFirst().first { !$0.hasPrefix("-") } : program
+        return name.flatMap { interpreters[String($0)] }
     }
 
     init?(id: String) {
@@ -75,6 +86,14 @@ public struct Grammar: Sendable {
         "sql": { tree_sitter_sql() },
     ]
 
+    private static let names: [String: String] = [
+        ".prettierrc": "json", ".eslintrc": "json",
+    ]
+    private static let interpreters: [String: String] = [
+        "sh": "bash", "bash": "bash", "zsh": "bash", "dash": "bash", "ksh": "bash",
+        "python": "python", "python3": "python",
+        "node": "javascript",
+    ]
     private static let extensions: [String: String] = [
         "swift": "swift",
         "js": "javascript", "jsx": "javascript", "mjs": "javascript", "cjs": "javascript",
@@ -82,7 +101,7 @@ public struct Grammar: Sendable {
         "tsx": "tsx",
         "go": "go",
         "py": "python",
-        "json": "json",
+        "json": "json", "avsc": "json", "jsonl": "json",
         "sh": "bash", "bash": "bash", "zsh": "bash",
         "yml": "yaml", "yaml": "yaml",
         "md": "markdown", "markdown": "markdown",
