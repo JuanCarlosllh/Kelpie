@@ -7,9 +7,11 @@ extension MainWindow {
             do {
                 let project = try workspace.deletionTarget(of: path)
                 let deletion = try await worktreeTasks.deletion(of: path, in: project)
-                let text = WorktreeDeletionText(deletion, terminals: workspace.terminals(in: .worktree(path)).count)
+                let ending = workspace.terminals(in: .worktree(path))
+                let running = risks(of: ending).map(\.risk)
+                let text = WorktreeDeletionText(deletion, terminals: ending.count, running: running)
                 guard await WorktreeDeletionAlert.confirm(text, in: window) else { return }
-                run(.deleteWorktree, deletion.arguments)
+                run(.deleteWorktree, deletion.arguments.merging(running.isEmpty ? [:] : ["force": "true"]) { $1 })
             } catch {
                 present(error, from: .deleteWorktree)
             }

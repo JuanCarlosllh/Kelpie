@@ -69,6 +69,18 @@ public final class WorkspaceModel {
         window?.confirmDeletion(of: path)
     }
 
+    func closeTab(_ id: TabID) {
+        window?.confirmClose(id)
+    }
+
+    func closeOtherTabs(_ id: TabID) {
+        window?.confirmCloseOthers(id)
+    }
+
+    func removeProject(_ id: ProjectID) {
+        window?.confirmRemoval(of: id)
+    }
+
     func focusTerminal() {
         window?.focusTerminal()
     }

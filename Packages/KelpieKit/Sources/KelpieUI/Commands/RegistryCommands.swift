@@ -31,7 +31,7 @@ public struct RegistryCommands: Commands {
             Divider()
             Button(CommandDescriptor.closeTerminal.title) { window().closeFromMenu(terminal: true) }
                 .keyboardShortcut("w")
-            Button(CommandDescriptor.closeOtherTerminals.title) { window().run(.closeOtherTerminals) }
+            Button(CommandDescriptor.closeOtherTerminals.title) { window().confirmCloseOthers(nil) }
                 .keyboardShortcut("w", modifiers: [.command, .option])
             Button(CommandDescriptor.closeWindow.title) { window().closeFromMenu(terminal: false) }
                 .keyboardShortcut("w", modifiers: [.command, .shift])

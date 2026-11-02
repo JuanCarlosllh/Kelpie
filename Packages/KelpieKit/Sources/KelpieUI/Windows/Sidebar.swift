@@ -324,7 +324,7 @@ private struct RemoveProjectButton: View {
 
     var body: some View {
         Button(CommandDescriptor.removeProject.title) {
-            model.run(.removeProject, ["project": String(project.id.rawValue)])
+            model.removeProject(project.id)
         }
     }
 }

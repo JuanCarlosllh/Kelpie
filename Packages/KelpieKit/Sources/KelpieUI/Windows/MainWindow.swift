@@ -128,7 +128,8 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
             return
         }
         guard window.isVisible else { return }
-        run(terminal && workspace.focusedTerminal != nil ? .closeTerminal : .closeWindow)
+        guard terminal, let focused = workspace.focusedTerminal else { return run(.closeWindow) }
+        confirmClose(focused)
     }
 
     public func close(window number: Int?) throws(CommandError) {

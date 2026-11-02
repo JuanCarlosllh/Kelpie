@@ -10,4 +10,48 @@ extension MainWindow {
         let found = risks(of: ids)
         guard force || found.isEmpty else { throw .running(CloseRisk.summary(found)) }
     }
+
+    func confirmClose(_ id: TabID) {
+        confirmEnding(.closeTerminal, ["terminal": String(id.rawValue)], ending: [id]) { found in
+            CloseText.tab(title(of: id), found[0].risk)
+        }
+    }
+
+    /// The menu item closes the others of the focused tab, and the command reports when there is none.
+    func confirmCloseOthers(_ id: TabID?) {
+        guard let id = id ?? workspace.focusedTerminal else { return run(.closeOtherTerminals) }
+        confirmEnding(.closeOtherTerminals, ["terminal": String(id.rawValue)], ending: workspace.otherTabs(of: id)) { found in
+            CloseText.otherTabs(found.map { (title(of: $0.id), $0.risk) })
+        }
+    }
+
+    func confirmRemoval(of project: ProjectID) {
+        var next = workspace
+        let closing = (try? next.remove(project)) ?? []
+        let name = workspace.project(project)?.name ?? "project"
+        confirmEnding(.removeProject, ["project": String(project.rawValue)], ending: closing) { found in
+            CloseText.project(name, found.map { (title(of: $0.id), $0.risk) })
+        }
+    }
+
+    /// Nothing runs, so the command goes at once. Otherwise it goes after the alert with force, and the alert never names a socket summary.
+    private func confirmEnding(
+        _ descriptor: CommandDescriptor,
+        _ arguments: [String: String],
+        ending ids: [TerminalID],
+        text: ([(id: TerminalID, risk: CloseRisk)]) -> CloseText,
+    ) {
+        let found = risks(of: ids)
+        guard !found.isEmpty else { return run(descriptor, arguments) }
+        let shown = text(found)
+        show()
+        Task {
+            guard await CloseAlert.confirm(shown, in: window) else { return }
+            run(descriptor, arguments.merging(["force": "true"]) { $1 })
+        }
+    }
+
+    private func title(of id: TabID) -> String {
+        TabTitle.short(tabs.look(of: id)?.title ?? "Terminal")
+    }
 }
