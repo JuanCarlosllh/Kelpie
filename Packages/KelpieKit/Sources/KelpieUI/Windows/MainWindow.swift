@@ -57,7 +57,8 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         self.agentIntegrations = agentIntegrations
         self.model = model
         let saved = store.load()
-        let restore = layoutStore.load()?.restoring(running: sessions.running(), projects: saved.projects, home: home, folderExists: Folder.exists)
+        let restore = layoutStore.load()?
+            .restoring(running: sessions.running(), projects: saved.projects, home: home, documentExists: Self.documentExists, folderExists: Folder.exists)
         workspace = Workspace(saved: saved, layout: restore?.layout ?? SavedLayout())
         restoredTerminals = Dictionary((restore?.layout.terminals ?? []).map { ($0.id, $0) }) { first, _ in first }
         model.sidebarWidth = restore?.layout.sidebarWidth

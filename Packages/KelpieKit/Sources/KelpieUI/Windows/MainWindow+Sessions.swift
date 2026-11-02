@@ -42,6 +42,10 @@ extension MainWindow {
         return TerminalLaunch.resuming(command, in: agent.folder.flatMap { Folder.exists($0) ? $0 : nil } ?? folder)
     }
 
+    static func documentExists(_ document: SavedDocument) -> Bool {
+        document.kind == .file && File.exists(document.location)
+    }
+
     /// Terminal, session and tab changes are written at once. Focus, size and title changes wait half a second.
     func saveLayout(now: Bool = false) {
         let layout = currentLayout()

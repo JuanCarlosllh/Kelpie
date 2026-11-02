@@ -8,10 +8,16 @@ public struct LayoutRestore: Equatable, Sendable {
 
 public extension SavedLayout {
     /// Reconciles the saved layout with the hosts that are running and the projects that exist.
-    func restoring(running: [SessionRecord], projects: [Project], home: String, folderExists: (String) -> Bool) -> LayoutRestore {
+    func restoring(
+        running: [SessionRecord],
+        projects: [Project],
+        home: String,
+        documentExists: (SavedDocument) -> Bool,
+        folderExists: (String) -> Bool,
+    ) -> LayoutRestore {
         withoutActuallyEscaping(folderExists) { exists in
             var reconciler = LayoutReconciler(layout: self, projects: projects, home: home, exists: exists)
-            reconciler.keepListed(running: Set(running.map(\.id)))
+            reconciler.keepListed(running: Set(running.map(\.id)), documentExists: documentExists)
             reconciler.adopt(running.sorted { ($0.started, $0.id.rawValue) < ($1.started, $1.id.rawValue) })
             return LayoutRestore(layout: reconciler.layout, fresh: reconciler.fresh)
         }
@@ -25,8 +31,11 @@ private struct LayoutReconciler {
     let exists: (String) -> Bool
     var fresh: Set<TerminalID> = []
 
-    mutating func keepListed(running: Set<SessionID>) {
+    /// A document is kept while its kind still finds its location, and an ID that a terminal also claims stays the terminal's.
+    mutating func keepListed(running: Set<SessionID>, documentExists: (SavedDocument) -> Bool) {
         var available = Set(layout.terminals.filter { running.contains($0.session) || !$0.hasExited }.map(\.id))
+        let terminals = Set(layout.terminals.map(\.id))
+        available.formUnion(layout.documents.filter { !terminals.contains($0.id) && documentExists($0) }.map(\.id))
         layout.spaces = layout.spaces.filter(isPresent).compactMap { space in
             space.layout.restored(claiming: &available).map { SavedSpace(kind: space.kind, folder: space.folder, path: space.path, layout: $0) }
         }
@@ -44,6 +53,8 @@ private struct LayoutReconciler {
             restarted.folder = startFolder(of: entry, in: space)
             return restarted
         }
+        var kept: Set<TabID> = []
+        layout.documents = layout.documents.filter { placed[$0.id] != nil && !terminals.contains($0.id) && kept.insert($0.id).inserted }
     }
 
     mutating func adopt(_ records: [SessionRecord]) {
@@ -104,7 +115,8 @@ private struct LayoutReconciler {
     }
 
     private mutating func nextTerminal() -> TerminalID {
-        layout.lastTerminalID = max(layout.lastTerminalID, layout.terminals.map(\.id.rawValue).max() ?? 0) + 1
+        let used = layout.terminals.map(\.id.rawValue) + layout.documents.map(\.id.rawValue)
+        layout.lastTerminalID = max(layout.lastTerminalID, used.max() ?? 0) + 1
         return TerminalID(rawValue: layout.lastTerminalID)
     }
 
