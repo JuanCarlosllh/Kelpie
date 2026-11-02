@@ -65,6 +65,10 @@ struct FileOutline: NSViewRepresentable {
 
         func update(_ tree: FileTree, in outline: NSOutlineView) {
             guard tree != self.tree else { return }
+            if tree.root != self.tree.root {
+                entries = [:]
+                items = [:]
+            }
             self.tree = tree
             isUpdating = true
             let selected = outline.selectedRowIndexes.compactMap { outline.item(atRow: $0) }
@@ -105,8 +109,13 @@ struct FileOutline: NSViewRepresentable {
             activate(row: outline.clickedRow, in: outline)
         }
 
+        /// The outline asks this once per folder and then each child by index, so the entries are noted here and not per child.
         func outlineView(_: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int {
-            children(of: item).count
+            let list = children(of: item)
+            for entry in list {
+                entries[entry.path] = entry
+            }
+            return list.count
         }
 
         func outlineView(_: NSOutlineView, child index: Int, ofItem item: Any?) -> Any {
@@ -140,11 +149,8 @@ struct FileOutline: NSViewRepresentable {
         }
 
         private func children(of item: Any?) -> [FolderEntry] {
-            guard let folder = (item as? String) ?? tree.root, let list = tree.children(of: folder) else { return [] }
-            for entry in list {
-                entries[entry.path] = entry
-            }
-            return list
+            guard let folder = (item as? String) ?? tree.root else { return [] }
+            return tree.children(of: folder) ?? []
         }
 
         private static func icon(for entry: FolderEntry) -> NSImage {
