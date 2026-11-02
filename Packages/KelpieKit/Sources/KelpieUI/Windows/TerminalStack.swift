@@ -10,7 +10,7 @@ final class TerminalStack: NSView {
     private let model: WorkspaceModel
     private let surfaces = NSHashTable<NSView>.weakObjects()
     private var panes = PaneLayout()
-    private var views: [TerminalID: NSView] = [:]
+    private var views: [TabID: NSView] = [:]
     private var strips: [PaneID: StripHostingView] = [:]
     private var dividers: [DividerKey: DividerView] = [:]
     private let overlay = DropOverlay()
@@ -43,7 +43,7 @@ final class TerminalStack: NSView {
         addSubview(view, positioned: .below, relativeTo: nil)
     }
 
-    func show(_ layout: PaneLayout, views: [TerminalID: NSView], takesFocus: Bool) {
+    func show(_ layout: PaneLayout, views: [TabID: NSView], takesFocus: Bool) {
         panes = layout
         self.views = views
         arrange(takesFocus: takesFocus)

@@ -58,6 +58,7 @@ extension MainWindow {
             selectedProject: workspace.project(of: workspace.selected),
             selectedWorktree: workspace.selected.worktreePath,
             terminals: terminalSnapshots,
+            documents: spaces.flatMap { documentSnapshots(in: $0, focused: focused) },
             layouts: spaces.map { LayoutSnapshot(space: $0, project: workspace.project(of: $0), layout: workspace.layout(of: $0)) },
             worktrees: workspace.projects.flatMap(worktreeSnapshots),
         )

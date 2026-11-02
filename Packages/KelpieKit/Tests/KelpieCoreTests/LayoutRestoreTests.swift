@@ -50,7 +50,7 @@ struct LayoutRestoreTests {
         running: [SessionRecord],
         existing: Set<String> = ["/f", "/work/app", "/w/app/feature", "/Users/me"],
     ) -> LayoutRestore {
-        layout.restoring(running: running, projects: projects, home: home) { existing.contains($0) }
+        layout.restoring(running: running, projects: projects, home: home, documentExists: { _ in false }, folderExists: { existing.contains($0) })
     }
 
     @Test func aListedTerminalWhoseHostRunsReconnectsUnchanged() {

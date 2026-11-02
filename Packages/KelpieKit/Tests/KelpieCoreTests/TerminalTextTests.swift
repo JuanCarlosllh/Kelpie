@@ -10,6 +10,11 @@ struct TerminalTextTests {
         #expect(TerminalText("a\nb\nc", lines: 2) == TerminalText(text: "b\nc", truncated: false))
     }
 
+    /// A file tab can hold Windows line endings, where Swift sees one character for the pair.
+    @Test func windowsLineEndingsCountAsLinesAndSurviveTheCut() {
+        #expect(TerminalText("one\r\ntwo\r\nthree", lines: 2) == TerminalText(text: "two\r\nthree", truncated: false))
+    }
+
     @Test func emptyRowsBelowTheCursorDoNotCountAsLines() {
         #expect(TerminalText("a\nb\nprompt$\n\n   \n\n", lines: 2) == TerminalText(text: "b\nprompt$", truncated: false))
     }

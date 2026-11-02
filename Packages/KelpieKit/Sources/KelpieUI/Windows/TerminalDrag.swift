@@ -8,9 +8,9 @@ struct TerminalDrag: Codable, Equatable {
     static let pasteboardType = NSPasteboard.PasteboardType(type.identifier)
 
     let pid: Int32
-    let terminal: TerminalID
+    let terminal: TabID
 
-    init(terminal: TerminalID, pid: Int32 = ProcessInfo.processInfo.processIdentifier) {
+    init(terminal: TabID, pid: Int32 = ProcessInfo.processInfo.processIdentifier) {
         self.pid = pid
         self.terminal = terminal
     }
@@ -29,13 +29,13 @@ struct TerminalDrag: Codable, Equatable {
         return provider
     }
 
-    static func terminal(in data: Data?, pid: Int32 = ProcessInfo.processInfo.processIdentifier) -> TerminalID? {
+    static func terminal(in data: Data?, pid: Int32 = ProcessInfo.processInfo.processIdentifier) -> TabID? {
         guard let data, let drag = try? JSONDecoder().decode(Self.self, from: data), drag.pid == pid else { return nil }
         return drag.terminal
     }
 
     /// Converts a slot in the tab list as shown into an index counted without the dragged tab.
-    static func index(slot: Int, dragging terminal: TerminalID, in tabs: [TerminalID]) -> Int {
+    static func index(slot: Int, dragging terminal: TabID, in tabs: [TabID]) -> Int {
         guard let source = tabs.firstIndex(of: terminal), source < slot else { return slot }
         return slot - 1
     }

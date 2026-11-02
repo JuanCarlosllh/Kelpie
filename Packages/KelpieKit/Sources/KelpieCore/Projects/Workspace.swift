@@ -7,6 +7,7 @@ public struct Workspace: Sendable, Equatable {
     private var lastPaneID = 0
     private var lastTerminalID = 0
     private var sessions: [TerminalID: SessionID] = [:]
+    private(set) var documents: [TabID: SavedDocument] = [:]
     private var deleting: Set<String> = []
 
     public init(saved: SavedWorkspace = SavedWorkspace(), layout: SavedLayout = SavedLayout()) {
@@ -203,6 +204,7 @@ public struct Workspace: Sendable, Equatable {
 
     public mutating func detach(_ terminal: TerminalID) {
         sessions[terminal] = nil
+        documents[terminal] = nil
         guard let space = space(of: terminal) else { return }
         edit(space) { layout, _ in layout.remove(terminal) }
     }
@@ -301,6 +303,13 @@ extension Workspace {
         return (id, session)
     }
 
+    public mutating func newDocument(_ kind: TabKind, at location: String) -> TabID {
+        lastTerminalID += 1
+        let id = TabID(rawValue: lastTerminalID)
+        documents[id] = SavedDocument(id: id, kind: kind, location: location)
+        return id
+    }
+
     public func session(of terminal: TerminalID) -> SessionID? {
         sessions[terminal]
     }
@@ -313,12 +322,14 @@ extension Workspace {
             let detail = details(id)
             return SavedTerminal(id: id, session: session, folder: detail.folder, title: detail.title, hasExited: detail.hasExited, agent: detail.agent)
         }
-        return SavedLayout(lastTerminalID: lastTerminalID, lastPaneID: lastPaneID, spaces: spaces, terminals: terminals)
+        let documents = spaces.flatMap(\.layout.terminals).compactMap { self.documents[$0] }
+        return SavedLayout(lastTerminalID: lastTerminalID, lastPaneID: lastPaneID, spaces: spaces, terminals: terminals, documents: documents)
     }
 
     private mutating func install(_ saved: SavedLayout) {
         let entries = Dictionary(saved.terminals.map { ($0.id, $0.session) }) { first, _ in first }
-        var available = Set(entries.keys)
+        let savedDocuments = Dictionary(saved.documents.filter { entries[$0.id] == nil }.map { ($0.id, $0) }) { first, _ in first }
+        var available = Set(entries.keys).union(savedDocuments.keys)
         let targets = saved.spaces.compactMap { space in target(of: space).map { ($0, space.layout) } }
         for (target, layout) in targets.sorted(by: { order($0.0.space) < order($1.0.space) }) where layouts[target.space] == nil {
             guard let restored = layout.restored(claiming: &available) else { continue }
@@ -328,7 +339,8 @@ extension Workspace {
             }
         }
         sessions = entries.filter { !available.contains($0.key) }
-        lastTerminalID = max(saved.lastTerminalID, sessions.keys.map(\.rawValue).max() ?? 0)
+        documents = savedDocuments.filter { !available.contains($0.key) }
+        lastTerminalID = max(saved.lastTerminalID, (Array(sessions.keys) + Array(documents.keys)).map(\.rawValue).max() ?? 0)
         lastPaneID = max(saved.lastPaneID, layouts.values.flatMap(\.panes).map(\.id.rawValue).max() ?? 0)
     }
 

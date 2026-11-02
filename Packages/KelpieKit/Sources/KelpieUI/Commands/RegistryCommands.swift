@@ -26,6 +26,9 @@ public struct RegistryCommands: Commands {
                 .keyboardShortcut("o")
         }
         CommandGroup(replacing: .saveItem) {
+            Button(CommandDescriptor.saveFile.title) { window().saveFromMenu() }
+                .keyboardShortcut("s")
+            Divider()
             Button(CommandDescriptor.closeTerminal.title) { window().closeFromMenu(terminal: true) }
                 .keyboardShortcut("w")
             Button(CommandDescriptor.closeOtherTerminals.title) { window().run(.closeOtherTerminals) }

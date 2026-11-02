@@ -4,16 +4,17 @@ import Observation
 import SwiftUI
 
 struct TerminalTab: Identifiable, Equatable {
-    let id: TerminalID
+    let id: TabID
     let title: String
     let exitCode: UInt32?
     let hasActivity: Bool
     let agent: AgentState?
+    var isEdited = false
 }
 
 struct PaneStrip: Equatable {
     let tabs: [TerminalTab]
-    let selected: TerminalID
+    let selected: TabID
     let isFocused: Bool
 }
 
@@ -34,8 +35,9 @@ public final class WorkspaceModel {
     var isInspectorPresented = false
     var inspectorSection = InspectorSection.files
     var pullRequestPanel = PullRequestPanel.absent(.scratchpad)
+    var files = FileTree()
     @ObservationIgnored var sidebarWidth: Double?
-    @ObservationIgnored var dragging: TerminalID?
+    @ObservationIgnored var dragging: TabID?
     @ObservationIgnored var sidebarHasFocus = false
     @ObservationIgnored weak var window: MainWindow?
     @ObservationIgnored private(set) lazy var pullRequestCard = PullRequestCard(model: self)
@@ -68,6 +70,18 @@ public final class WorkspaceModel {
 
     func focusTerminal() {
         window?.focusTerminal()
+    }
+
+    func expandFolder(_ path: String) {
+        window?.expandFolder(path)
+    }
+
+    func collapseFolder(_ path: String) {
+        window?.collapseFolder(path)
+    }
+
+    func openFile(_ path: String) {
+        window?.openFromTree(path)
     }
 
     func followInspector() {

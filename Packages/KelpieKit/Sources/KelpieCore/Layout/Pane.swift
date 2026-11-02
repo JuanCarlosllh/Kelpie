@@ -1,29 +1,29 @@
 public struct Pane: Equatable, Sendable {
     public let id: PaneID
-    public private(set) var tabs: [TerminalID]
-    public private(set) var selected: TerminalID
+    public private(set) var tabs: [TabID]
+    public private(set) var selected: TabID
 
-    public init(id: PaneID, tabs: [TerminalID], selected: TerminalID) {
+    public init(id: PaneID, tabs: [TabID], selected: TabID) {
         self.id = id
         self.tabs = tabs
         self.selected = selected
     }
 
-    init(id: PaneID, terminal: TerminalID) {
+    init(id: PaneID, terminal: TabID) {
         self.init(id: id, tabs: [terminal], selected: terminal)
     }
 
-    mutating func insert(_ terminal: TerminalID, at index: Int?) {
+    mutating func insert(_ terminal: TabID, at index: Int?) {
         tabs.removeAll { $0 == terminal }
         tabs.insert(terminal, at: min(index ?? tabs.count, tabs.count))
         selected = terminal
     }
 
-    mutating func select(_ terminal: TerminalID) {
+    mutating func select(_ terminal: TabID) {
         if tabs.contains(terminal) { selected = terminal }
     }
 
-    func removing(_ terminal: TerminalID) -> Pane? {
+    func removing(_ terminal: TabID) -> Pane? {
         guard let index = tabs.firstIndex(of: terminal) else { return self }
         var rest = self
         rest.tabs.remove(at: index)

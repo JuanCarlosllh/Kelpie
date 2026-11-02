@@ -5,7 +5,9 @@ PACKAGE := Packages/KelpieKit
 BREW_TOOLS := xcodegen xcbeautify swiftlint swiftformat
 DERIVED := build/DerivedData
 APP := $(DERIVED)/Build/Products/Debug/Kelpie.app
-XCODEBUILD := xcodebuild -project Kelpie.xcodeproj -scheme Kelpie -configuration Debug \
+# Tree-sitter reparses on every keystroke, and its C code at -O0 takes 300 ms for a 500 KB file.
+OPTIMIZE_C := -Xcc -O2
+XCODEBUILD := xcodebuild -project Kelpie.xcodeproj -scheme Kelpie -configuration Debug GCC_OPTIMIZATION_LEVEL=2 \
 	-derivedDataPath $(DERIVED) -destination 'platform=macOS,arch=arm64'
 
 .PHONY: bootstrap ghostty test cli generate build run stop smoke lint format check clean
@@ -22,7 +24,7 @@ ghostty:
 
 test:
 	@scripts/ghostty.sh --check
-	GHOSTTY_RESOURCES_DIR="$(CURDIR)/build/ghostty/resources/ghostty" swift test --package-path $(PACKAGE) $(if $(FILTER),--filter '$(FILTER)')
+	GHOSTTY_RESOURCES_DIR="$(CURDIR)/build/ghostty/resources/ghostty" swift test --package-path $(PACKAGE) $(OPTIMIZE_C) $(if $(FILTER),--filter '$(FILTER)')
 
 cli:
 	@scripts/ghostty.sh --check

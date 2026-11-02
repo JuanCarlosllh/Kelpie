@@ -11,6 +11,7 @@ public enum AppCommands {
             try window.close(window: number)
         }
         registerTerminals(in: registry, window: window)
+        registerFiles(in: registry, window: window)
         registerPanes(in: registry, window: window)
         registerProjects(in: registry, window: window)
         registerInspector(in: registry, window: window)
@@ -50,6 +51,15 @@ public enum AppCommands {
         registry.register(.goForward) { arguments in
             try arguments.rejectUnknown()
             try window.goForward()
+        }
+    }
+
+    private static func registerFiles(in registry: CommandRegistry, window: MainWindow) {
+        registry.register(.openFile) { arguments in
+            try window.openFile(FileOpenRequest(arguments: arguments, home: NSHomeDirectory()))
+        }
+        registry.register(.saveFile) { arguments in
+            try window.saveFile(TerminalID.target(in: arguments))
         }
     }
 

@@ -237,7 +237,8 @@ struct SavedLayoutTests {
         let layout = SavedLayout(lastTerminalID: 1, lastPaneID: 1, spaces: [space(.scratchpad, leaf(1, [1]))], terminals: [entry(1)], sidebarWidth: 312)
         let reloaded = try JSONDecoder().decode(SavedLayout.self, from: encoded(layout))
 
-        #expect(reloaded.restoring(running: [], projects: [], home: "/h", folderExists: { _ in true }).layout.sidebarWidth == 312)
+        let restored = reloaded.restoring(running: [], projects: [], home: "/h", documentExists: { _ in false }, folderExists: { _ in true })
+        #expect(restored.layout.sidebarWidth == 312)
         #expect(try decoded(#"{"version":1,"lastTerminalID":0,"lastPaneID":0,"spaces":[],"terminals":[]}"#).sidebarWidth == nil)
     }
 

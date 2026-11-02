@@ -10,7 +10,7 @@ public struct TerminalText: Codable, Equatable, Sendable {
     }
 
     public init(_ full: String, lines: Int?, maxBytes: Int = Self.maxBytes) {
-        var rows = full.split(separator: "\n", omittingEmptySubsequences: false)
+        var rows = full.unicodeScalars.split(separator: "\n", omittingEmptySubsequences: false).map(Substring.init)
         while let last = rows.last, last.allSatisfy(\.isWhitespace) {
             rows.removeLast()
         }

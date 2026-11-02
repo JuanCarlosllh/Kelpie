@@ -39,6 +39,18 @@ struct TerminalStackFocusTests {
         #expect(window.firstResponder === terminal)
     }
 
+    /// A file tab is a scroll view, which refuses the keys, so they must reach the text inside it.
+    @Test func aScrollingTabGivesTheKeysToItsContent() throws {
+        let scroll = NSScrollView()
+        let text = NSTextView()
+        scroll.documentView = text
+        stack.add(scroll)
+
+        try stack.show(layout(), views: [TerminalID(rawValue: 1): scroll], takesFocus: true)
+
+        #expect(window.firstResponder === text)
+    }
+
     @Test func aLaterLayoutPassDoesNotTakeTheKeysBack() throws {
         try stack.show(layout(), views: [TerminalID(rawValue: 1): terminal], takesFocus: false)
 
