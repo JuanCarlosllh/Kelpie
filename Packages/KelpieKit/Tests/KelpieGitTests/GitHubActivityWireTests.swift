@@ -41,7 +41,40 @@ enum ActivityFixture {
     {"id":"PRRT_4","isResolved":false,"isOutdated":false,"path":"Sources/App/Catalog.swift","line":44,"originalLine":44,"subjectType":"LINE",
     "comments":{"nodes":[{"author":{"login":"ana"},"bodyText":"Why not reuse the cache?","url":"https://github.com/acme/app/pull/50#discussion_r4"}]}},
     {"id":"PRRT_5","isResolved":true,"isOutdated":false,"path":"Sources/App/Old.swift","line":44,"originalLine":44,"subjectType":"LINE",
-    "comments":{"nodes":[{"author":{"login":"octo-reviewer"},"bodyText":"Fixed.","url":"https://github.com/acme/app/pull/50#discussion_r5"}]}}]}}}}
+    "comments":{"nodes":[{"author":{"login":"octo-reviewer"},"bodyText":"Fixed.","url":"https://github.com/acme/app/pull/50#discussion_r5"}]}}]},
+    "comments":{"totalCount":4,"nodes":[
+    {"id":"IC_1","author":{"__typename":"Bot","login":"octo-reviewer","avatarUrl":"https://avatars.githubusercontent.com/in/1?s=48&v=4"},
+    "body":"## Walkthrough\n\nThis change adds a `cache`.","createdAt":"2026-10-30T12:18:07Z",
+    "url":"https://github.com/acme/app/pull/50#issuecomment-1","isMinimized":false},
+    {"id":"IC_2","author":{"__typename":"User","login":"svc-release-bot","avatarUrl":"https://avatars.githubusercontent.com/u/2?s=48&v=4"},
+    "body":"Preview ready :rocket:","createdAt":"2026-10-30T12:25:41Z","url":"https://github.com/acme/app/pull/50#issuecomment-2","isMinimized":false},
+    {"id":"IC_3","author":null,"body":"Old note","createdAt":"2026-10-30T11:00:00Z",
+    "url":"https://github.com/acme/app/pull/50#issuecomment-3","isMinimized":false},
+    {"id":"IC_4","author":{"__typename":"Bot","login":"octo-reviewer","avatarUrl":"https://avatars.githubusercontent.com/in/1?s=48&v=4"},
+    "body":"## Walkthrough\n\nAn older run.","createdAt":"2026-10-29T09:00:00Z",
+    "url":"https://github.com/acme/app/pull/50#issuecomment-4","isMinimized":true}]},
+    "reviews":{"nodes":[
+    {"id":"PRR_1","author":{"__typename":"User","login":"ben","avatarUrl":"https://avatars.githubusercontent.com/u/3?s=48&v=4"},
+    "body":"LGTM, one nit.","state":"APPROVED","submittedAt":"2026-10-30T13:00:00Z",
+    "url":"https://github.com/acme/app/pull/50#pullrequestreview-1","isMinimized":false},
+    {"id":"PRR_2","author":{"__typename":"User","login":"dara","avatarUrl":"https://avatars.githubusercontent.com/u/4?s=48&v=4"},
+    "body":"Please split this.","state":"CHANGES_REQUESTED","submittedAt":"2026-10-30T13:05:00Z",
+    "url":"https://github.com/acme/app/pull/50#pullrequestreview-2","isMinimized":false},
+    {"id":"PRR_3","author":{"__typename":"User","login":"cleo","avatarUrl":"https://avatars.githubusercontent.com/u/5?s=48&v=4"},
+    "body":"  \n","state":"COMMENTED","submittedAt":"2026-10-30T13:06:00Z",
+    "url":"https://github.com/acme/app/pull/50#pullrequestreview-3","isMinimized":false},
+    {"id":"PRR_4","author":{"__typename":"User","login":"ana","avatarUrl":"https://avatars.githubusercontent.com/u/6?s=48&v=4"},
+    "body":"Thoughts inline.","state":"COMMENTED","submittedAt":"2026-10-30T13:10:00Z",
+    "url":"https://github.com/acme/app/pull/50#pullrequestreview-4","isMinimized":false},
+    {"id":"PRR_5","author":{"__typename":"User","login":"ana","avatarUrl":"https://avatars.githubusercontent.com/u/6?s=48&v=4"},
+    "body":"Draft","state":"PENDING","submittedAt":null,
+    "url":"https://github.com/acme/app/pull/50#pullrequestreview-5","isMinimized":false},
+    {"id":"PRR_6","author":{"__typename":"User","login":"ben","avatarUrl":"https://avatars.githubusercontent.com/u/3?s=48&v=4"},
+    "body":"Was wrong.","state":"DISMISSED","submittedAt":"2026-10-30T12:40:00Z",
+    "url":"https://github.com/acme/app/pull/50#pullrequestreview-6","isMinimized":false},
+    {"id":"PRR_7","author":{"__typename":"Bot","login":"octo-reviewer","avatarUrl":"https://avatars.githubusercontent.com/in/1?s=48&v=4"},
+    "body":"Superseded.","state":"COMMENTED","submittedAt":"2026-10-30T12:20:00Z",
+    "url":"https://github.com/acme/app/pull/50#pullrequestreview-7","isMinimized":true}]}}}}
     """#
 
     /// What gh prints when GitHub answers with data beside an error.
@@ -138,6 +171,64 @@ struct GitHubActivityWireTests {
 
         #expect(activity.hasMoreThreads)
         #expect(try !decode().hasMoreThreads)
+    }
+
+    /// Hidden posts, empty review bodies and the viewer's unsent review are not part of the conversation.
+    @Test func conversationCommentsAndReviewTextsBecomeOneList() throws {
+        let comments = try decode().comments
+
+        #expect(comments.map(\.id) == ["IC_1", "IC_2", "IC_3", "PRR_1", "PRR_2", "PRR_4", "PRR_6"])
+    }
+
+    /// svc-release-bot is a plain user on GitHub, and still reads as a bot.
+    @Test func eachCommentKnowsWhetherABotWroteIt() throws {
+        let comments = try decode().comments
+
+        #expect(comments.filter(\.isBot).map(\.id) == ["IC_1", "IC_2"])
+        #expect(comments[0].author == "octo-reviewer")
+        #expect(comments[0].avatarURL?.absoluteString == "https://avatars.githubusercontent.com/in/1?s=48&v=4")
+    }
+
+    @Test func aGoneAuthorReadsAsGhost() throws {
+        let gone = try decode().comments[2]
+
+        #expect(gone.author == "ghost")
+        #expect(!gone.isBot)
+        #expect(gone.avatarURL == nil)
+    }
+
+    @Test func aReviewCarriesItsVerdict() throws {
+        let comments = try decode().comments
+
+        #expect(comments.map(\.kind) == [.comment, .comment, .comment, .approval, .changeRequest, .review, .review])
+    }
+
+    /// The renderer reads the markdown, so the body arrives exactly as written.
+    @Test func aBodyKeepsItsMarkdown() throws {
+        let comment = try decode().comments[0]
+
+        #expect(comment.body == "## Walkthrough\n\nThis change adds a `cache`.")
+        #expect(comment.url?.absoluteString == "https://github.com/acme/app/pull/50#issuecomment-1")
+    }
+
+    @Test func aReviewIsDatedWhenItWasSubmitted() throws {
+        let review = try decode().comments[3]
+
+        #expect(try review.createdAt == Date("2026-10-30T13:00:00Z", strategy: .iso8601))
+    }
+
+    @Test func moreCommentsThanFetchedSaySo() throws {
+        let activity = try decode(ActivityFixture.recorded.replacingOccurrences(of: #""totalCount":4,"#, with: #""totalCount":80,"#))
+
+        #expect(activity.hasMoreComments)
+        #expect(try !decode().hasMoreComments)
+    }
+
+    @Test func theQueryAsksForCommentsAndReviewTexts() {
+        let document = PullRequestActivityQuery.document
+
+        #expect(document.contains("comments(last: 50) { totalCount nodes { id author { __typename login avatarUrl(size: 48) }"))
+        #expect(document.contains("reviews(last: 50) { nodes { id author { __typename login avatarUrl(size: 48) } body state submittedAt"))
     }
 
     @Test func aReplyWithDataAndErrorsUsesTheData() throws {

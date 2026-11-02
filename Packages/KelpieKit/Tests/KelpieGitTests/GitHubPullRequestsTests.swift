@@ -177,6 +177,16 @@ struct GitHubPullRequestsTests {
         #expect(activity.checks[2].startedAt == nil)
     }
 
+    /// Timing the statuses rebuilds the activity, and the conversation must come through it.
+    @Test func aTimedActivityKeepsItsComments() async throws {
+        let adapter = try scriptedGh(activity: ActivityFixture.recorded, history: Self.history(failingAt: Self.failedAt, startedAt: "2026-10-30T12:54:10Z"))
+
+        let activity = try await adapter.activity(of: "PR_50")
+
+        #expect(activity.checks[2].startedAt != nil)
+        #expect(activity.comments.map(\.id) == ["IC_1", "IC_2", "IC_3", "PRR_1", "PRR_2", "PRR_4", "PRR_6"])
+    }
+
     /// A running status already starts at its pending post, and check runs carry both times.
     @Test func noFinishedStatusAsksNoHistory() async throws {
         let running = ActivityFixture.recorded.replacingOccurrences(of: #""state":"FAILURE""#, with: #""state":"PENDING""#)

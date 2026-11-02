@@ -36,6 +36,9 @@ struct ActivityReply: Sendable {
             requested: activity.requested,
             threads: activity.threads,
             hasMoreThreads: activity.hasMoreThreads,
+            comments: activity.comments,
+            hasMoreComments: activity.hasMoreComments,
+            emoji: activity.emoji,
         )
     }
 }
@@ -77,6 +80,8 @@ private struct ActivityNode: Decodable {
     let latestOpinionatedReviews: Nodes<ReviewNode>
     let reviewRequests: Nodes<RequestNode>
     let reviewThreads: Counted<ThreadNode>
+    let comments: Counted<CommentNode>
+    let reviews: Nodes<ReviewTextNode>
 
     var reply: ActivityReply {
         let commit = commits.nodes.last?.commit
@@ -91,6 +96,8 @@ private struct ActivityNode: Decodable {
             requested: requested,
             threads: reviewThreads.nodes.filter { !$0.isResolved }.map(\.thread),
             hasMoreThreads: reviewThreads.totalCount > reviewThreads.nodes.count,
+            comments: comments.nodes.compactMap(\.comment) + reviews.nodes.compactMap(\.comment),
+            hasMoreComments: comments.totalCount > comments.nodes.count,
         )
         return ActivityReply(
             activity: activity,
