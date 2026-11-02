@@ -130,6 +130,22 @@ public final class WorkspaceModel {
         run(.splitPane, arguments)
     }
 
+    func projectIndex(moving project: ProjectID, by offset: Int) -> Int? {
+        SidebarRow.index(moving: project, by: offset, in: projects.map(\.id))
+    }
+
+    func moveProject(_ project: ProjectID, by offset: Int) {
+        guard let index = projectIndex(moving: project, by: offset) else { return }
+        run(.moveProject, ["project": String(project.rawValue), "index": String(index)])
+    }
+
+    /// A drop between project groups moves the project to that slot.
+    func dropProject(_ data: Data?, slot: Int) {
+        guard let project = ProjectDrag.project(in: data) else { return }
+        let index = ProjectDrag.index(slot: slot, dragging: project, in: projects.map(\.id))
+        run(.moveProject, ["project": String(project.rawValue), "index": String(index)])
+    }
+
     func resize(_ divider: SplitDivider, ratio: Double) {
         window?.resize(pane: divider.pane, toward: divider.side, ratio: ratio)
     }
