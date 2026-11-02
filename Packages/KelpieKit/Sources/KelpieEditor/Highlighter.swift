@@ -6,16 +6,16 @@ public enum HighlightKind: String, Sendable {
     case keyword, string, comment, type, function, number, constant, property, variable, `operator`, punctuation, tag, attribute, heading, link
 
     private static let names: [String: HighlightKind] = [
-        "keyword": .keyword, "label": .keyword, "variable.builtin": .keyword,
+        "keyword": .keyword, "label": .keyword, "variable.builtin": .keyword, "conditional": .keyword, "storageclass": .keyword,
         "string": .string, "character": .string, "escape": .string, "text.literal": .string,
         "string.special.key": .property,
         "comment": .comment,
         "type": .type, "constructor": .type,
         "function": .function,
-        "number": .number, "boolean": .number,
+        "number": .number, "float": .number, "boolean": .number,
         "constant": .constant,
-        "property": .property, "variable.member": .property,
-        "variable": .variable,
+        "property": .property, "variable.member": .property, "field": .property,
+        "variable": .variable, "parameter": .variable,
         "operator": .operator,
         "punctuation": .punctuation,
         "tag": .tag,
@@ -91,17 +91,18 @@ public final class Highlighter {
         tree = new
     }
 
-    /// In paint order: outer ranges before the ranges nested in them, and for one range only its first pattern, as tree-sitter ranks them.
+    /// In paint order: outer ranges before the ranges nested in them, and for one range only the pattern its grammar lets win.
     public func highlights(in range: NSRange) -> [Highlight] {
         guard let tree, let query = grammar.configuration.queries[.highlights] else { return [] }
         let cursor = query.execute(in: tree)
         cursor.setRange(range)
         let text = text
         let context = Predicate.Context { range, _ in NSMaxRange(range) <= text.length ? text.substring(with: range) : nil }
+        let rank = grammar.firstPatternWins ? 1 : -1
         let captures = cursor.resolve(with: context)
             .flatMap(\.captures)
             .filter { $0.range.length > 0 }
-            .sorted { ($0.range.location, -$0.range.length, $0.patternIndex) < ($1.range.location, -$1.range.length, $1.patternIndex) }
+            .sorted { ($0.range.location, -$0.range.length, rank * $0.patternIndex) < ($1.range.location, -$1.range.length, rank * $1.patternIndex) }
         var seen: Set<NSRange> = []
         return captures.compactMap { capture in
             guard seen.insert(capture.range).inserted, let kind = HighlightKind(capture: capture.nameComponents) else { return nil }

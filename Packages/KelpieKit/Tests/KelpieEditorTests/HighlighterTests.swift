@@ -44,6 +44,39 @@ struct HighlighterTests {
         #expect(kind(at: 15, in: found) == .comment)
     }
 
+    /// The SQL query is written for Neovim: older capture names such as `@float`, and a later pattern that overrides an earlier one.
+    @Test(arguments: [
+        ("rust", "fn f() { let s = \"x\"; } // c\n", [(0, HighlightKind.keyword), (17, .string), (24, .comment)]),
+        ("java", "class A { String s = \"x\"; } // c\n", [(0, HighlightKind.keyword), (22, .string), (28, .comment)]),
+        (
+            "sql",
+            "SELECT count(x), 1.5 FROM t WHERE a = 'x'; -- c\n",
+            [(0, HighlightKind.keyword), (7, .function), (17, .number), (28, .keyword), (39, .string), (45, .comment)],
+        ),
+    ])
+    func newLanguagesColourTheirKeywordsStringsAndComments(grammar: String, text: String, expected: [(Int, HighlightKind)]) throws {
+        let found = try highlights(text, grammar: grammar)
+
+        for (offset, kind) in expected {
+            #expect(self.kind(at: offset, in: found) == kind, "\(grammar) at \(offset)")
+        }
+    }
+
+    /// Most queries refine a generic variable pattern later, as tree-sitter and Neovim read them. Go and JSON list specific patterns first.
+    @Test(arguments: [
+        ("javascript", "function foo() {}\n", 9, HighlightKind.function),
+        ("typescript", "function foo(): void {}\n", 9, .function),
+        ("python", "def foo():\n    pass\n", 4, .function),
+        ("go", "package main\nfunc foo() {}\n", 18, .function),
+        ("java", "class A { int getName() { return 1; } }\n", 14, .function),
+        ("java", "class A { @Override void f() {} }\n", 11, .attribute),
+        ("swift", "func greet() {}\n", 5, .function),
+        ("yaml", "key: value\n", 0, .property),
+    ])
+    func aLaterPatternRefinesAnEarlierOne(grammar: String, text: String, offset: Int, expected: HighlightKind) throws {
+        #expect(try kind(at: offset, in: highlights(text, grammar: grammar)) == expected)
+    }
+
     @Test func jsonKeysAndNumbersAreColoured() throws {
         let text = "{\"key\": 12}\n"
         let found = try highlights(text, grammar: "json")

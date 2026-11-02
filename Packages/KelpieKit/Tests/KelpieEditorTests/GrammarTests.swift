@@ -15,12 +15,16 @@ struct GrammarTests {
         ("bash", "echo \"hi\" # c\nif [ -f x ]; then ls; fi\n"),
         ("yaml", "a: 1\nb: [x, \"y\"] # c\n"),
         ("markdown", "# Title\n\n- item\n\n```swift\nlet a = 1\n```\n"),
+        ("rust", "fn main() {\n    let s = \"hi\"; // c\n    println!(\"{}\", s);\n}\n"),
+        ("java", "class A {\n    int f() { return 1; } // c\n    String s = \"hi\";\n}\n"),
+        ("sql", "SELECT id, name FROM users WHERE name = 'x'; -- c\n"),
     ]
 
     @Test(arguments: [
         ("Main.swift", "swift"), ("app.js", "javascript"), ("app.jsx", "javascript"), ("app.mjs", "javascript"),
         ("app.ts", "typescript"), ("app.tsx", "tsx"), ("main.go", "go"), ("tool.py", "python"), ("package.json", "json"),
         ("run.sh", "bash"), ("run.zsh", "bash"), ("ci.yml", "yaml"), ("ci.yaml", "yaml"), ("README.md", "markdown"), ("NOTES.MD", "markdown"),
+        ("lib.rs", "rust"), ("Main.java", "java"), ("schema.sql", "sql"), ("QUERY.SQL", "sql"),
     ])
     func anExtensionPicksItsGrammar(path: String, id: String) {
         #expect(Grammar(path: "/work/\(path)")?.id == id)

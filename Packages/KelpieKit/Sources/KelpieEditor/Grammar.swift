@@ -4,10 +4,13 @@ import SwiftTreeSitter
 import Synchronization
 import TreeSitterBash
 import TreeSitterGo
+import TreeSitterJava
 import TreeSitterJavaScript
 import TreeSitterJSON
 import TreeSitterMarkdown
 import TreeSitterPython
+import TreeSitterRust
+import TreeSitterSQL
 import TreeSitterSwift
 import TreeSitterTSX
 import TreeSitterTypeScript
@@ -17,6 +20,11 @@ import TreeSitterYAML
 public struct Grammar: Sendable {
     public let id: String
     let configuration: LanguageConfiguration
+
+    /// These queries were written before tree-sitter let a later pattern win, so their specific patterns come first.
+    var firstPatternWins: Bool {
+        ["go", "json"].contains(id)
+    }
 
     public init?(path: String) {
         guard let id = Self.id(forPath: path) else { return nil }
@@ -62,6 +70,9 @@ public struct Grammar: Sendable {
         "bash": { tree_sitter_bash() },
         "yaml": { tree_sitter_yaml() },
         "markdown": { tree_sitter_markdown() },
+        "rust": { tree_sitter_rust() },
+        "java": { tree_sitter_java() },
+        "sql": { tree_sitter_sql() },
     ]
 
     private static let extensions: [String: String] = [
@@ -75,5 +86,8 @@ public struct Grammar: Sendable {
         "sh": "bash", "bash": "bash", "zsh": "bash",
         "yml": "yaml", "yaml": "yaml",
         "md": "markdown", "markdown": "markdown",
+        "rs": "rust",
+        "java": "java",
+        "sql": "sql",
     ]
 }

@@ -8,6 +8,8 @@ let grammars: [(package: String, url: String, version: Version, product: String)
     ("tree-sitter-json", "https://github.com/tree-sitter/tree-sitter-json", "0.24.8", "TreeSitterJSON"),
     ("tree-sitter-bash", "https://github.com/tree-sitter/tree-sitter-bash", "0.25.1", "TreeSitterBash"),
     ("tree-sitter-markdown", "https://github.com/tree-sitter-grammars/tree-sitter-markdown", "0.5.4", "TreeSitterMarkdown"),
+    ("tree-sitter-rust", "https://github.com/tree-sitter/tree-sitter-rust", "0.24.2", "TreeSitterRust"),
+    ("tree-sitter-java", "https://github.com/tree-sitter/tree-sitter-java", "0.23.5", "TreeSitterJava"),
 ]
 
 /// Their manifests find scanner.c relative to the working directory, which SwiftPM does not set to the package, so they are vendored.
@@ -15,6 +17,7 @@ let vendoredGrammars: [(target: String, folder: String)] = [
     ("TreeSitterJavaScript", "javascript"),
     ("TreeSitterPython", "python"),
     ("TreeSitterYAML", "yaml"),
+    ("TreeSitterSQL", "sql"),
 ]
 
 let package = Package(

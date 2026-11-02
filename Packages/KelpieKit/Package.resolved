@@ -1,5 +1,5 @@
 {
-  "originHash" : "a36d34ea4599e557db974d38b88649e1814237cfb175a5ebffa34bc7a7b1f955",
+  "originHash" : "7965fd7f40ad387253a5df9bbdee6fd3f485de2a76ad6b867f32dd59cc932fdc",
   "pins" : [
     {
       "identity" : "swift-argument-parser",
@@ -47,6 +47,15 @@
       }
     },
     {
+      "identity" : "tree-sitter-java",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/tree-sitter/tree-sitter-java",
+      "state" : {
+        "revision" : "94703d5a6bed02b98e438d7cad1136c01a60ba2c",
+        "version" : "0.23.5"
+      }
+    },
+    {
       "identity" : "tree-sitter-json",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/tree-sitter/tree-sitter-json",
@@ -62,6 +71,15 @@
       "state" : {
         "revision" : "41ff24a6c775492c543b09228aeb98d1cd2b3a0f",
         "version" : "0.5.4"
+      }
+    },
+    {
+      "identity" : "tree-sitter-rust",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/tree-sitter/tree-sitter-rust",
+      "state" : {
+        "revision" : "77a3747266f4d621d0757825e6b11edcbf991ca5",
+        "version" : "0.24.2"
       }
     },
     {
