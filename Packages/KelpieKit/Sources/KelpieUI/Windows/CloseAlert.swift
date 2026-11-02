@@ -44,14 +44,18 @@ struct CloseText: Equatable {
 
 @MainActor
 enum CloseAlert {
-    /// Nothing is lost that the user cannot start again, so Return confirms.
     static func confirm(_ text: CloseText, in window: NSWindow) async -> Bool {
+        await alert(for: text).beginSheetModal(for: window) == .alertFirstButtonReturn
+    }
+
+    /// Nothing is lost that the user cannot start again, so Return confirms. Layout takes Return from a destructive button.
+    static func alert(for text: CloseText) -> NSAlert {
         let alert = NSAlert()
         alert.messageText = text.message
         alert.informativeText = text.details
         alert.alertStyle = .warning
-        alert.addButton(withTitle: text.button).hasDestructiveAction = true
+        alert.addButton(withTitle: text.button)
         alert.addButton(withTitle: "Cancel")
-        return await alert.beginSheetModal(for: window) == .alertFirstButtonReturn
+        return alert
     }
 }

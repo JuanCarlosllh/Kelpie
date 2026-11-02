@@ -1,3 +1,4 @@
+import AppKit
 import KelpieCore
 @testable import KelpieUI
 import Testing
@@ -31,5 +32,18 @@ struct CloseTextTests {
         #expect(text.message == "Remove the project “kelpie”?")
         #expect(text.details == "npm in “server”\n\nRemoving the project closes its terminals and stops it.")
         #expect(text.button == "Remove")
+    }
+}
+
+@MainActor
+struct CloseAlertTests {
+    /// Layout takes Return from a destructive button, as a sheet does when it shows, and the close must still go with Return.
+    @Test func returnConfirmsAndEscapeCancels() {
+        let alert = CloseAlert.alert(for: CloseText.tab("server", .program("npm")))
+        alert.layout()
+
+        #expect(alert.buttons.map(\.title) == ["Close", "Cancel"])
+        #expect(alert.buttons[0].keyEquivalent == "\r")
+        #expect(alert.buttons[1].keyEquivalent == "\u{1B}")
     }
 }
