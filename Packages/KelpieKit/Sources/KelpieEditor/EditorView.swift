@@ -13,8 +13,11 @@ public final class EditorView: NSScrollView {
     public private(set) var path: String
     private(set) var lines: LineStarts
     private var saved: NSString
-    private var highlighter: Highlighter?
-    private var pending: [NSRange] = []
+    private var worker: HighlightWorker?
+    private var edits: [TextEdit] = []
+    private var isColouring = false
+    private var needsColours = false
+    private var colouring: Task<Void, Never>?
     private var needsWrap = false
     private(set) var wrapsLines = false
     private let undo = UndoManager()
@@ -35,6 +38,7 @@ public final class EditorView: NSScrollView {
         rulersVisible = true
         contentView.postsBoundsChangedNotifications = true
         NotificationCenter.default.addObserver(self, selector: #selector(scrolled), name: NSView.boundsDidChangeNotification, object: contentView)
+        requestColours()
     }
 
     @available(*, unavailable)
@@ -68,9 +72,7 @@ public final class EditorView: NSScrollView {
         saved = NSString(string: file.text)
         textView.string = file.text
         lines = LineStarts(file.text)
-        highlighter = nil
         colourOrWrap(file)
-        pending = [NSRange(location: 0, length: (file.text as NSString).length)]
         let length = (file.text as NSString).length
         let location = min(selection.location, length)
         textView.setSelectedRange(NSRange(location: location, length: min(selection.length, length - location)))
@@ -82,26 +84,43 @@ public final class EditorView: NSScrollView {
 
     override public func tile() {
         super.tile()
-        recolour(visibleRange)
+        requestColours()
     }
 
     @objc private func scrolled(_: Notification) {
-        recolour(visibleRange)
+        requestColours()
         verticalRulerView?.needsDisplay = true
+    }
+
+    /// Tests wait here until the colours of the current text are on screen.
+    func coloursSettled() async {
+        while let task = colouring {
+            await task.value
+            if task == colouring { return }
+        }
     }
 
     /// A minified file is one line of megabytes, and colouring or laying it out on every keystroke froze the app, so such a file stays plain and wrapped.
     private func colourOrWrap(_ file: TextFile) {
-        if wrapsLines || lines.longestLine(length: (file.text as NSString).length) > Self.longLine {
+        dropColouring()
+        let length = (file.text as NSString).length
+        if wrapsLines || lines.longestLine(length: length) > Self.longLine {
             wrapLines()
-        } else {
-            highlighter = Self.highlighter(for: file)
+        } else if length <= Self.highlightLimit, let grammar = Grammar.id(forPath: file.path) {
+            worker = HighlightWorker(grammar: grammar)
         }
     }
 
+    /// A result still on its way belongs to the dropped worker, and `received` ignores it.
+    private func dropColouring() {
+        worker = nil
+        edits = []
+        isColouring = false
+        needsColours = false
+    }
+
     private func wrapLines() {
-        highlighter = nil
-        pending = []
+        dropColouring()
         needsWrap = false
         guard !wrapsLines else { return }
         wrapsLines = true
@@ -111,11 +130,6 @@ public final class EditorView: NSScrollView {
         textView.isHorizontallyResizable = false
         textView.textContainer?.widthTracksTextView = true
         textView.setFrameSize(NSSize(width: contentSize.width, height: textView.frame.height))
-    }
-
-    private static func highlighter(for file: TextFile) -> Highlighter? {
-        guard (file.text as NSString).length <= highlightLimit, let grammar = Grammar(path: file.path) else { return nil }
-        return Highlighter(grammar: grammar, text: file.text)
     }
 
     private func configure() {
@@ -148,33 +162,58 @@ public final class EditorView: NSScrollView {
         borderType = .noBorder
     }
 
-    private var visibleRange: NSRange {
+    /// The lines on screen and one screen above and below, so a scroll rarely shows text before its colours arrive.
+    private var colourRange: NSRange {
         guard let layout = textView.layoutManager, let container = textView.textContainer else { return NSRange(location: 0, length: 0) }
-        let glyphs = layout.glyphRange(forBoundingRect: textView.visibleRect, in: container)
+        let visible = textView.visibleRect
+        let glyphs = layout.glyphRange(forBoundingRect: visible.insetBy(dx: 0, dy: -visible.height), in: container)
         let characters = layout.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
         return (textView.string as NSString).lineRange(for: characters)
     }
 
-    private func recolour(_ range: NSRange) {
+    /// One request at a time, so the worker gets the edits in order, and those typed meanwhile go together in the next one.
+    private func requestColours() {
+        guard let worker else { return }
+        guard !isColouring else {
+            needsColours = true
+            return
+        }
+        isColouring = true
+        needsColours = false
+        let batch = edits
+        edits = []
+        let text = textView.string
+        let range = colourRange
+        colouring = Task { [weak self] in
+            let highlights = await worker.update(batch, text: text, colouring: range)
+            self?.received(highlights, in: range, from: worker)
+        }
+    }
+
+    /// Colours computed for a text that has changed since are dropped, and the next request brings the right ones.
+    private func received(_ highlights: [Highlight], in range: NSRange, from source: HighlightWorker) {
+        guard source === worker else { return }
+        isColouring = false
+        if edits.isEmpty { paint(highlights, in: range) }
+        if !edits.isEmpty || needsColours { requestColours() }
+    }
+
+    private func paint(_ highlights: [Highlight], in range: NSRange) {
         guard let layout = textView.layoutManager else { return }
         let range = NSIntersectionRange(range, NSRange(location: 0, length: (textView.string as NSString).length))
         guard range.length > 0 else { return }
         layout.removeTemporaryAttribute(.foregroundColor, forCharacterRange: range)
-        for highlight in highlighter?.highlights(in: range) ?? [] {
+        for highlight in highlights {
             let clipped = NSIntersectionRange(highlight.range, range)
             guard clipped.length > 0 else { continue }
             layout.addTemporaryAttribute(.foregroundColor, value: EditorPalette.color(for: highlight.kind), forCharacterRange: clipped)
         }
     }
 
-    /// Ranges outside the viewport are coloured when they scroll in, so an edit recolours only what is on screen.
+    /// Lines away from the screen are coloured when they scroll in, so an edit recolours only around what is on screen.
     private func textChanged() {
         if needsWrap { wrapLines() }
-        let visible = visibleRange
-        for range in pending {
-            recolour(NSIntersectionRange(range, visible))
-        }
-        pending = []
+        requestColours()
         (verticalRulerView as? LineNumberRuler)?.updateThickness()
         verticalRulerView?.needsDisplay = true
         updateEdited()
@@ -210,10 +249,8 @@ extension EditorView: @preconcurrency NSTextStorageDelegate {
         guard mask.contains(.editedCharacters) else { return }
         let replaced = NSRange(location: range.location, length: range.length - delta)
         lines.replace(replaced, with: (storage.string as NSString).substring(with: range))
-        if lines.longestLine(touching: range, length: storage.length) > Self.longLine {
-            highlighter = nil
-            needsWrap = true
-        }
-        pending += highlighter?.edit(replacing: replaced, with: range.length, in: storage.string) ?? []
+        if lines.longestLine(touching: range, length: storage.length) > Self.longLine { needsWrap = true }
+        guard worker != nil, !needsWrap else { return }
+        edits.append(TextEdit(range: replaced, inserted: (storage.string as NSString).substring(with: range)))
     }
 }

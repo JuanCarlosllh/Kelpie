@@ -35,18 +35,21 @@ struct LongLineTests {
         #expect(wraps(view))
     }
 
-    @Test func aNormalFileKeepsItsColoursAndDoesNotWrap() throws {
+    @Test func aNormalFileKeepsItsColoursAndDoesNotWrap() async throws {
         let view = try editor("let a = [1, 2]\n", name: "main.swift")
+        await view.coloursSettled()
 
         #expect(isColoured(view))
         #expect(!wraps(view))
     }
 
-    @Test func pastingAVeryLongLineTurnsColoursOffAndWrapsLines() throws {
+    /// The paste lands while the first parse is still running, and that parse must not colour the text afterwards.
+    @Test func pastingAVeryLongLineTurnsColoursOffAndWrapsLines() async throws {
         let view = try editor("let a = [1, 2]\n", name: "main.swift")
 
         view.textView.setSelectedRange(NSRange(location: 15, length: 0))
         view.textView.insertText("let b = " + Self.long + "\n", replacementRange: view.textView.selectedRange())
+        await view.coloursSettled()
 
         #expect(!isColoured(view))
         #expect(wraps(view))

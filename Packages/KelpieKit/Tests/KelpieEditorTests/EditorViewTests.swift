@@ -76,24 +76,51 @@ struct EditorViewTests {
         #expect(try String(contentsOfFile: "\(folder)/main.swift", encoding: .utf8) == "// top\nlet a = 1\n")
     }
 
-    @Test func keywordsAreColouredOnScreenButNotInTheText() throws {
+    @Test func keywordsAreColouredOnScreenButNotInTheText() async throws {
         let view = try editor("let a = \"x\"\n")
         let keyword = EditorPalette.color(for: .keyword)
+        await view.coloursSettled()
 
         #expect(colour(at: 0, in: view) == keyword)
         #expect(view.textView.textStorage?.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor != keyword)
     }
 
-    @Test func typedCodeIsColoured() throws {
+    /// Keystrokes typed while a parse runs wait and go to the parser together, in the order they were typed.
+    @Test func codeTypedDuringAParseIsColouredOnceTheParserCatchesUp() async throws {
         let view = try editor("\n")
 
-        view.textView.insertText("let b = 2", replacementRange: NSRange(location: 0, length: 0))
+        for (offset, character) in "let b = \"x\"".enumerated() {
+            view.textView.insertText(String(character), replacementRange: NSRange(location: offset, length: 0))
+        }
+        await view.coloursSettled()
 
         #expect(colour(at: 0, in: view) == EditorPalette.color(for: .keyword))
+        #expect(colour(at: 8, in: view) == EditorPalette.color(for: .string))
     }
 
-    @Test func aFileWithoutAGrammarIsPlain() throws {
+    @Test func openingACommentRecoloursTheLinesBelowIt() async throws {
+        let view = try editor("\nlet a = 1\n*/\n")
+        await view.coloursSettled()
+
+        view.textView.insertText("/*", replacementRange: NSRange(location: 0, length: 0))
+        await view.coloursSettled()
+
+        #expect(colour(at: 3, in: view) == EditorPalette.color(for: .comment))
+    }
+
+    /// A result computed for the text before a reload must never colour the text after it.
+    @Test func aReloadDropsColoursOfTheOldText() async throws {
+        let view = try editor("let a = 1\n")
+
+        view.reload(TextFile(path: "\(folder)/main.swift", text: "// a = 1\n"))
+        await view.coloursSettled()
+
+        #expect(colour(at: 0, in: view) == EditorPalette.color(for: .comment))
+    }
+
+    @Test func aFileWithoutAGrammarIsPlain() async throws {
         let view = try editor("let a = 1\n", name: "notes.txt")
+        await view.coloursSettled()
 
         #expect(colour(at: 0, in: view) == nil)
     }

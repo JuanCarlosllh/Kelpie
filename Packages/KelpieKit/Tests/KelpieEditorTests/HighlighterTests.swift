@@ -52,17 +52,6 @@ struct HighlighterTests {
         #expect(kind(at: 8, in: found) == .number)
     }
 
-    @Test func anEditThatOpensACommentReportsTheLinesItSwallows() throws {
-        let before = "\nlet a = 1\nlet b = 2\n*/\n"
-        let after = "/*" + before
-        let highlighter = try Highlighter(grammar: #require(Grammar(id: "swift")), text: before)
-
-        let changed = highlighter.edit(replacing: NSRange(location: 0, length: 0), with: 2, in: after)
-
-        let laterLine = (after as NSString).range(of: "let b").location
-        #expect(changed.contains { NSLocationInRange(laterLine, $0) })
-    }
-
     /// Rebuilding the line table on every keystroke costs milliseconds in a large file, so edits update it in place.
     @Test func lineStartsFollowRandomEdits() {
         var generator = SeededGenerator(state: 7)
@@ -80,19 +69,23 @@ struct HighlighterTests {
         }
     }
 
-    @Test func incrementalHighlightsMatchAFreshParseAfterRandomEdits() throws {
+    /// Keystrokes typed while a parse runs reach the tree as one batch, which must colour exactly as one parse per keystroke.
+    @Test(arguments: [1, 5])
+    func incrementalHighlightsMatchAFreshParseAfterRandomEdits(batch: Int) throws {
         let grammar = try #require(Grammar(id: "swift"))
         let snippets = ["let ", "\"", "// note\n", "func g() {}\n", "}", "{", " 42", "\n", "é", "/*", "*/"]
         var generator = SeededGenerator(state: 2026)
         let text = NSMutableString(string: Self.swiftSample)
         let highlighter = Highlighter(grammar: grammar, text: text as String)
 
-        for _ in 0 ..< 50 {
+        for round in 1 ... 50 {
             let location = Int.random(in: 0 ... text.length, using: &generator)
             let length = min(Int.random(in: 0 ... 4, using: &generator), text.length - location)
             let insert = snippets.randomElement(using: &generator) ?? ""
             text.replaceCharacters(in: NSRange(location: location, length: length), with: insert)
-            _ = highlighter.edit(replacing: NSRange(location: location, length: length), with: (insert as NSString).length, in: text as String)
+            highlighter.edit(replacing: NSRange(location: location, length: length), with: insert)
+            guard round.isMultiple(of: batch) else { continue }
+            highlighter.parse(text as String)
 
             let whole = NSRange(location: 0, length: text.length)
             let incremental = highlighter.highlights(in: whole)

@@ -19,8 +19,13 @@ public struct Grammar: Sendable {
     let configuration: LanguageConfiguration
 
     public init?(path: String) {
-        guard let id = Self.extensions[URL(filePath: path).pathExtension.lowercased()] else { return nil }
+        guard let id = Self.id(forPath: path) else { return nil }
         self.init(id: id)
+    }
+
+    /// The grammar for a file without compiling its queries, which takes 0.3 s for Swift.
+    static func id(forPath path: String) -> String? {
+        extensions[URL(filePath: path).pathExtension.lowercased()]
     }
 
     init?(id: String) {

@@ -68,27 +68,27 @@ public final class Highlighter {
         }
     }
 
-    /// `range` is in the text before the edit and `text` is the whole text after it. Returns the ranges whose colours may differ.
-    public func edit(replacing range: NSRange, with length: Int, in text: String) -> [NSRange] {
+    /// `range` is in the text before the edit. The tree learns where the text moved, and the next `parse` reads only what changed.
+    public func edit(replacing range: NSRange, with inserted: String) {
         let startPoint = lines.point(at: range.location)
         let oldEndPoint = lines.point(at: NSMaxRange(range))
-        self.text = text as NSString
-        lines.replace(range, with: self.text.substring(with: NSRange(location: range.location, length: length)))
-        guard let old = tree else { return [] }
-        old.edit(InputEdit(
+        lines.replace(range, with: inserted)
+        let end = range.location + (inserted as NSString).length
+        tree?.edit(InputEdit(
             startByte: range.location * 2,
             oldEndByte: NSMaxRange(range) * 2,
-            newEndByte: (range.location + length) * 2,
+            newEndByte: end * 2,
             startPoint: startPoint,
             oldEndPoint: oldEndPoint,
-            newEndPoint: lines.point(at: range.location + length),
+            newEndPoint: lines.point(at: end),
         ))
-        guard let new = parse(after: old) else { return [] }
+    }
+
+    /// `text` is the whole text after the edits since the last parse.
+    public func parse(_ text: String) {
+        self.text = text as NSString
+        guard let old = tree, let new = parse(after: old) else { return }
         tree = new
-        let changed = new.changedRanges(from: old).map { range in
-            NSRange(location: Int(range.bytes.lowerBound) / 2, length: Int(range.bytes.upperBound - range.bytes.lowerBound) / 2)
-        }
-        return changed + [NSRange(location: range.location, length: length)]
     }
 
     /// In paint order: outer ranges before the ranges nested in them, and for one range only its first pattern, as tree-sitter ranks them.
