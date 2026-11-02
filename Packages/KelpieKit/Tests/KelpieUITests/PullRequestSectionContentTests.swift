@@ -82,9 +82,114 @@ struct PullRequestSectionContentTests {
     @Test func failingAndRunningChecksAreRowsAndTheRestFold() {
         let shown = content(checks: [check("lint", .passed), check("unit", .running), check("e2e", .skipped), check("build", .failing)])
 
-        #expect(shown.checks.map(\.text) == ["build", "unit"])
-        #expect(shown.checks.map(\.tint) == [.red, .yellow])
-        #expect(shown.folded.map(\.text) == ["lint", "e2e"])
+        #expect(shown.checks.map(\.row.text) == ["build", "unit"])
+        #expect(shown.checks.map(\.row.tint) == [.red, .yellow])
+        #expect(shown.folded.map(\.row.text) == ["lint", "e2e"])
+        #expect(shown.checks.allSatisfy { $0.count == nil && $0.members.isEmpty })
+    }
+
+    /// Checks of one CI share their first word, so each family takes one row instead of one per job.
+    @Test func checksSharingTheirFirstWordFoldIntoOneGroup() {
+        let shown = content(checks: [
+            check("ci/circleci: install", .passed),
+            check("ci/circleci: static-analysis", .passed),
+            check("Codacy Static Code Analysis", .passed),
+            check("Codacy Diff Coverage", .passed),
+            check("Aqua scanner", .passed),
+            check("ci_on_pr", .passed),
+        ])
+
+        let entries = Dictionary(uniqueKeysWithValues: shown.folded.map { ($0.row.text, $0.members.map(\.text)) })
+        #expect(entries == [
+            "ci/circleci": ["install", "static-analysis"],
+            "Codacy": ["Diff Coverage", "Static Code Analysis"],
+            "Aqua scanner": [],
+            "ci_on_pr": [],
+        ])
+    }
+
+    /// The header reads like the summary for its family: worst outcome, passed over all, what is left and how long it took.
+    @Test func aGroupHeaderCountsAndTimesItsChecks() throws {
+        let shown = content(checks: [
+            check("test unit", .passed, from: 0, to: 60),
+            check("test e2e", .failing, from: 5, to: 300),
+            check("test lint", .skipped),
+            check("build", .passed, from: 0, to: 30),
+        ])
+
+        let group = try #require(shown.checks.first)
+        #expect(shown.checks.count == 1)
+        #expect(group.row.text == "test")
+        #expect(group.count == "1/3")
+        #expect(group.row.detail == "1 failing, 1 skipped")
+        #expect(group.row.symbol == "xmark.circle")
+        #expect(group.row.tint == .red)
+        #expect(group.row.elapsed == .took("5m 0s"))
+        #expect(group.members.map(\.text) == ["e2e", "unit", "lint"])
+    }
+
+    @Test func aGroupStillRunningCountsFromItsFirstStart() throws {
+        let group = try #require(content(checks: [
+            check("ci/circleci: install", .passed, from: 0, to: 30),
+            check("ci/circleci: tests", .running, from: 10),
+        ]).checks.first)
+
+        #expect(group.row.elapsed == .since(start))
+        #expect(group.count == "1/2")
+    }
+
+    /// Codacy posts each check at once, so the gap between its posts is no time the checks took.
+    @Test func checksPostedAtOnceAddNoTimeToTheirGroup() {
+        let instant = content(checks: [check("Codacy Diff", .passed, from: 396, to: 396), check("Codacy Static", .passed, from: 0, to: 0)])
+        let mixed = content(checks: [check("Codacy Diff", .passed, from: 300, to: 300), check("Codacy Static", .passed, from: 0, to: 60)])
+
+        #expect(instant.folded.first?.row.elapsed == nil)
+        #expect(instant.overview?.elapsed == nil)
+        #expect(mixed.folded.first?.row.elapsed == .took("1m 0s"))
+    }
+
+    /// A family with a check to look at stays in view, and a family that passed folds with the rest.
+    @Test func aGroupStaysInViewWhileOneOfItsChecksNeedsAttention() {
+        let shown = content(checks: [
+            check("ci/circleci: install", .passed),
+            check("ci/circleci: tests", .running),
+            check("Codacy Coverage", .passed),
+            check("Codacy Diff", .skipped),
+        ])
+
+        #expect(shown.checks.map(\.row.text) == ["ci/circleci"])
+        #expect(shown.folded.map(\.row.text) == ["Codacy"])
+        #expect(shown.folded.first?.row.tint == .green)
+    }
+
+    /// The row in a group drops the shared word, and its help still names the whole check.
+    @Test func aCheckNamedOnlyByTheSharedWordKeepsItsName() throws {
+        let group = try #require(content(checks: [check("lint:", .failing), check("lint: docs", .passed)]).checks.first)
+
+        #expect(group.row.text == "lint")
+        #expect(group.members.map(\.text) == ["lint:", "docs"])
+        #expect(group.members.last?.help == "lint: docs")
+    }
+
+    /// A source or summary that every check in a group repeats says nothing about one of them, so only the help keeps it.
+    @Test func aGroupHidesTheSourceAndSummaryAllItsChecksShare() {
+        let shown = content(checks: [
+            check("ci/circleci: install", .passed, isRequired: true, summary: "Your tests passed on CircleCI!"),
+            check("ci/circleci: lint", .passed, summary: "Your tests passed on CircleCI!"),
+            check("Codacy Diff", .passed, source: "Codacy Production", summary: "99% diff coverage"),
+            check("Codacy Static", .passed, source: "Codacy Production", summary: "Up to standards"),
+        ])
+        let members = Dictionary(uniqueKeysWithValues: shown.folded.map { ($0.row.text, $0.members) })
+
+        #expect(members["ci/circleci"]?.map(\.detail) == ["Required", nil])
+        #expect(members["Codacy"]?.map(\.detail) == ["99% diff coverage", "Up to standards"])
+        #expect(members["ci/circleci"]?.last?.help == "ci/circleci: lint\nYour tests passed on CircleCI!")
+    }
+
+    @Test func aFirstWordOfPunctuationAloneMakesNoGroup() {
+        let shown = content(checks: [check("- build", .passed), check("- test", .passed)])
+
+        #expect(shown.folded.map(\.row.text) == ["- build", "- test"])
     }
 
     /// The worst outcome sets the icon, and the count reads at a glance how far the run got.
@@ -145,19 +250,19 @@ struct PullRequestSectionContentTests {
     @Test func aCheckRowSaysWhereItRanWhatItFoundAndHowLongItTook() throws {
         let failing = check("unit", .failing, isRequired: true, source: "CI", summary: "3 tests failed", from: 0, to: 84)
 
-        let row = try #require(content(checks: [failing]).checks.first)
+        let row = try #require(content(checks: [failing]).checks.first?.row)
 
         #expect(row.detail == "Required · CI · 3 tests failed")
         #expect(row.elapsed == .took("1m 24s"))
     }
 
     @Test func aRunningCheckRowCountsFromItsStart() {
-        #expect(content(checks: [check("unit", .running, from: 10)]).checks.first?.elapsed == .since(start.addingTimeInterval(10)))
+        #expect(content(checks: [check("unit", .running, from: 10)]).checks.first?.row.elapsed == .since(start.addingTimeInterval(10)))
     }
 
     @Test func aRequiredCheckSaysSo() {
-        #expect(content(checks: [check("deploy", .failing, isRequired: true)]).checks.first?.detail == "Required")
-        #expect(content(checks: [check("deploy", .failing)]).checks.first?.detail == nil)
+        #expect(content(checks: [check("deploy", .failing, isRequired: true)]).checks.first?.row.detail == "Required")
+        #expect(content(checks: [check("deploy", .failing)]).checks.first?.row.detail == nil)
     }
 
     /// A check an app posts at once takes no time worth showing.

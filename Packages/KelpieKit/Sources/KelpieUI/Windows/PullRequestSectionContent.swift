@@ -19,6 +19,17 @@ struct PullRequestSectionContent: Equatable {
         var elapsed: Elapsed?
     }
 
+    /// One check, or the checks that share a first word under a header that tallies them.
+    struct Entry: Equatable, Identifiable {
+        let row: Row
+        var count: String?
+        var members: [Row] = []
+
+        var id: String {
+            row.id
+        }
+    }
+
     struct Segment: Equatable {
         let tint: StatusTint
         let count: Int
@@ -34,17 +45,17 @@ struct PullRequestSectionContent: Equatable {
     }
 
     let overview: Overview?
-    let checks: [Row]
-    let folded: [Row]
+    let checks: [Entry]
+    let folded: [Entry]
     let moreChecks: String?
     let reviews: [Row]
     let threads: [Row]
     let moreThreads: String?
 
     init(_ activity: PullRequestActivity) {
-        let ordered = activity.orderedChecks
-        checks = ordered.filter(\.needsAttention).map(Self.row)
-        folded = ordered.filter { !$0.needsAttention }.map(Self.row)
+        let families = Self.families(activity.orderedChecks)
+        checks = families.filter { $0.contains(where: \.needsAttention) }.map(Self.entry)
+        folded = families.filter { !$0.contains(where: \.needsAttention) }.map(Self.entry)
         overview = Self.overview(of: activity.checks)
         moreChecks = activity.moreChecks > 0 ? "\(activity.moreChecks) more on GitHub" : nil
         reviews = activity.reviews.map(Self.row) + activity.requested.map(Self.requested)
@@ -61,38 +72,97 @@ struct PullRequestSectionContent: Equatable {
         return minutes > 0 ? "\(minutes)m \(total % 60)s" : "\(total % 60)s"
     }
 
-    private static func row(_ check: PullRequestCheck) -> Row {
+    /// A family sits where its worst check sorts, and its checks keep their order.
+    private static func families(_ ordered: [PullRequestCheck]) -> [[PullRequestCheck]] {
+        let shared = Dictionary(grouping: ordered) { firstWord(of: $0.name) }.filter { $0.key != nil && $0.value.count > 1 }
+        var placed = Set<String>()
+        return ordered.compactMap { check in
+            guard let word = firstWord(of: check.name), let family = shared[word] else { return [check] }
+            return placed.insert(word).inserted ? family : nil
+        }
+    }
+
+    /// Split at whitespace only, so `ci_on_pr` stays apart from `ci/circleci: install`.
+    private static func firstWord(of name: String) -> String? {
+        let word = name.split(whereSeparator: \.isWhitespace).first?.trimmingCharacters(in: .punctuationCharacters)
+        return word?.isEmpty == false ? word : nil
+    }
+
+    private static func entry(_ family: [PullRequestCheck]) -> Entry {
+        guard family.count > 1, let word = firstWord(of: family[0].name) else { return Entry(row: row(family[0], named: family[0].name)) }
+        let tally = Tally(family)
+        return Entry(
+            row: Row(id: "group-\(word)", symbol: tally.worst.symbol, text: word, detail: tally.detail, tint: tally.worst.tint, elapsed: tally.elapsed),
+            count: "\(tally.passed)/\(family.count)",
+            members: family.map { check in
+                let rest = check.name.trimmingCharacters(in: .whitespaces).drop { !$0.isWhitespace }.drop(while: \.isWhitespace)
+                return row(check, named: rest.isEmpty ? check.name : String(rest), among: family)
+            },
+        )
+    }
+
+    /// Required stays on every row of a group, because it decides whether the check can block the merge.
+    private static func row(_ check: PullRequestCheck, named name: String, among family: [PullRequestCheck] = []) -> Row {
         let parts = [check.isRequired ? "Required" : nil, check.source, check.summary].compactMap(\.self)
+        let isShared = { (part: KeyPath<PullRequestCheck, String?>) in
+            family.count > 1 && family.allSatisfy { $0[keyPath: part] == check[keyPath: part] }
+        }
+        let shown = [check.isRequired ? "Required" : nil, isShared(\.source) ? nil : check.source, isShared(\.summary) ? nil : check.summary]
+            .compactMap(\.self)
         return Row(
             id: check.id,
             symbol: check.outcome.symbol,
-            text: check.name,
-            detail: parts.isEmpty ? nil : parts.joined(separator: " · "),
+            text: name,
+            detail: shown.isEmpty ? nil : shown.joined(separator: " · "),
             tint: check.outcome.tint,
             help: ([check.name] + parts).joined(separator: "\n"),
-            elapsed: elapsed(from: check.startedAt, to: check.completedAt, isRunning: check.outcome == .running),
+            elapsed: elapsed(of: check),
         )
     }
 
     private static func overview(of checks: [PullRequestCheck]) -> Overview? {
         guard !checks.isEmpty else { return nil }
-        let counts = Dictionary(grouping: checks, by: \.outcome).mapValues(\.count)
-        let worst = CheckOutcome.allCases.first { counts[$0] != nil } ?? .passed
-        let details = [CheckOutcome.failing, .running, .skipped].compactMap { outcome in
-            counts[outcome].map { "\($0) \(outcome.rawValue)" }
-        }
+        let tally = Tally(checks)
         return Overview(
-            symbol: "\(worst.symbol).fill",
-            tint: worst.tint,
-            text: "\(counts[.passed] ?? 0)/\(checks.count) passed",
-            detail: details.isEmpty ? nil : details.joined(separator: ", "),
-            elapsed: elapsed(
-                from: checks.compactMap(\.startedAt).min(),
-                to: checks.compactMap(\.completedAt).max(),
-                isRunning: counts[.running] != nil,
-            ),
-            segments: CheckOutcome.allCases.compactMap { outcome in counts[outcome].map { Segment(tint: outcome.tint, count: $0) } },
+            symbol: "\(tally.worst.symbol).fill",
+            tint: tally.worst.tint,
+            text: "\(tally.passed)/\(checks.count) passed",
+            detail: tally.detail,
+            elapsed: tally.elapsed,
+            segments: CheckOutcome.allCases.compactMap { outcome in tally.counts[outcome].map { Segment(tint: outcome.tint, count: $0) } },
         )
+    }
+
+    /// What a set of checks adds up to, for the summary and for each group.
+    private struct Tally {
+        let counts: [CheckOutcome: Int]
+        let worst: CheckOutcome
+        let detail: String?
+        let elapsed: Elapsed?
+
+        var passed: Int {
+            counts[.passed] ?? 0
+        }
+
+        init(_ checks: [PullRequestCheck]) {
+            let counts = Dictionary(grouping: checks, by: \.outcome).mapValues(\.count)
+            let details = [CheckOutcome.failing, .running, .skipped].compactMap { outcome in
+                counts[outcome].map { "\($0) \(outcome.rawValue)" }
+            }
+            self.counts = counts
+            worst = CheckOutcome.allCases.first { counts[$0] != nil } ?? .passed
+            detail = details.isEmpty ? nil : details.joined(separator: ", ")
+            let timed = checks.filter { PullRequestSectionContent.elapsed(of: $0) != nil }
+            elapsed = PullRequestSectionContent.elapsed(
+                from: timed.compactMap(\.startedAt).min(),
+                to: timed.compactMap(\.completedAt).max(),
+                isRunning: counts[.running] != nil,
+            )
+        }
+    }
+
+    private static func elapsed(of check: PullRequestCheck) -> Elapsed? {
+        elapsed(from: check.startedAt, to: check.completedAt, isRunning: check.outcome == .running)
     }
 
     private static func elapsed(from start: Date?, to end: Date?, isRunning: Bool) -> Elapsed? {

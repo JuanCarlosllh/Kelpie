@@ -32,8 +32,10 @@ private struct PullRequestDetailView: View {
     let problem: PullRequestError?
     /// The summary's icon sets it, so every row's text starts at the same edge.
     private static let iconColumn = 22.0
+    private static let groupIndent = 14.0
 
     @State private var showsFolded = false
+    @State private var openGroups: Set<String> = []
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -59,7 +61,10 @@ private struct PullRequestDetailView: View {
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .onChange(of: pullRequest.id) { showsFolded = false }
+        .onChange(of: pullRequest.id) {
+            showsFolded = false
+            openGroups = []
+        }
     }
 
     private var header: some View {
@@ -100,9 +105,9 @@ private struct PullRequestDetailView: View {
         if !activity.checks.isEmpty || content.moreChecks != nil {
             group("Checks", count: nil) {
                 if let overview = content.overview { summary(overview, folds: !content.folded.isEmpty) }
-                ForEach(content.checks) { row in link(row, item: "check") }
+                ForEach(content.checks) { entry in check(entry) }
                 if showsFolded {
-                    ForEach(content.folded) { row in link(row, item: "check") }
+                    ForEach(content.folded) { entry in check(entry) }
                 }
                 if let more = content.moreChecks { Text(verbatim: more).foregroundStyle(.secondary) }
             }
@@ -173,6 +178,25 @@ private struct PullRequestDetailView: View {
         }
     }
 
+    @ViewBuilder
+    private func check(_ entry: PullRequestSectionContent.Entry) -> some View {
+        if entry.members.isEmpty {
+            link(entry.row, item: "check")
+        } else {
+            let isOpen = openGroups.contains(entry.id)
+            Button {
+                withAnimation(.snappy) { openGroups.formSymmetricDifference([entry.id]) }
+            } label: {
+                line(entry.row, count: entry.count, isOpen: isOpen).contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .help(isOpen ? "Hide the \(entry.row.text) checks" : "Show the \(entry.row.text) checks")
+            if isOpen {
+                ForEach(entry.members) { row in link(row, item: "check").padding(.leading, Self.groupIndent) }
+            }
+        }
+    }
+
     private func link(_ row: PullRequestSectionContent.Row, item: String) -> some View {
         Button {
             open([item: row.id])
@@ -183,17 +207,26 @@ private struct PullRequestDetailView: View {
         .help(row.help ?? row.text)
     }
 
-    private func line(_ row: PullRequestSectionContent.Row) -> some View {
+    private func line(_ row: PullRequestSectionContent.Row, count: String? = nil, isOpen: Bool? = nil) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: row.symbol).foregroundStyle(ink(row.tint)).frame(width: Self.iconColumn)
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: row.text).lineLimit(1)
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(verbatim: row.text).lineLimit(1)
+                    if let count { Text(verbatim: count).foregroundStyle(.secondary).monospacedDigit() }
+                }
                 if let detail = row.detail {
                     Text(verbatim: detail).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                 }
             }
             Spacer(minLength: 4)
             if let elapsed = row.elapsed { ElapsedText(elapsed: elapsed) }
+            if let isOpen {
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .rotationEffect(.degrees(isOpen ? 90 : 0))
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
