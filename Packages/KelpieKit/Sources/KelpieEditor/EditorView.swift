@@ -4,6 +4,7 @@ import AppKit
 @MainActor
 public final class EditorView: NSScrollView {
     static let highlightLimit = 2 << 20
+    static let longLine = 10000
     private static let unbounded = CGFloat(Float.greatestFiniteMagnitude)
 
     public let textView: NSTextView = EditorTextView(usingTextLayoutManager: false)
@@ -14,6 +15,8 @@ public final class EditorView: NSScrollView {
     private var saved: NSString
     private var highlighter: Highlighter?
     private var pending: [NSRange] = []
+    private var needsWrap = false
+    private(set) var wrapsLines = false
     private let undo = UndoManager()
 
     public init(file: TextFile) {
@@ -26,7 +29,7 @@ public final class EditorView: NSScrollView {
         textView.setSelectedRange(NSRange(location: 0, length: 0))
         textView.delegate = self
         textView.textStorage?.delegate = self
-        highlighter = Self.highlighter(for: file)
+        colourOrWrap(file)
         verticalRulerView = LineNumberRuler(textView: textView, scrollView: self)
         hasVerticalRuler = true
         rulersVisible = true
@@ -65,7 +68,8 @@ public final class EditorView: NSScrollView {
         saved = NSString(string: file.text)
         textView.string = file.text
         lines = LineStarts(file.text)
-        highlighter = Self.highlighter(for: file)
+        highlighter = nil
+        colourOrWrap(file)
         pending = [NSRange(location: 0, length: (file.text as NSString).length)]
         let length = (file.text as NSString).length
         let location = min(selection.location, length)
@@ -84,6 +88,29 @@ public final class EditorView: NSScrollView {
     @objc private func scrolled(_: Notification) {
         recolour(visibleRange)
         verticalRulerView?.needsDisplay = true
+    }
+
+    /// A minified file is one line of megabytes, and colouring or laying it out on every keystroke froze the app, so such a file stays plain and wrapped.
+    private func colourOrWrap(_ file: TextFile) {
+        if wrapsLines || lines.longestLine(length: (file.text as NSString).length) > Self.longLine {
+            wrapLines()
+        } else {
+            highlighter = Self.highlighter(for: file)
+        }
+    }
+
+    private func wrapLines() {
+        highlighter = nil
+        pending = []
+        needsWrap = false
+        guard !wrapsLines else { return }
+        wrapsLines = true
+        let all = NSRange(location: 0, length: (textView.string as NSString).length)
+        textView.layoutManager?.removeTemporaryAttribute(.foregroundColor, forCharacterRange: all)
+        hasHorizontalScroller = false
+        textView.isHorizontallyResizable = false
+        textView.textContainer?.widthTracksTextView = true
+        textView.setFrameSize(NSSize(width: contentSize.width, height: textView.frame.height))
     }
 
     private static func highlighter(for file: TextFile) -> Highlighter? {
@@ -142,6 +169,7 @@ public final class EditorView: NSScrollView {
 
     /// Ranges outside the viewport are coloured when they scroll in, so an edit recolours only what is on screen.
     private func textChanged() {
+        if needsWrap { wrapLines() }
         let visible = visibleRange
         for range in pending {
             recolour(NSIntersectionRange(range, visible))
@@ -182,6 +210,10 @@ extension EditorView: @preconcurrency NSTextStorageDelegate {
         guard mask.contains(.editedCharacters) else { return }
         let replaced = NSRange(location: range.location, length: range.length - delta)
         lines.replace(replaced, with: (storage.string as NSString).substring(with: range))
+        if lines.longestLine(touching: range, length: storage.length) > Self.longLine {
+            highlighter = nil
+            needsWrap = true
+        }
         pending += highlighter?.edit(replacing: replaced, with: range.length, in: storage.string) ?? []
     }
 }

@@ -36,6 +36,19 @@ struct LineStarts: Equatable {
         }
     }
 
+    /// The length of the longest line without its line feed, where `length` is the length of the whole text.
+    func longestLine(length: Int) -> Int {
+        longestLine(in: 0 ..< starts.count, length: length)
+    }
+
+    func longestLine(touching range: NSRange, length: Int) -> Int {
+        longestLine(in: line(at: range.location) ..< line(at: NSMaxRange(range)) + 1, length: length)
+    }
+
+    private func longestLine(in lines: Range<Int>, length: Int) -> Int {
+        lines.map { index in (index + 1 < starts.count ? starts[index + 1] - 1 : length) - starts[index] }.max() ?? 0
+    }
+
     private func firstStart(after offset: Int) -> Int {
         var low = 0
         var high = starts.count
