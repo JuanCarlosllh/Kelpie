@@ -6,7 +6,7 @@ public final class GitWorktrees: WorktreeManaging {
 
     private static let readTimeout: Duration = .seconds(5)
     private static let previewTimeout: Duration = .seconds(30)
-    private static let redirects = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"]
+    static let redirects = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"]
     private static let notRepository: Int32 = 128
 
     private let environment: @Sendable () async -> [String: String]
@@ -190,12 +190,19 @@ struct GitResult {
 }
 
 enum GitProcess {
-    static func run(_ arguments: [String], tool: String = "git", environment: [String: String], timeout: Duration?) async throws -> GitResult {
+    static func run(
+        _ arguments: [String],
+        tool: String = "git",
+        environment: [String: String],
+        timeout: Duration?,
+        input: Data? = nil,
+    ) async throws -> GitResult {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
         process.arguments = [tool] + arguments
         process.environment = environment
-        process.standardInput = FileHandle.nullDevice
+        let feed = input.map { _ in Pipe() }
+        process.standardInput = feed ?? FileHandle.nullDevice
         let output = Pipe()
         let errors = Pipe()
         process.standardOutput = output
@@ -206,6 +213,15 @@ enum GitProcess {
             exited.finish()
         }
         try process.run()
+        if let feed, let input {
+            let writer = feed.fileHandleForWriting
+            // Git may exit before it reads, and a write to the closed pipe must fail instead of killing Kelpie.
+            _ = fcntl(writer.fileDescriptor, F_SETNOSIGPIPE, 1)
+            DispatchQueue.global().async {
+                try? writer.write(contentsOf: input)
+                try? writer.close()
+            }
+        }
 
         let pid = process.processIdentifier
         let watchdog = timeout.map { timeout in
