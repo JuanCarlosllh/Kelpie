@@ -1,7 +1,14 @@
+import Foundation
 import KelpieCore
 
 /// The text of the inspector's Pull Request section, built once so the view and the tests read the same words.
 struct PullRequestSectionContent: Equatable {
+    /// A run still going counts up from its start while the view shows it.
+    enum Elapsed: Equatable {
+        case took(String)
+        case since(Date)
+    }
+
     struct Row: Equatable, Identifiable {
         let id: String
         let symbol: String
@@ -9,11 +16,26 @@ struct PullRequestSectionContent: Equatable {
         let detail: String?
         let tint: StatusTint
         var help: String?
+        var elapsed: Elapsed?
     }
 
+    struct Segment: Equatable {
+        let tint: StatusTint
+        let count: Int
+    }
+
+    struct Overview: Equatable {
+        let symbol: String
+        let tint: StatusTint
+        let text: String
+        let detail: String?
+        let elapsed: Elapsed?
+        let segments: [Segment]
+    }
+
+    let overview: Overview?
     let checks: [Row]
     let folded: [Row]
-    let foldedSummary: String?
     let moreChecks: String?
     let reviews: [Row]
     let threads: [Row]
@@ -23,29 +45,60 @@ struct PullRequestSectionContent: Equatable {
         let ordered = activity.orderedChecks
         checks = ordered.filter(\.needsAttention).map(Self.row)
         folded = ordered.filter { !$0.needsAttention }.map(Self.row)
-        foldedSummary = Self.summary(of: activity.checks)
+        overview = Self.overview(of: activity.checks)
         moreChecks = activity.moreChecks > 0 ? "\(activity.moreChecks) more on GitHub" : nil
         reviews = activity.reviews.map(Self.row) + activity.requested.map(Self.requested)
         threads = activity.threads.map(Self.row)
         moreThreads = activity.hasMoreThreads ? "More threads on GitHub" : nil
     }
 
-    private static func row(_ check: PullRequestCheck) -> Row {
-        let (symbol, tint): (String, StatusTint) = switch check.outcome {
-        case .failing: ("xmark.circle", .red)
-        case .running: ("clock", .yellow)
-        case .passed: ("checkmark.circle", .green)
-        case .skipped: ("minus.circle", .gray)
-        }
-        return Row(id: check.id, symbol: symbol, text: check.name, detail: check.isRequired ? "Required" : nil, tint: tint)
+    /// GitHub's style, with plain digits so a number is never grouped by locale. Under a second is no time.
+    static func took(_ seconds: TimeInterval) -> String? {
+        let total = Int(seconds.rounded())
+        guard total >= 1 else { return nil }
+        let (hours, minutes) = (total / 3600, total % 3600 / 60)
+        if hours > 0 { return "\(hours)h \(minutes)m" }
+        return minutes > 0 ? "\(minutes)m \(total % 60)s" : "\(total % 60)s"
     }
 
-    private static func summary(of checks: [PullRequestCheck]) -> String? {
-        let parts = [
-            (checks.count { $0.outcome == .passed }, "passed"),
-            (checks.count { $0.outcome == .skipped }, "skipped"),
-        ].filter { $0.0 > 0 }
-        return parts.isEmpty ? nil : parts.map { "\($0.0) \($0.1)" }.joined(separator: ", ")
+    private static func row(_ check: PullRequestCheck) -> Row {
+        let parts = [check.isRequired ? "Required" : nil, check.source, check.summary].compactMap(\.self)
+        return Row(
+            id: check.id,
+            symbol: check.outcome.symbol,
+            text: check.name,
+            detail: parts.isEmpty ? nil : parts.joined(separator: " · "),
+            tint: check.outcome.tint,
+            help: ([check.name] + parts).joined(separator: "\n"),
+            elapsed: elapsed(from: check.startedAt, to: check.completedAt, isRunning: check.outcome == .running),
+        )
+    }
+
+    private static func overview(of checks: [PullRequestCheck]) -> Overview? {
+        guard !checks.isEmpty else { return nil }
+        let counts = Dictionary(grouping: checks, by: \.outcome).mapValues(\.count)
+        let worst = CheckOutcome.allCases.first { counts[$0] != nil } ?? .passed
+        let details = [CheckOutcome.failing, .running, .skipped].compactMap { outcome in
+            counts[outcome].map { "\($0) \(outcome.rawValue)" }
+        }
+        return Overview(
+            symbol: "\(worst.symbol).fill",
+            tint: worst.tint,
+            text: "\(counts[.passed] ?? 0)/\(checks.count) passed",
+            detail: details.isEmpty ? nil : details.joined(separator: ", "),
+            elapsed: elapsed(
+                from: checks.compactMap(\.startedAt).min(),
+                to: checks.compactMap(\.completedAt).max(),
+                isRunning: counts[.running] != nil,
+            ),
+            segments: CheckOutcome.allCases.compactMap { outcome in counts[outcome].map { Segment(tint: outcome.tint, count: $0) } },
+        )
+    }
+
+    private static func elapsed(from start: Date?, to end: Date?, isRunning: Bool) -> Elapsed? {
+        guard let start else { return nil }
+        if isRunning { return .since(start) }
+        return end.flatMap { took($0.timeIntervalSince(start)) }.map(Elapsed.took)
     }
 
     private static func row(_ review: PullRequestReview) -> Row {
@@ -73,5 +126,25 @@ struct PullRequestSectionContent: Equatable {
 private extension PullRequestCheck {
     var needsAttention: Bool {
         outcome == .failing || outcome == .running
+    }
+}
+
+private extension CheckOutcome {
+    var symbol: String {
+        switch self {
+        case .failing: "xmark.circle"
+        case .running: "clock"
+        case .passed: "checkmark.circle"
+        case .skipped: "minus.circle"
+        }
+    }
+
+    var tint: StatusTint {
+        switch self {
+        case .failing: .red
+        case .running: .yellow
+        case .passed: .green
+        case .skipped: .gray
+        }
     }
 }

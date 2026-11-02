@@ -49,14 +49,35 @@ public struct PullRequestCheck: Codable, Sendable, Equatable {
     public let detailsURL: URL?
     /// GitHub's own page of a check run. Commit statuses have none.
     public let pageURL: URL?
+    /// The workflow of a GitHub Actions job, or the app that ran the check.
+    public let source: String?
+    /// The check run's title or the status's description.
+    public let summary: String?
+    public let startedAt: Date?
+    public let completedAt: Date?
 
-    public init(id: String, name: String, outcome: CheckOutcome, isRequired: Bool, detailsURL: URL?, pageURL: URL?) {
+    public init(
+        id: String,
+        name: String,
+        outcome: CheckOutcome,
+        isRequired: Bool,
+        detailsURL: URL?,
+        pageURL: URL?,
+        source: String? = nil,
+        summary: String? = nil,
+        startedAt: Date? = nil,
+        completedAt: Date? = nil,
+    ) {
         self.id = id
         self.name = name
         self.outcome = outcome
         self.isRequired = isRequired
         self.detailsURL = detailsURL
         self.pageURL = pageURL
+        self.source = source
+        self.summary = summary
+        self.startedAt = startedAt
+        self.completedAt = completedAt
     }
 
     /// GitHub's Details button opens the CI's page, so an https one goes first.

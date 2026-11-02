@@ -9,15 +9,20 @@ enum ActivityFixture {
     static let recorded = #"""
     {"data":{"node":{"id":"PR_50","commits":{"nodes":[{"commit":{"statusCheckRollup":{"contexts":{"totalCount":9,"nodes":[
     {"__typename":"CheckRun","id":"CR_1","name":"test / unit","status":"IN_PROGRESS","conclusion":null,"isRequired":false,
-    "detailsUrl":"https://github.com/acme/app/actions/runs/1/job/1","url":"https://github.com/acme/app/runs/1"},
+    "detailsUrl":"https://github.com/acme/app/actions/runs/1/job/1","url":"https://github.com/acme/app/runs/1",
+    "startedAt":"2026-10-30T12:53:13Z","completedAt":null,"title":null,
+    "checkSuite":{"app":{"name":"GitHub Actions"},"workflowRun":{"workflow":{"name":"CI"}}}},
     {"__typename":"CheckRun","id":"CR_2","name":"Codacy Static Code Analysis","status":"COMPLETED","conclusion":"SUCCESS","isRequired":false,
-    "detailsUrl":"https://app.codacy.com/gh/acme/app/pull-requests/50","url":"https://github.com/acme/app/runs/2"},
+    "detailsUrl":"https://app.codacy.com/gh/acme/app/pull-requests/50","url":"https://github.com/acme/app/runs/2",
+    "startedAt":"2026-10-30T12:53:52Z","completedAt":"2026-10-30T12:53:52Z","title":"Up to standards",
+    "checkSuite":{"app":{"name":"Codacy Production"},"workflowRun":null}},
     {"__typename":"StatusContext","id":"SC_1","context":"ci/circleci: build","state":"FAILURE","isRequired":false,
-    "targetUrl":"https://circleci.com/gh/acme/app/101"},
-    {"__typename":"StatusContext","id":"SC_2","context":"ci/circleci: lint","state":"SUCCESS","isRequired":false,
-    "targetUrl":"https://circleci.com/gh/acme/app/102"},
+    "targetUrl":"https://circleci.com/gh/acme/app/101","description":"Your tests failed on CircleCI","createdAt":"2026-10-30T12:59:19Z"},
+    {"__typename":"StatusContext","id":"SC_2","context":"ci/circleci: lint","state":"PENDING","isRequired":false,
+    "targetUrl":"https://circleci.com/gh/acme/app/102","description":null,"createdAt":"2026-10-30T12:54:06Z"},
     {"__typename":"CheckRun","id":"CR_3","name":"ci/circleci: deploy","status":"COMPLETED","conclusion":"SUCCESS","isRequired":true,
-    "detailsUrl":"https://app.circleci.com/pipelines/github/acme/app/7/workflows/w1","url":"https://github.com/acme/app/runs/3"}]}}}}]},
+    "detailsUrl":"https://app.circleci.com/pipelines/github/acme/app/7/workflows/w1","url":"https://github.com/acme/app/runs/3",
+    "startedAt":"2026-10-30T12:53:13Z","completedAt":"2026-10-30T13:02:49Z","title":"","checkSuite":{"app":null,"workflowRun":null}}]}}}}]},
     "latestOpinionatedReviews":{"nodes":[{"author":{"login":"ben"},"state":"APPROVED"},{"author":{"login":"cleo"},"state":"COMMENTED"},
     {"author":{"login":"dara"},"state":"CHANGES_REQUESTED"},{"author":null,"state":"APPROVED"}]},
     "reviewRequests":{"nodes":[{"requestedReviewer":{"__typename":"Team","slug":"platform"}},
@@ -53,7 +58,7 @@ struct GitHubActivityWireTests {
         let checks = try decode().checks
 
         #expect(checks.map(\.id) == ["CR_1", "CR_2", "SC_1", "SC_2", "CR_3"])
-        #expect(checks.map(\.outcome) == [.running, .passed, .failing, .passed, .passed])
+        #expect(checks.map(\.outcome) == [.running, .passed, .failing, .running, .passed])
         #expect(checks.map(\.name)[2] == "ci/circleci: build")
         #expect(checks.filter(\.isRequired).map(\.id) == ["CR_3"])
     }
@@ -65,6 +70,28 @@ struct GitHubActivityWireTests {
         #expect(checks[2].detailsURL?.absoluteString == "https://circleci.com/gh/acme/app/101")
         #expect(checks[2].pageURL == nil)
         #expect(checks[4].pageURL?.absoluteString == "https://github.com/acme/app/runs/3")
+    }
+
+    /// An Actions job reads by its workflow, and another check by the app that ran it.
+    @Test func eachCheckSaysWhereItRanAndWhatItFound() throws {
+        let checks = try decode().checks
+
+        #expect(checks.map(\.source) == ["CI", "Codacy Production", nil, nil, nil])
+        #expect(checks.map(\.summary) == [nil, "Up to standards", "Your tests failed on CircleCI", nil, nil])
+    }
+
+    /// A status keeps one time: when it started while it runs, and when it ended once done.
+    @Test func checksKeepWhenTheyStartedAndEnded() throws {
+        let checks = try decode().checks
+        let first = try Date("2026-10-30T12:53:13Z", strategy: .iso8601)
+
+        #expect(checks[0].startedAt == first)
+        #expect(checks[0].completedAt == nil)
+        #expect(checks[2].startedAt == nil)
+        #expect(checks[2].completedAt == first.addingTimeInterval(366))
+        #expect(checks[3].startedAt == first.addingTimeInterval(53))
+        #expect(checks[3].completedAt == nil)
+        #expect(checks[4].completedAt == first.addingTimeInterval(576))
     }
 
     /// The header counts are exact, so the list says how many it left out.

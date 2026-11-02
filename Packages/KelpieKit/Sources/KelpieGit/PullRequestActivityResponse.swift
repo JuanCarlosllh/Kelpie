@@ -64,13 +64,20 @@ private struct ContextNode: Decodable {
     let isRequired: Bool?
     let detailsUrl: String?
     let url: String?
+    let startedAt: Date?
+    let completedAt: Date?
+    let title: String?
+    let checkSuite: CheckSuite?
     let context: String?
     let state: String?
     let targetUrl: String?
+    let description: String?
+    let createdAt: Date?
 
     enum CodingKeys: String, CodingKey {
         case typename = "__typename"
-        case id, name, status, conclusion, isRequired, detailsUrl, url, context, state, targetUrl
+        case id, name, status, conclusion, isRequired, detailsUrl, url, startedAt, completedAt, title, checkSuite
+        case context, state, targetUrl, description, createdAt
     }
 
     var check: PullRequestCheck? {
@@ -84,21 +91,48 @@ private struct ContextNode: Decodable {
                 isRequired: isRequired ?? false,
                 detailsURL: detailsUrl.flatMap(URL.init(string:)),
                 pageURL: url.flatMap(URL.init(string:)),
+                source: checkSuite?.workflowRun?.workflow.name ?? checkSuite?.app?.name,
+                summary: title.flatMap(Self.text),
+                startedAt: startedAt,
+                completedAt: completedAt,
             )
         case "StatusContext":
             guard let id, let context, let state else { return nil }
+            // A status keeps only the time of its last state: the start while it runs, the end once done.
+            let outcome = CheckOutcome(github: state)
             return PullRequestCheck(
                 id: id,
                 name: context,
-                outcome: CheckOutcome(github: state),
+                outcome: outcome,
                 isRequired: isRequired ?? false,
                 detailsURL: targetUrl.flatMap(URL.init(string:)),
                 pageURL: nil,
+                summary: description.flatMap(Self.text),
+                startedAt: outcome == .running ? createdAt : nil,
+                completedAt: outcome == .running ? nil : createdAt,
             )
         default:
             return nil
         }
     }
+
+    private static func text(_ value: String) -> String? {
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+}
+
+private struct CheckSuite: Decodable {
+    struct App: Decodable {
+        let name: String
+    }
+
+    struct Run: Decodable {
+        let workflow: App
+    }
+
+    let app: App?
+    let workflowRun: Run?
 }
 
 private struct ReviewNode: Decodable {
