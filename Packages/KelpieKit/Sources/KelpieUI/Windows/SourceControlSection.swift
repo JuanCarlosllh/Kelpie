@@ -149,7 +149,8 @@ private struct SourceControlList: View {
     }
 }
 
-/// A click shows the diff in the preview tab, a double click opens it to stay.
+/// A click shows the diff in the preview tab at once, and the second click of a double click keeps it.
+/// A count-2 tap before a count-1 tap would hold every click for the double-click interval.
 private struct FileRow: View {
     let file: SourceControlContent.File
     let open: (Bool) -> Void
@@ -176,8 +177,8 @@ private struct FileRow: View {
         }
         .font(.callout)
         .contentShape(.rect)
-        .onTapGesture(count: 2) { open(false) }
         .onTapGesture { open(true) }
+        .simultaneousGesture(TapGesture(count: 2).onEnded { open(false) })
         .contextMenu {
             Button(CommandDescriptor.openDiff.title) { open(false) }
             Button(CommandDescriptor.openFile.title) { openFile() }
