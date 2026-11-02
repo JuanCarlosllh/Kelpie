@@ -18,6 +18,9 @@ struct GrammarTests {
         ("rust", "fn main() {\n    let s = \"hi\"; // c\n    println!(\"{}\", s);\n}\n"),
         ("java", "class A {\n    int f() { return 1; } // c\n    String s = \"hi\";\n}\n"),
         ("sql", "SELECT id, name FROM users WHERE name = 'x'; -- c\n"),
+        ("hcl", "service \"web\" {\n  port = 8080 # c\n  tags = [\"a\"]\n}\n"),
+        ("terraform", "resource \"aws_s3_bucket\" \"b\" {\n  bucket = var.name # c\n  count  = length(local.items)\n}\n"),
+        ("toml", "[package]\nname = \"kelpie\" # c\nversion = 1\n"),
     ]
 
     @Test(arguments: [
@@ -26,12 +29,13 @@ struct GrammarTests {
         ("run.sh", "bash"), ("run.zsh", "bash"), ("ci.yml", "yaml"), ("ci.yaml", "yaml"), ("README.md", "markdown"), ("NOTES.MD", "markdown"),
         ("lib.rs", "rust"), ("Main.java", "java"), ("schema.sql", "sql"), ("QUERY.SQL", "sql"),
         ("user.avsc", "json"), ("events.jsonl", "json"), (".prettierrc", "json"), (".eslintrc", "json"),
+        ("main.tf", "terraform"), ("prod.tfvars", "terraform"), ("config.hcl", "hcl"), ("Cargo.toml", "toml"), ("Cargo.lock", "toml"),
     ])
     func anExtensionPicksItsGrammar(path: String, id: String) {
         #expect(Grammar(path: "/work/\(path)")?.id == id)
     }
 
-    @Test(arguments: ["/work/notes.txt", "/work/archive.tar.gz", "/work/.env"])
+    @Test(arguments: ["/work/notes.txt", "/work/archive.tar.gz", "/work/.env", "/work/user-data.tftpl"])
     func otherFilesHaveNoGrammar(path: String) {
         #expect(Grammar(path: path) == nil)
     }

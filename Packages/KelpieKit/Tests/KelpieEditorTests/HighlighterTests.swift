@@ -53,6 +53,8 @@ struct HighlighterTests {
             "SELECT count(x), 1.5 FROM t WHERE a = 'x'; -- c\n",
             [(0, HighlightKind.keyword), (7, .function), (17, .number), (28, .keyword), (39, .string), (45, .comment)],
         ),
+        ("terraform", "resource \"x\" \"y\" { a = \"s\" } # c\n", [(0, HighlightKind.keyword), (24, .string), (29, .comment)]),
+        ("toml", "[table]\nkey = \"s\" # c\n", [(8, HighlightKind.property), (14, .string), (18, .comment)]),
     ])
     func newLanguagesColourTheirKeywordsStringsAndComments(grammar: String, text: String, expected: [(Int, HighlightKind)]) throws {
         let found = try highlights(text, grammar: grammar)

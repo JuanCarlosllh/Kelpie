@@ -4,6 +4,7 @@ import SwiftTreeSitter
 import Synchronization
 import TreeSitterBash
 import TreeSitterGo
+import TreeSitterHCL
 import TreeSitterJava
 import TreeSitterJavaScript
 import TreeSitterJSON
@@ -12,6 +13,7 @@ import TreeSitterPython
 import TreeSitterRust
 import TreeSitterSQL
 import TreeSitterSwift
+import TreeSitterTOML
 import TreeSitterTSX
 import TreeSitterTypeScript
 import TreeSitterYAML
@@ -84,10 +86,14 @@ public struct Grammar: Sendable {
         "rust": { tree_sitter_rust() },
         "java": { tree_sitter_java() },
         "sql": { tree_sitter_sql() },
+        "hcl": { tree_sitter_hcl() },
+        "terraform": { tree_sitter_hcl() },
+        "toml": { tree_sitter_toml() },
     ]
 
     private static let names: [String: String] = [
         ".prettierrc": "json", ".eslintrc": "json",
+        "Cargo.lock": "toml",
     ]
     private static let interpreters: [String: String] = [
         "sh": "bash", "bash": "bash", "zsh": "bash", "dash": "bash", "ksh": "bash",
@@ -108,5 +114,8 @@ public struct Grammar: Sendable {
         "rs": "rust",
         "java": "java",
         "sql": "sql",
+        "hcl": "hcl",
+        "tf": "terraform", "tfvars": "terraform",
+        "toml": "toml",
     ]
 }

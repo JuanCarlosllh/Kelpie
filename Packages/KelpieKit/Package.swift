@@ -10,6 +10,8 @@ let grammars: [(package: String, url: String, version: Version, product: String)
     ("tree-sitter-markdown", "https://github.com/tree-sitter-grammars/tree-sitter-markdown", "0.5.4", "TreeSitterMarkdown"),
     ("tree-sitter-rust", "https://github.com/tree-sitter/tree-sitter-rust", "0.24.2", "TreeSitterRust"),
     ("tree-sitter-java", "https://github.com/tree-sitter/tree-sitter-java", "0.23.5", "TreeSitterJava"),
+    ("tree-sitter-hcl", "https://github.com/tree-sitter-grammars/tree-sitter-hcl", "1.2.0", "TreeSitterHCL"),
+    ("tree-sitter-toml", "https://github.com/tree-sitter-grammars/tree-sitter-toml", "0.7.0", "TreeSitterTOML"),
 ]
 
 /// Their manifests find scanner.c relative to the working directory, which SwiftPM does not set to the package, so they are vendored.
