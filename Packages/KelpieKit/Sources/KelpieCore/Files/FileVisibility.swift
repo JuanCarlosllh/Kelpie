@@ -15,6 +15,11 @@ public struct FileVisibility: Equatable, Sendable {
         (showsHidden || !entry.name.hasPrefix(".")) && (showsIgnored || !entry.isIgnored)
     }
 
+    /// A file inside a hidden folder is hidden too.
+    public func shows(_ file: ListedFile) -> Bool {
+        (showsHidden || !file.path.split(separator: "/").contains { $0.hasPrefix(".") }) && (showsIgnored || !file.isIgnored)
+    }
+
     private static func isOn(_ setting: SettingDescriptor, in values: SettingValues) -> Bool {
         (values.effective(setting.key) ?? setting.fallback) == .bool(true)
     }

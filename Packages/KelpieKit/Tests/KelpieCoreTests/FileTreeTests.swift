@@ -148,4 +148,29 @@ struct FileTreeTests {
         #expect(tree.rows(limit: 100) == [".github/", "src/", "src/views/", "src/main.swift", ".gitignore", "README.md"])
         #expect(tree.rows(limit: 2) == [".github/", "src/"])
     }
+
+    /// Filter results show every match under its folders, all open, as Xcode's navigator filter does.
+    @Test func resultsHoldEveryMatchUnderItsOpenFolders() {
+        let tree = FileTree(root: "/r", matches: [
+            ListedFile(path: "src/core/a.tsx", isIgnored: false), ListedFile(path: "src/b.tsx", isIgnored: false), ListedFile(
+                path: "docs/c.md",
+                isIgnored: false,
+            ),
+        ], visibility: FileVisibility())
+
+        #expect(tree.isFixed)
+        #expect(!FileTree(root: "/r").isFixed)
+        #expect(tree.children(of: "/r")?.map(\.name) == ["docs", "src"])
+        #expect(tree.children(of: "/r/src")?.map(\.name) == ["core", "b.tsx"])
+        #expect(tree.isExpanded("/r/src/core"))
+        #expect(tree.rows(limit: 100) == ["docs/", "docs/c.md", "src/", "src/core/", "src/core/a.tsx", "src/b.tsx"])
+    }
+
+    @Test func aResultFolderIsIgnoredOnlyWhenEveryMatchInsideIsIgnored() {
+        let tree = FileTree(root: "/r", matches: [
+            ListedFile(path: "build/x.o", isIgnored: true), ListedFile(path: "build/y.txt", isIgnored: false), ListedFile(path: "out/z.o", isIgnored: true),
+        ], visibility: FileVisibility(showsHidden: true, showsIgnored: true))
+
+        #expect(tree.children(of: "/r")?.map(\.isIgnored) == [false, true])
+    }
 }

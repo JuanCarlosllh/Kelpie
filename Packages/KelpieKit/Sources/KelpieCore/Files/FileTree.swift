@@ -4,6 +4,8 @@ import Foundation
 public struct FileTree: Equatable, Sendable {
     public private(set) var root: String?
     public private(set) var visibility: FileVisibility
+    /// Filter results: every folder is open and the user's clicks do not read or forget folders.
+    public private(set) var isFixed = false
     private var expanded: Set<String> = []
     private var listings: [String: [FolderEntry]] = [:]
     /// The listings as the visibility leaves them, kept apart because the outline asks for each row by index.
@@ -12,6 +14,28 @@ public struct FileTree: Equatable, Sendable {
     public init(root: String? = nil, visibility: FileVisibility = FileVisibility()) {
         self.root = root
         self.visibility = visibility
+    }
+
+    /// Filter results, with each folder ignored only when every match inside it is.
+    public init(root: String, matches: [ListedFile], visibility: FileVisibility) {
+        self.init(root: root, visibility: visibility)
+        isFixed = true
+        var folders: [String: [String: FolderEntry]] = [:]
+        for file in matches {
+            let parts = file.path.split(separator: "/").map(String.init)
+            var folder = root
+            for (index, name) in parts.enumerated() {
+                let path = "\(folder)/\(name)"
+                let isFile = index == parts.count - 1
+                let isIgnored = file.isIgnored && (folders[folder]?[path]?.isIgnored ?? true)
+                folders[folder, default: [:]][path] = FolderEntry(name: name, path: path, isFolder: !isFile, isIgnored: isIgnored)
+                if !isFile { expanded.insert(path) }
+                folder = path
+            }
+        }
+        for (folder, entries) in folders {
+            load(Array(entries.values), in: folder)
+        }
     }
 
     public mutating func show(root: String?) {
