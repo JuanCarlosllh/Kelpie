@@ -258,7 +258,7 @@ public struct Workspace: Sendable, Equatable {
         return space
     }
 
-    private mutating func edit<T, Failure: Error>(
+    mutating func edit<T, Failure: Error>(
         _ space: Space,
         _ body: (inout PaneLayout, () -> PaneID) throws(Failure) -> T,
     ) throws(Failure) -> T {
@@ -294,8 +294,8 @@ public extension Workspace {
     }
 }
 
-extension Workspace {
-    public mutating func newTerminal() -> (id: TerminalID, session: SessionID) {
+public extension Workspace {
+    mutating func newTerminal() -> (id: TerminalID, session: SessionID) {
         lastTerminalID += 1
         let id = TerminalID(rawValue: lastTerminalID)
         let session = SessionID.random()
@@ -303,19 +303,27 @@ extension Workspace {
         return (id, session)
     }
 
-    public mutating func newDocument(_ kind: TabKind, at location: String) -> TabID {
+    mutating func newDocument(_ kind: TabKind, at location: String, isPreview: Bool = false) -> TabID {
         lastTerminalID += 1
         let id = TabID(rawValue: lastTerminalID)
-        documents[id] = SavedDocument(id: id, kind: kind, location: location)
+        documents[id] = SavedDocument(id: id, kind: kind, location: location, isPreview: isPreview ? true : nil)
         return id
     }
 
-    public func session(of terminal: TerminalID) -> SessionID? {
+    mutating func retarget(_ id: TabID, to location: String) {
+        documents[id]?.location = location
+    }
+
+    mutating func keep(_ id: TabID) {
+        documents[id]?.isPreview = nil
+    }
+
+    func session(of terminal: TerminalID) -> SessionID? {
         sessions[terminal]
     }
 
     /// Only terminals that sit in a layout are saved, in the order of the spaces and then of their panes and tabs.
-    public func layout(details: (TerminalID) -> TerminalDetails) -> SavedLayout {
+    func layout(details: (TerminalID) -> TerminalDetails) -> SavedLayout {
         let spaces = layouts.keys.sorted { order($0) < order($1) }.compactMap { savedSpace($0) }
         let terminals = spaces.flatMap(\.layout.terminals).compactMap { id -> SavedTerminal? in
             guard let session = sessions[id] else { return nil }

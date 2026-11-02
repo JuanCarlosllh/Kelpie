@@ -8,6 +8,40 @@ public extension Workspace {
         documents.values.first { $0.kind == kind && $0.location == location }?.id
     }
 
+    func preview(of kind: TabKind, in space: Space) -> TabID? {
+        layout(of: space).terminals.first { document($0)?.kind == kind && document($0)?.isPreview == true }
+    }
+
+    /// The pane of a tab of the same kind, the preview's first, else a new pane right of the focused one. The keys stay where they are.
+    mutating func openForReview(_ id: TabID, in space: Space) throws(CommandError) {
+        let kind = document(id)?.kind
+        let current = layout(of: space)
+        let tabs = current.terminals.filter { $0 != id && document($0)?.kind == kind }
+        let target = (preview(of: kind ?? .diff, in: space).map { [$0] } ?? []) + tabs
+        let pane = target.compactMap { current.pane(of: $0)?.id }.first
+        try edit(space) { layout, newPane throws(CommandError) in
+            let focus = layout.focused
+            if let pane {
+                try layout.open(id, in: pane, newPane: newPane)
+            } else if layout.root == nil {
+                try layout.open(id, newPane: newPane)
+            } else {
+                try layout.split(nil, side: .right, with: id, newPane: newPane)
+            }
+            if let focus { layout.moveFocus(to: focus) }
+        }
+    }
+
+    /// Selects the tab in its pane and leaves the keys where they are.
+    mutating func reveal(_ id: TabID) throws(CommandError) {
+        guard let space = space(of: id) else { throw .invalidArguments("no tab \(id.rawValue)") }
+        try edit(space) { layout, _ throws(CommandError) in
+            let focus = layout.focused
+            try layout.select(id)
+            if let focus { layout.moveFocus(to: focus) }
+        }
+    }
+
     /// The longest worktree that holds the path, then the deepest project folder, then the Scratchpad.
     func space(containing path: String) -> Space {
         let holds = { (folder: String) in path == folder || path.hasPrefix(folder + "/") }
