@@ -6,10 +6,20 @@ import KelpieStore
 import Testing
 
 @MainActor
+private final class ShownFileList: FileListConfiguring {
+    private(set) var visibilities: [FileVisibility] = []
+
+    func apply(_ visibility: FileVisibility) {
+        visibilities.append(visibility)
+    }
+}
+
+@MainActor
 struct SettingsModelTests {
     private let folder: URL
     private let file: SettingsFile
     private let terminals: GhosttyTerminals
+    private let fileList = ShownFileList()
 
     init() throws {
         folder = try FileManager.default.url(
@@ -20,7 +30,26 @@ struct SettingsModelTests {
     }
 
     private func model(store: (any SettingsStoring)? = nil) -> SettingsModel {
-        SettingsModel(values: file.load(), store: store ?? file, terminal: terminals)
+        SettingsModel(values: file.load(), store: store ?? file, terminal: terminals, files: fileList)
+    }
+
+    @Test func theFileListTogglesShowTheirOwnDefaultsAndNotGhosttys() {
+        let settings = model()
+
+        #expect(settings.shown("files.show-hidden") == .bool(true))
+        #expect(settings.shown("files.show-ignored") == .bool(false))
+        #expect(!settings.inherited("files.show-hidden").isFromGhosttyConfig)
+    }
+
+    /// The menu's checkmarks and the tree both follow the window, so a change made anywhere must reach it.
+    @Test func aFileListToggleReachesTheWindowAndSurvivesARelaunch() throws {
+        try model().set("files.show-ignored", to: "true")
+
+        #expect(fileList.visibilities.last == FileVisibility(showsHidden: true, showsIgnored: true))
+        #expect(model().values.effective("files.show-ignored") == .bool(true))
+
+        try model().reset("files.show-ignored")
+        #expect(fileList.visibilities.last == FileVisibility())
     }
 
     @Test func aChangedValueIsThereAfterARelaunch() throws {

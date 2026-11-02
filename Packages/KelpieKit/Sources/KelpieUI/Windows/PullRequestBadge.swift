@@ -20,6 +20,7 @@ struct PullRequestBadge: View {
                 .foregroundStyle(ink)
         }
         .buttonStyle(.borderless)
+        .clickable()
         .background(CardAnchor(card: model.pullRequestCard, space: space))
         .onHover { inside in
             if inside { model.pullRequestCard.pointerEntered(glyph: space) } else { model.pullRequestCard.pointerLeft() }

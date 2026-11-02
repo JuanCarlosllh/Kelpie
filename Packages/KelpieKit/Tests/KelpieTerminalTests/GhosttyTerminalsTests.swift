@@ -58,6 +58,36 @@ struct GhosttyTerminalsTests {
 }
 
 @MainActor
+struct TerminalCursorTests {
+    /// AppKit gives no arrow or I-beam before the application exists, and the app always has one before its first terminal.
+    private let app = NSApplication.shared
+    private let terminals = GhosttyTerminals(environment: ["KELPIE_GHOSTTY_USER_CONFIG": "off"])
+
+    @Test func aTerminalClaimsTheTextCursorSoThePointingHandOfTheSidebarNeverStaysOverIt() {
+        #expect(SurfaceView(id: TerminalID(rawValue: 1)).cursor == NSCursor.iBeam)
+    }
+
+    @Test(arguments: ["pointer", "default", "crosshair"])
+    func theCursorFollowsTheShapeTheProgramAsksFor(shape: String) async throws {
+        let expected = try #require(["pointer": NSCursor.pointingHand, "default": .arrow, "crosshair": .crosshair][shape])
+        let script = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("shape-\(UUID().uuidString).sh")
+        try "printf '\\033]22;\(shape)\\007'\nsleep 30\n".write(to: script, atomically: true, encoding: .utf8)
+        defer { try? FileManager.default.removeItem(at: script) }
+        let opened = try await terminals.open(
+            TerminalLaunch(command: "/bin/bash \(script.path)", workingDirectory: "/", environment: [:]), id: TerminalID(rawValue: 8),
+        )
+        defer { terminals.shutdown() }
+        let view = try #require(opened as? SurfaceView)
+
+        for _ in 0 ..< 50 where view.cursor != expected {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+
+        #expect(view.cursor == expected)
+    }
+}
+
+@MainActor
 struct TerminalSettingsTests {
     private let folder: URL
     private let settings: URL

@@ -429,6 +429,40 @@ bin/kelpie invoke project.remove "project=$repo_project" >/dev/null || fail "pro
 ! has_terminal "$worktree_terminal" || fail "project.remove left a worktree terminal running"
 [[ -d "$created" ]] || fail "project.remove deleted a worktree folder"
 
+files_repo="$(mktemp -d)/files"
+mkdir -p "$files_repo/src" "$files_repo/build" "$files_repo/.github"
+GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -C "$files_repo" init -q -b main
+printf 'build/\n' >"$files_repo/.gitignore"
+touch "$files_repo/src/SetAsDefault.tsx" "$files_repo/build/out.o" "$files_repo/.github/ci.yml"
+bin/kelpie invoke project.add "path=$files_repo" >/dev/null || fail "project.add for the Files checks failed"
+files_project="$(state '.selectedProject')"
+bin/kelpie invoke inspector.select section=files >/dev/null || fail "inspector.select of the Files section failed"
+rows='.windows[0].filesPanel.rows | join(" ")'
+wait_state "$rows" '.github/ src/ .gitignore' "the Files section did not list the folder without its ignored files"
+bin/kelpie invoke files.filter query=asd >/dev/null || fail "files.filter failed"
+wait_state "$rows" 'src/ src/SetAsDefault.tsx' "files.filter did not show the match under its folder"
+[[ "$(state '.windows[0].filesPanel.matchCount')" == 1 ]] || fail "files.filter did not count one match"
+bin/kelpie invoke files.filter >/dev/null || fail "files.filter without a query failed"
+wait_state "$rows" '.github/ src/ .gitignore' "clearing the filter did not bring back the tree"
+bin/kelpie invoke settings.set key=files.show-hidden value=false >/dev/null || fail "settings.set of files.show-hidden failed"
+wait_state "$rows" 'src/' "turning off hidden files left dot files in the Files section"
+bin/kelpie invoke settings.set key=files.show-ignored value=true >/dev/null || fail "settings.set of files.show-ignored failed"
+wait_state "$rows" 'build/ src/' "turning on ignored files did not show the ignored folder"
+bin/kelpie invoke settings.reset key=files.show-hidden >/dev/null || fail "settings.reset of files.show-hidden failed"
+bin/kelpie invoke settings.reset key=files.show-ignored >/dev/null || fail "settings.reset of files.show-ignored failed"
+touch "$files_repo/notes.md"
+bin/kelpie invoke files.refresh >/dev/null || fail "files.refresh failed"
+wait_state "$rows" '.github/ src/ .gitignore notes.md' "files.refresh did not show a new file"
+must_fail files.openWith app=com.apple.Terminal
+must_fail files.filter query=x path=/etc
+bin/kelpie invoke space.select space=scratchpad >/dev/null || fail "space.select of the Scratchpad for the Files checks failed"
+must_fail files.filter query=x
+must_fail files.refresh
+must_fail files.showInFinder
+bin/kelpie invoke project.remove "project=$files_project" >/dev/null || fail "project.remove after the Files checks failed"
+bin/kelpie invoke inspector.toggle >/dev/null || fail "inspector.toggle after the Files checks failed"
+sleep 1
+
 bin/kelpie invoke space.select space=scratchpad >/dev/null || fail "space.select before the session checks failed"
 child_terminal="$(open_terminal command="sh -c 'echo child-\$\$; exec sleep 300'")"
 wait_text "$child_terminal" child-

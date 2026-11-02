@@ -13,6 +13,10 @@ extension SurfaceView {
         ))
     }
 
+    override func resetCursorRects() {
+        addCursorRect(bounds, cursor: cursor)
+    }
+
     override func mouseDown(with event: NSEvent) {
         if window?.firstResponder !== self { window?.makeFirstResponder(self) }
         button(GHOSTTY_MOUSE_PRESS, GHOSTTY_MOUSE_LEFT, event)

@@ -30,4 +30,8 @@ public extension CommandDescriptor {
     static let resetSetting = CommandDescriptor(id: "settings.reset", title: "Reset Setting")
     static let openFile = CommandDescriptor(id: "file.open", title: "Open File")
     static let saveFile = CommandDescriptor(id: "file.save", title: "Save")
+    static let filterFiles = CommandDescriptor(id: "files.filter", title: "Filter Files")
+    static let refreshFiles = CommandDescriptor(id: "files.refresh", title: "Refresh Files")
+    static let showFilesInFinder = CommandDescriptor(id: "files.showInFinder", title: "Show in Finder")
+    static let openFilesWith = CommandDescriptor(id: "files.openWith", title: "Open With")
 }
