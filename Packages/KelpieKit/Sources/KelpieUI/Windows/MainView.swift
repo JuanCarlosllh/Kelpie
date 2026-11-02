@@ -37,7 +37,6 @@ public final class WorkspaceModel {
     var pullRequestPanel = PullRequestPanel.absent(.scratchpad)
     var files = FileTree()
     @ObservationIgnored var sidebarWidth: Double?
-    @ObservationIgnored var dragging: TabID?
     @ObservationIgnored var sidebarHasFocus = false
     @ObservationIgnored weak var window: MainWindow?
     @ObservationIgnored private(set) lazy var pullRequestCard = PullRequestCard(model: self)
@@ -107,14 +106,13 @@ public final class WorkspaceModel {
         if collapsed.remove(project) == nil { collapsed.insert(project) }
     }
 
-    func canDrop(on pane: PaneID, side: Side?) -> Bool {
-        guard let dragging, let window else { return false }
-        return window.canDrop(dragging, on: pane, side: side)
+    func canDrop(_ terminal: TabID?, on pane: PaneID, side: Side?) -> Bool {
+        guard let terminal, let window else { return false }
+        return window.canDrop(terminal, on: pane, side: side)
     }
 
     /// A drop on a strip moves the tab to that slot of the pane.
     func drop(_ data: Data?, into pane: PaneID, slot: Int) {
-        dragging = nil
         guard let terminal = TerminalDrag.terminal(in: data), let tabs = panes[pane]?.tabs.map(\.id) else { return }
         let index = TerminalDrag.index(slot: slot, dragging: terminal, in: tabs)
         run(.moveTerminal, ["terminal": String(terminal.rawValue), "pane": String(pane.rawValue), "index": String(index)])
@@ -122,7 +120,6 @@ public final class WorkspaceModel {
 
     /// A drop on a pane edge splits it, and a drop on its centre moves the tab in.
     func drop(_ data: Data?, onto pane: PaneID, side: Side?) {
-        dragging = nil
         guard let terminal = TerminalDrag.terminal(in: data) else { return }
         var arguments = ["terminal": String(terminal.rawValue), "pane": String(pane.rawValue)]
         guard let side else { return run(.moveTerminal, arguments) }
