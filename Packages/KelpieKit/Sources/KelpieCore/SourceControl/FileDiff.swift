@@ -50,3 +50,18 @@ public enum DiffBody: Equatable, Sendable {
     /// A revert, a mode change or a pure rename.
     case noTextChanges
 }
+
+public struct FileDiff: Equatable, Sendable {
+    public let change: FileChange
+    public let body: DiffBody
+    /// The whole old and new files, so each side colours as part of its file. Nil for a side that does not exist or cannot be shown.
+    public let oldText: String?
+    public let newText: String?
+
+    public init(change: FileChange, body: DiffBody, oldText: String?, newText: String?) {
+        self.change = change
+        self.body = body
+        self.oldText = oldText
+        self.newText = newText
+    }
+}

@@ -1,10 +1,13 @@
 public protocol ChangeReading: Sendable {
     func changes(in folder: String) async throws(ChangeError) -> SpaceChanges
+    func diff(of target: DiffTarget) async throws(ChangeError) -> FileDiff
 }
 
 public enum ChangeError: Error, Equatable, CustomStringConvertible {
     case notRepository
     case noCommits
+    /// A rebase or an amend left the commit behind, or it never was on this branch.
+    case notOnBranch
     case timedOut
     case failed
 
@@ -12,6 +15,7 @@ public enum ChangeError: Error, Equatable, CustomStringConvertible {
         switch self {
         case .notRepository: "the folder is not in a git repository"
         case .noCommits: "the repository has no commits yet"
+        case .notOnBranch: "the commit is no longer on this branch"
         case .timedOut: "git did not answer in time, see scripts/logs.sh"
         case .failed: "git failed, see scripts/logs.sh"
         }

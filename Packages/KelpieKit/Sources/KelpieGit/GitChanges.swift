@@ -8,10 +8,19 @@ public final class GitChanges: ChangeReading {
     static let fileLimit = 8 << 20
     private static let timeout: Duration = .seconds(10)
     private static let notRepository: Int32 = 128
-    private static let pinned = ["--no-optional-locks", "-c", "core.quotePath=false", "-c", "log.showSignature=false", "-c", "color.ui=never"]
-    private static let listFlags = ["--no-ext-diff", "--no-color", "--no-textconv", "--no-relative", "-M", "--raw", "--numstat", "-z"]
+    private static let pinned = [
+        "--no-optional-locks",
+        "--literal-pathspecs",
+        "-c",
+        "core.quotePath=false",
+        "-c",
+        "log.showSignature=false",
+        "-c",
+        "color.ui=never",
+    ]
+    static let listFlags = ["--no-ext-diff", "--no-color", "--no-textconv", "--no-relative", "-M", "--raw", "--numstat", "-z"]
 
-    private struct Repository {
+    struct Repository {
         let root: String
         let index: String
     }
@@ -72,7 +81,7 @@ public final class GitChanges: ChangeReading {
     }
 
     /// `main` or `master`, or its `origin/` copy when that holds more of the branch, as after merging a fresh `origin/main`.
-    private func base(of head: String, in root: String) async throws(ChangeError) -> ChangeBase? {
+    func base(of head: String, in root: String) async throws(ChangeError) -> ChangeBase? {
         for name in ["main", "master"] where try await verifies("refs/heads/\(name)", in: root) {
             guard let local = try await mergeBase(head, "refs/heads/\(name)", in: root) else { return nil }
             let remote = "refs/remotes/origin/\(name)"
@@ -87,7 +96,7 @@ public final class GitChanges: ChangeReading {
     }
 
     /// git gives the index relative to `folder`, or absolute in a linked worktree.
-    private func repository(of folder: String) async throws(ChangeError) -> Repository {
+    func repository(of folder: String) async throws(ChangeError) -> Repository {
         let result = try await git(["-C", folder, "rev-parse", "--show-toplevel", "--git-path", "index"])
         guard result.status == 0 else { throw result.status == Self.notRepository ? .notRepository : .failed }
         let lines = result.output.split(separator: "\n").map(String.init)
@@ -97,7 +106,7 @@ public final class GitChanges: ChangeReading {
     }
 
     /// Nil before the first `git add`, when there is no index to refresh.
-    private static func copy(index: String) -> String? {
+    static func copy(index: String) -> String? {
         let copy = (NSTemporaryDirectory() as NSString).appendingPathComponent("kelpie-index-\(UUID().uuidString)")
         do {
             try FileManager.default.copyItem(atPath: index, toPath: copy)
@@ -107,22 +116,22 @@ public final class GitChanges: ChangeReading {
         return copy
     }
 
-    private func currentHead(in root: String) async throws(ChangeError) -> String? {
+    func currentHead(in root: String) async throws(ChangeError) -> String? {
         let result = try await git(["-C", root, "rev-parse", "--verify", "--quiet", "HEAD"])
         return result.status == 0 ? result.output.trimmingCharacters(in: .newlines) : nil
     }
 
-    private func verifies(_ ref: String, in root: String) async throws(ChangeError) -> Bool {
+    func verifies(_ ref: String, in root: String) async throws(ChangeError) -> Bool {
         try await git(["-C", root, "rev-parse", "--verify", "--quiet", "\(ref)^{commit}"]).status == 0
     }
 
     /// Nil for unrelated histories.
-    private func mergeBase(_ head: String, _ ref: String, in root: String) async throws(ChangeError) -> String? {
+    func mergeBase(_ head: String, _ ref: String, in root: String) async throws(ChangeError) -> String? {
         let result = try await git(["-C", root, "merge-base", head, ref])
         return result.status == 0 ? result.output.trimmingCharacters(in: .newlines) : nil
     }
 
-    private func isAncestor(_ commit: String, of descendant: String, in root: String) async throws(ChangeError) -> Bool {
+    func isAncestor(_ commit: String, of descendant: String, in root: String) async throws(ChangeError) -> Bool {
         try await git(["-C", root, "merge-base", "--is-ancestor", commit, descendant]).status == 0
     }
 
@@ -149,18 +158,18 @@ public final class GitChanges: ChangeReading {
         return data.isEmpty || data.last == 0x0A ? newlines : newlines + 1
     }
 
-    private func output(_ root: String, _ arguments: [String], index: String? = nil) async throws(ChangeError) -> Data {
+    func output(_ root: String, _ arguments: [String], index: String? = nil) async throws(ChangeError) -> Data {
         let result = try await git(["-C", root] + arguments, index: index)
         guard result.status == 0 else { throw .failed }
         return result.data
     }
 
-    private func text(_ root: String, _ arguments: [String]) async throws(ChangeError) -> String {
+    func text(_ root: String, _ arguments: [String]) async throws(ChangeError) -> String {
         try await (String(bytes: output(root, arguments), encoding: .utf8) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// Takes `-C <folder>` first, so the subcommand is the third argument.
-    private func git(_ arguments: [String], index: String? = nil) async throws(ChangeError) -> GitResult {
+    func git(_ arguments: [String], index: String? = nil) async throws(ChangeError) -> GitResult {
         var variables = await environment()
         for name in GitWorktrees.redirects {
             variables[name] = nil
