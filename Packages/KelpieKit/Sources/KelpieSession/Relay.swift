@@ -127,7 +127,7 @@ private final class RelayLoop {
         case .end:
             write(Array(Relay.endedMessage.utf8))
             return 0
-        case .hello, .input, .resize, .report, .agent:
+        case .hello, .input, .resize, .report, .agent, .foreground:
             return nil
         }
     }

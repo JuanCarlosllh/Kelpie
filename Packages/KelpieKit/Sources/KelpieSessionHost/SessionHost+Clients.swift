@@ -61,7 +61,7 @@ extension HostLoop {
             guard client.role == .reporter else { return }
             apply(report)
             drop(client)
-        case .output, .exited, .agent:
+        case .output, .exited, .agent, .foreground:
             break
         }
     }
@@ -69,7 +69,7 @@ extension HostLoop {
     private func greet(_ client: Client, role: SessionFrame.Role, cols: UInt16, rows: UInt16) {
         client.role = role
         if role == .relay { attach(client, cols: cols, rows: rows) }
-        if role == .control { enqueue([SessionFrame.agent(agent).encoded], to: client) }
+        if role == .control { enqueue([SessionFrame.agent(agent).encoded, SessionFrame.foreground(foreground).encoded], to: client) }
     }
 
     /// The report socket is in the environment of every program here, so a reporter may not type.
