@@ -19,11 +19,16 @@ extension HostLoop {
         }
     }
 
-    /// Prompt hooks run in the group of the login shell, so there only the shell itself counts.
+    /// Prompt hooks run in the group of a login shell, so there only the shell itself counts.
     private func programName(in group: pid_t) -> String? {
         let members = Self.members(of: group)
-        let counted = options.command == nil && group == child ? members.filter { $0.pid == group } : members
+        let counted = Self.isLoginShell(group) ? members.filter { $0.pid == group } : members
         return ForegroundProgram.name(leader: group, members: counted, shell: options.shell)
+    }
+
+    /// The host and a resumed agent's `exec -a` both start the login shell with a dash before its name.
+    static func isLoginShell(_ process: pid_t) -> Bool {
+        ProcessArguments.of(process)?.arguments.first?.hasPrefix("-") == true
     }
 
     static func members(of group: pid_t) -> [(pid: pid_t, name: String)] {

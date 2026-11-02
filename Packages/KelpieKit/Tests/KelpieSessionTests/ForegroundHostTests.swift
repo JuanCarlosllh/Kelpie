@@ -22,9 +22,10 @@ struct ForegroundHostTests {
         #expect(watcher.foregrounds(until: nil) == [nil, "sleep", nil])
     }
 
-    /// Prompt hooks such as a git status run in the group of the login shell, and must not read as a running program.
-    @Test func aProgramInTheGroupOfTheLoginShellIsNotReported() throws {
-        let host = try HostFixture.start(command: nil)
+    /// Prompt hooks such as a git status run in the group of the login shell, also the one a resumed agent execs when it quits.
+    @Test(arguments: [nil, #"exec -a -sh /bin/sh"#])
+    func aProgramInTheGroupOfALoginShellIsNotReported(command: String?) throws {
+        let host = try HostFixture.start(command: command)
         defer { host.end() }
         let relay = try host.client()
         defer { relay.close() }
