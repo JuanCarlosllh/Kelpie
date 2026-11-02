@@ -191,4 +191,27 @@ struct SidebarRowTests {
         #expect(SidebarRow.collapsing(selected, in: rows, model: model) == nil)
         #expect(SidebarRow.expanding(selected, in: rows, model: model) == nil)
     }
+
+    @Test func moveUpAndDownTakeTheNeighbourPlaceAndStopAtTheEnds() {
+        let projects = [app.id, notes.id]
+
+        #expect(SidebarRow.index(moving: app.id, by: 1, in: projects) == 1)
+        #expect(SidebarRow.index(moving: notes.id, by: -1, in: projects) == 0)
+        #expect(SidebarRow.index(moving: app.id, by: -1, in: projects) == nil)
+        #expect(SidebarRow.index(moving: notes.id, by: 1, in: projects) == nil)
+        #expect(SidebarRow.index(moving: ProjectID(rawValue: 9), by: 1, in: projects) == nil)
+    }
+
+    /// Option-Up and Option-Down move the project of whichever of its rows is selected.
+    @Test func theKeysMoveTheProjectThatOwnsTheSelectedRow() {
+        let model = model(listing: true)
+
+        #expect(SidebarRow.owner(of: .worktree(feature.path), in: model) == app.id)
+        #expect(SidebarRow.owner(of: .project(notes.id), in: model) == notes.id)
+        #expect(SidebarRow.owner(of: .scratchpad, in: model) == nil)
+    }
+
+    @Test func onlyProjectAndHeaderRowsCanBeDragged() {
+        #expect(SidebarRow.rows(for: model(listing: true), collapsed: []).map(\.movable?.id) == [app.id, nil, nil, notes.id])
+    }
 }

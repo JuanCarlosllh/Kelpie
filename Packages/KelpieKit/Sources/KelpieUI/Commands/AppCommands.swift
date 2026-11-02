@@ -121,6 +121,9 @@ public enum AppCommands {
         registry.register(.removeProject) { arguments in
             try window.removeProject(ProjectID.target(in: arguments))
         }
+        registry.register(.moveProject) { arguments in
+            try window.moveProject(ProjectMoveRequest(arguments: arguments))
+        }
         registry.register(.selectSpace) { arguments in
             try await window.select(Space.target(in: arguments))
         }
