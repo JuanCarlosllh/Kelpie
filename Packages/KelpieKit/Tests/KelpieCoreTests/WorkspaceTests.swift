@@ -262,14 +262,15 @@ struct WorkspaceTests {
         #expect(workspace.projects.map(\.id) == [second, third, first])
     }
 
-    @Test func aMoveKeepsTheSelectionAndTheTerminalsAndANewProjectStillLandsAtTheEnd() throws {
+    /// The project the user just moved is the one they are looking at.
+    @Test func aMoveSelectsTheMovedProjectKeepsItsTerminalsAndANewProjectStillLandsAtTheEnd() throws {
         var workspace = Workspace()
         let first = workspace.add(folder: "/a")
         let second = workspace.add(folder: "/b")
         workspace.attach(one, to: .project(first))
 
         try workspace.move(first, to: 1)
-        #expect(workspace.selected == .project(second))
+        #expect(workspace.selected == .project(first))
         #expect(workspace.terminals(in: .project(first)) == [one])
 
         let third = workspace.add(folder: "/c")
@@ -277,13 +278,13 @@ struct WorkspaceTests {
         #expect(third == ProjectID(rawValue: 3))
     }
 
-    @Test func aMoveToTheSamePlaceLeavesTheSavedWorkspaceEqualSoNothingIsWritten() throws {
+    @Test func aMoveOfTheSelectedProjectToItsOwnPlaceLeavesTheSavedWorkspaceEqualSoNothingIsWritten() throws {
         var workspace = Workspace()
-        let first = workspace.add(folder: "/a")
-        workspace.add(folder: "/b")
+        workspace.add(folder: "/a")
+        let second = workspace.add(folder: "/b")
         let before = workspace.saved
 
-        try workspace.move(first, to: 0)
+        try workspace.move(second, to: 1)
 
         #expect(workspace.saved == before)
     }

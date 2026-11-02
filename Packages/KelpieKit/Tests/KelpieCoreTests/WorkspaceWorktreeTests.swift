@@ -140,13 +140,16 @@ struct WorkspaceWorktreeTests {
         #expect(workspace.worktrees(of: app).map(\.path) == [feature])
     }
 
-    @Test func aSelectedSharedWorktreeStaysSelectedAfterAMove() throws {
+    /// Moving the owner below the other project keeps the shared worktree, and its selection, with the owner.
+    @Test func aMoveKeepsASelectedWorktreeOfTheMovedProjectAndOtherwiseSelectsTheMovedProject() throws {
         var workspace = monorepo()
         try workspace.select(.worktree(feature))
 
-        try workspace.move(docs, to: 0)
-
+        try workspace.move(app, to: 1)
         #expect(workspace.selected == .worktree(feature))
+
+        try workspace.move(docs, to: 1)
+        #expect(workspace.selected == .project(docs))
     }
 
     @Test func selectingAWorktreeTerminalSelectsTheWorktree() throws {

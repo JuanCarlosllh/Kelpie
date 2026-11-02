@@ -279,6 +279,7 @@ public extension Workspace {
         let project = try targetProject(id)
         saved.projects.removeAll { $0.id == project.id }
         saved.projects.insert(project, at: min(index, saved.projects.count))
+        if self.project(of: selected) != project.id { choose(.project(project.id)) }
     }
 
     func isDeleting(_ space: Space) -> Bool {

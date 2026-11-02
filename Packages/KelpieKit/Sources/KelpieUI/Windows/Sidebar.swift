@@ -9,6 +9,7 @@ struct Sidebar: View {
     let model: WorkspaceModel
     @State private var frames: [String: CGRect] = [:]
     @State private var marker: Int?
+    @State private var hasDropped = false
     @FocusState private var isFocused: Bool
     @Environment(\.appearsActive) private var appearsActive
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -61,7 +62,7 @@ struct Sidebar: View {
                             .allowsHitTesting(false)
                     }
                 }
-                .onDrop(of: [ProjectDrag.type], delegate: ProjectDrop(model: model, groups: groups, marker: $marker))
+                .onDrop(of: [ProjectDrag.type], delegate: ProjectDrop(model: model, groups: groups, marker: $marker, hasDropped: $hasDropped))
                 .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: model.projects.map(\.id))
             }
             .focusable(interactions: .edit)

@@ -6,12 +6,19 @@ struct ProjectDrop: DropDelegate {
     let model: WorkspaceModel
     let groups: [ClosedRange<CGFloat>]
     @Binding var marker: Int?
+    @Binding var hasDropped: Bool
 
     func validateDrop(info: DropInfo) -> Bool {
         !groups.isEmpty && info.hasItemsConforming(to: [ProjectDrag.type])
     }
 
+    func dropEntered(info _: DropInfo) {
+        hasDropped = false
+    }
+
+    /// SwiftUI can send one more update after the drop, which would leave the marker behind.
     func dropUpdated(info: DropInfo) -> DropProposal? {
+        guard !hasDropped else { return DropProposal(operation: .move) }
         marker = ProjectDrag.slot(at: info.location.y, in: groups)
         return DropProposal(operation: .move)
     }
@@ -22,6 +29,7 @@ struct ProjectDrop: DropDelegate {
 
     func performDrop(info: DropInfo) -> Bool {
         let slot = ProjectDrag.slot(at: info.location.y, in: groups)
+        hasDropped = true
         marker = nil
         // An item provider takes about 330 ms to hand back the payload, and the drag pasteboard answers at once.
         guard let project = ProjectDrag.project(in: NSPasteboard(name: .drag).data(forType: ProjectDrag.pasteboardType)) else { return false }
