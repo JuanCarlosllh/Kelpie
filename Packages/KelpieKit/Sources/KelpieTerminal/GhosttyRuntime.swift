@@ -10,6 +10,7 @@ enum SurfaceEvent: Sendable {
     case childExited(UInt32)
     case commandFinished(UInt32)
     case bell
+    case mouseShape(ghostty_action_mouse_shape_e)
 }
 
 @MainActor
@@ -172,11 +173,15 @@ final class GhosttyRuntime {
         }
     }
 
-    private nonisolated static func onMain(_ body: @escaping @MainActor @Sendable (GhosttyRuntime) -> Void) {
+    private nonisolated static func onMain(app: UInt? = nil, _ body: @escaping @MainActor @Sendable (GhosttyRuntime) -> Void) {
+        let run: @MainActor @Sendable () -> Void = {
+            let runtime = if let app { shared.byApp[app]?.runtime } else { shared.runtime }
+            if let runtime { body(runtime) }
+        }
         if Thread.isMainThread {
-            MainActor.assumeIsolated { shared.runtime.map(body) }
+            MainActor.assumeIsolated(run)
         } else {
-            DispatchQueue.main.async { MainActor.assumeIsolated { shared.runtime.map(body) } }
+            DispatchQueue.main.async { MainActor.assumeIsolated(run) }
         }
     }
 
@@ -188,16 +193,15 @@ final class GhosttyRuntime {
         if threadReported.withLock({ reported in defer { reported = true }; return !reported }) {
             Log.terminal.info("Ghostty actions arrive on the main thread: \(Thread.isMainThread, privacy: .public)")
         }
+        let app = UInt(bitPattern: app)
         if action.tag == GHOSTTY_ACTION_RELOAD_CONFIG, action.action.reload_config.soft {
             let id = target.tag == GHOSTTY_TARGET_SURFACE ? TerminalID(surface: target.target.surface) : nil
-            let app = UInt(bitPattern: app)
-            let reapply: @MainActor @Sendable () -> Void = { shared.byApp[app]?.runtime?.reapply(to: id) }
-            if Thread.isMainThread { MainActor.assumeIsolated(reapply) } else { DispatchQueue.main.async { MainActor.assumeIsolated(reapply) } }
+            onMain(app: app) { $0.reapply(to: id) }
             return true
         }
         guard target.tag == GHOSTTY_TARGET_SURFACE, let id = TerminalID(surface: target.target.surface),
               let event = surfaceEvent(action) else { return false }
-        onMain { $0.events?.handle(event, from: id) }
+        onMain(app: app) { $0.events?.handle(event, from: id) }
         // Returning false for a child exit lets Ghostty print its own exit message in the terminal.
         if case .childExited = event { return false }
         return true
@@ -215,6 +219,8 @@ final class GhosttyRuntime {
             action.action.command_finished.exit_code >= 0 ? .commandFinished(UInt32(action.action.command_finished.exit_code)) : nil
         case GHOSTTY_ACTION_SHOW_CHILD_EXITED:
             .childExited(action.action.child_exited.exit_code)
+        case GHOSTTY_ACTION_MOUSE_SHAPE:
+            .mouseShape(action.action.mouse_shape)
         default:
             nil
         }
@@ -295,7 +301,7 @@ final class GhosttyRuntime {
     }
 
     private final class Holder: @unchecked Sendable {
-        /// Tests run several runtimes at once, so each one ticks and a reload goes to the runtime of its app.
+        /// Tests run several runtimes at once, so each one ticks and an action goes to the runtime of its app.
         var byApp: [UInt: Weak] = [:]
         /// Written and read only on the main actor.
         weak var runtime: GhosttyRuntime?
