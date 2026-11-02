@@ -33,6 +33,7 @@ public final class WorkspaceModel {
     var sidebarFocusRequested = false
     var isInspectorPresented = false
     var inspectorSection = InspectorSection.files
+    var pullRequestPanel = PullRequestPanel.absent(.scratchpad)
     @ObservationIgnored var sidebarWidth: Double?
     @ObservationIgnored var dragging: TerminalID?
     @ObservationIgnored var sidebarHasFocus = false
@@ -71,6 +72,7 @@ public final class WorkspaceModel {
 
     func followInspector() {
         window?.toolbar.showInspector(shownInspectorSection)
+        window?.updatePullRequestPanel()
     }
 
     func pullRequest(of space: Space) -> PullRequest? {

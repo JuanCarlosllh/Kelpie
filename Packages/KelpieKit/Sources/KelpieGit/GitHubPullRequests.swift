@@ -1,5 +1,6 @@
 import Foundation
 import KelpieCore
+import Synchronization
 
 /// Asks GitHub through `gh`, which owns the credential, so no token ever enters Kelpie.
 public final class GitHubPullRequests: PullRequestFinding {
@@ -7,6 +8,8 @@ public final class GitHubPullRequests: PullRequestFinding {
     private static let redirects = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"]
 
     private let environment: @Sendable () async -> [String: String]
+    /// The status runs of each pull request's head commit, by pull request ID.
+    private let runs = Mutex<[String: [String: StatusRun]]>([:])
 
     public init(environment: @escaping @Sendable () async -> [String: String]) {
         self.environment = environment
@@ -23,6 +26,25 @@ public final class GitHubPullRequests: PullRequestFinding {
         return try await PullRequestResponse.threads(gh(PullRequestQuery.threadArguments(ids: ids)))
     }
 
+    public func activity(of id: String) async throws(PullRequestError) -> PullRequestActivity {
+        let reply = try await PullRequestActivityResponse.decode(gh(PullRequestActivityQuery.arguments(id: id), acceptsPartialReply: true))
+        return await reply.activity(timedBy: statusRuns(of: reply, pullRequest: id))
+    }
+
+    /// A finished status never changes, so its history is asked again only when a status ends at a new time.
+    private func statusRuns(of reply: ActivityReply, pullRequest id: String) async -> [String: StatusRun] {
+        let known = runs.withLock { $0[id] ?? [:] }
+        guard !reply.isTimed(by: known), let repository = reply.repository, let commit = reply.commit else { return known }
+        do throws(PullRequestError) {
+            let fetched = try await CommitStatusHistory.runs(gh(CommitStatusHistory.arguments(repository: repository, commit: commit)))
+            runs.withLock { $0[id] = fetched }
+            return fetched
+        } catch {
+            Log.git.debug("status history not read: \(error.description, privacy: .public)")
+            return known
+        }
+    }
+
     /// A folder without an origin, or outside git, has no pull requests.
     private func origin(of folder: String) async throws(PullRequestError) -> GitHubRepository? {
         let result = try await run("git", ["-C", folder, "remote", "get-url", "origin"])
@@ -31,12 +53,12 @@ public final class GitHubPullRequests: PullRequestFinding {
     }
 
     /// Standard output is never logged: it holds titles of private repositories.
-    private func gh(_ arguments: [String]) async throws(PullRequestError) -> String {
+    /// gh exits 1 when GitHub answers with errors beside its data, so a partial reply leaves the decoder to judge.
+    private func gh(_ arguments: [String], acceptsPartialReply: Bool = false) async throws(PullRequestError) -> String {
         let result = try await run("gh", arguments)
-        guard result.status == 0 else {
-            Log.git.debug("gh exited \(result.status, privacy: .public): \(result.errors, privacy: .private)")
-            throw PullRequestError(status: result.status)
-        }
+        guard result.status != 0 else { return result.output }
+        Log.git.debug("gh exited \(result.status, privacy: .public): \(result.errors, privacy: .private)")
+        guard acceptsPartialReply, result.status == 1, !result.output.isEmpty else { throw PullRequestError(status: result.status) }
         return result.output
     }
 

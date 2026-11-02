@@ -107,7 +107,8 @@ public enum AppCommands {
             try await window.deleteWorktree(WorktreeDeletionRequest(arguments: arguments))
         }
         registry.register(.openPullRequest) { arguments in
-            try window.openPullRequest(of: arguments.isEmpty ? nil : Space.target(in: arguments))
+            let target = try PullRequestItem.target(in: arguments)
+            try window.openPullRequest(of: target.space, item: target.item)
         }
         registry.register(.previewPullRequest) { arguments in
             try window.togglePullRequestCard(of: arguments.isEmpty ? nil : Space.target(in: arguments))

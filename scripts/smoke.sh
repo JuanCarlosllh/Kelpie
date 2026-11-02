@@ -329,6 +329,18 @@ must_fail --timeout 60 worktree.create name=a..b
 must_fail pullRequest.preview space=scratchpad
 must_fail pullRequest.preview "space=$created"
 [[ -z "$(state '.windows[0].pullRequestCard // empty')" ]] || fail "a space without a pull request showed the pull request card"
+[[ -z "$(state '.windows[0].pullRequestPanel // empty')" ]] || fail "state reports the Pull Request section while the inspector hides it"
+bin/kelpie invoke inspector.select section=pullRequest >/dev/null || fail "inspector.select of the Pull Request section failed"
+sleep 1
+# The repository has no GitHub origin, so the sidebar's answer for the new branch is no pull request.
+wait_state '.windows[0].pullRequestPanel.absence' noPullRequest "the Pull Request section of a worktree without a GitHub origin did not say it has none"
+must_fail pullRequest.open "space=$created" check=x
+bin/kelpie invoke space.select space=scratchpad >/dev/null || fail "space.select of the Scratchpad failed"
+wait_state '.windows[0].pullRequestPanel.absence' scratchpad "the Pull Request section did not say the Scratchpad has no pull request"
+bin/kelpie invoke --timeout 60 space.select "space=$created" >/dev/null || fail "space.select of the new worktree failed"
+bin/kelpie invoke inspector.toggle >/dev/null || fail "inspector.toggle failed after the Pull Request section"
+sleep 1
+[[ "$(state '.windows[0].isInspectorVisible')" == false ]] || fail "inspector.toggle did not hide the Pull Request section"
 printf '#!/bin/sh\nsleep 2\n' >"$repo/.git/hooks/post-checkout"
 chmod +x "$repo/.git/hooks/post-checkout"
 bin/kelpie invoke --timeout 60 worktree.create name=slow >/dev/null &

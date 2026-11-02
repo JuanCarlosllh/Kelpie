@@ -114,6 +114,30 @@ struct PullRequestRefreshTests {
         #expect(!refresh.isDue(branches: ["a"], now: start + .seconds(5)))
     }
 
+    /// The inspector says gh is signed out instead of claiming the branch has no pull request.
+    @Test func theLastErrorLastsUntilTheNextAnswer() {
+        var refresh = PullRequestRefresh()
+
+        _ = refresh.fail(.notAuthenticated, branches: ["a"], at: start)
+        #expect(refresh.lastError == .notAuthenticated)
+
+        _ = refresh.apply([:], branches: ["a"], at: start + .seconds(15))
+        #expect(refresh.lastError == nil)
+    }
+
+    /// Before the first answer about a branch, no pull request is not known yet.
+    @Test func onlyBranchesOfTheLastRequestCountAsAsked() {
+        var refresh = PullRequestRefresh()
+        #expect(!refresh.hasAsked("a"))
+
+        _ = refresh.apply([:], branches: ["a"], at: start)
+        #expect(refresh.hasAsked("a"))
+        #expect(!refresh.hasAsked("b"))
+
+        _ = refresh.fail(.timedOut, branches: ["b"], at: start + .seconds(15))
+        #expect(refresh.hasAsked("b"))
+    }
+
     @Test func aPullRequestThatLeftItsBranchDropsOut() {
         var refresh = PullRequestRefresh()
         _ = refresh.apply(["a": pullRequest(1), "b": pullRequest(2)], branches: ["a", "b"], at: start)

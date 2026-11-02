@@ -82,6 +82,118 @@ struct GitHubPullRequestsTests {
         await #expect(throws: PullRequestError.notAuthenticated) { try await signedOut.pullRequests(for: ["main"], in: repo) }
     }
 
+    private func fakeGh(printing output: String, exiting status: Int32) throws -> GitHubPullRequests {
+        let bin = "\(folder)/bin"
+        try FileManager.default.createDirectory(atPath: bin, withIntermediateDirectories: true)
+        try output.write(toFile: "\(folder)/reply.json", atomically: true, encoding: .utf8)
+        try "#!/bin/sh\ncat '\(folder)/reply.json'\nexit \(status)\n".write(toFile: "\(bin)/gh", atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: "\(bin)/gh")
+        return Self.adapter(["PATH": "\(bin):\(Self.withoutGh)"])
+    }
+
+    /// gh exits 1 when GitHub reports an error beside its data, such as a team the viewer cannot see.
+    @Test func aPartialReplyStillGivesTheActivity() async throws {
+        let activity = try await fakeGh(printing: ActivityFixture.partial, exiting: 1).activity(of: "PR_50")
+
+        #expect(activity.id == "PR_50")
+    }
+
+    @Test func aFailedGhWithoutDataFails() async throws {
+        await #expect(throws: PullRequestError.failed) {
+            try await fakeGh(printing: #"{"errors":[{"message":"Something went wrong"}]}"#, exiting: 1).activity(of: "PR_50")
+        }
+    }
+
+    @Test func aSignedOutGhStaysSignedOutForTheActivity() async throws {
+        await #expect(throws: PullRequestError.notAuthenticated) {
+            try await fakeGh(printing: "", exiting: 4).activity(of: "PR_50")
+        }
+    }
+
+    /// Answers GraphQL with the activity and REST with the status history, and logs the path of each history ask.
+    private func scriptedGh(activity: String, history: String, historyStatus: Int32 = 0) throws -> GitHubPullRequests {
+        let bin = "\(folder)/bin"
+        try FileManager.default.createDirectory(atPath: bin, withIntermediateDirectories: true)
+        try activity.write(toFile: "\(folder)/activity.json", atomically: true, encoding: .utf8)
+        try history.write(toFile: "\(folder)/history.json", atomically: true, encoding: .utf8)
+        let script = """
+        #!/bin/sh
+        if [ "$2" = graphql ]; then cat '\(folder)/activity.json'; exit 0; fi
+        echo "$4" >> '\(folder)/asks.log'
+        cat '\(folder)/history.json'
+        exit \(historyStatus)
+        """
+        try script.write(toFile: "\(bin)/gh", atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: "\(bin)/gh")
+        return Self.adapter(["PATH": "\(bin):\(Self.withoutGh)"])
+    }
+
+    private var historyAsks: [String] {
+        let log = (try? String(contentsOfFile: "\(folder)/asks.log", encoding: .utf8)) ?? ""
+        return log.split(separator: "\n").map(String.init)
+    }
+
+    private static let failedAt = "2026-10-30T12:59:19Z"
+
+    private static func history(failingAt end: String, startedAt start: String) -> String {
+        #"[{"id":2,"state":"failure","context":"ci/circleci: build","created_at":"\#(end)"},"#
+            + #"{"id":1,"state":"pending","context":"ci/circleci: build","created_at":"\#(start)"}]"#
+    }
+
+    /// A finished status never changes, so its history is asked once while it keeps its end.
+    @Test func aFinishedStatusIsTimedFromItsHistoryOnce() async throws {
+        let adapter = try scriptedGh(activity: ActivityFixture.recorded, history: Self.history(failingAt: Self.failedAt, startedAt: "2026-10-30T12:54:10Z"))
+
+        let first = try await adapter.activity(of: "PR_50")
+        let second = try await adapter.activity(of: "PR_50")
+
+        #expect(try first.checks[2].startedAt == Date("2026-10-30T12:54:10Z", strategy: .iso8601))
+        #expect(second == first)
+        #expect(historyAsks == ["repos/acme/app/commits/0a1b2c3d/statuses"])
+    }
+
+    /// A rerun gives the status a new end, so the run known for the old one no longer fits.
+    @Test func aStatusThatEndsAgainIsAskedAgain() async throws {
+        let adapter = try scriptedGh(activity: ActivityFixture.recorded, history: Self.history(failingAt: Self.failedAt, startedAt: "2026-10-30T12:54:10Z"))
+        _ = try await adapter.activity(of: "PR_50")
+        let rerun = "2026-10-30T13:20:00Z"
+        try ActivityFixture.recorded.replacingOccurrences(of: Self.failedAt, with: rerun)
+            .write(toFile: "\(folder)/activity.json", atomically: true, encoding: .utf8)
+        try Self.history(failingAt: rerun, startedAt: "2026-10-30T13:15:00Z").write(toFile: "\(folder)/history.json", atomically: true, encoding: .utf8)
+
+        let activity = try await adapter.activity(of: "PR_50")
+
+        #expect(try activity.checks[2].startedAt == Date("2026-10-30T13:15:00Z", strategy: .iso8601))
+        #expect(historyAsks.count == 2)
+    }
+
+    /// The times are extra: without them the section still shows every check.
+    @Test func aFailedHistoryStillGivesTheActivity() async throws {
+        let adapter = try scriptedGh(activity: ActivityFixture.recorded, history: "", historyStatus: 1)
+
+        let activity = try await adapter.activity(of: "PR_50")
+
+        #expect(activity.checks.count == 5)
+        #expect(activity.checks[2].startedAt == nil)
+    }
+
+    /// A running status already starts at its pending post, and check runs carry both times.
+    @Test func noFinishedStatusAsksNoHistory() async throws {
+        let running = ActivityFixture.recorded.replacingOccurrences(of: #""state":"FAILURE""#, with: #""state":"PENDING""#)
+        let adapter = try scriptedGh(activity: running, history: "[]")
+
+        _ = try await adapter.activity(of: "PR_50")
+
+        #expect(historyAsks.isEmpty)
+    }
+
+    @Test(.enabled(if: isLive && ghInstalled))
+    func aLivePullRequestReadsItsActivity() async throws {
+        let activity = try await Self.adapter().activity(of: "PR_kwDOAAAAAA8AAAABAAAAAA")
+
+        #expect(activity.id == "PR_kwDOAAAAAA8AAAABAAAAAA")
+    }
+
     @Test(.enabled(if: isLive && ghInstalled))
     func aLiveBranchReadsItsMergedPullRequest() async throws {
         let repo = try repository(origin: "https://github.com/acme/status-tray.git")

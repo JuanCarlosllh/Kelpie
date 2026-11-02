@@ -243,6 +243,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         model.selected = workspace.selected
         model.missing = Set(workspace.projects.filter { !Folder.exists($0.folder) }.map(\.id))
         model.repositories = repositoryRows()
+        updatePullRequestPanel()
         model.busy = worktreeTasks.busy
         model.agents = agentLines()
         model.panes = layout.panes.reduce(into: [:]) { strips, pane in

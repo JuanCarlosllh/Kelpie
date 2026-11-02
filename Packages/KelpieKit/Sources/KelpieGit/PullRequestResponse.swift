@@ -23,7 +23,7 @@ enum PullRequestResponse {
         }
     }
 
-    private static func parse<Payload: Decodable>(_ output: String) throws(PullRequestError) -> Envelope<Payload> {
+    static func parse<Payload: Decodable>(_ output: String) throws(PullRequestError) -> Envelope<Payload> {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         do {
@@ -44,11 +44,11 @@ extension PullRequestError {
     }
 }
 
-private struct Envelope<Payload: Decodable>: Decodable {
+struct Envelope<Payload: Decodable>: Decodable {
     let data: Payload?
 }
 
-private struct Nodes<Node: Decodable>: Decodable {
+struct Nodes<Node: Decodable>: Decodable {
     let nodes: [Node]
 }
 
@@ -131,17 +131,7 @@ private struct Contexts: Decodable {
 
     var counts: CheckCounts {
         ((checkRunCountsByState ?? []) + (statusContextCountsByState ?? [])).reduce(into: CheckCounts()) { counts, entry in
-            counts[keyPath: Self.bucket(entry.state)] += entry.count
-        }
-    }
-
-    /// Anything GitHub adds later counts as pending, so it never reads as passed.
-    private static func bucket(_ state: String) -> WritableKeyPath<CheckCounts, Int> {
-        switch state {
-        case "SUCCESS", "NEUTRAL": \.passed
-        case "FAILURE", "ERROR", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STARTUP_FAILURE": \.failed
-        case "SKIPPED", "STALE": \.skipped
-        default: \.pending
+            counts.add(CheckOutcome(github: entry.state), count: entry.count)
         }
     }
 }
@@ -173,6 +163,6 @@ private struct ThreadComment: Decodable {
     let author: Login?
 }
 
-private struct Login: Decodable {
+struct Login: Decodable {
     let login: String
 }
