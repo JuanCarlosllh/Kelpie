@@ -36,6 +36,9 @@ public final class WorkspaceModel {
     var inspectorSection = InspectorSection.files
     var pullRequestPanel = PullRequestPanel.absent(.scratchpad)
     var files = FileTree()
+    var fileVisibility = FileVisibility()
+    var fileFilter = FileFilterState()
+    var editors = InstalledEditors.current()
     @ObservationIgnored var sidebarWidth: Double?
     @ObservationIgnored var dragging: TabID?
     @ObservationIgnored var sidebarHasFocus = false
@@ -82,6 +85,15 @@ public final class WorkspaceModel {
 
     func openFile(_ path: String) {
         window?.openFromTree(path)
+    }
+
+    /// The header only shows with a folder, so there is no error to report.
+    func filterFiles(_ query: String) {
+        try? window?.filterFiles(query)
+    }
+
+    func focusFileList() {
+        window?.focusFileList()
     }
 
     func followInspector() {

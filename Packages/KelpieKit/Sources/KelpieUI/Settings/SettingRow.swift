@@ -14,7 +14,7 @@ struct SettingRow: View {
                     .labelStyle(.iconOnly)
                     .buttonStyle(.borderless)
                     .hoverHighlight()
-                    .help("Use the Ghostty value")
+                    .help(setting.fallback == nil ? "Use the Ghostty value" : "Use the default value")
                     .opacity(isChanged && isHovering ? 1 : 0)
                     .disabled(!isChanged)
                 SettingControl(model: model, setting: setting)

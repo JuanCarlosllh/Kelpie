@@ -28,11 +28,12 @@ struct SettingsSearchTests {
         #expect(found("terminal.font-size") == [["terminal.font-size"]])
     }
 
-    @Test func theSectionTitleFindsTheWholeSectionWithItsCount() throws {
-        let sections = try #require(SettingsSearch.matches("terminal", in: BuiltInSettings.all))
+    @Test(arguments: SettingSection.allCases)
+    func theSectionTitleFindsTheWholeSectionWithItsCount(section: SettingSection) throws {
+        let sections = try #require(SettingsSearch.matches(section.title, in: BuiltInSettings.all))
 
-        #expect(sections.map(\.section) == [.terminal])
-        #expect(sections.first?.settings.count == BuiltInSettings.all.count)
+        #expect(sections.map(\.section) == [section])
+        #expect(sections.first?.settings.count == BuiltInSettings.all.count { $0.section == section })
     }
 
     @Test func noMatchShowsNoSectionsButABlankQueryMeansBrowsing() {

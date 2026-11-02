@@ -51,6 +51,14 @@ struct SettingValuesTests {
         }
     }
 
+    @Test(arguments: ["files.show-hidden", "files.show-ignored"])
+    func theFileListTogglesTakeTrueOrFalse(key: String) throws {
+        let key = SettingKey(rawValue: key)
+
+        #expect(try SettingValues().setting(key, to: "false").effective(key) == .bool(false))
+        rejects("\(key.rawValue) must be true or false") { _ = try SettingValues().setting(key, to: "yes") }
+    }
+
     @Test(arguments: ["yes", "1", "TRUE"])
     func aToggleTakesOnlyTrueOrFalse(text: String) {
         rejects("terminal.font-thicken must be true or false") {

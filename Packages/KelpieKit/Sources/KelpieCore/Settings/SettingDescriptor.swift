@@ -6,6 +6,8 @@ public struct SettingDescriptor: Equatable, Sendable {
     public let group: String
     public let kind: SettingKind
     public let note: String?
+    /// The value when the user set none, for settings that the terminal engine does not own.
+    public let fallback: SettingValue?
 
     public init(
         key: SettingKey,
@@ -15,6 +17,7 @@ public struct SettingDescriptor: Equatable, Sendable {
         group: String,
         kind: SettingKind,
         note: String? = nil,
+        fallback: SettingValue? = nil,
     ) {
         self.key = key
         self.title = title
@@ -23,5 +26,6 @@ public struct SettingDescriptor: Equatable, Sendable {
         self.group = group
         self.kind = kind
         self.note = note
+        self.fallback = fallback
     }
 }
