@@ -185,6 +185,8 @@ public final class GitWorktrees: WorktreeManaging {
 struct GitResult {
     let status: Int32
     let output: String
+    /// Stdout as git wrote it, for output that may not be UTF-8.
+    let data: Data
     let errors: String
     let timedOut: Bool
 }
@@ -242,6 +244,7 @@ enum GitProcess {
         return await GitResult(
             status: status,
             output: String(bytes: out, encoding: .utf8) ?? "",
+            data: out,
             errors: String(bytes: err, encoding: .utf8) ?? "",
             timedOut: watchdog?.value ?? false,
         )

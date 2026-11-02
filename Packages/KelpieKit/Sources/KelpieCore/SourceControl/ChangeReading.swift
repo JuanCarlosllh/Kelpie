@@ -1,0 +1,63 @@
+public protocol ChangeReading: Sendable {
+    func changes(in folder: String) async throws(ChangeError) -> SpaceChanges
+}
+
+public enum ChangeError: Error, Equatable, CustomStringConvertible {
+    case notRepository
+    case noCommits
+    case timedOut
+    case failed
+
+    public var description: String {
+        switch self {
+        case .notRepository: "the folder is not in a git repository"
+        case .noCommits: "the repository has no commits yet"
+        case .timedOut: "git did not answer in time, see scripts/logs.sh"
+        case .failed: "git failed, see scripts/logs.sh"
+        }
+    }
+}
+
+/// The branch the work is compared with, and where the work left it.
+public struct ChangeBase: Equatable, Sendable {
+    /// `main`, `master` or their `origin/` copy, whichever is newer.
+    public let name: String
+    public let mergeBase: String
+
+    public init(name: String, mergeBase: String) {
+        self.name = name
+        self.mergeBase = mergeBase
+    }
+}
+
+/// One read of a space, every list taken at `head`.
+public struct SpaceChanges: Equatable, Sendable {
+    public let head: String
+    /// Nil on a detached HEAD.
+    public let branch: String?
+    /// Nil without a main or master branch.
+    public let base: ChangeBase?
+    public let uncommitted: [FileChange]
+    /// Newest first, at most `GitChanges.commitLimit`.
+    public let commits: [BranchCommit]
+    public let commitCount: Int
+    public let branchFiles: [FileChange]
+
+    public init(
+        head: String,
+        branch: String?,
+        base: ChangeBase?,
+        uncommitted: [FileChange],
+        commits: [BranchCommit],
+        commitCount: Int,
+        branchFiles: [FileChange],
+    ) {
+        self.head = head
+        self.branch = branch
+        self.base = base
+        self.uncommitted = uncommitted
+        self.commits = commits
+        self.commitCount = commitCount
+        self.branchFiles = branchFiles
+    }
+}
