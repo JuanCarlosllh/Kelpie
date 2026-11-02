@@ -68,6 +68,12 @@ extension WorkspaceModel {
         [.project(project)] + (repositories[project]?.worktrees.map { .worktree($0.path) } ?? [])
     }
 
+    /// Other rows list their agents below them, so only a collapsed header shows a state on the row.
+    func rowState(of row: SidebarRow) -> AgentState? {
+        guard case let .header(project, false, _) = row else { return nil }
+        return urgentState(of: spaces(of: project.id))
+    }
+
     func toggleAgents(_ space: Space) {
         if agentsCollapsed.remove(space) == nil { agentsCollapsed.insert(space) }
     }
@@ -78,11 +84,11 @@ extension WorkspaceModel {
     }
 }
 
-/// A space row: its own label with the most urgent agent state at the end, then the agents of the space.
+/// A space row: its own label with an optional agent state at the end, then the agents of the space.
 struct SpaceAgents<Label: View>: View {
     let model: WorkspaceModel
     let space: Space?
-    let state: AgentState?
+    var state: AgentState?
     let indent: Double
     @ViewBuilder let label: Label
 

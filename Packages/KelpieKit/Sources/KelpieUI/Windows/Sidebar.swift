@@ -17,7 +17,7 @@ struct Sidebar: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     SidebarItem(isSelected: highlighted == SidebarRow.scratchpadID, isEmphasized: isEmphasized) {
-                        SpaceAgents(model: model, space: .scratchpad, state: model.urgentState(of: [.scratchpad]), indent: 0) {
+                        SpaceAgents(model: model, space: .scratchpad, indent: 0) {
                             Label("Scratchpad", systemImage: "note.text")
                         }
                     }
@@ -28,7 +28,7 @@ struct Sidebar: View {
                     ProjectsHeader(model: model)
                     ForEach(rows) { row in
                         SidebarItem(isSelected: highlighted == row.id, isEmphasized: isEmphasized) {
-                            SpaceAgents(model: model, space: row.space, state: agentState(of: row), indent: row.isChild ? Self.childIndent : 0) {
+                            SpaceAgents(model: model, space: row.space, state: model.rowState(of: row), indent: row.isChild ? Self.childIndent : 0) {
                                 content(of: row)
                             }
                         }
@@ -143,13 +143,6 @@ struct Sidebar: View {
         if case let .worktree(worktree) = row {
             DeleteWorktreeButton(path: worktree.path, model: model)
         }
-    }
-
-    private func agentState(of row: SidebarRow) -> AgentState? {
-        if case let .header(project, isExpanded, _) = row {
-            return isExpanded ? nil : model.urgentState(of: model.spaces(of: project.id))
-        }
-        return row.space.flatMap { model.urgentState(of: [$0]) }
     }
 
     private func tap(_ row: SidebarRow) {
