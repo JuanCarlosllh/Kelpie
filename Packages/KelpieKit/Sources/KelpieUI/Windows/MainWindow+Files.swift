@@ -3,9 +3,13 @@ import KelpieCore
 import KelpieEditor
 
 extension MainWindow: FileListConfiguring {
+    private static let noFolder = "the Scratchpad has no folder"
+    private static let rowLimit = 1000
+
     public func apply(_ visibility: FileVisibility) {
         model.fileVisibility = visibility
         model.files.show(visibility)
+        fileTasks.filter(model.fileFilter.query, root: model.files.root, visibility: visibility)
     }
 
     /// The Files section shows the folder of the selected space. The Scratchpad has none.
@@ -14,6 +18,46 @@ extension MainWindow: FileListConfiguring {
         guard root != model.files.root else { return }
         model.files.show(root: root)
         if let root { load(root) }
+        fileTasks.filter(model.fileFilter.query, root: root, visibility: model.fileVisibility)
+    }
+
+    func filterFiles(_ query: String) throws(CommandError) {
+        guard let root = model.files.root else { throw .invalidArguments(Self.noFolder) }
+        fileTasks.filter(query, root: root, visibility: model.fileVisibility)
+    }
+
+    func refreshFiles() throws(CommandError) {
+        guard let root = model.files.root else { throw .invalidArguments(Self.noFolder) }
+        for folder in model.files.loadedFolders {
+            load(folder)
+        }
+        fileTasks.filter(model.fileFilter.query, root: root, visibility: model.fileVisibility, rereading: true)
+    }
+
+    func showFilesInFinder() throws(CommandError) {
+        guard let root = model.files.root else { throw .invalidArguments(Self.noFolder) }
+        NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: root)
+    }
+
+    func openFiles(with request: FilesOpenWithRequest) async throws {
+        guard let root = model.files.root else { throw CommandError.invalidArguments(Self.noFolder) }
+        guard let installed = InstalledEditors.current().first(where: { $0.id == request.editor.id }) else {
+            throw CommandError.invalidArguments("\(request.editor.name) is not installed")
+        }
+        let folder = URL(filePath: root, directoryHint: .isDirectory)
+        _ = try await NSWorkspace.shared.open([folder], withApplicationAt: installed.application, configuration: NSWorkspace.OpenConfiguration())
+    }
+
+    func filesPanel() -> FilesPanelSnapshot {
+        let filter = model.fileFilter
+        return FilesPanelSnapshot(
+            root: model.files.root,
+            query: filter.query,
+            isListing: filter.isListing,
+            rows: (filter.results ?? model.files).rows(limit: Self.rowLimit),
+            matchCount: filter.results.map { _ in filter.total },
+            editors: model.editors.map(\.id),
+        )
     }
 
     func expandFolder(_ path: String) {
@@ -35,7 +79,7 @@ extension MainWindow: FileListConfiguring {
 
     private func load(_ folder: String) {
         Task {
-            let entries = await folders.entries(of: folder)
+            let entries = await fileTasks.folders.entries(of: folder)
             model.files.load(entries, in: folder)
         }
     }

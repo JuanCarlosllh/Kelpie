@@ -37,6 +37,8 @@ public final class WorkspaceModel {
     var pullRequestPanel = PullRequestPanel.absent(.scratchpad)
     var files = FileTree()
     var fileVisibility = FileVisibility()
+    var fileFilter = FileFilterState()
+    var editors: [InstalledEditor] = []
     @ObservationIgnored var sidebarWidth: Double?
     @ObservationIgnored var dragging: TabID?
     @ObservationIgnored var sidebarHasFocus = false
