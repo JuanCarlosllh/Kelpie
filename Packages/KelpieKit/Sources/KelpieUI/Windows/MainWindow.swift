@@ -179,11 +179,9 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         apply(selection: next)
     }
 
-    public func capture(window number: Int?) throws(CaptureError) -> Data {
-        guard window.isVisible, number == nil || number == window.windowNumber, let frameView = window.contentView?.superview else {
-            throw .noWindow
-        }
-        return try WindowRender.png(of: frameView)
+    public func capture(window number: Int?) async throws(CaptureError) -> Data {
+        guard window.isVisible, number == nil || number == window.windowNumber else { throw .noWindow }
+        return try await WindowRender.png(of: window)
     }
 
     private func choose(_ space: Space) throws(CommandError) {

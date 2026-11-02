@@ -12,4 +12,11 @@ public struct WorktreeName: Sendable, Equatable {
         self.folder = folder
         branch = typed.trimmingCharacters(in: .whitespacesAndNewlines).replacing(/\s+/, with: "-")
     }
+
+    /// Spaces stay because the branch turns them into dashes.
+    public static func typeable(_ text: String) -> String {
+        let refused: Set<Unicode.GeneralCategory> = [.control, .lineSeparator, .paragraphSeparator]
+        let kept = text.unicodeScalars.filter { !refused.contains($0.properties.generalCategory) && !"~^:?*[\\".unicodeScalars.contains($0) }
+        return String(String.UnicodeScalarView(kept))
+    }
 }

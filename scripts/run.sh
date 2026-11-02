@@ -3,11 +3,11 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 app="$(cd "$1" && pwd -P)"
-socket="$(scripts/socket-path.sh)"
+socket="${KELPIE_SOCKET:-$(scripts/socket-path.sh)}"
 
 scripts/stop.sh "$app"
 launched="$(date +%s)"
-open -n --env "KELPIE_SOCKET=$socket" --env "KELPIE_PROJECTS=${KELPIE_PROJECTS:-${socket%.sock}-projects.json}" \
+open -n -g --env "KELPIE_SOCKET=$socket" --env "KELPIE_PROJECTS=${KELPIE_PROJECTS:-${socket%.sock}-projects.json}" \
     --env "KELPIE_SESSIONS=${KELPIE_SESSIONS:-${socket%.sock}}" --env "KELPIE_LAYOUT=${KELPIE_LAYOUT:-${socket%.sock}-layout.json}" \
     --env "KELPIE_SETTINGS=${KELPIE_SETTINGS:-${socket%.sock}-settings.json}" \
     --env "KELPIE_WORKSPACES=${KELPIE_WORKSPACES:-}" --env "KELPIE_GHOSTTY_USER_CONFIG=${KELPIE_GHOSTTY_USER_CONFIG:-on}" "$app"

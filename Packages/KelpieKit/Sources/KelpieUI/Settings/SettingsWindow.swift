@@ -30,10 +30,9 @@ public final class SettingsWindow {
     }
 
     /// Nil when `number` is another window.
-    func capture(window number: Int) throws(CaptureError) -> Data? {
+    func capture(window number: Int) async throws(CaptureError) -> Data? {
         guard let window, window.isVisible, window.windowNumber == number else { return nil }
-        guard let frameView = window.contentView?.superview else { throw .noWindow }
-        return try WindowRender.png(of: frameView)
+        return try await WindowRender.png(of: window)
     }
 
     /// The row shows a failure from the model, so the window only logs it.

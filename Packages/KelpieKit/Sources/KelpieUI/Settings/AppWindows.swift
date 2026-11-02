@@ -18,13 +18,13 @@ public final class AppWindows: AppStateReporting, WindowCapturing {
         return snapshot
     }
 
-    public func capture(window number: Int?) throws(CaptureError) -> Data {
-        if let number, let png = try settings.capture(window: number) {
+    public func capture(window number: Int?) async throws(CaptureError) -> Data {
+        if let number, let png = try await settings.capture(window: number) {
             return png
         }
-        if let number, let png = try main.model.pullRequestCard.capture(window: number) {
+        if let number, let png = try await main.model.pullRequestCard.capture(window: number) {
             return png
         }
-        return try main.capture(window: number)
+        return try await main.capture(window: number)
     }
 }
