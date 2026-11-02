@@ -165,6 +165,7 @@ private struct AgentList: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .hoverHighlight(spread: 2)
         .help(isCollapsed ? "Show Agents" : "Hide Agents")
     }
 }
@@ -186,6 +187,7 @@ private struct AgentLineView: View {
         }
         .frame(minHeight: 20)
         .contentShape(.rect)
+        .hoverHighlight(spread: 2)
         .onTapGesture(perform: select)
         .help(line.label)
     }
@@ -194,6 +196,7 @@ private struct AgentLineView: View {
 private struct AgentBadge: View {
     let line: AgentLine
     let select: () -> Void
+    @State private var isHovered = false
 
     var body: some View {
         HStack(spacing: 3) {
@@ -202,8 +205,10 @@ private struct AgentBadge: View {
         }
         .padding(.horizontal, 6)
         .padding(.vertical, 3)
-        .background(Color.primary.opacity(0.08), in: .rect(cornerRadius: 6, style: .continuous))
+        .background(Color.primary.opacity(isHovered ? 0.16 : 0.08), in: .rect(cornerRadius: 6, style: .continuous))
         .contentShape(.rect)
+        .onHover { isHovered = $0 }
+        .clickable()
         .onTapGesture(perform: select)
         .help(line.label)
     }

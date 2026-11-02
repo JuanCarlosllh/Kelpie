@@ -43,7 +43,7 @@ struct FileOutline: NSViewRepresentable {
         outline.dataSource = coordinator
         outline.delegate = coordinator
         outline.target = coordinator
-        outline.doubleAction = #selector(Coordinator.doubleClicked(_:))
+        outline.action = #selector(Coordinator.clicked(_:))
         outline.coordinator = coordinator
         return outline
     }
@@ -51,6 +51,7 @@ struct FileOutline: NSViewRepresentable {
     @MainActor
     final class Coordinator: NSObject, NSOutlineViewDataSource, NSOutlineViewDelegate {
         private static let cell = NSUserInterfaceItemIdentifier("fileCell")
+        private static let row = NSUserInterfaceItemIdentifier("fileRow")
 
         private let model: WorkspaceModel
         private var tree = FileTree()
@@ -105,8 +106,10 @@ struct FileOutline: NSViewRepresentable {
             model.focusTerminal()
         }
 
-        @objc func doubleClicked(_ outline: NSOutlineView) {
-            activate(row: outline.clickedRow, in: outline)
+        @objc func clicked(_ outline: NSOutlineView) {
+            guard let outline = outline as? FileOutlineView, let event = NSApp.currentEvent,
+                  let row = outline.activatedRow(clickAt: event.locationInWindow, clickCount: event.clickCount) else { return }
+            activate(row: row, in: outline)
         }
 
         /// The outline asks this once per folder and then each child by index, so the entries are noted here and not per child.
@@ -136,6 +139,13 @@ struct FileOutline: NSViewRepresentable {
             cell.textField?.stringValue = entry.name
             cell.imageView?.image = Self.icon(for: entry)
             return cell
+        }
+
+        func outlineView(_ outline: NSOutlineView, rowViewForItem _: Any) -> NSTableRowView? {
+            if let reused = outline.makeView(withIdentifier: Self.row, owner: self) as? FileRowView { return reused }
+            let created = FileRowView()
+            created.identifier = Self.row
+            return created
         }
 
         func outlineViewItemDidExpand(_ notification: Notification) {
@@ -187,12 +197,74 @@ struct FileOutline: NSViewRepresentable {
 }
 
 /// Return opens the selected row and Escape gives the keys back to the focused tab.
+/// The rows show the pointing hand and the hover fill of the sidebar rows.
 final class FileOutlineView: NSOutlineView {
     private static let returnKey: UInt16 = 36
     private static let enterKey: UInt16 = 76
     private static let escapeKey: UInt16 = 53
 
     weak var coordinator: FileOutline.Coordinator?
+    private var hoverArea: NSTrackingArea?
+
+    private(set) var hoveredRow = -1 {
+        didSet {
+            guard hoveredRow != oldValue else { return }
+            for row in [oldValue, hoveredRow] where (0 ..< numberOfRows).contains(row) {
+                rowView(atRow: row, makeIfNecessary: false)?.needsDisplay = true
+            }
+        }
+    }
+
+    var clickableRect: NSRect {
+        numberOfRows > 0 ? rect(ofRow: 0).union(rect(ofRow: numberOfRows - 1)) : .zero
+    }
+
+    /// The arrow opens and closes its folder by itself, and the second click of a double click would undo the first.
+    func activatedRow(clickAt locationInWindow: NSPoint, clickCount: Int) -> Int? {
+        let point = convert(locationInWindow, from: nil)
+        let row = row(at: point)
+        guard clickCount == 1, row >= 0, !frameOfOutlineCell(atRow: row).contains(point) else { return nil }
+        return row
+    }
+
+    func hover(at locationInWindow: NSPoint) {
+        let point = convert(locationInWindow, from: nil)
+        hoveredRow = visibleRect.contains(point) ? row(at: point) : -1
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let hoverArea { removeTrackingArea(hoverArea) }
+        let area = NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .mouseMoved, .activeInActiveApp, .inVisibleRect], owner: self)
+        addTrackingArea(area)
+        hoverArea = area
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        super.mouseMoved(with: event)
+        hover(at: event.locationInWindow)
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        super.mouseExited(with: event)
+        if event.trackingArea === hoverArea { hoveredRow = -1 }
+    }
+
+    override func scrollWheel(with event: NSEvent) {
+        super.scrollWheel(with: event)
+        hover(at: event.locationInWindow)
+    }
+
+    /// The outline tiles itself whenever its rows change, so the hand follows the rows.
+    override func tile() {
+        super.tile()
+        window?.invalidateCursorRects(for: self)
+    }
+
+    override func resetCursorRects() {
+        super.resetCursorRects()
+        addCursorRect(clickableRect, cursor: .pointingHand)
+    }
 
     override func keyDown(with event: NSEvent) {
         switch event.keyCode {
@@ -200,5 +272,20 @@ final class FileOutlineView: NSOutlineView {
         case Self.escapeKey: coordinator?.leave()
         default: super.keyDown(with: event)
         }
+    }
+}
+
+final class FileRowView: NSTableRowView {
+    var showsHover: Bool {
+        guard !isSelected, let outline = superview as? FileOutlineView else { return false }
+        return outline.hoveredRow >= 0 && outline.hoveredRow == outline.row(for: self)
+    }
+
+    override func drawBackground(in dirtyRect: NSRect) {
+        super.drawBackground(in: dirtyRect)
+        guard showsHover else { return }
+        NSColor.labelColor.withAlphaComponent(0.05).setFill()
+        // The shape of the source list selection, measured from what AppKit draws.
+        NSBezierPath(roundedRect: bounds.insetBy(dx: 10, dy: 0), xRadius: 6, yRadius: 6).fill()
     }
 }

@@ -189,6 +189,7 @@ private struct ProjectsHeader: View {
             Button(CommandDescriptor.addProject.title, systemImage: "plus", action: model.addProject)
                 .labelStyle(.iconOnly)
                 .buttonStyle(.borderless)
+                .hoverHighlight()
         }
         .padding(.horizontal, 8)
         .frame(height: 19)
@@ -232,6 +233,7 @@ private struct ProjectHeader: View {
                                 .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: isExpanded)
                         }
                         .buttonStyle(.borderless)
+                        .hoverHighlight()
                         .help(isExpanded ? "Hide Worktrees" : "Show Worktrees")
                         .accessibilityHidden(true)
                     }
@@ -244,6 +246,7 @@ private struct ProjectHeader: View {
                         }
                         .labelStyle(.iconOnly)
                         .buttonStyle(.borderless)
+                        .hoverHighlight()
                         .help(CommandDescriptor.createWorktree.title)
                         .accessibilityHidden(true)
                     }
