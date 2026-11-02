@@ -2,7 +2,7 @@ import KelpieCore
 import SwiftUI
 
 extension MainWindow {
-    func tab(_ id: TerminalID) -> TerminalTab {
+    func tab(_ id: TabID) -> TerminalTab {
         let status = terminals.status(of: id)
         return TerminalTab(
             id: id,
@@ -13,7 +13,7 @@ extension MainWindow {
         )
     }
 
-    func noteActivity(_ id: TerminalID) {
+    func noteActivity(_ id: TabID) {
         activity.note(id, in: workspace)
     }
 
@@ -32,7 +32,7 @@ extension MainWindow {
         window.makeFirstResponder(view)
     }
 
-    func closeOthers(_ id: TerminalID?) throws(TerminalError) {
+    func closeOthers(_ id: TabID?) throws(TerminalError) {
         for other in try workspace.otherTabs(of: resolve(id)) {
             end(other)
         }

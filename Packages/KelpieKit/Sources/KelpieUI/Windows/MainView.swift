@@ -4,7 +4,7 @@ import Observation
 import SwiftUI
 
 struct TerminalTab: Identifiable, Equatable {
-    let id: TerminalID
+    let id: TabID
     let title: String
     let exitCode: UInt32?
     let hasActivity: Bool
@@ -13,7 +13,7 @@ struct TerminalTab: Identifiable, Equatable {
 
 struct PaneStrip: Equatable {
     let tabs: [TerminalTab]
-    let selected: TerminalID
+    let selected: TabID
     let isFocused: Bool
 }
 
@@ -34,7 +34,7 @@ public final class WorkspaceModel {
     var isInspectorPresented = false
     var inspectorSection = InspectorSection.files
     @ObservationIgnored var sidebarWidth: Double?
-    @ObservationIgnored var dragging: TerminalID?
+    @ObservationIgnored var dragging: TabID?
     @ObservationIgnored var sidebarHasFocus = false
     @ObservationIgnored weak var window: MainWindow?
     @ObservationIgnored private(set) lazy var pullRequestCard = PullRequestCard(model: self)

@@ -60,9 +60,10 @@ public struct SavedLayout: Codable, Equatable, Sendable {
     public var spaces: [SavedSpace]
     public var terminals: [SavedTerminal]
     public var sidebarWidth: Double?
+    public var documents: [SavedDocument]
 
     private enum CodingKeys: String, CodingKey {
-        case version, lastTerminalID, lastPaneID, spaces, terminals, sidebarWidth
+        case version, lastTerminalID, lastPaneID, spaces, terminals, sidebarWidth, documents
     }
 
     private struct Skipped: Decodable {
@@ -76,6 +77,7 @@ public struct SavedLayout: Codable, Equatable, Sendable {
         spaces: [SavedSpace] = [],
         terminals: [SavedTerminal] = [],
         sidebarWidth: Double? = nil,
+        documents: [SavedDocument] = [],
     ) {
         self.version = version
         self.lastTerminalID = lastTerminalID
@@ -83,6 +85,7 @@ public struct SavedLayout: Codable, Equatable, Sendable {
         self.spaces = spaces
         self.terminals = terminals
         self.sidebarWidth = sidebarWidth
+        self.documents = documents
     }
 
     /// An element of `spaces` or `terminals` that fails to decode is dropped, so one corrupt entry does not lose the rest.
@@ -95,6 +98,7 @@ public struct SavedLayout: Codable, Equatable, Sendable {
             spaces: Self.lenient(container, .spaces),
             terminals: Self.lenient(container, .terminals),
             sidebarWidth: container.decodeIfPresent(Double.self, forKey: .sidebarWidth),
+            documents: container.contains(.documents) ? Self.lenient(container, .documents) : [],
         )
     }
 

@@ -6,8 +6,8 @@ extension PaneNode: Codable {
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: Key.self)
         if let id = try container.decodeIfPresent(PaneID.self, forKey: .pane) {
-            let tabs = try container.decode([TerminalID].self, forKey: .tabs)
-            self = try .pane(Pane(id: id, tabs: tabs, selected: container.decode(TerminalID.self, forKey: .selected)))
+            let tabs = try container.decode([TabID].self, forKey: .tabs)
+            self = try .pane(Pane(id: id, tabs: tabs, selected: container.decode(TabID.self, forKey: .selected)))
             return
         }
         self = try .split(

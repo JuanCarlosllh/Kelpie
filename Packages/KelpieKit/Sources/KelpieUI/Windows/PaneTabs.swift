@@ -6,9 +6,9 @@ struct PaneTabs: View {
 
     let model: WorkspaceModel
     let pane: PaneID
-    @State private var midpoints: [TerminalID: CGFloat] = [:]
+    @State private var midpoints: [TabID: CGFloat] = [:]
     @State private var marker: Int?
-    @State private var hovered: TerminalID?
+    @State private var hovered: TabID?
     @Namespace private var selection
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -69,7 +69,7 @@ struct PaneTabs: View {
     }
 
     /// A separator next to a highlighted tab would cut into its background.
-    private func separates(_ slot: Int, in tabs: [TerminalTab], selected: TerminalID?) -> Bool {
+    private func separates(_ slot: Int, in tabs: [TerminalTab], selected: TabID?) -> Bool {
         guard slot + 1 < tabs.count else { return false }
         return ![tabs[slot].id, tabs[slot + 1].id].contains { $0 == selected || $0 == hovered }
     }

@@ -15,7 +15,7 @@ public struct NewTerminalRequest: Equatable, Sendable {
 
 public struct SplitRequest: Equatable, Sendable {
     public enum Content: Equatable, Sendable {
-        case existing(TerminalID)
+        case existing(TabID)
         case launch([String: String])
     }
 
@@ -38,16 +38,16 @@ public struct SplitRequest: Equatable, Sendable {
             return
         }
         guard rest.isEmpty else { throw .invalidArguments("terminal cannot be combined with launch arguments") }
-        self.init(pane: pane, side: side, content: .existing(TerminalID(rawValue: terminal)))
+        self.init(pane: pane, side: side, content: .existing(TabID(rawValue: terminal)))
     }
 }
 
 public struct MoveRequest: Equatable, Sendable {
-    public let terminal: TerminalID
+    public let terminal: TabID
     public let pane: PaneID
     public let index: Int?
 
-    public init(terminal: TerminalID, pane: PaneID, index: Int?) {
+    public init(terminal: TabID, pane: PaneID, index: Int?) {
         self.terminal = terminal
         self.pane = pane
         self.index = index
@@ -63,7 +63,7 @@ public struct MoveRequest: Equatable, Sendable {
             guard let number = Int(value), number >= 0 else { throw .invalidArguments("index must be 0 or more") }
             index = number
         }
-        self.init(terminal: TerminalID(rawValue: terminal), pane: PaneID(rawValue: pane), index: index)
+        self.init(terminal: TabID(rawValue: terminal), pane: PaneID(rawValue: pane), index: index)
     }
 }
 
@@ -106,7 +106,7 @@ public struct ResizeRequest: Equatable, Sendable {
 }
 
 public enum TerminalSelection: Equatable, Sendable {
-    case terminal(TerminalID)
+    case terminal(TabID)
     case offset(Int)
 
     public init(arguments: [String: String]) throws(CommandError) {
@@ -115,7 +115,7 @@ public enum TerminalSelection: Equatable, Sendable {
         switch try (rest.takeID("terminal"), rest["direction"]) {
         case (.some, .some): throw .invalidArguments("pass terminal or direction, not both")
         case (nil, nil): throw .invalidArguments("terminal or direction is required")
-        case let (.some(id), nil): self = .terminal(TerminalID(rawValue: id))
+        case let (.some(id), nil): self = .terminal(TabID(rawValue: id))
         case (nil, "previous"): self = .offset(-1)
         case (nil, "next"): self = .offset(1)
         case (nil, .some): throw .invalidArguments("direction must be previous or next")

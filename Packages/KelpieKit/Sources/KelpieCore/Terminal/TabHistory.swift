@@ -1,7 +1,7 @@
 /// The tabs the user was in, across all spaces, as in a browser. Closed tabs drop out.
 public struct TabHistory: Equatable, Sendable {
     static let limit = 100
-    public private(set) var tabs: [TerminalID] = []
+    public private(set) var tabs: [TabID] = []
     /// `tabs.count` while the selected space has no tab.
     private var index = 0
 
@@ -28,13 +28,13 @@ public struct TabHistory: Equatable, Sendable {
         index = tabs.count - 1
     }
 
-    public mutating func goBack() -> TerminalID? {
+    public mutating func goBack() -> TabID? {
         guard canGoBack else { return nil }
         index -= 1
         return tabs[index]
     }
 
-    public mutating func goForward() -> TerminalID? {
+    public mutating func goForward() -> TabID? {
         guard canGoForward else { return nil }
         index += 1
         return tabs[index]
@@ -43,7 +43,7 @@ public struct TabHistory: Equatable, Sendable {
     /// When the current entry closes, the one before it becomes current, so the visit to the heir drops the forward entries.
     private mutating func forgetClosed(in workspace: Workspace) {
         let isAway = index == tabs.count
-        var kept: [TerminalID] = []
+        var kept: [TabID] = []
         var current = 0
         for (offset, tab) in tabs.enumerated() {
             if workspace.isReachable(tab), kept.last != tab { kept.append(tab) }
