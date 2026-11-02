@@ -48,6 +48,11 @@ public struct ChangeBase: Equatable, Sendable {
     }
 }
 
+/// A git command that stopped half way and waits for the user, as git's own prompt names it.
+public enum GitOperation: String, Codable, Sendable {
+    case rebase, merge, cherryPick, revert, bisect
+}
+
 /// One read of a space, every list taken at `head`.
 public struct SpaceChanges: Equatable, Sendable {
     public let head: String
@@ -60,6 +65,7 @@ public struct SpaceChanges: Equatable, Sendable {
     public let commits: [BranchCommit]
     public let commitCount: Int
     public let branchFiles: [FileChange]
+    public let operation: GitOperation?
 
     public init(
         head: String,
@@ -69,6 +75,7 @@ public struct SpaceChanges: Equatable, Sendable {
         commits: [BranchCommit],
         commitCount: Int,
         branchFiles: [FileChange],
+        operation: GitOperation? = nil,
     ) {
         self.head = head
         self.branch = branch
@@ -77,5 +84,6 @@ public struct SpaceChanges: Equatable, Sendable {
         self.commits = commits
         self.commitCount = commitCount
         self.branchFiles = branchFiles
+        self.operation = operation
     }
 }

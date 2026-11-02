@@ -86,6 +86,14 @@ public final class WorkspaceModel {
         window?.openFromTree(path)
     }
 
+    func openDiff(_ file: SourceControlContent.File, preview: Bool) {
+        window?.openDiff(file, preview: preview)
+    }
+
+    func openChangedFile(_ file: SourceControlContent.File) {
+        window?.openChangedFile(file)
+    }
+
     func followInspector() {
         window?.toolbar.showInspector(shownInspectorSection)
         window?.updatePullRequestPanel()

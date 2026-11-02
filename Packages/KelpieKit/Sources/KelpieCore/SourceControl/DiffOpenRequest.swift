@@ -22,12 +22,7 @@ public struct DiffOpenRequest: Equatable, Sendable {
     /// The worktree that holds the path, or the checkout of the project that does, and the path inside it.
     public func target(in workspace: Workspace) throws(CommandError) -> (space: Space, target: DiffTarget) {
         let space = workspace.space(containing: path)
-        let root: String? = switch space {
-        case .scratchpad: nil
-        case let .worktree(folder): folder
-        case let .project(id): workspace.base(of: id)?.path
-        }
-        guard let root, path.hasPrefix(root + "/") else { throw .invalidArguments("path is not in a project") }
+        guard let root = workspace.reviewRoot(of: space), path.hasPrefix(root + "/") else { throw .invalidArguments("path is not in a project") }
         return (space, DiffTarget(root: root, path: String(path.dropFirst(root.count + 1)), scope: scope))
     }
 

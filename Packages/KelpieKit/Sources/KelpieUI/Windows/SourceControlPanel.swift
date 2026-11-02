@@ -34,6 +34,7 @@ enum SourceControlPanel: Equatable {
                 commits: changes.commits,
                 moreCommits: changes.commitCount - changes.commits.count,
                 branchFiles: ChangeList(changes.branchFiles),
+                operation: changes.operation,
             )
         }
     }

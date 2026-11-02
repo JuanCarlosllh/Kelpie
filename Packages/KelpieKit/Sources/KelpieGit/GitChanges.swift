@@ -23,6 +23,7 @@ public final class GitChanges: ChangeReading {
     struct Repository {
         let root: String
         let index: String
+        let gitDir: String
     }
 
     private let environment: @Sendable () async -> [String: String]
@@ -75,9 +76,30 @@ public final class GitChanges: ChangeReading {
         guard let head = status.head else { throw .noCommits }
         let untracked = Self.untracked(status.untracked, in: root)
         let worktree = try await output(root, ["diff"] + Self.listFlags + [head, "--"], index: index)
-        let uncommitted = Self.sorted(GitChangeOutput.diff(worktree) + untracked)
+        let conflicted = Set(status.conflicted)
+        let tracked = GitChangeOutput.diff(worktree).map { change in
+            conflicted.contains(change.path)
+                ? FileChange(
+                    path: change.path,
+                    previousPath: change.previousPath,
+                    status: .conflicted,
+                    additions: change.additions,
+                    deletions: change.deletions,
+                )
+                : change
+        }
+        let uncommitted = Self.sorted(tracked + untracked)
         guard let base = try await base(of: head, in: root) else {
-            return SpaceChanges(head: head, branch: status.branch, base: nil, uncommitted: uncommitted, commits: [], commitCount: 0, branchFiles: uncommitted)
+            return SpaceChanges(
+                head: head,
+                branch: status.branch,
+                base: nil,
+                uncommitted: uncommitted,
+                commits: [],
+                commitCount: 0,
+                branchFiles: uncommitted,
+                operation: Self.operation(in: repository.gitDir),
+            )
         }
         let range = "\(base.mergeBase)..\(head)"
         let branch = try await output(root, ["diff"] + Self.listFlags + [base.mergeBase, "--"], index: index)
@@ -93,7 +115,17 @@ public final class GitChanges: ChangeReading {
             commits: commits,
             commitCount: count,
             branchFiles: branchFiles,
+            operation: Self.operation(in: repository.gitDir),
         )
+    }
+
+    /// The files git leaves in the worktree's own git folder while a command waits for the user.
+    static func operation(in gitDir: String) -> GitOperation? {
+        let markers: [(String, GitOperation)] = [
+            ("rebase-merge", .rebase), ("rebase-apply", .rebase), ("MERGE_HEAD", .merge),
+            ("CHERRY_PICK_HEAD", .cherryPick), ("REVERT_HEAD", .revert), ("BISECT_LOG", .bisect),
+        ]
+        return markers.first { FileManager.default.fileExists(atPath: "\(gitDir)/\($0.0)") }?.1
     }
 
     /// `main` or `master`, or its `origin/` copy when that holds more of the branch, as after merging a fresh `origin/main`.
@@ -113,12 +145,12 @@ public final class GitChanges: ChangeReading {
 
     /// git gives the index relative to `folder`, or absolute in a linked worktree.
     func repository(of folder: String) async throws(ChangeError) -> Repository {
-        let result = try await git(["-C", folder, "rev-parse", "--show-toplevel", "--git-path", "index"])
+        let result = try await git(["-C", folder, "rev-parse", "--show-toplevel", "--git-path", "index", "--absolute-git-dir"])
         guard result.status == 0 else { throw result.status == Self.notRepository ? .notRepository : .failed }
         let lines = result.output.split(separator: "\n").map(String.init)
-        guard lines.count == 2 else { throw .failed }
+        guard lines.count == 3 else { throw .failed }
         let index = lines[1].hasPrefix("/") ? lines[1] : ((folder as NSString).appendingPathComponent(lines[1]) as NSString).standardizingPath
-        return Repository(root: lines[0], index: index)
+        return Repository(root: lines[0], index: index, gitDir: lines[2])
     }
 
     /// Nil before the first `git add`, when there is no index to refresh.

@@ -12,6 +12,7 @@ public struct SourceControlPanelSnapshot: Codable, Sendable, Equatable {
     public let commits: [BranchCommit]?
     public let moreCommits: Int?
     public let branchFiles: ChangeList?
+    public let operation: GitOperation?
 
     public init(
         space: String,
@@ -25,6 +26,7 @@ public struct SourceControlPanelSnapshot: Codable, Sendable, Equatable {
         commits: [BranchCommit]? = nil,
         moreCommits: Int? = nil,
         branchFiles: ChangeList? = nil,
+        operation: GitOperation? = nil,
     ) {
         self.space = space
         self.absence = absence
@@ -37,5 +39,6 @@ public struct SourceControlPanelSnapshot: Codable, Sendable, Equatable {
         self.commits = commits
         self.moreCommits = moreCommits
         self.branchFiles = branchFiles
+        self.operation = operation
     }
 }

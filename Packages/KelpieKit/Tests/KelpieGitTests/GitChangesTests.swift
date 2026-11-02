@@ -184,6 +184,26 @@ struct GitChangesTests {
         #expect(try FileManager.default.attributesOfItem(atPath: copy)[.modificationDate] as? Date == past)
     }
 
+    /// A merge in progress lists main's files as uncommitted, so the section must say why.
+    @Test func aMergeInProgressIsNamed() async throws {
+        let repo = try fixture.repository()
+        try fixture.commit("feature\n", to: "a.txt", in: repo)
+        try fixture.run("switch", "-q", "main", in: repo)
+        try fixture.commit("main\n", to: "a.txt", in: repo)
+        try fixture.run("switch", "-q", "feature", in: repo)
+        _ = try? fixture.run("merge", "-q", "main", in: repo)
+
+        let changes = try await git.changes(in: repo)
+
+        #expect(changes.operation == .merge)
+        #expect(changes.uncommitted.first { $0.path == "a.txt" }?.status == .conflicted)
+    }
+
+    @Test func aQuietRepositoryHasNoOperation() async throws {
+        let repo = try fixture.repository()
+        #expect(try await git.changes(in: repo).operation == nil)
+    }
+
     @Test func aHeadThatMovedDuringTheReadIsReadAgain() async throws {
         let reads = ReadLog(heads: ["first", "second"])
         let changes = try await GitChanges.settled { () async throws(ChangeError) in

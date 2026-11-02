@@ -8,6 +8,15 @@ public extension Workspace {
         documents.values.first { $0.kind == kind && $0.location == location }?.id
     }
 
+    /// The checkout a space's diffs read: the worktree itself, or the base checkout of a project.
+    func reviewRoot(of space: Space) -> String? {
+        switch space {
+        case .scratchpad: nil
+        case let .worktree(path): path
+        case let .project(id): base(of: id)?.path
+        }
+    }
+
     func preview(of kind: TabKind, in space: Space) -> TabID? {
         layout(of: space).terminals.first { document($0)?.kind == kind && document($0)?.isPreview == true }
     }
