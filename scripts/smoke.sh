@@ -8,7 +8,6 @@ fail() {
 }
 
 [[ "$(launchctl managername)" == "Aqua" ]] || { jq -cn '{error: {kind: "smoke", message: "smoke needs a logged-in GUI session"}}' >&2; exit 2; }
-trap 'scripts/stop.sh >/dev/null 2>&1 || true; scripts/end-sessions.sh >/dev/null 2>&1 || true' EXIT
 
 export KELPIE_GHOSTTY_USER_CONFIG=off
 KELPIE_PROJECTS="$(mktemp -d)/projects.json"
@@ -22,8 +21,16 @@ KELPIE_LAYOUT="$(dirname "$KELPIE_SESSIONS")/layout.json"
 export KELPIE_LAYOUT
 KELPIE_SETTINGS="$(dirname "$KELPIE_SESSIONS")/settings.json"
 export KELPIE_SETTINGS
-make -s run >/dev/null
-helper="build/DerivedData/Build/Products/Debug/Kelpie.app/Contents/MacOS/kelpie-session"
+# A copy on its own socket keeps the smoke away from a Kelpie that runs from this checkout.
+KELPIE_SOCKET="$(dirname "$KELPIE_SESSIONS")/control.sock"
+export KELPIE_SOCKET
+app="$(dirname "$KELPIE_SESSIONS")/Kelpie.app"
+trap 'scripts/stop.sh "$app" >/dev/null 2>&1 || true; scripts/end-sessions.sh >/dev/null 2>&1 || true' EXIT
+launch() { scripts/run.sh "$app" >/dev/null; }
+make -s build cli >/dev/null
+cp -R build/DerivedData/Build/Products/Debug/Kelpie.app "$app"
+launch
+helper="$app/Contents/MacOS/kelpie-session"
 [[ -x "$helper" ]] || fail "$helper is missing or not executable"
 codesign -v "$helper" 2>/dev/null || fail "$helper is not signed"
 state() { bin/kelpie state | jq -r "$1"; }
@@ -204,7 +211,7 @@ bin/kelpie invoke settings.open key=terminal.cursor-style >/dev/null || fail "se
 bin/kelpie screenshot --window "$(state '.settings.window')" "$shot" >/dev/null || fail "no screenshot of the settings window"
 
 bin/kelpie invoke project.add "path=$project" >/dev/null || fail "project.add before the relaunch failed"
-make -s run >/dev/null
+launch
 [[ "$(state '.projects[0].id')" == 3 && "$(state '.selectedProject')" == 3 ]] || fail "the projects and the selection did not survive a relaunch"
 [[ "$(state '.settings.values["terminal.font-size"]')" == 26 ]] || fail "the font size did not survive a relaunch"
 [[ "$(state '.settings.values["terminal.theme-dark"]')" == minimal-kiwi ]] || fail "the theme did not survive a relaunch"
@@ -214,9 +221,9 @@ for slot in light dark; do
 done
 bin/kelpie invoke settings.reset key=terminal.font-size >/dev/null || fail "settings.reset failed"
 [[ "$(state '.settings.values | length')" == 0 ]] || fail "settings.reset left the font size set"
-make -s stop >/dev/null
+scripts/stop.sh "$app" >/dev/null
 printf 'not json' >"$KELPIE_PROJECTS"
-make -s run >/dev/null
+launch
 [[ "$(state '.projects | length')" == 0 ]] || fail "a corrupt project list did not load empty"
 compgen -G "$KELPIE_PROJECTS.corrupt-*" >/dev/null || fail "the corrupt project list was not kept aside"
 
@@ -408,7 +415,7 @@ repo_git config --unset core.fsmonitor
 [[ "$(state "[.worktrees[] | select(.path == \"$fading\")] | length")" == 0 ]] || fail "worktree.delete kept the row of a fading worktree"
 
 bin/kelpie invoke space.select "space=$created" >/dev/null || fail "space.select of the new worktree failed"
-make -s run >/dev/null
+launch
 wait_state .selectedWorktree "$created" "the selected worktree did not survive a relaunch"
 worktree_terminal="$(open_terminal command='exec sleep 300')"
 bin/kelpie invoke project.remove "project=$repo_project" >/dev/null || fail "project.remove of the repository failed"
@@ -457,7 +464,7 @@ wait_for_app_exit() {
     ! kill -0 "$1" 2>/dev/null || fail "app still running 10 s after $2"
 }
 check_relaunch() {
-    make -s run >/dev/null
+    launch
     [[ "$(layout_state)" == "$before" ]] || fail "$1 changed the terminals, panes, sessions or focus: $(layout_state)"
     wait_text "$child_terminal" "child-$child"
     kill -0 "$child" 2>/dev/null || fail "$1 ended the terminal child $child"
@@ -469,7 +476,7 @@ quit_started="$(date +%s)"
 bin/kelpie invoke app.quit >/dev/null || fail "app.quit did not reply before the app exited"
 wait_for_app_exit "$pid" app.quit
 quit_seconds="$(($(date +%s) - quit_started))"
-[[ ! -e "$(scripts/socket-path.sh)" ]] || fail "socket file left behind after quit"
+[[ ! -e "$KELPIE_SOCKET" ]] || fail "socket file left behind after quit"
 kill -0 "$child" 2>/dev/null || fail "the terminal child $child did not survive app.quit"
 check_relaunch "quit and relaunch"
 wait_state "[.terminals[] | select(.id == $agent_terminal)][0].agent.state" done "the done agent did not survive quit and relaunch"
@@ -490,7 +497,7 @@ for _ in $(seq 50); do kill -0 "$split_host" 2>/dev/null || break; sleep 0.2; do
 ! kill -0 "$split_host" 2>/dev/null || fail "host $split_host did not die"
 wait_text "$split_terminal" "session ended"
 [[ "$(terminal "$split_terminal" .exitCode)" == null ]] || fail "a lost session was reported as a program exit"
-make -s run >/dev/null
+launch
 has_terminal "$split_terminal" || fail "the tab of the crashed host did not come back"
 new_split_child="$(record_child "$split_terminal")"
 [[ -n "$new_split_child" && "$new_split_child" != "$split_child" ]] || fail "the tab of the crashed host did not get a fresh shell"
@@ -522,8 +529,8 @@ before_restart="$(running_tabs)"
 scripts/end-sessions.sh >/dev/null
 wait_text "$resume_terminal" "session ended"
 [[ "$(terminal "$resume_terminal" .exitCode)" == null ]] || fail "a host ended by TERM was reported as a program exit"
-make -s stop >/dev/null
-make -s run >/dev/null
+scripts/stop.sh "$app" >/dev/null
+launch
 [[ "$(running_tabs)" == "$before_restart" ]] || fail "the restart changed the running tabs: $(running_tabs)"
 resume_record="$KELPIE_SESSIONS/$(session_of "$resume_terminal").json"
 for _ in $(seq 50); do [[ -e "$resume_record" ]] && break; sleep 0.2; done

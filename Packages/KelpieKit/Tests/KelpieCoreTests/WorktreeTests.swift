@@ -22,6 +22,21 @@ struct WorktreeTests {
         #expect(try WorktreeName(typed).branch == branch)
     }
 
+    @Test(arguments: [
+        ("ACME-1/\nfix\r\nlogin\r", "ACME-1/fixlogin"),
+        ("a\u{2028}b\u{2029}c\u{85}d", "abcd"),
+        ("tab\there\u{0}\u{7F}", "tabhere"),
+        ("a~b^c:d?e*f[g\\h", "abcdefgh"),
+    ])
+    func theFieldDropsWhatGitRefusesInAnyBranch(typed: String, kept: String) {
+        #expect(WorktreeName.typeable(typed) == kept)
+    }
+
+    @Test(arguments: ["Fix login bug", "ACME-1/try.it_2", "Café 👩‍💻 {x} @home"])
+    func theFieldKeepsWhatTheNameCanUse(typed: String) {
+        #expect(WorktreeName.typeable(typed) == typed)
+    }
+
     @Test(arguments: ["", "   ", "///", ".", "..", "_", "-.-"])
     func aNameWithoutALetterOrADigitGivesNoFolder(typed: String) {
         #expect(throws: CommandError.invalidArguments("the name needs a letter or a digit")) { try WorktreeName(typed) }
