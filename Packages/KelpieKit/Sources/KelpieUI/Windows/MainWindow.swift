@@ -91,7 +91,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         worktreeTasks.onChange = { [weak self] in self?.sync() }
         pullRequestTasks.onChange = { [weak self] in self?.sync() }
         sourceControlTasks.onChange = { [weak self] in self?.sync() }
-        sourceControlTasks.onRead = { [weak self] space in self?.reloadDiffs(in: space) }
+        sourceControlTasks.onRead = { [weak self] space in self?.refreshTabs(in: space) }
         model.window = self
         let center = NotificationCenter.default
         keyObserver = center.addObserver(forName: NSWindow.didBecomeKeyNotification, object: window, queue: .main) { [weak self] _ in

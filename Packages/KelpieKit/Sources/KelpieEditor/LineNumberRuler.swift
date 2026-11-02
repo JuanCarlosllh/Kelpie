@@ -1,10 +1,12 @@
 import AppKit
+import KelpieCore
 
-/// Numbers the lines that the TextKit 1 layout manager has laid out in the visible rectangle.
+/// Numbers the lines that the TextKit 1 layout manager has laid out in the visible rectangle, and marks what the branch changed.
 @MainActor
 final class LineNumberRuler: NSRulerView {
     private static let font = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular)
     private static let padding = 8.0
+    private static let markWidth = 3.0
     private let textView: NSTextView
 
     init(textView: NSTextView, scrollView: NSScrollView) {
@@ -24,10 +26,14 @@ final class LineNumberRuler: NSRulerView {
         (scrollView as? EditorView)?.lines
     }
 
+    private var marks: [LineMark] {
+        (scrollView as? EditorView)?.changeMarks ?? []
+    }
+
     func updateThickness() {
         let digits = max(2, String(lines?.count ?? 1).count)
         let digit = ("0" as NSString).size(withAttributes: [.font: Self.font]).width
-        let thickness = (Double(digits) * digit + 2 * Self.padding).rounded(.up)
+        let thickness = (Double(digits) * digit + 2 * Self.padding + Self.markWidth).rounded(.up)
         if ruleThickness != thickness { ruleThickness = thickness }
     }
 
@@ -35,6 +41,10 @@ final class LineNumberRuler: NSRulerView {
         NSColor.textBackgroundColor.setFill()
         dirtyRect.fill()
         drawHashMarksAndLabels(in: dirtyRect)
+        for (mark, rect) in markRects() {
+            Self.color(of: mark.kind).setFill()
+            rect.fill()
+        }
     }
 
     override func drawHashMarksAndLabels(in _: NSRect) {
@@ -57,11 +67,59 @@ final class LineNumberRuler: NSRulerView {
         }
     }
 
+    /// A click on a changed or removed mark shows the lines the base had there.
+    override func mouseDown(with event: NSEvent) {
+        let point = convert(event.locationInWindow, from: nil)
+        guard let (mark, rect) = markRects().first(where: { $0.1.insetBy(dx: -4, dy: -2).contains(point) }), !mark.oldLines.isEmpty else {
+            return super.mouseDown(with: event)
+        }
+        let label = NSTextField(wrappingLabelWithString: mark.oldLines.prefix(40).joined(separator: "\n"))
+        label.font = .monospacedSystemFont(ofSize: 11, weight: .regular)
+        label.textColor = .secondaryLabelColor
+        let controller = NSViewController()
+        controller.view = NSStackView(views: [label])
+        (controller.view as? NSStackView)?.edgeInsets = NSEdgeInsets(top: 8, left: 10, bottom: 8, right: 10)
+        let popover = NSPopover()
+        popover.behavior = .transient
+        popover.contentViewController = controller
+        popover.show(relativeTo: rect, of: self, preferredEdge: .maxX)
+    }
+
     private func label(_ number: Int, at fragment: NSRect, attributes: [NSAttributedString.Key: Any]) {
         let top = convert(NSPoint(x: 0, y: fragment.minY + textView.textContainerOrigin.y), from: textView).y
         let string = String(number) as NSString
         let size = string.size(withAttributes: attributes)
         let baseline = top + (fragment.height - size.height) / 2
-        string.draw(at: NSPoint(x: ruleThickness - Self.padding - size.width, y: baseline), withAttributes: attributes)
+        string.draw(at: NSPoint(x: ruleThickness - Self.padding - Self.markWidth - size.width, y: baseline), withAttributes: attributes)
+    }
+
+    /// A removal is a short bar on the boundary below its line.
+    private func markRects() -> [(LineMark, NSRect)] {
+        guard let lines, !marks.isEmpty, let layout = textView.layoutManager else { return [] }
+        let length = (textView.string as NSString).length
+        func fragment(_ line: Int) -> NSRect {
+            guard lines.starts.indices.contains(line - 1), lines.starts[line - 1] < length else { return layout.extraLineFragmentRect }
+            return layout.lineFragmentRect(forGlyphAt: layout.glyphIndexForCharacter(at: lines.starts[line - 1]), effectiveRange: nil)
+        }
+        func ruler(_ rect: NSRect) -> NSRect {
+            let top = convert(NSPoint(x: 0, y: rect.minY + textView.textContainerOrigin.y), from: textView).y
+            return NSRect(x: ruleThickness - Self.markWidth, y: top, width: Self.markWidth, height: rect.height)
+        }
+        return marks.map { mark in
+            guard mark.kind == .removed else {
+                let first = ruler(fragment(mark.line))
+                return (mark, first.union(ruler(fragment(mark.line + mark.count - 1))))
+            }
+            let edge = mark.line == 0 ? ruler(fragment(1)).minY : ruler(fragment(mark.line)).maxY
+            return (mark, NSRect(x: ruleThickness - Self.markWidth, y: edge - 2, width: Self.markWidth, height: 4))
+        }
+    }
+
+    private static func color(of kind: LineMark.Kind) -> NSColor {
+        switch kind {
+        case .added: .systemGreen
+        case .changed: .systemBlue
+        case .removed: .systemRed
+        }
     }
 }

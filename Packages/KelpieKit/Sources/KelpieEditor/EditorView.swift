@@ -1,4 +1,5 @@
 import AppKit
+import KelpieCore
 
 /// A plain-text editor on TextKit 1. Colours are temporary attributes, so they reach the screen but never the text, undo or a save.
 @MainActor
@@ -10,6 +11,12 @@ public final class EditorView: NSScrollView, DragHosting {
     public let textView: NSTextView = EditorTextView(usingTextLayoutManager: false)
     public private(set) var isEdited = false
     public var onChange: (() -> Void)?
+    public var onTextChange: (() -> Void)?
+    /// What the branch changed in this file, drawn in the gutter.
+    public var changeMarks: [LineMark] = [] {
+        didSet { verticalRulerView?.needsDisplay = true }
+    }
+
     public private(set) var path: String
     private(set) var lines: LineStarts
     private var saved: NSString
@@ -209,6 +216,7 @@ public final class EditorView: NSScrollView, DragHosting {
         (verticalRulerView as? LineNumberRuler)?.updateThickness()
         verticalRulerView?.needsDisplay = true
         updateEdited()
+        onTextChange?()
     }
 
     /// A literal comparison, so undoing back to the saved text clears the mark and a change of normalisation does not.

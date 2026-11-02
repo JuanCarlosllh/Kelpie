@@ -4,6 +4,10 @@ public protocol ChangeReading: Sendable {
     func folders(of folder: String) async throws(ChangeError) -> RepositoryFolders
     /// The paths that git ignores. A path git cannot judge counts as not ignored, so a change is never missed.
     func ignored(_ paths: [String], in root: String) async -> Set<String>
+    /// The file's text where its branch left main, or nil when the branch added it.
+    func base(ofFile path: String) async throws(ChangeError) -> String?
+    /// Compares a base with a buffer that may not be saved yet.
+    func marks(between base: String, and text: String) async throws(ChangeError) -> [LineMark]
 }
 
 /// What to watch for a space: its working files, and the git folder where its HEAD, index and logs live.

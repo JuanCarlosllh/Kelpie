@@ -46,11 +46,11 @@ extension MainWindow {
         sync()
     }
 
-    /// A commit never changes, so only uncommitted and branch diffs read again after each read of their space.
-    func reloadDiffs(in space: Space) {
+    /// After each read of a space, its uncommitted and branch diffs read again, and its files their base. A commit never changes.
+    func refreshTabs(in space: Space) {
         for id in workspace.layout(of: space).terminals {
-            guard let content = tabs.content(of: id) as? DiffContent, content.target.scope.isLive else { continue }
-            content.reload()
+            if let content = tabs.content(of: id) as? DiffContent, content.target.scope.isLive { content.reload() }
+            (tabs.content(of: id) as? FileContent)?.refreshBase()
         }
     }
 

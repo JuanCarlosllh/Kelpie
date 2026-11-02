@@ -364,6 +364,12 @@ wait_text "$diff_tab" "+TWO"
 bin/kelpie invoke diff.open "path=$created/other.txt" scope=uncommitted >/dev/null || fail "a second diff.open failed"
 wait_text "$diff_tab" "+b"
 [[ "$(state '[.documents[] | select(.kind == "diff")] | length')" == 1 ]] || fail "a second diff.open did not reuse the preview tab"
+bin/kelpie invoke diff.previous "terminal=$diff_tab" >/dev/null || fail "diff.previous failed"
+wait_text "$diff_tab" "+TWO"
+printf 'one\nTWO\nTHREE\n' >"$created/notes.txt"
+wait_text "$diff_tab" "+THREE"
+bin/kelpie invoke diff.next "terminal=$diff_tab" >/dev/null || fail "diff.next failed"
+wait_text "$diff_tab" "+b"
 must_fail diff.open "path=$created/notes.txt" scope=commit
 must_fail diff.open path=notes.txt scope=branch
 must_fail diff.open path=/elsewhere/notes.txt scope=branch
