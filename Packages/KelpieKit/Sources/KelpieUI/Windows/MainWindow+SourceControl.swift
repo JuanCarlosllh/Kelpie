@@ -2,12 +2,15 @@ import AppKit
 import KelpieCore
 
 extension MainWindow {
-    /// Runs on every `sync()`. The selected space is followed while its section shows in a visible window, and a space git is removing never is.
+    /// Runs on every `sync()`. In a visible window, the section's space and every space with a diff tab are followed, and a space git is removing never is.
     func updateSourceControlPanel() {
         let space = workspace.selected
         var followed: [Space: String] = [:]
-        if model.shownInspectorSection == .sourceControl, window.isVisible, space != .scratchpad, !workspace.isDeleting(space) {
-            followed[space] = workspace.startFolder(of: space, home: home)
+        if window.isVisible {
+            let watched = allSpaces.filter(hasDiffs) + (model.shownInspectorSection == .sourceControl ? [space] : [])
+            for other in watched where other != .scratchpad && !workspace.isDeleting(other) {
+                followed[other] = workspace.startFolder(of: other, home: home)
+            }
         }
         sourceControlTasks.follow(followed)
         let panel = SourceControlPanel.resolve(space, refresh: sourceControlTasks.refresh)

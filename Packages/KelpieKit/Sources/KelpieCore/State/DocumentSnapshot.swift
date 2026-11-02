@@ -8,6 +8,8 @@ public struct DocumentSnapshot: Codable, Sendable, Equatable {
     public let pane: PaneID?
     public let project: ProjectID?
     public let worktree: String?
+    /// Set on a preview tab, which the next file opened the same way replaces.
+    public let isPreview: Bool?
 
     public init(
         id: TabID,
@@ -19,6 +21,7 @@ public struct DocumentSnapshot: Codable, Sendable, Equatable {
         pane: PaneID?,
         project: ProjectID?,
         worktree: String?,
+        isPreview: Bool? = nil,
     ) {
         self.id = id
         self.kind = kind
@@ -29,5 +32,6 @@ public struct DocumentSnapshot: Codable, Sendable, Equatable {
         self.pane = pane
         self.project = project
         self.worktree = worktree
+        self.isPreview = isPreview
     }
 }

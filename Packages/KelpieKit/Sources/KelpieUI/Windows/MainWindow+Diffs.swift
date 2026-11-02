@@ -1,0 +1,91 @@
+import KelpieCore
+
+extension MainWindow {
+    /// An open diff of the target is selected. A preview is retargeted. Otherwise a tab opens in the review pane. The keys stay where they are.
+    func openDiff(_ request: DiffOpenRequest) throws {
+        let (space, target) = try request.target(in: workspace)
+        guard !workspace.isDeleting(space) else { throw TerminalError.worktreeDeleting }
+        if workspace.selected != space { try workspace.select(space) }
+        let location = target.location
+        if let open = workspace.tab(.diff, at: location) {
+            if !request.isPreview { workspace.keep(open) }
+            try workspace.reveal(open)
+        } else if request.isPreview, let preview = workspace.preview(of: .diff, in: space), let content = tabs.content(of: preview) as? DiffContent {
+            workspace.retarget(preview, to: location)
+            content.retarget(target)
+            try workspace.reveal(preview)
+        } else {
+            try openDiffTab(at: location, in: space, preview: request.isPreview)
+        }
+        sync()
+    }
+
+    func keepDiff(_ id: TabID?) throws {
+        let id = try resolve(id)
+        guard workspace.document(id)?.kind == .diff else { throw CommandError.invalidArguments("tab \(id.rawValue) is not a diff") }
+        workspace.keep(id)
+        sync()
+    }
+
+    /// Walks the files of the tab's scope as the section last read them, in the same tab, and stops at either end.
+    func stepDiff(_ id: TabID?, by offset: Int) throws {
+        let id = try resolve(id)
+        guard let content = tabs.content(of: id) as? DiffContent, let space = workspace.space(of: id) else {
+            throw CommandError.invalidArguments("tab \(id.rawValue) is not a diff")
+        }
+        let target = content.target
+        let files = diffFiles(of: target.scope, in: space)
+        guard let index = files.firstIndex(of: target.path), files.indices.contains(index + offset) else { return }
+        let next = DiffTarget(root: target.root, path: files[index + offset], scope: target.scope)
+        if let open = workspace.tab(.diff, at: next.location) {
+            try workspace.reveal(open)
+        } else {
+            workspace.retarget(id, to: next.location)
+            content.retarget(next)
+        }
+        sync()
+    }
+
+    /// A commit never changes, so only uncommitted and branch diffs read again after each read of their space.
+    func reloadDiffs(in space: Space) {
+        for id in workspace.layout(of: space).terminals {
+            guard let content = tabs.content(of: id) as? DiffContent, content.target.scope.isLive else { continue }
+            content.reload()
+        }
+    }
+
+    func hasDiffs(in space: Space) -> Bool {
+        workspace.layout(of: space).terminals.contains { workspace.document($0)?.kind == .diff }
+    }
+
+    private func openDiffTab(at location: String, in space: Space, preview: Bool) throws {
+        guard let kind = documentKinds.first(where: { $0.kind == .diff }) else { throw CommandError.invalidArguments("this build cannot show diffs") }
+        let content = try kind.open(location) { [weak self] in self?.sync() }
+        let id = workspace.newDocument(.diff, at: location, isPreview: preview)
+        do {
+            try workspace.openForReview(id, in: space)
+        } catch {
+            workspace.detach(id)
+            throw error
+        }
+        stack.add(content.view)
+        tabs.add(content, as: id)
+        content.attach(as: id) { [weak self] descriptor, arguments in self?.run(descriptor, arguments) }
+    }
+
+    private func diffFiles(of scope: DiffScope, in space: Space) -> [String] {
+        guard let changes = sourceControlTasks.refresh.changes[space] else { return [] }
+        switch scope {
+        case .uncommitted: return changes.uncommitted.map(\.path)
+        case .branch: return changes.branchFiles.map(\.path)
+        case let .commit(hash): return changes.commits.first { $0.hash.hasPrefix(hash) }?.files.map(\.path) ?? []
+        }
+    }
+}
+
+private extension DiffScope {
+    var isLive: Bool {
+        if case .commit = self { return false }
+        return true
+    }
+}

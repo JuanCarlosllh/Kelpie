@@ -17,6 +17,8 @@ final class SourceControlTasks {
     private var followed: [Space: Follow] = [:]
     private(set) var refresh = SourceControlRefresh()
     var onChange: (() -> Void)?
+    /// After each good read of a space, for its open diffs.
+    var onRead: ((Space) -> Void)?
 
     init(reader: any ChangeReading, watcher: any FolderWatching) {
         self.reader = reader
@@ -106,6 +108,7 @@ final class SourceControlTasks {
         switch result {
         case let .success(changes):
             refresh.apply(changes, to: space)
+            onRead?(space)
         case let .failure(error):
             if refresh.fail(error, of: space) {
                 Log.git.error("source control of \(space.argument, privacy: .private) could not be read: \(error.description, privacy: .public)")

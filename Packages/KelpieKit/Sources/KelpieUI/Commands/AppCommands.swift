@@ -12,6 +12,7 @@ public enum AppCommands {
         }
         registerTerminals(in: registry, window: window)
         registerFiles(in: registry, window: window)
+        registerDiffs(in: registry, window: window)
         registerPanes(in: registry, window: window)
         registerProjects(in: registry, window: window)
         registerInspector(in: registry, window: window)
@@ -51,6 +52,21 @@ public enum AppCommands {
         registry.register(.goForward) { arguments in
             try arguments.rejectUnknown()
             try window.goForward()
+        }
+    }
+
+    private static func registerDiffs(in registry: CommandRegistry, window: MainWindow) {
+        registry.register(.openDiff) { arguments in
+            try window.openDiff(DiffOpenRequest(arguments: arguments, home: NSHomeDirectory()))
+        }
+        registry.register(.keepDiff) { arguments in
+            try window.keepDiff(TerminalID.target(in: arguments))
+        }
+        registry.register(.nextDiff) { arguments in
+            try window.stepDiff(TerminalID.target(in: arguments), by: 1)
+        }
+        registry.register(.previousDiff) { arguments in
+            try window.stepDiff(TerminalID.target(in: arguments), by: -1)
         }
     }
 

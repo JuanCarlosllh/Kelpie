@@ -83,6 +83,7 @@ extension MainWindow {
                 pane: layout.pane(of: id)?.id,
                 project: workspace.project(of: space),
                 worktree: space.worktreePath,
+                isPreview: document.isPreview,
             )
         }
     }
