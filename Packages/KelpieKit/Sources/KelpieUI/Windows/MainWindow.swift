@@ -22,6 +22,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
     var workspace: Workspace
     var activity = TerminalActivity()
     var agents = TerminalAgents()
+    var foregrounds = TerminalForegrounds()
     let agentIntegrations: [any AgentIntegration]
     let documentKinds: [any DocumentKind]
     let folders: any FolderReading

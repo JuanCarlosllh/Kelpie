@@ -3,17 +3,18 @@ import Foundation
 import KelpieCore
 
 /// The app side of one control connection. It follows a host that starts late, ends, or comes back under the same ID.
-final class AgentChannel: @unchecked Sendable {
+final class SessionChannel: @unchecked Sendable {
     private let path: String
-    private let update: @Sendable (AgentUpdate) -> Void
+    private let update: @Sendable (SessionUpdate) -> Void
     // Everything below is touched only on `queue`.
-    private let queue = DispatchQueue(label: "dev.kelpie.agent-channel")
+    private let queue = DispatchQueue(label: "dev.kelpie.session-channel")
     private var source: DispatchSourceRead?
     private var decoder = SessionFrameDecoder()
     private var cancelled = false
-    private var delivered: AgentUpdate?
+    private var agent: AgentStatus??
+    private var foreground: String??
 
-    init(path: String, update: @escaping @Sendable (AgentUpdate) -> Void) {
+    init(path: String, update: @escaping @Sendable (SessionUpdate) -> Void) {
         self.path = path
         self.update = update
     }
@@ -58,15 +59,24 @@ final class AgentChannel: @unchecked Sendable {
         let count = buffer.withUnsafeMutableBytes { Darwin.read(fd, $0.baseAddress, $0.count) }
         if count < 0, errno == EAGAIN || errno == EINTR { return }
         guard count > 0, let frames = try? decoder.feed(buffer[..<count]) else { return closed() }
-        for case let .agent(status) in frames {
-            deliver(.reported(status))
+        for frame in frames {
+            switch frame {
+            case let .agent(status): deliver(.agent(status))
+            case let .foreground(name): deliver(.foreground(name))
+            default: break
+            }
         }
     }
 
-    /// A reconnect repeats the status, so only a change is delivered.
-    private func deliver(_ next: AgentUpdate) {
-        guard !cancelled, delivered != next else { return }
-        delivered = next
+    /// Each kind is delivered only when it changes, and a loss forgets both, so the reports of a reconnect restore them.
+    private func deliver(_ next: SessionUpdate) {
+        guard !cancelled else { return }
+        switch next {
+        case let .agent(status) where agent != .some(status): agent = status
+        case let .foreground(name) where foreground != .some(name): foreground = name
+        case .lost where agent != nil || foreground != nil: (agent, foreground) = (nil, nil)
+        default: return
+        }
         update(next)
     }
 

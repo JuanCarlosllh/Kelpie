@@ -31,6 +31,7 @@ extension MainWindow {
                     worktree: space.worktreePath,
                     session: workspace.session(of: id),
                     agent: agents.live[id],
+                    foreground: foregrounds.names[id],
                 )
             }
         }
