@@ -7,6 +7,7 @@ public struct AppSnapshot: Codable, Sendable, Equatable {
     public let selectedProject: ProjectID?
     public let selectedWorktree: String?
     public let terminals: [TerminalSnapshot]
+    public let documents: [DocumentSnapshot]
     public let layouts: [LayoutSnapshot]
     public let worktrees: [WorktreeSnapshot]
     public var settings: SettingsSnapshot?
@@ -18,6 +19,7 @@ public struct AppSnapshot: Codable, Sendable, Equatable {
         selectedProject: ProjectID? = nil,
         selectedWorktree: String? = nil,
         terminals: [TerminalSnapshot] = [],
+        documents: [DocumentSnapshot] = [],
         layouts: [LayoutSnapshot] = [],
         worktrees: [WorktreeSnapshot] = [],
     ) {
@@ -27,6 +29,7 @@ public struct AppSnapshot: Codable, Sendable, Equatable {
         self.selectedProject = selectedProject
         self.selectedWorktree = selectedWorktree
         self.terminals = terminals.sorted { $0.id < $1.id }
+        self.documents = documents.sorted { $0.id < $1.id }
         self.layouts = layouts
         self.worktrees = worktrees
     }

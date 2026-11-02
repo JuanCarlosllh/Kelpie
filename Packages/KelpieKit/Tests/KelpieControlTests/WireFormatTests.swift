@@ -126,7 +126,8 @@ struct WireFormatTests {
 
         let line = try LineCodec.encode(ControlResponse.state(snapshot: snapshot))
 
-        #expect(String(bytes: line, encoding: .utf8) == #"{"state":{"snapshot":{"layouts":[],"projects":[{"folder":"/work/kelpie","id":1,"name":"kelpie"}],"#
+        #expect(String(bytes: line, encoding: .utf8) == #"{"state":{"snapshot":{"documents":[],"#
+            + #""layouts":[],"projects":[{"folder":"/work/kelpie","id":1,"name":"kelpie"}],"#
             + #""terminals":[{"exitCode":3,"hasActivity":true,"id":2,"isFocused":false,"project":1,"title":"zsh","workingDirectory":"/work/kelpie"},"#
             + #"{"hasActivity":false,"id":3,"isFocused":true,"session":"0123456789ab","title":"sh","workingDirectory":"/"}],"#
             + #""version":"1","windows":[],"worktrees":[]}}}"# + "\n")
@@ -157,7 +158,8 @@ struct WireFormatTests {
 
         let line = try LineCodec.encode(AppSnapshot(version: "1", windows: [], terminals: [terminal], layouts: [layout]))
 
-        #expect(String(bytes: line, encoding: .utf8) == #"{"layouts":[{"focusedPane":3,"project":1,"root":{"first":{"pane":1,"selected":4,"tabs":[2,4]},"#
+        #expect(String(bytes: line, encoding: .utf8) == #"{"documents":[],"#
+            + #""layouts":[{"focusedPane":3,"project":1,"root":{"first":{"pane":1,"selected":4,"tabs":[2,4]},"#
             + #""ratio":0.5,"second":{"pane":3,"selected":5,"tabs":[5]},"split":"right"}}],"projects":[],"#
             + #""terminals":[{"hasActivity":false,"id":5,"isFocused":true,"pane":3,"project":1,"title":"sh","workingDirectory":"/"}],"#
             + #""version":"1","windows":[],"worktrees":[]}"# + "\n")
@@ -200,7 +202,8 @@ struct WireFormatTests {
 
         let line = try LineCodec.encode(snapshot)
 
-        #expect(String(bytes: line, encoding: .utf8) == #"{"layouts":[{"project":1,"worktree":"/w/app/acme-1-try-it"}],"projects":[],"selectedProject":1,"#
+        #expect(String(bytes: line, encoding: .utf8) == #"{"documents":[],"#
+            + #""layouts":[{"project":1,"worktree":"/w/app/acme-1-try-it"}],"projects":[],"selectedProject":1,"#
             + #""selectedWorktree":"/w/app/acme-1-try-it","terminals":[{"hasActivity":false,"id":5,"isFocused":true,"project":1,"title":"sh","#
             + #""workingDirectory":"/w/app/acme-1-try-it","worktree":"/w/app/acme-1-try-it"}],"version":"1","windows":[],"worktrees":["#
             + #"{"branch":"main","head":"abc","isBase":true,"isDeleting":false,"isMissing":false,"name":"app","path":"/work/app","project":1},"#
@@ -237,7 +240,7 @@ struct WireFormatTests {
             checkCounts: CheckCounts(passed: 5, failed: 1),
         )
 
-        #expect(try pullRequestLine(details) == #"{"layouts":[],"projects":[],"terminals":[],"version":"1","windows":[],"worktrees":["#
+        #expect(try pullRequestLine(details) == #"{"documents":[],"layouts":[],"projects":[],"terminals":[],"version":"1","windows":[],"worktrees":["#
             + #"{"branch":"main","head":"abc","isBase":true,"isDeleting":false,"isMissing":false,"name":"app","path":"/work/app","project":1,"#
             + #""pullRequest":{"additions":471,"author":"ana","baseBranch":"main","checks":{"failed":1,"passed":5,"pending":0,"skipped":0},"#
             + #""deletions":4,"number":12,"repository":"acme/app","reviewDecision":"changesRequested","status":"checksFailing","#

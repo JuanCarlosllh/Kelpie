@@ -35,6 +35,18 @@ struct TextFileTests {
         #expect(reading(path) == .binary)
     }
 
+    /// A click in the tree sends a binary to its default app, so the probe must agree with what `read` refuses.
+    @Test func theProbeCallsBinaryExactlyWhatReadRefusesAsBinary() throws {
+        let binary = try file("image.bin", Data("PNG".utf8) + Data([0]))
+        let lateNul = try file("late.txt", Data(repeating: 0x61, count: TextFile.binaryProbe) + Data([0]))
+        let text = try file("notes.txt", Data("plain\n".utf8))
+
+        #expect(TextFile.isBinary(binary))
+        #expect(!TextFile.isBinary(lateNul))
+        #expect(!TextFile.isBinary(text))
+        #expect(!TextFile.isBinary(folder + "/missing.txt"))
+    }
+
     @Test func invalidUTF8IsRefused() throws {
         let path = try file("latin1.txt", Data([0x63, 0x61, 0x66, 0xE9, 0x0A]))
 

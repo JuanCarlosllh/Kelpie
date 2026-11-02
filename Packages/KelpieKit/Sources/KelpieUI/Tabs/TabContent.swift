@@ -30,5 +30,6 @@ public struct TabLook: Equatable, Sendable {
 public protocol DocumentKind {
     var kind: TabKind { get }
     func exists(_ location: String) -> Bool
-    func open(_ location: String) throws -> any TabContent
+    /// The content calls `lookChanged` when its title or edited mark changes, so the window redraws the tab.
+    func open(_ location: String, lookChanged: @escaping () -> Void) throws -> any TabContent
 }

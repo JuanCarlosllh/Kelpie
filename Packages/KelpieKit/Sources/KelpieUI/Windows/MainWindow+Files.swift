@@ -1,4 +1,6 @@
+import AppKit
 import KelpieCore
+import KelpieEditor
 
 extension MainWindow {
     /// The Files section shows the folder of the selected space. The Scratchpad has none.
@@ -17,7 +19,12 @@ extension MainWindow {
         model.files.collapse(path)
     }
 
+    /// Only a click sends a binary to its default app. Over the socket, file.open refuses it.
     func openFromTree(_ path: String) {
+        guard !TextFile.isBinary(path) else {
+            NSWorkspace.shared.open(URL(filePath: path))
+            return
+        }
         run(.openFile, ["path": path])
     }
 

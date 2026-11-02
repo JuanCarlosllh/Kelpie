@@ -20,9 +20,14 @@ public enum Folder {
     }
 
     static func existing(_ path: String, home: String, argument: String) throws(CommandError) -> String {
+        let expanded = try absolute(path, home: home, argument: argument)
+        guard exists(expanded) else { throw .invalidArguments("\(argument) is not an existing folder") }
+        return expanded
+    }
+
+    static func absolute(_ path: String, home: String, argument: String) throws(CommandError) -> String {
         let expanded = path == "~" ? home : path.hasPrefix("~/") ? home + path.dropFirst() : path
         guard expanded.hasPrefix("/") else { throw .invalidArguments("\(argument) must be an absolute path") }
-        guard exists(expanded) else { throw .invalidArguments("\(argument) is not an existing folder") }
         return expanded
     }
 
