@@ -8,7 +8,7 @@ Native macOS ADE (agentic development environment) in Swift 6, SwiftUI and AppKi
 make bootstrap   install xcodegen, xcbeautify, swiftlint, swiftformat and the Metal Toolchain; checks Xcode 27; runs make ghostty
 make ghostty     build GhosttyKit from the commit and Zig in ghostty.pin, once per pin, about 3 minutes cold
 make test        swift test on Packages/KelpieKit, no app needed; FILTER=regex runs only the matching suites and tests
-make run         build, launch this checkout's app in the background, return once it answers; prints the ping JSON
+make run         build, launch this checkout's app, return once it answers; prints the ping JSON; in front from a terminal, else in the background
 make stop        quit this checkout's app: app.quit, then TERM, then KILL; the session hosts and their programs keep running
 make smoke       end to end on a copy of the app with its own socket: the window, real terminals, projects, text reads, exit codes, relaunch, quit
 make lint        swiftformat --lint and swiftlint --strict
@@ -89,7 +89,7 @@ Run only the tests that cover the change. Never run the whole suite for a small 
 - `make smoke` takes about a minute. Run it only when the change alters what only the running app shows: launch, quit and relaunch, sessions, the socket, or a command that the smoke checks and no unit test covers. Run it once when the work is done, not after each edit.
 - `make check` runs all of them. Run it only when the user asks.
 
-Never take the focus from the user. `scripts/run.sh` opens the app with `open -g`, and the app never activates itself. Do not activate it with lldb, `osascript` or a plain `open` without asking first.
+Never take the focus from the user. `scripts/run.sh` opens the app with `open -g` when its output is not a terminal, as from an agent or `make smoke`, and the app never activates itself. Do not activate it with lldb, `osascript` or a plain `open` without asking first.
 
 ## Debugging
 
