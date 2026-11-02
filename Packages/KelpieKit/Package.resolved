@@ -1,5 +1,5 @@
 {
-  "originHash" : "be9ee3e20117c9ac86248d8b0ad679670579f01465e87b8f57b613c67d088f07",
+  "originHash" : "15d45e584ad0c05870f21afa8d94984f95bf44ef3f785ed60afb6ae4bb3a01d0",
   "pins" : [
     {
       "identity" : "swift-argument-parser",
@@ -38,12 +38,39 @@
       }
     },
     {
+      "identity" : "tree-sitter-dockerfile",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/camdencheek/tree-sitter-dockerfile",
+      "state" : {
+        "revision" : "868e44ce378deb68aac902a9db68ff82d2299dd0",
+        "version" : "0.2.0"
+      }
+    },
+    {
       "identity" : "tree-sitter-go",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/tree-sitter/tree-sitter-go",
       "state" : {
         "revision" : "1547678a9da59885853f5f5cc8a99cc203fa2e2c",
         "version" : "0.25.0"
+      }
+    },
+    {
+      "identity" : "tree-sitter-go-mod",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/camdencheek/tree-sitter-go-mod",
+      "state" : {
+        "revision" : "3b01edce2b9ea6766ca19328d1850e456fde3103",
+        "version" : "1.1.0"
+      }
+    },
+    {
+      "identity" : "tree-sitter-go-sum",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/tree-sitter-grammars/tree-sitter-go-sum",
+      "state" : {
+        "revision" : "afd6da80a9509c2edbc0f3ea540564d100babd67",
+        "version" : "1.0.0"
       }
     },
     {
@@ -71,6 +98,15 @@
       "state" : {
         "revision" : "ee35a6ebefcef0c5c416c0d1ccec7370cfca5a24",
         "version" : "0.24.8"
+      }
+    },
+    {
+      "identity" : "tree-sitter-make",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/tree-sitter-grammars/tree-sitter-make",
+      "state" : {
+        "revision" : "5e9e8f8ff3387b0edcaa90f46ddf3629f4cfeb1d",
+        "version" : "1.1.1"
       }
     },
     {

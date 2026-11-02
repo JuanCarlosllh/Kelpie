@@ -3,11 +3,15 @@ import KelpieCore
 import SwiftTreeSitter
 import Synchronization
 import TreeSitterBash
+import TreeSitterDockerfile
 import TreeSitterGo
+import TreeSitterGoMod
+import TreeSitterGosum
 import TreeSitterHCL
 import TreeSitterJava
 import TreeSitterJavaScript
 import TreeSitterJSON
+import TreeSitterMake
 import TreeSitterMarkdown
 import TreeSitterPython
 import TreeSitterRust
@@ -37,7 +41,9 @@ public struct Grammar: Sendable {
     /// The exact file name first, then the extension, then a shebang on the first line of `text`.
     static func id(forPath path: String, text: String = "") -> String? {
         let url = URL(filePath: path)
-        return names[url.lastPathComponent] ?? extensions[url.pathExtension.lowercased()] ?? shebang(text)
+        let name = url.lastPathComponent
+        let named = names[name] ?? (name.hasPrefix("Dockerfile.") ? "dockerfile" : nil)
+        return named ?? extensions[url.pathExtension.lowercased()] ?? shebang(text)
     }
 
     /// `#!/usr/bin/env -S python3 -u` names python3: the program, or the first word after `env` and its options.
@@ -89,11 +95,18 @@ public struct Grammar: Sendable {
         "hcl": { tree_sitter_hcl() },
         "terraform": { tree_sitter_hcl() },
         "toml": { tree_sitter_toml() },
+        "dockerfile": { tree_sitter_dockerfile() },
+        "make": { tree_sitter_make() },
+        "gomod": { tree_sitter_gomod() },
+        "gosum": { tree_sitter_gosum() },
     ]
 
     private static let names: [String: String] = [
         ".prettierrc": "json", ".eslintrc": "json",
         "Cargo.lock": "toml",
+        "Dockerfile": "dockerfile", "Containerfile": "dockerfile",
+        "Makefile": "make", "makefile": "make", "GNUmakefile": "make",
+        "go.mod": "gomod", "go.sum": "gosum",
     ]
     private static let interpreters: [String: String] = [
         "sh": "bash", "bash": "bash", "zsh": "bash", "dash": "bash", "ksh": "bash",
@@ -117,5 +130,7 @@ public struct Grammar: Sendable {
         "hcl": "hcl",
         "tf": "terraform", "tfvars": "terraform",
         "toml": "toml",
+        "dockerfile": "dockerfile",
+        "mk": "make",
     ]
 }

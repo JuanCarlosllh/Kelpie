@@ -7,13 +7,14 @@ public enum HighlightKind: String, Sendable {
 
     private static let names: [String: HighlightKind] = [
         "keyword": .keyword, "label": .keyword, "variable.builtin": .keyword, "conditional": .keyword, "storageclass": .keyword,
+        "repeat": .keyword, "include": .keyword, "exception": .keyword,
         "string": .string, "character": .string, "escape": .string, "text.literal": .string,
         "string.special.key": .property,
         "comment": .comment,
         "type": .type, "constructor": .type,
         "function": .function,
         "number": .number, "float": .number, "boolean": .number,
-        "constant": .constant,
+        "constant": .constant, "symbol": .constant,
         "property": .property, "variable.member": .property, "field": .property,
         "variable": .variable, "parameter": .variable,
         "operator": .operator,

@@ -55,6 +55,10 @@ struct HighlighterTests {
         ),
         ("terraform", "resource \"x\" \"y\" { a = \"s\" } # c\n", [(0, HighlightKind.keyword), (24, .string), (29, .comment)]),
         ("toml", "[table]\nkey = \"s\" # c\n", [(8, HighlightKind.property), (14, .string), (18, .comment)]),
+        ("dockerfile", "# c\nFROM alpine\nENV A=\"x\"\n", [(0, HighlightKind.comment), (4, .keyword), (16, .keyword), (22, .string)]),
+        ("make", "include a.mk\n# c\n", [(0, HighlightKind.keyword), (13, .comment)]),
+        ("gomod", "module x\n// c\ngo 1.22\n", [(0, HighlightKind.keyword), (9, .comment), (14, .keyword)]),
+        ("gosum", "a v1.0.0 h1:abc=\n", [(12, HighlightKind.constant)]),
     ])
     func newLanguagesColourTheirKeywordsStringsAndComments(grammar: String, text: String, expected: [(Int, HighlightKind)]) throws {
         let found = try highlights(text, grammar: grammar)
