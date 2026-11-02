@@ -105,4 +105,64 @@ struct GitFoldersTests {
 
         #expect(await reader.entries(of: locked).isEmpty)
     }
+
+    private func listed(_ root: String, ignored: Bool = false, limit: Int = GitFolders.fileLimit) async -> [String] {
+        await reader.files(under: root, includingIgnored: ignored, limit: limit).files.map { $0.isIgnored ? "\($0.path) (ignored)" : $0.path }.sorted()
+    }
+
+    private func committedRepo() throws -> String {
+        let repo = "\(folder)/repo"
+        try make(repo, folder: true)
+        try git("init", "-q", "-b", "main", in: repo)
+        try Data("build/\n".utf8).write(to: URL(filePath: "\(repo)/.gitignore"))
+        try make("\(repo)/src/a.swift")
+        try make("\(repo)/src/gone.swift")
+        try git("add", ".", in: repo)
+        try git("commit", "-q", "-m", "first", in: repo)
+        try FileManager.default.removeItem(atPath: "\(repo)/src/gone.swift")
+        try make("\(repo)/notes.md")
+        try make("\(repo)/build/out.o")
+        try make("\(repo)/.DS_Store")
+        return repo
+    }
+
+    /// The filter searches this list, so a missing file cannot be found and a deleted one would open nothing.
+    @Test func everyFileIsListedRelativeToTheRootAndIgnoredOnesOnlyWhenAsked() async throws {
+        let repo = try committedRepo()
+
+        #expect(await listed(repo) == [".gitignore", "notes.md", "src/a.swift"])
+        #expect(await listed(repo, ignored: true) == [".gitignore", "build/out.o (ignored)", "notes.md", "src/a.swift"])
+    }
+
+    @Test func aSubfolderRootListsOnlyItsOwnFiles() async throws {
+        let repo = try committedRepo()
+
+        #expect(await listed("\(repo)/src") == ["a.swift"])
+    }
+
+    @Test func outsideARepositoryTheWalkListsFilesWithoutTheGitFolder() async throws {
+        let plain = "\(folder)/plain"
+        try make("\(plain)/.git", folder: true)
+        try make("\(plain)/node_modules/x.js")
+        try make("\(plain)/notes.txt")
+
+        #expect(await listed(plain) == ["node_modules/x.js", "notes.txt"])
+    }
+
+    /// A huge folder must not stall the filter, and the Files section says the list is cut short.
+    @Test(arguments: [true, false])
+    func theListingStopsAtTheLimitAndSaysSo(inRepository: Bool) async throws {
+        let root = "\(folder)/limited"
+        try make(root, folder: true)
+        if inRepository { try git("init", "-q", "-b", "main", in: root) }
+        for name in ["a.txt", "b.txt", "c.txt"] {
+            try make("\(root)/\(name)")
+        }
+
+        let listing = await reader.files(under: root, includingIgnored: false, limit: 2)
+
+        #expect(listing.files.count == 2)
+        #expect(!listing.isComplete)
+        #expect(await reader.files(under: root, includingIgnored: false, limit: 3).isComplete)
+    }
 }
