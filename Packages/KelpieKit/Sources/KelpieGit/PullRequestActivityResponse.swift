@@ -23,7 +23,7 @@ struct ActivityReply: Sendable {
     }
 
     /// A run that ended at another time belongs to another post of the status, so it gives no start.
-    func activity(timedBy runs: [String: StatusRun]) -> PullRequestActivity {
+    func activity(timedBy runs: [String: StatusRun], emoji: [String: String] = [:]) -> PullRequestActivity {
         let checks = activity.checks.map { check in
             guard let end = statusEnds[check.id], let run = runs[check.name], run.end == end, let start = run.start else { return check }
             return check.started(at: start)
@@ -38,7 +38,7 @@ struct ActivityReply: Sendable {
             hasMoreThreads: activity.hasMoreThreads,
             comments: activity.comments,
             hasMoreComments: activity.hasMoreComments,
-            emoji: activity.emoji,
+            emoji: emoji,
         )
     }
 }
