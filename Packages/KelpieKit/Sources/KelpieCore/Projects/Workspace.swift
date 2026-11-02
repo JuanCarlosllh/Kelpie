@@ -231,8 +231,9 @@ public struct Workspace: Sendable, Equatable {
         try edit(space) { layout, _ throws(CommandError) in try layout.move(terminal, to: pane, index: index) }
     }
 
+    /// The oldest project owns a worktree that several list, so the sidebar order never moves it.
     private func project(holding path: String) -> ProjectID? {
-        saved.projects.first { project in worktrees(of: project.id).contains { $0.path == path } }?.id
+        saved.projects.map(\.id).sorted().first { id in worktrees(of: id).contains { $0.path == path } }
     }
 
     private mutating func choose(_ space: Space) {
@@ -273,6 +274,13 @@ public struct Workspace: Sendable, Equatable {
 }
 
 public extension Workspace {
+    /// `index` counts the list without the moved project, and an index past the end appends.
+    mutating func move(_ id: ProjectID?, to index: Int) throws(CommandError) {
+        let project = try targetProject(id)
+        saved.projects.removeAll { $0.id == project.id }
+        saved.projects.insert(project, at: min(index, saved.projects.count))
+    }
+
     func isDeleting(_ space: Space) -> Bool {
         space.worktreePath.map { deleting.contains($0) } ?? false
     }
