@@ -43,4 +43,21 @@ struct SpaceArgumentsTests {
     func badProjectTargetsAreRejected(arguments: [String: String], reason: String) {
         #expect(throws: CommandError.invalidArguments(reason)) { try ProjectID.target(in: arguments) }
     }
+
+    @Test func aProjectMoveTakesAnIndexAndTheSelectedProjectWithoutAProject() throws {
+        #expect(try ProjectMoveRequest(arguments: ["project": "2", "index": "0"]) == ProjectMoveRequest(project: ProjectID(rawValue: 2), index: 0))
+        #expect(try ProjectMoveRequest(arguments: ["index": "3"]) == ProjectMoveRequest(project: nil, index: 3))
+    }
+
+    @Test(arguments: [
+        ([:], "index is required"),
+        (["index": "-1"], "index must be 0 or more"),
+        (["index": "x"], "index must be 0 or more"),
+        (["index": ""], "index must be 0 or more"),
+        (["project": "0", "index": "1"], "project must be a project ID from kelpie state"),
+        (["index": "1", "space": "1"], "unknown argument space"),
+    ])
+    func badProjectMovesAreRejected(arguments: [String: String], reason: String) {
+        #expect(throws: CommandError.invalidArguments(reason)) { try ProjectMoveRequest(arguments: arguments) }
+    }
 }
