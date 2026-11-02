@@ -5,6 +5,7 @@ import KelpieEditor
 extension MainWindow: FileListConfiguring {
     public func apply(_ visibility: FileVisibility) {
         model.fileVisibility = visibility
+        model.files.show(visibility)
     }
 
     /// The Files section shows the folder of the selected space. The Scratchpad has none.
@@ -35,7 +36,7 @@ extension MainWindow: FileListConfiguring {
     private func load(_ folder: String) {
         Task {
             let entries = await folders.entries(of: folder)
-            model.files.load(entries.filter { !$0.isIgnored }, in: folder)
+            model.files.load(entries, in: folder)
         }
     }
 }
