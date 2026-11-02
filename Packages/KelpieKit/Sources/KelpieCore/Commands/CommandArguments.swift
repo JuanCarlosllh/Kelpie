@@ -4,4 +4,12 @@ public extension [String: String] {
             throw .invalidArguments("unknown argument \(unknown)")
         }
     }
+
+    mutating func takeFlag(_ key: String) throws(CommandError) -> Bool {
+        switch removeValue(forKey: key) {
+        case nil, "false": false
+        case "true": true
+        default: throw .invalidArguments("\(key) must be true or false")
+        }
+    }
 }

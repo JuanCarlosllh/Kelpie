@@ -12,6 +12,7 @@ struct WorktreeDeletionTextTests {
         isListed: Bool = true,
         hasDetachedWork: Bool = false,
         terminals: Int = 0,
+        running: [CloseRisk] = [],
     ) -> WorktreeDeletionText {
         WorktreeDeletionText(
             WorktreeDeletion(
@@ -23,6 +24,7 @@ struct WorktreeDeletionTextTests {
                 hasDetachedWork: hasDetachedWork,
             ),
             terminals: terminals,
+            running: running,
         )
     }
 
@@ -49,6 +51,14 @@ struct WorktreeDeletionTextTests {
             "Its terminal will close.",
         ])
         #expect(text([], terminals: 2).details.last == "Its 2 terminals will close.")
+    }
+
+    @Test func programsThatRunInItsTerminalsAreNamedOnce() {
+        let claude = AgentKind(rawValue: "claude")
+
+        #expect(text([], terminals: 3, running: [.program("npm"), .agent(claude, .idle), .program("npm")]).details.last
+            == "npm and Claude run in its terminals. They will stop.")
+        #expect(text([], terminals: 1, running: [.program("npm")]).details.last == "npm runs in its terminal. It will stop.")
     }
 
     @Test func aWorktreeGitNoLongerListsOnlyClosesItsTerminals() {

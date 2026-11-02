@@ -85,6 +85,8 @@ final class HostLoop {
     var clients: [Int32: Client] = [:]
     var relay: Int32?
     var agent: AgentStatus?
+    var foreground: String?
+    var foregroundGroup: pid_t = 0
     var pendingInput: [UInt8] = []
     var exitCode: Int32?
     var ending = false
@@ -158,7 +160,9 @@ final class HostLoop {
         case EVFILT_PROC where event.ident == UInt(child): childExited(buffer: &buffer)
         case EVFILT_PROC: agentExited(pid_t(event.ident))
         case EVFILT_TIMER where event.ident == Self.killTimer: signalChildren(SIGKILL)
-        case EVFILT_TIMER where event.ident == Self.reapTimer: reapIfExited(buffer: &buffer)
+        case EVFILT_TIMER where event.ident == Self.reapTimer:
+            reapIfExited(buffer: &buffer)
+            checkForeground(rescan: true)
         case EVFILT_TIMER: done = true
         case EVFILT_READ: readable(Int32(event.ident), buffer: &buffer)
         case EVFILT_WRITE: writable(Int32(event.ident))
@@ -169,7 +173,9 @@ final class HostLoop {
     private func readable(_ descriptor: Int32, buffer: inout [UInt8]) {
         switch descriptor {
         case listener: acceptClients()
-        case device: readDevice(buffer: &buffer)
+        case device:
+            readDevice(buffer: &buffer)
+            checkForeground()
         default: if let client = clients[descriptor] { readClient(client, buffer: &buffer) }
         }
     }
@@ -217,6 +223,7 @@ final class HostLoop {
             while waitpid(child, &status, 0) < 0, errno == EINTR {}
         }
         exitCode = SessionHost.exitCode(of: status)
+        checkForeground()
         queue.cancelTimer(Self.killTimer)
         queue.cancelTimer(Self.reapTimer)
         readDevice(buffer: &buffer)

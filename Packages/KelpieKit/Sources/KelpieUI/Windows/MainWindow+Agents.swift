@@ -2,11 +2,12 @@ import KelpieCore
 
 extension MainWindow {
     /// An update for a tab that closed, or whose session changed, is dropped.
-    func watchAgent(_ id: TerminalID) {
+    func watchSession(_ id: TerminalID) {
         guard let session = workspace.session(of: id) else { return }
-        sessions.watchAgent(of: session) { [weak self] update in
+        sessions.watch(session) { [weak self] update in
             guard let self, workspace.session(of: id) == session else { return }
             agents.apply(update, to: id)
+            foregrounds.apply(update, to: id)
             sync()
         }
     }
@@ -20,8 +21,9 @@ extension MainWindow {
         }
     }
 
-    func forgetAgent(_ id: TerminalID) {
-        if let session = workspace.session(of: id) { sessions.unwatchAgent(of: session) }
+    func forgetSession(_ id: TerminalID) {
+        if let session = workspace.session(of: id) { sessions.unwatch(session) }
         agents.forget(id)
+        foregrounds.forget(id)
     }
 }

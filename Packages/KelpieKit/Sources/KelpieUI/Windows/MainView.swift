@@ -10,6 +10,7 @@ struct TerminalTab: Identifiable, Equatable {
     let hasActivity: Bool
     let agent: AgentState?
     var isEdited = false
+    var foreground: String?
 }
 
 struct PaneStrip: Equatable {
@@ -68,6 +69,18 @@ public final class WorkspaceModel {
 
     func deleteWorktree(_ path: String) {
         window?.confirmDeletion(of: path)
+    }
+
+    func closeTab(_ id: TabID) {
+        window?.confirmClose(id)
+    }
+
+    func closeOtherTabs(_ id: TabID) {
+        window?.confirmCloseOthers(id)
+    }
+
+    func removeProject(_ id: ProjectID) {
+        window?.confirmRemoval(of: id)
     }
 
     func focusTerminal() {

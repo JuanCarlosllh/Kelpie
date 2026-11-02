@@ -34,6 +34,8 @@ struct SessionFrameTests {
             agentSession: "abc123",
         )),
         .agent(nil),
+        .foreground("npm"),
+        .foreground(nil),
     ])
     func everyFrameRoundTripsThroughEncodedAndFeed(frame: SessionFrame) throws {
         #expect(try decode(frame.encoded) == [frame])
@@ -111,6 +113,16 @@ struct SessionFrameTests {
 
     @Test func aHostWithNoAgentSendsAnEmptyAgentFrame() {
         #expect(SessionFrame.agent(nil).encoded == [8, 0, 0, 0, 0])
+    }
+
+    /// A host from an older build never sends this type, and the app reads its silence as nothing running.
+    @Test func aPromptSendsAnEmptyForegroundFrameOfItsOwnType() {
+        #expect(SessionFrame.foreground(nil).encoded == [9, 0, 0, 0, 0])
+        #expect(SessionFrame.version == 1)
+    }
+
+    @Test func aForegroundNameThatIsNotUTF8IsMalformed() {
+        #expect(throws: SessionFrameError.malformed(type: 9)) { try decode(raw(type: 9, length: 2, payload: [0xFF, 0xFE])) }
     }
 
     /// A broken reporter must cost only its own connection, never the host.

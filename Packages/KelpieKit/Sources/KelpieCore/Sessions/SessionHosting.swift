@@ -18,7 +18,7 @@ public protocol SessionHosting: AnyObject {
     func relay(_ launch: TerminalLaunch, session: SessionID) -> TerminalLaunch
     func running() -> [SessionRecord]
     func end(_ id: SessionID)
-    /// Follows the agent status of a session until `unwatchAgent`.
-    func watchAgent(of session: SessionID, update: @escaping @MainActor @Sendable (AgentUpdate) -> Void)
-    func unwatchAgent(of session: SessionID)
+    /// Follows the agent and the foreground program of a session until `unwatch`.
+    func watch(_ session: SessionID, update: @escaping @MainActor @Sendable (SessionUpdate) -> Void)
+    func unwatch(_ session: SessionID)
 }

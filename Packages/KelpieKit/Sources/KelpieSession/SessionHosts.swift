@@ -9,7 +9,7 @@ public final class SessionHosts: SessionHosting {
     public let folder: String
     private let executable: String
     private let lock: Int32
-    private var channels: [SessionID: AgentChannel] = [:]
+    private var channels: [SessionID: SessionChannel] = [:]
 
     /// Falls back when a socket path in `folder` would exceed the Unix socket limit.
     public init(folder: String, fallback: String, executable: String) throws(SessionHostsError) {
@@ -76,16 +76,16 @@ public final class SessionHosts: SessionHosting {
         close(fd)
     }
 
-    public func watchAgent(of session: SessionID, update: @escaping @MainActor @Sendable (AgentUpdate) -> Void) {
+    public func watch(_ session: SessionID, update: @escaping @MainActor @Sendable (SessionUpdate) -> Void) {
         channels[session]?.cancel()
-        let channel = AgentChannel(path: SessionRecord.socketPath(in: folder, id: session)) { status in
-            DispatchQueue.main.async { MainActor.assumeIsolated { update(status) } }
+        let channel = SessionChannel(path: SessionRecord.socketPath(in: folder, id: session)) { next in
+            DispatchQueue.main.async { MainActor.assumeIsolated { update(next) } }
         }
         channels[session] = channel
         channel.start()
     }
 
-    public func unwatchAgent(of session: SessionID) {
+    public func unwatch(_ session: SessionID) {
         channels.removeValue(forKey: session)?.cancel()
     }
 
