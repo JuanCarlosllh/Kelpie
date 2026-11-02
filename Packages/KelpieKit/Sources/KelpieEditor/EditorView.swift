@@ -6,7 +6,7 @@ public final class EditorView: NSScrollView {
     static let highlightLimit = 2 << 20
     private static let unbounded = CGFloat(Float.greatestFiniteMagnitude)
 
-    public let textView = NSTextView(usingTextLayoutManager: false)
+    public let textView: NSTextView = EditorTextView(usingTextLayoutManager: false)
     public private(set) var isEdited = false
     public var onChange: (() -> Void)?
     public private(set) var path: String
@@ -41,6 +41,14 @@ public final class EditorView: NSScrollView {
 
     public var text: String {
         textView.string
+    }
+
+    func dragHost(for types: [NSPasteboard.PasteboardType]) -> NSView? {
+        var view = superview
+        while let candidate = view, Set(candidate.registeredDraggedTypes).isDisjoint(with: types) {
+            view = candidate.superview
+        }
+        return view
     }
 
     public func save() throws(TextFileError) {
