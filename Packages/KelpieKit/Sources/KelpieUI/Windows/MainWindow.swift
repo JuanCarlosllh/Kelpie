@@ -77,7 +77,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         window.isReleasedWhenClosed = false
         window.center()
         terminals.onChange = { [weak self] _ in self?.sync() }
-        terminals.onCloseRequest = { [weak self] id in try? self?.close(id) }
+        terminals.onCloseRequest = { [weak self] id in try? self?.close(id, force: true) }
         terminals.onFocus = { [weak self] id in self?.surfaceFocused(id) }
         terminals.onActivity = { [weak self] id in self?.noteActivity(id) }
         toolbar.toggleSidebar = { [weak self] in self?.run(.toggleSidebar) }
@@ -153,9 +153,10 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         await refreshWorktrees(of: [id])
     }
 
-    public func removeProject(_ id: ProjectID?) throws {
+    public func removeProject(_ id: ProjectID?, force: Bool) throws {
         var next = workspace
         let closing = try next.remove(id)
+        try requireSafeToEnd(closing, force: force)
         try store.commit(next, to: &workspace)
         for terminal in closing {
             end(terminal)

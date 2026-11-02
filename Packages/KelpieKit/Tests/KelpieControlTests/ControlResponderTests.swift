@@ -28,7 +28,7 @@ private final class FixedTerminals: TerminalHosting {
         throw .unavailable
     }
 
-    func close(_ id: TerminalID?) throws(TerminalError) {
+    func close(_ id: TerminalID?, force _: Bool) throws(TerminalError) {
         _ = try text(of: id)
     }
 
@@ -139,10 +139,19 @@ struct ControlResponderTests {
 
     @Test func terminalErrorsFromCommandsKeepTheirMeaning() async {
         registry.register(CommandDescriptor(id: "terminal.close", title: "Close Terminal")) { [terminals] _ in
-            try terminals.close(TerminalID(rawValue: 4))
+            try terminals.close(TerminalID(rawValue: 4), force: false)
         }
 
         #expect(await respond(.invoke(id: "terminal.close", arguments: [:])) == .failure(reason: .unknownTerminal(id: TerminalID(rawValue: 4))))
+    }
+
+    @Test func aRefusedCloseTellsTheScriptWhatRunsAndHowToForceIt() async {
+        registry.register(CommandDescriptor(id: "terminal.close", title: "Close Terminal")) { _ in
+            throw TerminalError.running("sleep in terminal 3")
+        }
+
+        let reason = "still running: sleep in terminal 3, pass force=true to stop anyway"
+        #expect(await respond(.invoke(id: "terminal.close", arguments: [:])) == .failure(reason: .commandFailed(reason: reason)))
     }
 
     @Test func anUnavailableEngineGivesAClearReason() async {

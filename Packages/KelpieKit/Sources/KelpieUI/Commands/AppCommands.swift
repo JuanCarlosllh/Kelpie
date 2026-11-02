@@ -33,10 +33,14 @@ public enum AppCommands {
             }
         }
         registry.register(.closeTerminal) { arguments in
-            try window.close(TerminalID.target(in: arguments))
+            var rest = arguments
+            let force = try rest.takeFlag("force")
+            try window.close(TerminalID.target(in: rest), force: force)
         }
         registry.register(.closeOtherTerminals) { arguments in
-            try window.closeOthers(TerminalID.target(in: arguments))
+            var rest = arguments
+            let force = try rest.takeFlag("force")
+            try window.closeOthers(TerminalID.target(in: rest), force: force)
         }
         registry.register(.selectTerminal) { arguments in
             switch try TerminalSelection(arguments: arguments) {
@@ -105,7 +109,9 @@ public enum AppCommands {
             try await window.addProject(folder: Folder.target(in: arguments, home: NSHomeDirectory()))
         }
         registry.register(.removeProject) { arguments in
-            try window.removeProject(ProjectID.target(in: arguments))
+            var rest = arguments
+            let force = try rest.takeFlag("force")
+            try window.removeProject(ProjectID.target(in: rest), force: force)
         }
         registry.register(.selectSpace) { arguments in
             try await window.select(Space.target(in: arguments))

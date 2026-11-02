@@ -163,8 +163,10 @@ extension MainWindow: TerminalHosting {
         return try await start(launch, in: space, pane: nil) { id in workspace.attach(id, to: space) }
     }
 
-    public func close(_ id: TerminalID?) throws(TerminalError) {
-        try end(resolve(id))
+    public func close(_ id: TerminalID?, force: Bool) throws(TerminalError) {
+        let id = try resolve(id)
+        try requireSafeToEnd([id], force: force)
+        end(id)
         sync()
     }
 
