@@ -38,6 +38,7 @@ struct TerminalTabButton: View {
             Rectangle().fill(.separator).frame(width: 1, height: 14).offset(x: 1.5).opacity(showsSeparator ? 1 : 0)
         }
         .contentShape(.rect)
+        .clickable()
         .help(tab.title)
         .onHover(perform: hover)
         .onTapGesture { run(.selectTerminal) }
@@ -88,6 +89,7 @@ private struct CloseTabButton: View {
         }
         .buttonStyle(.plain)
         .foregroundStyle(.secondary)
+        .clickable()
         .accessibilityLabel(CommandDescriptor.closeTerminal.title)
         .help(CommandDescriptor.closeTerminal.title)
         .onHover { isHovered = $0 }

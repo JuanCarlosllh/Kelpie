@@ -129,4 +129,69 @@ struct FileOutlineTests {
 
         #expect(outline.item(atRow: outline.selectedRow) as? String == "/r/build/b.o")
     }
+
+    private func shownOutline() throws -> FileOutlineView {
+        let (_, outline) = outline(showing: tree())
+        let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 280, height: 400))
+        scroll.documentView = outline
+        let window = NSWindow(contentRect: scroll.frame, styleMask: [], backing: .buffered, defer: true)
+        window.contentView = scroll
+        window.layoutIfNeeded()
+        return try #require(outline as? FileOutlineView)
+    }
+
+    private func center(ofRow row: Int, in outline: NSOutlineView) -> NSPoint {
+        let rect = outline.rect(ofRow: row)
+        return outline.convert(NSPoint(x: rect.midX, y: rect.midY), to: nil)
+    }
+
+    /// The fill must sit on the row the pointer rests on, or the user reads the wrong file as the one a click opens.
+    @Test func onlyTheRowUnderThePointerShowsTheHover() throws {
+        let outline = try shownOutline()
+
+        outline.hover(at: center(ofRow: 2, in: outline))
+
+        let hovered = (0 ..< outline.numberOfRows).filter { (outline.rowView(atRow: $0, makeIfNecessary: true) as? FileRowView)?.showsHover == true }
+        #expect(hovered == [2])
+    }
+
+    /// The selection already marks its row, and a hover fill on top would hide the difference between the two.
+    @Test func aSelectedRowShowsNoHover() throws {
+        let outline = try shownOutline()
+        outline.selectRowIndexes([2], byExtendingSelection: false)
+
+        outline.hover(at: center(ofRow: 2, in: outline))
+
+        #expect((outline.rowView(atRow: 2, makeIfNecessary: true) as? FileRowView)?.showsHover == false)
+    }
+
+    /// One click opens a file or a folder, and the second click of a double click must not close the folder again.
+    @Test func oneClickActivatesItsRowAndASecondClickDoesNot() throws {
+        let outline = try shownOutline()
+        let file = center(ofRow: 4, in: outline)
+
+        #expect(outline.activatedRow(clickAt: file, clickCount: 1) == 4)
+        #expect(outline.activatedRow(clickAt: file, clickCount: 2) == nil)
+    }
+
+    /// The arrow opens and closes its folder by itself, so a toggle from the click would undo it.
+    @Test func aClickOnTheDisclosureArrowLeavesTheFolderToTheArrow() throws {
+        let outline = try shownOutline()
+        let arrow = outline.frameOfOutlineCell(atRow: 1)
+        try #require(!arrow.isEmpty)
+
+        #expect(outline.activatedRow(clickAt: outline.convert(NSPoint(x: arrow.midX, y: arrow.midY), to: nil), clickCount: 1) == nil)
+        #expect(outline.activatedRow(clickAt: center(ofRow: 1, in: outline), clickCount: 1) == 1)
+    }
+
+    /// Empty space below the last file opens nothing, so it keeps the arrow and shows no fill.
+    @Test func theHandAndTheHoverStopAtTheLastRow() throws {
+        let outline = try shownOutline()
+        let last = outline.rect(ofRow: outline.numberOfRows - 1)
+
+        outline.hover(at: outline.convert(NSPoint(x: last.midX, y: last.maxY + 40), to: nil))
+
+        #expect(outline.hoveredRow == -1)
+        #expect(outline.clickableRect == outline.rect(ofRow: 0).union(last))
+    }
 }

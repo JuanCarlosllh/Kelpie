@@ -50,6 +50,24 @@ enum GhosttyInput {
         return (precise ? 1 : 0) | momentum << 1
     }
 
+    @MainActor static let cursors: [ghostty_action_mouse_shape_e: NSCursor] = [
+        GHOSTTY_MOUSE_SHAPE_DEFAULT: .arrow,
+        GHOSTTY_MOUSE_SHAPE_TEXT: .iBeam,
+        GHOSTTY_MOUSE_SHAPE_VERTICAL_TEXT: .iBeamCursorForVerticalLayout,
+        GHOSTTY_MOUSE_SHAPE_POINTER: .pointingHand,
+        GHOSTTY_MOUSE_SHAPE_GRAB: .openHand,
+        GHOSTTY_MOUSE_SHAPE_GRABBING: .closedHand,
+        GHOSTTY_MOUSE_SHAPE_CROSSHAIR: .crosshair,
+        GHOSTTY_MOUSE_SHAPE_CONTEXT_MENU: .contextualMenu,
+        GHOSTTY_MOUSE_SHAPE_NOT_ALLOWED: .operationNotAllowed,
+        GHOSTTY_MOUSE_SHAPE_W_RESIZE: .columnResize(directions: .left),
+        GHOSTTY_MOUSE_SHAPE_E_RESIZE: .columnResize(directions: .right),
+        GHOSTTY_MOUSE_SHAPE_EW_RESIZE: .columnResize,
+        GHOSTTY_MOUSE_SHAPE_N_RESIZE: .rowResize(directions: .up),
+        GHOSTTY_MOUSE_SHAPE_S_RESIZE: .rowResize(directions: .down),
+        GHOSTTY_MOUSE_SHAPE_NS_RESIZE: .rowResize,
+    ]
+
     static var keyboardLayoutID: String? {
         guard let source = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue(),
               let pointer = TISGetInputSourceProperty(source, kTISPropertyInputSourceID) else { return nil }

@@ -48,6 +48,7 @@ struct PaneTabs: View {
             }
             .labelStyle(.iconOnly)
             .buttonStyle(.borderless)
+            .hoverHighlight()
             Spacer(minLength: 0)
         }
         .padding(.horizontal, TerminalStack.tabMargin)

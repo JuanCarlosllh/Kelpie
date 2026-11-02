@@ -68,6 +68,12 @@ extension WorkspaceModel {
         [.project(project)] + (repositories[project]?.worktrees.map { .worktree($0.path) } ?? [])
     }
 
+    /// Other rows list their agents below them, so only a collapsed header shows a state on the row.
+    func rowState(of row: SidebarRow) -> AgentState? {
+        guard case let .header(project, false, _) = row else { return nil }
+        return urgentState(of: spaces(of: project.id))
+    }
+
     func toggleAgents(_ space: Space) {
         if agentsCollapsed.remove(space) == nil { agentsCollapsed.insert(space) }
     }
@@ -78,11 +84,11 @@ extension WorkspaceModel {
     }
 }
 
-/// A space row: its own label with the most urgent agent state at the end, then the agents of the space.
+/// A space row: its own label with an optional agent state at the end, then the agents of the space.
 struct SpaceAgents<Label: View>: View {
     let model: WorkspaceModel
     let space: Space?
-    let state: AgentState?
+    var state: AgentState?
     let indent: Double
     @ViewBuilder let label: Label
 
@@ -159,6 +165,7 @@ private struct AgentList: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .hoverHighlight(spread: 2)
         .help(isCollapsed ? "Show Agents" : "Hide Agents")
     }
 }
@@ -180,6 +187,7 @@ private struct AgentLineView: View {
         }
         .frame(minHeight: 20)
         .contentShape(.rect)
+        .hoverHighlight(spread: 2)
         .onTapGesture(perform: select)
         .help(line.label)
     }
@@ -188,6 +196,7 @@ private struct AgentLineView: View {
 private struct AgentBadge: View {
     let line: AgentLine
     let select: () -> Void
+    @State private var isHovered = false
 
     var body: some View {
         HStack(spacing: 3) {
@@ -196,8 +205,10 @@ private struct AgentBadge: View {
         }
         .padding(.horizontal, 6)
         .padding(.vertical, 3)
-        .background(Color.primary.opacity(0.08), in: .rect(cornerRadius: 6, style: .continuous))
+        .background(Color.primary.opacity(isHovered ? 0.16 : 0.08), in: .rect(cornerRadius: 6, style: .continuous))
         .contentShape(.rect)
+        .onHover { isHovered = $0 }
+        .clickable()
         .onTapGesture(perform: select)
         .help(line.label)
     }

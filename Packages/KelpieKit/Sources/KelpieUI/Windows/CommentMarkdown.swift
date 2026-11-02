@@ -152,13 +152,13 @@ private struct Leaf {
         let raw = String(parsed[run.range].characters)
         let style = run.inlinePresentationIntent ?? []
         if style.contains(.blockHTML) {
-            html = raw
+            html = Self.replacingShortcodes(in: raw, emoji: emoji)
             text = AttributedString()
             return
         }
         html = nil
         if style.contains(.inlineHTML) {
-            text = AttributedString(CommentHTML.tokens(in: raw).map(\.inlineText).joined())
+            text = AttributedString(CommentHTML.tokens(in: Self.replacingShortcodes(in: raw, emoji: emoji)).map(\.inlineText).joined())
             return
         }
         var attributes = AttributeContainer()

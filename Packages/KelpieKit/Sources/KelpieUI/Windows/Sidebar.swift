@@ -17,7 +17,7 @@ struct Sidebar: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     SidebarItem(isSelected: highlighted == SidebarRow.scratchpadID, isEmphasized: isEmphasized) {
-                        SpaceAgents(model: model, space: .scratchpad, state: model.urgentState(of: [.scratchpad]), indent: 0) {
+                        SpaceAgents(model: model, space: .scratchpad, indent: 0) {
                             Label("Scratchpad", systemImage: "note.text")
                         }
                     }
@@ -28,7 +28,7 @@ struct Sidebar: View {
                     ProjectsHeader(model: model)
                     ForEach(rows) { row in
                         SidebarItem(isSelected: highlighted == row.id, isEmphasized: isEmphasized) {
-                            SpaceAgents(model: model, space: row.space, state: agentState(of: row), indent: row.isChild ? Self.childIndent : 0) {
+                            SpaceAgents(model: model, space: row.space, state: model.rowState(of: row), indent: row.isChild ? Self.childIndent : 0) {
                                 content(of: row)
                             }
                         }
@@ -145,13 +145,6 @@ struct Sidebar: View {
         }
     }
 
-    private func agentState(of row: SidebarRow) -> AgentState? {
-        if case let .header(project, isExpanded, _) = row {
-            return isExpanded ? nil : model.urgentState(of: model.spaces(of: project.id))
-        }
-        return row.space.flatMap { model.urgentState(of: [$0]) }
-    }
-
     private func tap(_ row: SidebarRow) {
         guard !row.isDeleting else { return }
         if case let .header(project, _, _) = row { return toggle(project.id) }
@@ -196,6 +189,7 @@ private struct ProjectsHeader: View {
             Button(CommandDescriptor.addProject.title, systemImage: "plus", action: model.addProject)
                 .labelStyle(.iconOnly)
                 .buttonStyle(.borderless)
+                .hoverHighlight()
         }
         .padding(.horizontal, 8)
         .frame(height: 19)
@@ -239,6 +233,7 @@ private struct ProjectHeader: View {
                                 .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: isExpanded)
                         }
                         .buttonStyle(.borderless)
+                        .hoverHighlight()
                         .help(isExpanded ? "Hide Worktrees" : "Show Worktrees")
                         .accessibilityHidden(true)
                     }
@@ -251,6 +246,7 @@ private struct ProjectHeader: View {
                         }
                         .labelStyle(.iconOnly)
                         .buttonStyle(.borderless)
+                        .hoverHighlight()
                         .help(CommandDescriptor.createWorktree.title)
                         .accessibilityHidden(true)
                     }

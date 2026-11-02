@@ -81,6 +81,21 @@ struct SidebarAgentsTests {
         #expect(WorkspaceModel().spaces(of: app.id) == [.project(app.id)])
     }
 
+    /// A listed agent shows its state on its own line, so a second icon on the row would repeat it and push the pull request glyph aside.
+    @Test func onlyACollapsedHeaderShowsTheStateOfItsAgentsOnTheRow() {
+        let model = WorkspaceModel()
+        let base = Worktree(path: "/work/app", head: "abc1234", branch: "main", isPrunable: false)
+        let feature = WorktreeRow(Worktree(path: "/w/app/feature", head: "def5678", branch: "feature", isPrunable: false), isMissing: false)
+        model.repositories = [app.id: RepositoryRows(base: base, worktrees: [feature])]
+        model.agents = [.project(app.id): [line(.done)], .worktree("/w/app/feature"): [line(.running, two)]]
+
+        #expect(model.rowState(of: .header(app, isExpanded: false, isBusy: false)) == .running)
+        #expect(model.rowState(of: .header(app, isExpanded: true, isBusy: false)) == nil)
+        #expect(model.rowState(of: .base(app, label: "main", pullRequest: nil)) == nil)
+        #expect(model.rowState(of: .worktree(feature)) == nil)
+        #expect(model.rowState(of: .project(app, isMissing: false)) == nil)
+    }
+
     @Test func eachSpaceOpensAndClosesItsOwnAgentList() {
         let model = WorkspaceModel()
 

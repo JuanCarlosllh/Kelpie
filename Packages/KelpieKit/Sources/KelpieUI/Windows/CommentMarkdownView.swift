@@ -44,7 +44,7 @@ private struct MarkdownBlockView: View {
             }
         case let .code(_, text):
             ScrollView(.horizontal) {
-                Text(verbatim: text).font(.system(.callout, design: .monospaced)).padding(8)
+                Text(verbatim: text).font(.system(.caption, design: .monospaced)).padding(8)
             }
             .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 6))
         case let .table(alignments, header, rows):
@@ -56,12 +56,11 @@ private struct MarkdownBlockView: View {
         }
     }
 
-    /// The inspector is narrow, so headings stay a step or two above the body text.
+    /// The inspector is narrow, so headings stay at most a step above the callout body.
     private static func font(ofHeading level: Int) -> Font {
         switch level {
-        case 1: .title3.bold()
-        case 2: .headline
-        default: .subheadline.bold()
+        case 1: .headline
+        default: .callout.bold()
         }
     }
 }
@@ -190,6 +189,7 @@ private struct MarkdownDetailsView: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
+            .hoverHighlight()
             .accessibilityValue(isOpen ? "Expanded" : "Collapsed")
             if isOpen {
                 MarkdownBlocksView(blocks: blocks).padding(.leading, 14)

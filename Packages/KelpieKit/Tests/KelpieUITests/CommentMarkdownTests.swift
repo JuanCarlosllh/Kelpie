@@ -199,4 +199,12 @@ struct CommentMarkdownTests {
             "code - :wave:",
         ])
     }
+
+    /// Bots such as Kyverno put shortcodes in summaries and in HTML text, and GitHub draws those as emoji too.
+    @Test func shortcodesBecomeEmojiInHTML() {
+        let emoji = ["white_check_mark": "✅"]
+        let markdown = "<details>\n<summary>:white_check_mark: Cluster</summary>\n\nok\n\n</details>\n\n<p>:white_check_mark: done</p>"
+
+        #expect(outline(markdown, emoji: emoji) == ["details closed ✅ Cluster", "  p ok", "p ✅ done"])
+    }
 }
