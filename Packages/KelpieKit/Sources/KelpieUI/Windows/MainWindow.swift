@@ -11,7 +11,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
     let terminals: GhosttyTerminals
     let sessions: any SessionHosting
     let layoutStore: any LayoutStoring
-    private let store: any ProjectStoring
+    let store: any ProjectStoring
     let worktreeTasks: WorktreeTasks
     let pullRequestTasks: PullRequestTasks
     private let workspacesRoot: String
@@ -25,7 +25,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
     var foregrounds = TerminalForegrounds()
     let agentIntegrations: [any AgentIntegration]
     let documentKinds: [any DocumentKind]
-    let folders: any FolderReading
+    let fileTasks: FileFilterTasks
     let tabs = TabContents()
     var history = TabHistory()
     var restoredTerminals: [TerminalID: SavedTerminal]
@@ -62,7 +62,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         self.workspacesRoot = workspacesRoot
         self.agentIntegrations = agentIntegrations
         self.documentKinds = documentKinds
-        self.folders = folders
+        fileTasks = FileFilterTasks(model: model, folders: folders)
         self.model = model
         let saved = store.load()
         let restore = Self.restoring(layoutStore.load(), sessions: sessions, projects: saved.projects, home: home, kinds: documentKinds)
@@ -209,6 +209,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
     }
 
     private func becameKey() {
+        model.editors = InstalledEditors.current()
         sync()
         Task { await refreshWorktrees() }
     }

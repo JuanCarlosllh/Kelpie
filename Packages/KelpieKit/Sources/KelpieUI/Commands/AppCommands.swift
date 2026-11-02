@@ -65,6 +65,20 @@ public enum AppCommands {
         registry.register(.saveFile) { arguments in
             try window.saveFile(TerminalID.target(in: arguments))
         }
+        registry.register(.filterFiles) { arguments in
+            try window.filterFiles(FilesFilterRequest(arguments: arguments).query)
+        }
+        registry.register(.refreshFiles) { arguments in
+            try arguments.rejectUnknown()
+            try window.refreshFiles()
+        }
+        registry.register(.showFilesInFinder) { arguments in
+            try arguments.rejectUnknown()
+            try window.showFilesInFinder()
+        }
+        registry.register(.openFilesWith) { arguments in
+            try await window.openFiles(with: FilesOpenWithRequest(arguments: arguments))
+        }
     }
 
     private static func registerPanes(in registry: CommandRegistry, window: MainWindow) {
@@ -112,6 +126,9 @@ public enum AppCommands {
             var rest = arguments
             let force = try rest.takeFlag("force")
             try window.removeProject(ProjectID.target(in: rest), force: force)
+        }
+        registry.register(.moveProject) { arguments in
+            try window.moveProject(ProjectMoveRequest(arguments: arguments))
         }
         registry.register(.selectSpace) { arguments in
             try await window.select(Space.target(in: arguments))

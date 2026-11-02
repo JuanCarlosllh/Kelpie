@@ -197,6 +197,9 @@ extension GhosttyTerminals: GhosttyEvents {
         case .bell:
             NSSound.beep()
             onActivity?(id)
+        case let .mouseShape(shape):
+            views[id]?.setCursorShape(shape)
+            return
         }
         statuses[id] = status
         onChange?(id)

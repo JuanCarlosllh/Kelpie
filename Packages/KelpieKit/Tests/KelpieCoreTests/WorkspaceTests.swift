@@ -247,4 +247,58 @@ struct WorkspaceTests {
         }
         #expect(workspace.terminals(in: .project(id)) == [two])
     }
+
+    @Test func aMovedProjectLandsAtTheIndexCountedWithoutIt() throws {
+        var workspace = Workspace()
+        let first = workspace.add(folder: "/a")
+        let second = workspace.add(folder: "/b")
+        let third = workspace.add(folder: "/c")
+
+        try workspace.move(third, to: 0)
+        #expect(workspace.projects.map(\.id) == [third, first, second])
+        try workspace.move(third, to: 2)
+        #expect(workspace.projects.map(\.id) == [first, second, third])
+        try workspace.move(first, to: 99)
+        #expect(workspace.projects.map(\.id) == [second, third, first])
+    }
+
+    /// The project the user just moved is the one they are looking at.
+    @Test func aMoveSelectsTheMovedProjectKeepsItsTerminalsAndANewProjectStillLandsAtTheEnd() throws {
+        var workspace = Workspace()
+        let first = workspace.add(folder: "/a")
+        let second = workspace.add(folder: "/b")
+        workspace.attach(one, to: .project(first))
+
+        try workspace.move(first, to: 1)
+        #expect(workspace.selected == .project(first))
+        #expect(workspace.terminals(in: .project(first)) == [one])
+
+        let third = workspace.add(folder: "/c")
+        #expect(workspace.projects.map(\.id) == [second, first, third])
+        #expect(third == ProjectID(rawValue: 3))
+    }
+
+    @Test func aMoveOfTheSelectedProjectToItsOwnPlaceLeavesTheSavedWorkspaceEqualSoNothingIsWritten() throws {
+        var workspace = Workspace()
+        workspace.add(folder: "/a")
+        let second = workspace.add(folder: "/b")
+        let before = workspace.saved
+
+        try workspace.move(second, to: 1)
+
+        #expect(workspace.saved == before)
+    }
+
+    @Test func aMoveWithoutAnIDMovesTheSelectedProjectAndNeverTheScratchpad() throws {
+        var workspace = Workspace()
+        let first = workspace.add(folder: "/a")
+        let second = workspace.add(folder: "/b")
+
+        try workspace.move(nil, to: 0)
+        #expect(workspace.projects.map(\.id) == [second, first])
+
+        try workspace.select(.scratchpad)
+        #expect(throws: CommandError.invalidArguments("the Scratchpad is selected, so pass project=N")) { try workspace.move(nil, to: 0) }
+        #expect(throws: CommandError.invalidArguments("no project 9")) { try workspace.move(ProjectID(rawValue: 9), to: 0) }
+    }
 }

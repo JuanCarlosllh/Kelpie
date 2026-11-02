@@ -10,6 +10,7 @@ final class SurfaceView: NSView {
     var keyTextAccumulator: [String]?
     var lastPerformKeyEvent: TimeInterval?
     private(set) var focused = false
+    private(set) var cursor = NSCursor.iBeam
     var onFocus: (() -> Void)?
     private var windowObservers: [NSObjectProtocol] = []
 
@@ -51,6 +52,12 @@ final class SurfaceView: NSView {
         guard ghostty_surface_read_text(surface, selection, &text) else { return nil }
         defer { ghostty_surface_free_text(surface, &text) }
         return String(cString: text.text)
+    }
+
+    func setCursorShape(_ shape: ghostty_action_mouse_shape_e) {
+        guard let cursor = GhosttyInput.cursors[shape], cursor !== self.cursor else { return }
+        self.cursor = cursor
+        window?.invalidateCursorRects(for: self)
     }
 
     func perform(_ action: String) -> Bool {

@@ -149,13 +149,13 @@ struct GitWorktreesTests {
         return path
     }
 
-    private func commit(_ file: String, on branch: String, in path: String) throws {
+    private func commit(_ file: String, _ text: String? = nil, on branch: String, in path: String) throws {
         try run("switch", "-q", "-c", branch, in: path)
-        try commit(file, in: path)
+        try commit(file, text, in: path)
     }
 
-    private func commit(_ file: String, in path: String) throws {
-        try Data(file.utf8).write(to: URL(fileURLWithPath: "\(path)/\(file)"))
+    private func commit(_ file: String, _ text: String? = nil, in path: String) throws {
+        try Data((text ?? file).utf8).write(to: URL(fileURLWithPath: "\(path)/\(file)"))
         try run("add", file, in: path)
         try run("commit", "-q", "-m", file, in: path)
     }
@@ -315,6 +315,65 @@ struct GitWorktreesTests {
         #expect(GitWorktrees.root(environment: [:], home: "/Users/me") == "/Users/me/kelpie/workspaces")
         #expect(GitWorktrees.root(environment: ["KELPIE_WORKSPACES": ""], home: "/Users/me") == "/Users/me/kelpie/workspaces")
         #expect(GitWorktrees.root(environment: ["KELPIE_WORKSPACES": "/tmp/w"], home: "/Users/me") == "/tmp/w")
+    }
+}
+
+extension GitWorktreesTests {
+    /// Points origin/main at main plus the squash of the branch, if any, then one commit for each later guide.
+    private func origin(squashing branch: String?, then guides: [String], in path: String) throws {
+        let current = try run("branch", "--show-current", in: path)
+        try run("switch", "-q", "--detach", "main", in: path)
+        if let branch {
+            try run("merge", "-q", "--squash", branch, in: path)
+            try run("commit", "-q", "-m", "squash \(branch)", in: path)
+        }
+        for guide in guides {
+            try commit("guide.md", guide, in: path)
+        }
+        try run("update-ref", "refs/remotes/origin/main", "HEAD", in: path)
+        try run("switch", "-q", current, in: path)
+    }
+
+    private func guideWorktree(adding line: String, on branch: String) async throws -> (repo: String, path: String) {
+        let repo = try repository()
+        try commit("guide.md", "Inventory\nSoftware\nUsers\n", in: repo)
+        let path = try await worktree("x", in: repo)
+        try commit("guide.md", "\(line)\nInventory\nSoftware\nUsers\n", on: branch, in: path)
+        return (repo, path)
+    }
+
+    @Test func aSquashMergeStaysMergedWhenLaterCommitsOnOriginMainEditItsLines() async throws {
+        let (repo, path) = try await guideWorktree(adding: "AI", on: "datasets")
+        try origin(squashing: "datasets", then: ["AI governance\nInventory\nSoftware\nUsers\n"], in: path)
+
+        #expect(try await git.deletion(of: path, in: repo).branches == [DeletedBranch(name: "datasets", isMerged: true)])
+    }
+
+    @Test func workCommittedAfterItsSquashMergeKeepsABranchUnmerged() async throws {
+        let (repo, path) = try await guideWorktree(adding: "AI", on: "datasets")
+        try origin(squashing: "datasets", then: ["AI governance\nInventory\nSoftware\nUsers\n"], in: path)
+        try commit("notes.md", in: path)
+
+        #expect(try await git.deletion(of: path, in: repo).branches == [DeletedBranch(name: "datasets", isMerged: false)])
+    }
+
+    @Test func aBranchThatNeverLandedStaysUnmergedWhileOriginMainEditsItsFiles() async throws {
+        let (repo, path) = try await guideWorktree(adding: "AI", on: "datasets")
+        try origin(squashing: nil, then: ["Inventory\nSoftware\nUsers\nWarranty\n", "Assets\nInventory\nSoftware\nUsers\nWarranty\n"], in: path)
+
+        #expect(try await git.deletion(of: path, in: repo).branches == [DeletedBranch(name: "datasets", isMerged: false)])
+    }
+
+    /// The bound keeps a stale branch from stalling the confirmation, at the cost of a squash that lands after many edits of its files.
+    @Test(arguments: zip([9, 10], [true, false]))
+    func onlyTheFirstTenCommitsThatTouchItsFilesSinceItsLastCommitCanHoldItsSquash(earlierEdits: Int, isFound: Bool) async throws {
+        let rows = (1 ... earlierEdits).map { count in "Inventory\nSoftware\nUsers\n" + (1 ... count).map { "Row \($0)\n" }.joined() }
+        let (repo, path) = try await guideWorktree(adding: "AI", on: "datasets")
+        try origin(squashing: nil, then: rows, in: path)
+        try run("update-ref", "refs/heads/main", "refs/remotes/origin/main", in: repo)
+        try origin(squashing: "datasets", then: ["AI governance\n" + rows[earlierEdits - 1]], in: path)
+
+        #expect(try await git.deletion(of: path, in: repo).branches == [DeletedBranch(name: "datasets", isMerged: isFound)])
     }
 }
 

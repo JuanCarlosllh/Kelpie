@@ -4,8 +4,12 @@ import SwiftUI
 struct Sidebar: View {
     private static let childIndent = 8.0
     private static let projectGap = 12.0
+    private static let coordinates = "sidebar"
 
     let model: WorkspaceModel
+    @State private var frames: [String: CGRect] = [:]
+    @State private var marker: Int?
+    @State private var hasDropped = false
     @FocusState private var isFocused: Bool
     @Environment(\.appearsActive) private var appearsActive
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -13,11 +17,12 @@ struct Sidebar: View {
     var body: some View {
         let highlighted = highlightedID
         let spaced = SidebarRow.spaced(in: rows)
+        let groups = ProjectDrag.groups(of: rows, frames: frames)
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     SidebarItem(isSelected: highlighted == SidebarRow.scratchpadID, isEmphasized: isEmphasized) {
-                        SpaceAgents(model: model, space: .scratchpad, state: model.urgentState(of: [.scratchpad]), indent: 0) {
+                        SpaceAgents(model: model, space: .scratchpad, indent: 0) {
                             Label("Scratchpad", systemImage: "note.text")
                         }
                     }
@@ -28,10 +33,12 @@ struct Sidebar: View {
                     ProjectsHeader(model: model)
                     ForEach(rows) { row in
                         SidebarItem(isSelected: highlighted == row.id, isEmphasized: isEmphasized) {
-                            SpaceAgents(model: model, space: row.space, state: agentState(of: row), indent: row.isChild ? Self.childIndent : 0) {
+                            SpaceAgents(model: model, space: row.space, state: model.rowState(of: row), indent: row.isChild ? Self.childIndent : 0) {
                                 content(of: row)
                             }
                         }
+                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.coordinates)) } action: { frames[row.id] = $0 }
+                        .modifier(ProjectDragSource(project: row.movable?.id))
                         .padding(.top, spaced.contains(row.id) ? Self.projectGap : 0)
                         .disabled(row.isDeleting)
                         .onTapGesture { tap(row) }
@@ -46,6 +53,17 @@ struct Sidebar: View {
                     }
                 }
                 .padding(.horizontal, 8)
+                .coordinateSpace(.named(Self.coordinates))
+                .overlay(alignment: .topLeading) {
+                    if let marker, let line = ProjectDrag.markerY(slot: marker, in: groups) {
+                        ProjectInsertionMarker()
+                            .padding(.horizontal, 8)
+                            .offset(y: line - 1)
+                            .allowsHitTesting(false)
+                    }
+                }
+                .onDrop(of: [ProjectDrag.type], delegate: ProjectDrop(model: model, groups: groups, marker: $marker, hasDropped: $hasDropped))
+                .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: model.projects.map(\.id))
             }
             .focusable(interactions: .edit)
             .focusEffectDisabled()
@@ -63,8 +81,10 @@ struct Sidebar: View {
                 model.sidebarFocusRequested = false
                 isFocused = true
             }
-            .onKeyPress(.downArrow) { move(1) }
-            .onKeyPress(.upArrow) { move(-1) }
+            .onKeyPress(keys: [.upArrow, .downArrow]) { press in
+                let offset = press.key == .upArrow ? -1 : 1
+                return press.modifiers.contains(.option) ? moveProject(offset) : move(offset)
+            }
             .onKeyPress(.leftArrow) {
                 if let project = SidebarRow.collapsing(model.selected, in: rows, model: model) { toggle(project) }
                 return .handled
@@ -80,6 +100,9 @@ struct Sidebar: View {
             }
             .onChange(of: highlighted) { _, id in
                 if let id { proxy.scrollTo(id) }
+            }
+            .onChange(of: model.projects.map(\.id)) {
+                if let highlighted { proxy.scrollTo(highlighted) }
             }
         }
     }
@@ -120,7 +143,10 @@ struct Sidebar: View {
     @ViewBuilder
     private func menu(for row: SidebarRow) -> some View {
         switch row {
-        case let .project(project, _), let .header(project, _, _): RemoveProjectButton(project: project, model: model)
+        case let .project(project, _), let .header(project, _, _):
+            MoveProjectButtons(project: project.id, model: model, showsEnds: true)
+            Divider()
+            RemoveProjectButton(project: project, model: model)
         case .base: OpenPullRequestButton(row: row, model: model)
         case let .worktree(worktree):
             OpenPullRequestButton(row: row, model: model)
@@ -135,6 +161,9 @@ struct Sidebar: View {
             Button(CommandDescriptor.createWorktree.title) { model.createWorktree(in: project.id) }
             RemoveProjectButton(project: project, model: model)
         }
+        if let project = row.movable {
+            MoveProjectButtons(project: project.id, model: model, showsEnds: false)
+        }
         AgentActions(model: model, space: row.space)
         OpenPullRequestButton(row: row, model: model)
         if row.pullRequest != nil, let space = row.space {
@@ -143,13 +172,6 @@ struct Sidebar: View {
         if case let .worktree(worktree) = row {
             DeleteWorktreeButton(path: worktree.path, model: model)
         }
-    }
-
-    private func agentState(of row: SidebarRow) -> AgentState? {
-        if case let .header(project, isExpanded, _) = row {
-            return isExpanded ? nil : model.urgentState(of: model.spaces(of: project.id))
-        }
-        return row.space.flatMap { model.urgentState(of: [$0]) }
     }
 
     private func tap(_ row: SidebarRow) {
@@ -176,6 +198,11 @@ struct Sidebar: View {
         return .handled
     }
 
+    private func moveProject(_ offset: Int) -> KeyPress.Result {
+        if let project = SidebarRow.owner(of: model.selected, in: model) { model.moveProject(project, by: offset) }
+        return .handled
+    }
+
     /// Writing `isFocused = false` here would resign the terminal too, so the terminal takes the keys and SwiftUI follows.
     private func leave(to space: Space) {
         guard space != model.selected else { return model.focusTerminal() }
@@ -196,6 +223,7 @@ private struct ProjectsHeader: View {
             Button(CommandDescriptor.addProject.title, systemImage: "plus", action: model.addProject)
                 .labelStyle(.iconOnly)
                 .buttonStyle(.borderless)
+                .hoverHighlight()
         }
         .padding(.horizontal, 8)
         .frame(height: 19)
@@ -239,6 +267,7 @@ private struct ProjectHeader: View {
                                 .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: isExpanded)
                         }
                         .buttonStyle(.borderless)
+                        .hoverHighlight()
                         .help(isExpanded ? "Hide Worktrees" : "Show Worktrees")
                         .accessibilityHidden(true)
                     }
@@ -251,6 +280,7 @@ private struct ProjectHeader: View {
                         }
                         .labelStyle(.iconOnly)
                         .buttonStyle(.borderless)
+                        .hoverHighlight()
                         .help(CommandDescriptor.createWorktree.title)
                         .accessibilityHidden(true)
                     }
