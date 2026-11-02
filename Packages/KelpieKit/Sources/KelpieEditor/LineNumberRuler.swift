@@ -11,6 +11,7 @@ final class LineNumberRuler: NSRulerView {
         self.textView = textView
         super.init(scrollView: scrollView, orientation: .verticalRuler)
         clientView = textView
+        clipsToBounds = true
         updateThickness()
     }
 
