@@ -87,4 +87,46 @@ struct FileOutlineTests {
             #expect(outline.selectedRow == -1)
         }
     }
+
+    private func results() -> FileTree {
+        FileTree(root: "/r", matches: [
+            ListedFile(path: "src/core/a.tsx", isIgnored: false),
+            ListedFile(path: "build/b.o", isIgnored: true),
+        ], visibility: FileVisibility(showsHidden: true, showsIgnored: true))
+    }
+
+    /// Filter results must show every match without a click, as Xcode's navigator filter does.
+    @Test func filterResultsOpenEveryFolder() {
+        let (_, outline) = outline(showing: results())
+
+        #expect(paths(in: outline) == ["/r/build", "/r/build/b.o", "/r/src", "/r/src/core", "/r/src/core/a.tsx"])
+    }
+
+    @Test func aResultFolderClosedByHandShowsItsMatchesAgainWhenReopened() {
+        let (_, outline) = outline(showing: results())
+
+        outline.collapseItem(outline.item(atRow: 2))
+        outline.expandItem(outline.item(atRow: 2), expandChildren: true)
+
+        #expect(paths(in: outline).contains("/r/src/core/a.tsx"))
+    }
+
+    @Test func anIgnoredRowIsDimmedAndAReusedCellIsNot() throws {
+        let (coordinator, outline) = outline(showing: results())
+
+        let ignored = try #require(coordinator.outlineView(outline, viewFor: nil, item: "/r/build") as? NSTableCellView)
+        #expect(ignored.textField?.textColor == .secondaryLabelColor)
+        let plain = try #require(coordinator.outlineView(outline, viewFor: nil, item: "/r/src") as? NSTableCellView)
+        #expect(plain.textField?.textColor == .labelColor)
+    }
+
+    /// Down from the filter field lands on a file, so Return opens it at once.
+    @Test func movingInFromTheFilterSelectsTheFirstFile() throws {
+        let (_, outline) = outline(showing: results())
+        let view = try #require(outline as? FileOutlineView)
+
+        view.selectFirstFile()
+
+        #expect(outline.item(atRow: outline.selectedRow) as? String == "/r/build/b.o")
+    }
 }

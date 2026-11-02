@@ -73,8 +73,11 @@ struct FileOutline: NSViewRepresentable {
             isUpdating = true
             let selected = outline.selectedRowIndexes.compactMap { outline.item(atRow: $0) }
             outline.reloadData()
+            if tree.isFixed {
+                outline.expandItem(nil, expandChildren: true)
+            }
             var row = 0
-            while row < outline.numberOfRows {
+            while !tree.isFixed, row < outline.numberOfRows {
                 if let path = outline.item(atRow: row) as? String, tree.isExpanded(path), tree.children(of: path) != nil {
                     outline.expandItem(outline.item(atRow: row))
                 }
@@ -134,17 +137,20 @@ struct FileOutline: NSViewRepresentable {
             guard let path = item as? String, let entry = entries[path] else { return nil }
             let cell = outline.makeView(withIdentifier: Self.cell, owner: self) as? NSTableCellView ?? Self.makeCell()
             cell.textField?.stringValue = entry.name
+            cell.textField?.textColor = entry.isIgnored ? .secondaryLabelColor : .labelColor
             cell.imageView?.image = Self.icon(for: entry)
+            cell.imageView?.alphaValue = entry.isIgnored ? 0.5 : 1
             return cell
         }
 
+        /// Filter results keep every folder they hold, so opening and closing them by hand never reads or forgets a folder.
         func outlineViewItemDidExpand(_ notification: Notification) {
-            guard !isUpdating, let path = notification.userInfo?["NSObject"] as? String else { return }
+            guard !isUpdating, !tree.isFixed, let path = notification.userInfo?["NSObject"] as? String else { return }
             model.expandFolder(path)
         }
 
         func outlineViewItemDidCollapse(_ notification: Notification) {
-            guard !isUpdating, let path = notification.userInfo?["NSObject"] as? String else { return }
+            guard !isUpdating, !tree.isFixed, let path = notification.userInfo?["NSObject"] as? String else { return }
             model.collapseFolder(path)
         }
 
@@ -193,6 +199,17 @@ final class FileOutlineView: NSOutlineView {
     private static let escapeKey: UInt16 = 53
 
     weak var coordinator: FileOutline.Coordinator?
+
+    static func find(in view: NSView) -> FileOutlineView? {
+        view as? FileOutlineView ?? view.subviews.lazy.compactMap(find(in:)).first
+    }
+
+    func selectFirstFile() {
+        let row = (0 ..< numberOfRows).first { coordinator?.activation(ofRow: $0, in: self).map { if case .open = $0 { true } else { false } } ?? false }
+        guard let row = row ?? (numberOfRows > 0 ? 0 : nil) else { return }
+        selectRowIndexes([row], byExtendingSelection: false)
+        scrollRowToVisible(row)
+    }
 
     override func keyDown(with event: NSEvent) {
         switch event.keyCode {

@@ -48,6 +48,12 @@ extension MainWindow: FileListConfiguring {
         _ = try await NSWorkspace.shared.open([folder], withApplicationAt: installed.application, configuration: NSWorkspace.OpenConfiguration())
     }
 
+    func focusFileList() {
+        guard let outline = window.contentView.flatMap(FileOutlineView.find(in:)) else { return }
+        window.makeFirstResponder(outline)
+        if outline.selectedRow < 0 { outline.selectFirstFile() }
+    }
+
     func filesPanel() -> FilesPanelSnapshot {
         let filter = model.fileFilter
         return FilesPanelSnapshot(
