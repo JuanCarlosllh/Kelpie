@@ -15,26 +15,6 @@ extension MainWindow {
     public func snapshot() -> AppSnapshot {
         let focused = workspace.focusedTerminal
         let spaces = allSpaces
-        let terminalSnapshots = spaces.flatMap { space in
-            let layout = workspace.layout(of: space)
-            return layout.terminals.compactMap { id -> TerminalSnapshot? in
-                guard let status = terminals.status(of: id) else { return nil }
-                return TerminalSnapshot(
-                    id: id,
-                    project: workspace.project(of: space),
-                    title: status.title,
-                    workingDirectory: status.workingDirectory,
-                    exitCode: status.exitCode,
-                    isFocused: id == focused,
-                    hasActivity: activity.terminals.contains(id),
-                    pane: layout.pane(of: id)?.id,
-                    worktree: space.worktreePath,
-                    session: workspace.session(of: id),
-                    agent: agents.live[id],
-                    foreground: foregrounds.names[id],
-                )
-            }
-        }
         let windows = window.isVisible
             ? [WindowSnapshot(
                 number: window.windowNumber,
@@ -59,11 +39,32 @@ extension MainWindow {
             projects: workspace.projects,
             selectedProject: workspace.project(of: workspace.selected),
             selectedWorktree: workspace.selected.worktreePath,
-            terminals: terminalSnapshots,
+            terminals: spaces.flatMap { terminalSnapshots(in: $0, focused: focused) },
             documents: spaces.flatMap { documentSnapshots(in: $0, focused: focused) },
             layouts: spaces.map { LayoutSnapshot(space: $0, project: workspace.project(of: $0), layout: workspace.layout(of: $0)) },
             worktrees: workspace.projects.flatMap(worktreeSnapshots),
         )
+    }
+
+    private func terminalSnapshots(in space: Space, focused: TerminalID?) -> [TerminalSnapshot] {
+        let layout = workspace.layout(of: space)
+        return layout.terminals.compactMap { id -> TerminalSnapshot? in
+            guard let status = terminals.status(of: id) else { return nil }
+            return TerminalSnapshot(
+                id: id,
+                project: workspace.project(of: space),
+                title: status.title,
+                workingDirectory: status.workingDirectory,
+                exitCode: status.exitCode,
+                isFocused: id == focused,
+                hasActivity: activity.terminals.contains(id),
+                pane: layout.pane(of: id)?.id,
+                worktree: space.worktreePath,
+                session: workspace.session(of: id),
+                agent: agents.live[id],
+                foreground: foregrounds.names[id],
+            )
+        }
     }
 
     private func worktreeSnapshots(of project: Project) -> [WorktreeSnapshot] {
