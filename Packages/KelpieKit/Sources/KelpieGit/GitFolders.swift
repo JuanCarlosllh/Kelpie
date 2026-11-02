@@ -1,7 +1,7 @@
 import Foundation
 import KelpieCore
 
-/// Lists a folder for the file tree without what git ignores. Outside a repository, only the git folder itself is hidden.
+/// Lists a folder for the file tree and flags what git ignores. The git folder itself is always hidden.
 public struct GitFolders: FolderReading {
     private static let hidden: Set<String> = [".git", ".DS_Store"]
     private static let timeout: Duration = .seconds(5)
@@ -18,7 +18,7 @@ public struct GitFolders: FolderReading {
             FolderEntry(name: name, path: "\(folder)/\(name)", isFolder: Folder.exists("\(folder)/\(name)"))
         }
         let ignored = await ignored(entries, in: folder)
-        return entries.filter { !ignored.contains($0.path) }
+        return entries.map { FolderEntry(name: $0.name, path: $0.path, isFolder: $0.isFolder, isIgnored: ignored.contains($0.path)) }
     }
 
     /// A folder is asked with a trailing slash, so patterns such as `build/` match it. Exit 1 means nothing is ignored, and 128 means no repository.

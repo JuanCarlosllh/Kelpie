@@ -3,7 +3,7 @@ import KelpieCore
 @testable import KelpieGit
 import Testing
 
-/// The tree must hide what git ignores, or build output and dependencies bury the code, and must still list a folder without git.
+/// The tree must know what git ignores, or build output and dependencies bury the code, and must still list a folder without git.
 struct GitFoldersTests {
     private static let isolated = [
         "GIT_CONFIG_GLOBAL": "/dev/null",
@@ -51,7 +51,12 @@ struct GitFoldersTests {
         await reader.entries(of: path).map(\.name).sorted()
     }
 
-    @Test func ignoredFilesAndFoldersAndTheGitFolderAreHidden() async throws {
+    private func ignoredNames(in path: String) async -> [String] {
+        await reader.entries(of: path).filter(\.isIgnored).map(\.name).sorted()
+    }
+
+    /// A toggle shows ignored files without reading the disk again, so the listing keeps them and says which they are.
+    @Test func ignoredEntriesAreFlaggedAndTheGitFolderIsHidden() async throws {
         let repo = "\(folder)/repo"
         try make(repo, folder: true)
         try git("init", "-q", "-b", "main", in: repo)
@@ -61,10 +66,13 @@ struct GitFoldersTests {
         try make("\(repo)/debug.log")
         try make("\(repo)/README.md")
         try make("\(repo)/.github", folder: true)
+        try make("\(repo)/.DS_Store")
 
-        #expect(await names(in: repo) == [".github", ".gitignore", "README.md", "src"])
+        #expect(await names(in: repo) == [".github", ".gitignore", "README.md", "build", "debug.log", "src"])
+        #expect(await ignoredNames(in: repo) == ["build", "debug.log"])
         #expect(await reader.entries(of: repo).first { $0.name == "src" }?.isFolder == true)
-        #expect(await names(in: "\(repo)/src") == ["main.swift"])
+        #expect(await ignoredNames(in: "\(repo)/src").isEmpty)
+        #expect(await ignoredNames(in: "\(repo)/build") == ["out.o"])
     }
 
     @Test func aWorktreeHidesTheGitFileThatPointsAtItsRepository() async throws {
@@ -86,6 +94,7 @@ struct GitFoldersTests {
         try make("\(plain)/notes.txt")
 
         #expect(await names(in: plain) == ["build", "node_modules", "notes.txt"])
+        #expect(await ignoredNames(in: plain).isEmpty)
     }
 
     @Test func anUnreadableFolderIsEmpty() async throws {

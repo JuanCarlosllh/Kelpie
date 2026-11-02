@@ -31,7 +31,7 @@ extension MainWindow {
     private func load(_ folder: String) {
         Task {
             let entries = await folders.entries(of: folder)
-            model.files.load(entries, in: folder)
+            model.files.load(entries.filter { !$0.isIgnored }, in: folder)
         }
     }
 }
