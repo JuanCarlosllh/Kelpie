@@ -28,7 +28,7 @@ bin/kelpie ping                              version, pid, bundlePath
 bin/kelpie state                             the visible window, projects, the selected project, terminals
 bin/kelpie commands                          registered command ids and titles
 bin/kelpie invoke terminal.new [key=value]   run a command exactly as its menu item would
-bin/kelpie screenshot out.png [--window N]   in-process PNG render, no permission needed
+bin/kelpie screenshot out.png [--window N]   PNG of a window as the screen shows it, no permission needed
 bin/kelpie text [--terminal N] [--lines N]  terminal text with scrollback, capped at 8 MiB
 ```
 
@@ -76,7 +76,7 @@ Panes: each space holds a tree of panes, and each pane holds tabs. `invoke pane.
 3. `bin/kelpie screenshot build/check/shot.png`, then Read the PNG.
 4. Before committing, run the tests that cover the change, as Choosing tests says.
 
-In-process screenshots render Liquid Glass, vibrancy and Metal-backed views flat or blank, and Ghostty terminals are Metal. Check terminal content with `bin/kelpie text`. For real pixels run `scripts/screenshot.sh build/check/real.png`. It needs Screen Recording permission for the terminal app, which is Orca here. If it fails, ask the user to check materials and glass by eye.
+`bin/kelpie screenshot` gets the pixels of the window from ScreenCaptureKit through `SCShareableContent.currentProcess`, so it shows Liquid Glass, vibrancy and the Metal terminals without a Screen Recording permission, also when other windows cover Kelpie. A copy that `open -g` keeps in the background shows the inactive look, with grey window buttons. Read terminal text with `bin/kelpie text`.
 
 ## Choosing tests
 
@@ -129,7 +129,7 @@ Every user action is a command in `CommandRegistry`. Menus, shortcuts and the so
 - `NSApp.terminate` runs a nested run loop until `applicationShouldTerminate` replies, and blocks the main queue when called from a main-queue job. The quit reply therefore goes through `CFRunLoopPerformBlock`, and `app.quit` defers `terminate` so its socket reply is written first.
 - `NSHostingController` title bridging did not update the window title, so `MainWindow` sets the title and the subtitle itself from `WindowTitle`. `state`, smoke, the Window menu and Mission Control read the title.
 - In the title row, AppKit moves the window from any view whose `mouseDownCanMoveWindow` is true. Strip hosts, dividers and terminal surfaces return false, so a tab drag moves the tab and a terminal drag selects text. `WindowDragView` behind the tabs drags and zooms by hand. That alone is not enough. The window server moves the window from any title bar area that no view reports through `_opaqueRectForWindowMoveWhenInTitlebar`, and only controls and opaque views report it. `WindowDragView` and `DividerView` are therefore `NSControl`s. Read the value with `valueForKey:` in lldb or a test.
-- `WindowChrome` adds an empty unified toolbar. Without one, AppKit puts the window buttons 9 pt from the corner, on the edge of the floating sidebar. With it they sit inside the sidebar, as in Finder. The toolbar is icon only, so the title bar is 52 pt and centred on the buttons. With labels it is 66 pt. The compact style makes it 40 pt but puts the buttons outside the sidebar glass. In-process screenshots draw that glass flat, so check the buttons by eye.
+- `WindowChrome` adds an empty unified toolbar. Without one, AppKit puts the window buttons 9 pt from the corner, on the edge of the floating sidebar. With it they sit inside the sidebar, as in Finder. The toolbar is icon only, so the title bar is 52 pt and centred on the buttons. With labels it is 66 pt. The compact style makes it 40 pt but puts the buttons outside the sidebar glass.
 - Tabs sit 6 pt above the bottom of their strip. A top row strip leaves the same 6 pt above them, under the line that `MainView` draws below the title bar, and a strip below a split is shorter by half the pane gap.
 - `WindowChrome` turns off scene bridging. With `.toolbars`, SwiftUI resets `titleVisibility` on any preference change, so the title and the toolbar must stay with AppKit.
 - Strip hosts sit under the hidden title bar and set `safeAreaRegions = []`. Without it, SwiftUI pushes the tabs down into the terminal.
@@ -174,7 +174,6 @@ Every user action is a command in `CommandRegistry`. Menus, shortcuts and the so
 - Typing with a control client through a session socket is not relay input, so it never triggers the agent input rule. Send real key events with lldb, after `activateIgnoringOtherApps:` and `makeKeyAndOrderFront:`, or the first event only activates the window.
 - A `font-family` line in a later Ghostty file adds a fallback font instead of replacing the family. The generated settings file writes `font-family = ""` first.
 - Ghostty binds ⌘, to open its own config file and ⌘⇧, to reload it. `kelpie.ghostty` unbinds both, or ⌘, never reaches the Settings menu item from a terminal.
-- In-process screenshots of the settings window show only the title. Its form sits under scroll pocket and portal layers. Check its controls with `_subtreeDescription` in lldb, or by eye.
 - Ghostty answers `ghostty_app_set_color_scheme` and `ghostty_surface_set_color_scheme` with a soft `reload_config` action, and recolours nothing until the host updates the config again. `GhosttyRuntime` serves it with the current config and routes it by the app pointer, because tests run several runtimes at once.
 - Ghostty reads `GHOSTTY_RESOURCES_DIR` once in `ghostty_init`. The app finds its themes through the bundled terminfo, but `swift test` has no bundle, so `make test` exports the variable. A bare `swift test` fails the named theme loads.
 - Ghostty loads a theme first and applies the config over it, so a `background` or `palette` line in the user's Ghostty config beats any Kelpie theme. `ghostty_config_get` cannot read `theme` or `cursor-color`.

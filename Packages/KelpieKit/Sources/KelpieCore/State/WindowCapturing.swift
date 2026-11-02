@@ -7,5 +7,5 @@ public enum CaptureError: Error, Equatable {
 
 @MainActor
 public protocol WindowCapturing: AnyObject {
-    func capture(window: Int?) throws(CaptureError) -> Data
+    func capture(window: Int?) async throws(CaptureError) -> Data
 }

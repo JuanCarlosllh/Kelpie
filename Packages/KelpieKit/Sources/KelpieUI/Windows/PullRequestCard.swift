@@ -74,10 +74,9 @@ final class PullRequestCard {
         return PullRequestCardSnapshot(window: panel.windowNumber, space: space.argument, number: pullRequest.number, isPinned: hover.isPinned)
     }
 
-    func capture(window number: Int) throws(CaptureError) -> Data? {
+    func capture(window number: Int) async throws(CaptureError) -> Data? {
         guard let panel, hover.shown != nil, panel.windowNumber == number else { return nil }
-        guard let frameView = panel.contentView?.superview else { throw .noWindow }
-        return try WindowRender.png(of: frameView)
+        return try await WindowRender.png(of: panel)
     }
 
     func dismiss() {
