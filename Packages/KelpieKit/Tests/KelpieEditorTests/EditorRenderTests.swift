@@ -13,12 +13,14 @@ struct EditorRenderTests {
         style: EditorStyle = EditorStyle(),
         marks: [LineMark] = [],
         appearance: NSAppearance.Name = .darkAqua,
+        selection: NSRange? = nil,
     ) throws -> (image: NSBitmapImageRep, gutter: Int) {
         let path = NSTemporaryDirectory() + "render-\(UUID().uuidString).txt"
         try Data(text.utf8).write(to: URL(filePath: path))
         let editor = try EditorView(file: TextFile.read(path))
         editor.apply(style)
         editor.changeMarks = marks
+        if let selection { editor.textView.setSelectedRange(selection) }
         window.appearance = NSAppearance(named: appearance)
         editor.frame = NSRect(x: 0, y: 0, width: 600, height: 400)
         window.contentView = editor
@@ -63,6 +65,58 @@ struct EditorRenderTests {
         #expect(latte.brightnessComponent > 0.9 && latte.brightnessComponent < 0.98)
         #expect(try abs(gutter(dark).brightnessComponent - mocha.brightnessComponent) < 0.01)
         #expect(try abs(gutter(light).brightnessComponent - latte.brightnessComponent) < 0.01)
+    }
+
+    private func settings(_ change: (inout EditorSettings) -> Void) -> EditorStyle {
+        var settings = EditorSettings()
+        change(&settings)
+        return EditorStyle(settings: settings)
+    }
+
+    /// Brightness of the pixel at a point of the text, measured from the left edge of the view.
+    private func brightness(in image: NSBitmapImageRep, at left: CGFloat, line: Int, lineHeight: CGFloat) -> CGFloat {
+        let scale = CGFloat(image.pixelsWide) / 600
+        let row = Int((4 + (CGFloat(line) + 0.5) * lineHeight) * scale)
+        return image.colorAt(x: Int(left * scale), y: row)?.usingColorSpace(.sRGB)?.brightnessComponent ?? 0
+    }
+
+    @Test func theCurrentLineIsBandedAcrossTheText() throws {
+        let text = String(repeating: "let value = 1\n", count: 30)
+        let line = NSLayoutManager().defaultLineHeight(for: EditorStyle().font)
+        let start = (text as NSString).range(of: "let", options: [], range: NSRange(location: 28, length: 20)).location
+        let (image, _) = try rendered(text, selection: NSRange(location: start, length: 0))
+
+        #expect(brightness(in: image, at: 590, line: 2, lineHeight: line) > brightness(in: image, at: 590, line: 5, lineHeight: line) + 0.01)
+    }
+
+    @Test func noCurrentLineWhenTheSettingIsOff() throws {
+        let text = String(repeating: "let value = 1\n", count: 30)
+        let line = NSLayoutManager().defaultLineHeight(for: EditorStyle().font)
+        let (image, _) = try rendered(text, style: settings { $0.highlightsLine = false }, selection: NSRange(location: 28, length: 0))
+
+        #expect(abs(brightness(in: image, at: 590, line: 2, lineHeight: line) - brightness(in: image, at: 590, line: 5, lineHeight: line)) < 0.005)
+    }
+
+    @Test func thePageGuideIsAColumnAtItsCharacterCount() throws {
+        let style = settings { $0.pageGuide = 40; $0.highlightsLine = false }
+        let (image, gutter) = try rendered("x\n", style: style)
+        let scale = CGFloat(image.pixelsWide) / 600
+        let column = CGFloat(gutter) / scale + 4 + 5 + 40 * style.advance
+        let line = NSLayoutManager().defaultLineHeight(for: style.font)
+
+        let guide = brightness(in: image, at: column + 0.5, line: 10, lineHeight: line)
+        #expect(guide > brightness(in: image, at: column + 6, line: 10, lineHeight: line) + 0.03)
+    }
+
+    @Test func invisiblesMarkTheSpacesBetweenWordsOnlyWhenAsked() throws {
+        let text = "a" + String(repeating: " ", count: 20) + "b\n"
+        let marked = try rendered(text, style: settings { $0.invisibles = .all; $0.highlightsLine = false })
+        let plain = try rendered(text, style: settings { $0.highlightsLine = false })
+        let scale = Int(window.backingScaleFactor)
+        let gap = (marked.gutter + 30 * scale) ..< (marked.gutter + 120 * scale)
+
+        #expect(pixels(in: marked.image, columns: gap, brighterThan: 0.2) > 0)
+        #expect(pixels(in: plain.image, columns: gap, brighterThan: 0.2) == 0)
     }
 
     /// Without numbers the gutter keeps only the column where the branch's changes show.

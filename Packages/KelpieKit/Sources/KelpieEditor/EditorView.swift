@@ -98,6 +98,7 @@ public final class EditorView: NSScrollView, DragHosting {
                 storage.addAttribute(.foregroundColor, value: colours.foreground, range: all)
             }
         }
+        (textView as? EditorTextView)?.style = style
         textView.backgroundColor = colours.background
         backgroundColor = colours.background
         textView.insertionPointColor = colours.cursor

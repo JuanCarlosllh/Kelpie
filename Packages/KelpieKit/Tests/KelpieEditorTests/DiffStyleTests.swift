@@ -105,4 +105,13 @@ struct DiffStyleTests {
             #expect(pixel.brightnessComponent < 0.3 && pixel.blueComponent > pixel.redComponent + 0.04, "column \(column)")
         }
     }
+
+    /// A review is read only, so a band would mark a line nobody types in.
+    @Test func aReviewHasNoCurrentLine() throws {
+        let files = try [file("a.txt", "@@ -1,2 +1,2 @@\n a\n-b\n+c\n", old: "a\nb\n", new: "a\nc\n")]
+        let view = view(files)
+        view.textView.setSelectedRange(NSRange(location: view.document.starts[2], length: 0))
+
+        #expect((view.textView as? EditorTextView)?.currentLineBand == nil)
+    }
 }

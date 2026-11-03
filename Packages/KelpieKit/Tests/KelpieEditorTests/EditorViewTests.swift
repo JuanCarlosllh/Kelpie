@@ -224,6 +224,17 @@ struct EditorStyleChangeTests {
         #expect(zip(tops, tops.dropFirst()).allSatisfy { $1 > $0 })
     }
 
+    @Test func invisiblesAreDrawnButNeverPutInTheText() throws {
+        let view = try editor("a b\t\n")
+
+        view.apply(style { $0.invisibles = .all })
+        view.display()
+
+        #expect(view.text == "a b\t\n")
+        #expect(view.textView.textStorage?.string == "a b\t\n")
+        #expect(!view.isEdited)
+    }
+
     @Test func aStyleChangeIsNoEditAndNothingToUndo() throws {
         let view = try editor("let a = 1\n")
 

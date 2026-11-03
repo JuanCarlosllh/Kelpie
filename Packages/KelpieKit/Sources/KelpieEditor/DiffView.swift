@@ -293,10 +293,6 @@ final class DiffTextView: EditorTextView {
         didSet { needsDisplay = true }
     }
 
-    var style = EditorStyle() {
-        didSet { needsDisplay = true }
-    }
-
     override func drawBackground(in rect: NSRect) {
         super.drawBackground(in: rect)
         guard let document, !document.rows.isEmpty, let layout = layoutManager, let container = textContainer else { return }
