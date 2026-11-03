@@ -1,4 +1,5 @@
 import Foundation
+import KelpieEditor
 import SwiftUI
 
 /// A comment's body. Equatable, so the markdown parses again only when the body changes.

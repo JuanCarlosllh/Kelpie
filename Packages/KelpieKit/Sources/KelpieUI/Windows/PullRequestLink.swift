@@ -1,5 +1,6 @@
 import Foundation
 import KelpieCore
+import KelpieEditor
 
 enum PullRequestLink {
     /// A check, thread or comment opens only from the activity Kelpie fetched, so the socket never opens a URL it was handed.

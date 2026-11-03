@@ -1,5 +1,5 @@
 import Foundation
-@testable import KelpieUI
+@testable import KelpieEditor
 import Testing
 
 private let base = URL(string: "https://github.com/acme/app/pull/50")

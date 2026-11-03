@@ -1,4 +1,4 @@
-@testable import KelpieUI
+@testable import KelpieEditor
 import Testing
 
 struct CommentHTMLTests {

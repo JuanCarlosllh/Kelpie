@@ -1,6 +1,6 @@
 import Foundation
 
-indirect enum MarkdownBlock: Equatable {
+public indirect enum MarkdownBlock: Equatable, Sendable {
     case paragraph(AttributedString)
     case heading(Int, AttributedString)
     case list(ordered: Bool, start: Int, items: [MarkdownItem])
@@ -11,22 +11,22 @@ indirect enum MarkdownBlock: Equatable {
     case details(summary: String, isOpen: Bool, blocks: [MarkdownBlock])
 }
 
-struct MarkdownItem: Equatable {
+public struct MarkdownItem: Equatable, Sendable {
     /// Nil for a plain item, else whether its box is ticked.
-    let task: Bool?
-    let blocks: [MarkdownBlock]
+    public let task: Bool?
+    public let blocks: [MarkdownBlock]
 }
 
 /// A comment's markdown as blocks to draw. Foundation parses it, and Kelpie adds what GitHub draws beyond CommonMark:
 /// details, task boxes and emoji shortcodes. Inline text keeps only its style and a web link.
-enum CommentMarkdown {
+public enum CommentMarkdown {
     private static let options = AttributedString.MarkdownParsingOptions(
         allowsExtendedAttributes: true,
         interpretedSyntax: .full,
         failurePolicy: .returnPartiallyParsedIfPossible,
     )
 
-    static func blocks(of markdown: String, emoji: [String: String] = [:], base: URL?) -> [MarkdownBlock] {
+    public static func blocks(of markdown: String, emoji: [String: String] = [:], base: URL?) -> [MarkdownBlock] {
         guard let parsed = try? AttributedString(markdown: markdown, options: options, baseURL: base) else {
             return [.paragraph(AttributedString(markdown))]
         }
@@ -34,7 +34,7 @@ enum CommentMarkdown {
         return blocks(leaves[...], depth: 0)
     }
 
-    static func links(in markdown: String, base: URL?) -> [URL] {
+    public static func links(in markdown: String, base: URL?) -> [URL] {
         links(in: blocks(of: markdown, base: base))
     }
 
