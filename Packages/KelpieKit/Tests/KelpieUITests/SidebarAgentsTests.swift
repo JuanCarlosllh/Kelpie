@@ -119,7 +119,7 @@ struct SidebarAgentsTests {
             status: AgentStatus(kind: claude, state: .done, since: Date(timeIntervalSince1970: 3000), processID: 11, agentSession: "t"),
         )
 
-        #expect(AgentLine.activity(of: [older, newer]) == SpaceActivity(isWaiting: true, latest: Date(timeIntervalSince1970: 3000)))
+        #expect(AgentLine.activity(of: [older, newer]) == SpaceActivity(state: .waiting, latest: Date(timeIntervalSince1970: 3000)))
         #expect(AgentLine.activity(of: [newer]).isWaiting == false)
     }
 

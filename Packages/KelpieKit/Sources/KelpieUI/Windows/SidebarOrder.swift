@@ -15,7 +15,7 @@ extension WorkspaceModel {
 
 extension AgentLine {
     static func activity(of lines: [AgentLine]) -> SpaceActivity {
-        SpaceActivity(isWaiting: lines.contains { $0.state == .waiting }, latest: lines.map(\.since).max() ?? .distantPast)
+        SpaceActivity(state: lines.map(\.state).max() ?? .idle, latest: lines.map(\.since).max() ?? .distantPast)
     }
 }
 

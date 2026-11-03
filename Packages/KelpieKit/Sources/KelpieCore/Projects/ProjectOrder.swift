@@ -13,12 +13,7 @@ public enum ProjectOrder: String, CaseIterable, Codable, Sendable {
     }
 
     public static func target(in arguments: [String: String]) throws(CommandError) -> ProjectOrder {
-        try arguments.rejectUnknown(allowing: "mode")
-        guard let value = arguments["mode"] else { throw .invalidArguments("mode is required") }
-        guard let order = ProjectOrder(rawValue: value) else {
-            throw .invalidArguments("mode must be one of \(allCases.map(\.rawValue).joined(separator: ", "))")
-        }
-        return order
+        try mode(in: arguments)
     }
 
     /// Sorting never rewrites the user order, so switching back to Manual restores it.
@@ -37,10 +32,15 @@ public enum ProjectOrder: String, CaseIterable, Codable, Sendable {
     }
 
     private static func byName(_ lhs: Project, _ rhs: Project) -> Bool {
-        switch lhs.name.localizedStandardCompare(rhs.name) {
+        precedes(lhs.name, rhs.name, tie: lhs.id < rhs.id)
+    }
+
+    /// Finder's order, so `app2` comes before `app10`.
+    static func precedes(_ lhs: String, _ rhs: String, tie: @autoclosure () -> Bool) -> Bool {
+        switch lhs.localizedStandardCompare(rhs) {
         case .orderedAscending: true
         case .orderedDescending: false
-        case .orderedSame: lhs.id < rhs.id
+        case .orderedSame: tie()
         }
     }
 
@@ -61,13 +61,18 @@ public enum ProjectOrder: String, CaseIterable, Codable, Sendable {
     }
 }
 
-/// The agents of one space, as the activity order sees them.
+/// The agents of one space, as the activity order and the Status grouping see them.
 public struct SpaceActivity: Equatable, Sendable {
-    public let isWaiting: Bool
+    /// The most urgent state of the space's agents.
+    public let state: AgentState
     public let latest: Date
 
-    public init(isWaiting: Bool, latest: Date) {
-        self.isWaiting = isWaiting
+    public var isWaiting: Bool {
+        state == .waiting
+    }
+
+    public init(state: AgentState, latest: Date) {
+        self.state = state
         self.latest = latest
     }
 }
@@ -83,7 +88,7 @@ public struct ShownProject: Equatable, Sendable {
     }
 }
 
-private struct Rank: Comparable {
+struct Rank: Comparable {
     enum Tier: Comparable {
         case waiting, agents, pinned
     }
@@ -105,5 +110,16 @@ private struct Rank: Comparable {
 
     static func < (lhs: Rank, rhs: Rank) -> Bool {
         (lhs.tier, rhs.latest) < (rhs.tier, lhs.latest)
+    }
+}
+
+extension RawRepresentable where Self: CaseIterable, RawValue == String {
+    static func mode(in arguments: [String: String]) throws(CommandError) -> Self {
+        try arguments.rejectUnknown(allowing: "mode")
+        guard let value = arguments["mode"] else { throw .invalidArguments("mode is required") }
+        guard let mode = Self(rawValue: value) else {
+            throw .invalidArguments("mode must be one of \(allCases.map(\.rawValue).joined(separator: ", "))")
+        }
+        return mode
     }
 }

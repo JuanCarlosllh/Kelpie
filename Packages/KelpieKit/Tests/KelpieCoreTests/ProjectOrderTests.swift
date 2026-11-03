@@ -14,7 +14,7 @@ struct ProjectOrderTests {
     }
 
     private func at(_ seconds: Double, waiting: Bool = false) -> SpaceActivity {
-        SpaceActivity(isWaiting: waiting, latest: Date(timeIntervalSince1970: seconds))
+        SpaceActivity(state: waiting ? .waiting : .running, latest: Date(timeIntervalSince1970: seconds))
     }
 
     private func arrange(_ order: ProjectOrder, _ projects: [Project], activity: [Space: SpaceActivity] = [:], pinned: Set<Space> = []) -> [ShownProject] {
