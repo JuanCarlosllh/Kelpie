@@ -30,6 +30,7 @@ extension MainWindow {
                 canGoForward: history.canGoForward,
                 pullRequestCard: model.pullRequestCard.snapshot,
                 pullRequestPanel: model.shownInspectorSection == .pullRequest ? model.pullRequestPanel.snapshot(of: workspace.selected) : nil,
+                sourceControlPanel: model.shownInspectorSection == .sourceControl ? model.sourceControlPanel.snapshot(of: workspace.selected) : nil,
                 filesPanel: model.shownInspectorSection == .files ? filesPanel() : nil,
             )]
             : []

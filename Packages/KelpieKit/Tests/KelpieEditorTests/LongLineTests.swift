@@ -35,12 +35,12 @@ struct LongLineTests {
         #expect(wraps(view))
     }
 
-    @Test func aNormalFileKeepsItsColoursAndDoesNotWrap() async throws {
+    @Test func aNormalFileKeepsItsColoursAndWraps() async throws {
         let view = try editor("let a = [1, 2]\n", name: "main.swift")
         await view.coloursSettled()
 
         #expect(isColoured(view))
-        #expect(!wraps(view))
+        #expect(wraps(view))
     }
 
     /// The paste lands while the first parse is still running, and that parse must not colour the text afterwards.

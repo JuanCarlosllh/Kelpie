@@ -7,12 +7,13 @@ extension MainWindow {
     /// Opens a relay for every saved tab. A host that runs is joined. A host that is gone gets its agent resumed, or a login shell in the saved folder.
     public func restore() async {
         window.contentView?.layoutSubtreeIfNeeded()
+        let scrolls = workspace.migrateReviews()
         for space in allSpaces {
             let layout = workspace.layout(of: space)
             for pane in layout.panes {
                 for id in pane.tabs {
                     if let document = workspace.document(id) {
-                        restore(document)
+                        restore(document, scrollingTo: scrolls[id])
                     } else {
                         await restore(id, pane: pane.id, layout: layout, space: space)
                     }

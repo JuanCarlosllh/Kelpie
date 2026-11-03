@@ -10,6 +10,7 @@ struct TerminalTab: Identifiable, Equatable {
     let hasActivity: Bool
     let agent: AgentState?
     var isEdited = false
+    var isPreview = false
     var foreground: String?
 }
 
@@ -36,6 +37,7 @@ public final class WorkspaceModel {
     var isInspectorPresented = false
     var inspectorSection = InspectorSection.files
     var pullRequestPanel = PullRequestPanel.absent(.scratchpad)
+    var sourceControlPanel = SourceControlPanel.absent(.scratchpad)
     var files = FileTree()
     var fileVisibility = FileVisibility()
     var fileFilter = FileFilterState()
@@ -99,6 +101,18 @@ public final class WorkspaceModel {
         window?.openFromTree(path)
     }
 
+    func openDiff(_ file: SourceControlContent.File, preview: Bool) {
+        window?.openDiff(file, preview: preview)
+    }
+
+    func openReview(_ scope: DiffScope) {
+        window?.openReview(scope)
+    }
+
+    func openChangedFile(_ file: SourceControlContent.File) {
+        window?.openChangedFile(file)
+    }
+
     /// The header only shows with a folder, so there is no error to report.
     func filterFiles(_ query: String) {
         try? window?.filterFiles(query)
@@ -111,6 +125,7 @@ public final class WorkspaceModel {
     func followInspector() {
         window?.toolbar.showInspector(shownInspectorSection)
         window?.updatePullRequestPanel()
+        window?.updateSourceControlPanel()
     }
 
     func pullRequest(of space: Space) -> PullRequest? {

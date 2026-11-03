@@ -50,6 +50,8 @@ public struct WindowSnapshot: Codable, Sendable, Equatable {
     public let pullRequestCard: PullRequestCardSnapshot?
     /// Set while the inspector shows its Pull Request section.
     public let pullRequestPanel: PullRequestPanelSnapshot?
+    /// Set while the inspector shows its Source Control section.
+    public let sourceControlPanel: SourceControlPanelSnapshot?
     /// Set while the inspector shows its Files section.
     public let filesPanel: FilesPanelSnapshot?
 
@@ -67,6 +69,7 @@ public struct WindowSnapshot: Codable, Sendable, Equatable {
         canGoForward: Bool = false,
         pullRequestCard: PullRequestCardSnapshot? = nil,
         pullRequestPanel: PullRequestPanelSnapshot? = nil,
+        sourceControlPanel: SourceControlPanelSnapshot? = nil,
         filesPanel: FilesPanelSnapshot? = nil,
     ) {
         self.number = number
@@ -82,6 +85,7 @@ public struct WindowSnapshot: Codable, Sendable, Equatable {
         self.canGoForward = canGoForward
         self.pullRequestCard = pullRequestCard
         self.pullRequestPanel = pullRequestPanel
+        self.sourceControlPanel = sourceControlPanel
         self.filesPanel = filesPanel
     }
 }

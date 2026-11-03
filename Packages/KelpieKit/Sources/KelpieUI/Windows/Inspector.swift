@@ -18,7 +18,7 @@ struct Inspector: View {
             switch model.inspectorSection {
             case .files: FilesSection(model: model)
             case .pullRequest: PullRequestSection(model: model)
-            case .sourceControl: ContentUnavailableView(model.inspectorSection.title, systemImage: model.inspectorSection.symbol)
+            case .sourceControl: SourceControlSection(model: model)
             }
         }
         .frame(maxHeight: .infinity)

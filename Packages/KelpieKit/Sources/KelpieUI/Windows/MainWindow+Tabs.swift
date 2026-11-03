@@ -11,6 +11,7 @@ extension MainWindow {
             hasActivity: activity.terminals.contains(id),
             agent: agents.live[id]?.state,
             isEdited: look.isEdited,
+            isPreview: workspace.document(id)?.isPreview == true,
             foreground: foregrounds.names[id],
         )
     }
