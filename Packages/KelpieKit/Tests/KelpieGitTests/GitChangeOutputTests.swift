@@ -85,11 +85,11 @@ private let oldID = String(repeating: "a", count: 40)
 private let newID = String(repeating: "b", count: 40)
 private let movedID = String(repeating: "c", count: 40)
 
-/// `git diff --raw -z -p --no-abbrev` as git 2.54 printed it on 2026-11-02: every record, then one chunk per record in the same order.
+/// `git diff --raw -z -p --no-abbrev` as git 2.54 printed it on 2026-11-03: every record, a NUL, then one chunk per record in the same order.
 private let reviewRecords = ":100644 100644 \(oldID) \(zero) M\0café.txt\0"
     + ":000000 100644 \(zero) \(newID) A\0blob.bin\0"
     + ":100644 100644 \(movedID) \(movedID) R100\0moved.txt\0new name.txt\0"
-    + ":100644 100755 \(oldID) \(oldID) M\0tool.sh\0"
+    + ":100644 100755 \(oldID) \(oldID) M\0tool.sh\0\0"
 private let cafeChunk = "diff --git a/café.txt b/café.txt\nindex aaaaaaa..0000000 100644\n--- a/café.txt\n+++ b/café.txt\n@@ -1 +1,2 @@\n x\n+diff --git a b\n"
 private let binaryChunk = "diff --git a/blob.bin b/blob.bin\nnew file mode 100644\nindex 0000000..bbbbbbb\nBinary files /dev/null and b/blob.bin differ\n"
 private let renameChunk = "diff --git a/moved.txt b/new name.txt\nsimilarity index 100%\nrename from moved.txt\nrename to new name.txt\n"
@@ -122,7 +122,7 @@ struct GitReviewOutputTests {
 
     /// Chunks split on bytes, so a file that is not UTF-8 keeps to its own chunk.
     @Test func aChunkThatIsNotUTF8LeavesTheOthersIntact() throws {
-        var output = Data((":100644 100644 \(oldID) \(zero) M\0latin.txt\0" + ":100644 100644 \(oldID) \(zero) M\0b.txt\0").utf8)
+        var output = Data((":100644 100644 \(oldID) \(zero) M\0latin.txt\0" + ":100644 100644 \(oldID) \(zero) M\0b.txt\0\0").utf8)
         output.append(Data("diff --git a/latin.txt b/latin.txt\n@@ -1 +1 @@\n-caf".utf8) + Data([0xE9, 0x0A]) + Data("+cafe\n".utf8))
         output.append(Data("diff --git a/b.txt b/b.txt\n@@ -1 +1 @@\n-x\n+y\n".utf8))
         let pairs = try #require(GitChangeOutput.review(output))

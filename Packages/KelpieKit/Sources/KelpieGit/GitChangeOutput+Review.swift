@@ -10,7 +10,7 @@ struct ListedChange: Equatable {
 extension GitChangeOutput {
     private static let chunkHeader = Data("diff --git ".utf8)
 
-    /// `diff --raw -z -p --no-abbrev`: git prints every record, then one chunk per record in the same order.
+    /// `diff --raw -z -p --no-abbrev`: git prints every record, a NUL, then one chunk per record in the same order.
     /// Nil when they do not pair, which no read should turn into a wrong file.
     static func review(_ data: Data) -> [(record: ListedChange, chunk: Data)]? {
         var rest = data[...]
@@ -24,7 +24,7 @@ extension GitChangeOutput {
             }
         }
         let records = listed(fields[...])
-        let chunks = chunks(of: rest)
+        let chunks = chunks(of: rest.drop { $0 == 0 })
         guard records.count == chunks.count else { return nil }
         return Array(zip(records, chunks))
     }

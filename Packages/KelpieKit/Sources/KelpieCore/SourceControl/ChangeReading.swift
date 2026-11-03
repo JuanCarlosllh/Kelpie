@@ -1,5 +1,7 @@
 public protocol ChangeReading: Sendable {
     func changes(in folder: String) async throws(ChangeError) -> SpaceChanges
+    /// Every file of the target's scope, with a fixed number of git processes whatever the file count.
+    func review(of target: DiffTarget) async throws(ChangeError) -> ScopeReview
     /// `file` is relative to the review's root.
     func diff(of file: String, in target: DiffTarget) async throws(ChangeError) -> FileDiff
     func folders(of folder: String) async throws(ChangeError) -> RepositoryFolders

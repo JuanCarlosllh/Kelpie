@@ -67,3 +67,14 @@ public struct FileDiff: Equatable, Sendable {
         self.newText = newText
     }
 }
+
+/// Every file of a review in section order, and how many past the file limit it shows no rows for.
+public struct ScopeReview: Equatable, Sendable {
+    public let files: [FileDiff]
+    public let more: Int
+
+    public init(files: [FileDiff], more: Int) {
+        self.files = files
+        self.more = more
+    }
+}

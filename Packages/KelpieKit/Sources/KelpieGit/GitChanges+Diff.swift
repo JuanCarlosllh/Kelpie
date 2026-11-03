@@ -7,7 +7,7 @@ extension GitChanges {
         case file(String)
     }
 
-    private static let patchFlags = ["--no-ext-diff", "--no-color", "--no-textconv", "--no-relative", "-M", "-p"]
+    static let patchFlags = ["--no-ext-diff", "--no-color", "--no-textconv", "--no-relative", "-M", "-p"]
 
     public func diff(of file: String, in target: DiffTarget) async throws(ChangeError) -> FileDiff {
         let repository = try await repository(of: target.root)
@@ -113,17 +113,20 @@ extension GitChanges {
     private func contents(of side: Side, in root: String) async throws(ChangeError) -> String? {
         switch side {
         case let .revision(revision, path):
-            return try await String(bytes: output(root, ["cat-file", "blob", "\(revision):\(path)"]), encoding: .utf8)
+            try await String(bytes: output(root, ["cat-file", "blob", "\(revision):\(path)"]), encoding: .utf8)
         case let .file(path):
-            let full = "\(root)/\(path)"
-            guard (try? FileManager.default.attributesOfItem(atPath: full)[.type] as? FileAttributeType) == .typeRegular,
-                  let data = FileManager.default.contents(atPath: full)
-            else { return nil }
-            return String(bytes: data, encoding: .utf8)
+            Self.worktreeText("\(root)/\(path)")
         }
     }
 
-    private static func paths(of change: FileChange) -> [String] {
+    static func worktreeText(_ path: String) -> String? {
+        guard (try? FileManager.default.attributesOfItem(atPath: path)[.type] as? FileAttributeType) == .typeRegular,
+              let data = FileManager.default.contents(atPath: path)
+        else { return nil }
+        return String(bytes: data, encoding: .utf8)
+    }
+
+    static func paths(of change: FileChange) -> [String] {
         [change.previousPath, change.path].compactMap(\.self)
     }
 
