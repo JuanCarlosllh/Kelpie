@@ -28,6 +28,7 @@ public final class WorkspaceModel {
     var repositories: [ProjectID: RepositoryRows] = [:]
     var busy: Set<ProjectID> = []
     var collapsed: Set<ProjectID> = []
+    var projectOrder = ProjectOrder.manual
     var agents: [Space: [AgentLine]] = [:]
     var agentsCollapsed: Set<Space> = []
     var panes: [PaneID: PaneStrip] = [:]

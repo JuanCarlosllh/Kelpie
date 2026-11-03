@@ -1,3 +1,4 @@
+import Foundation
 import KelpieCore
 @testable import KelpieUI
 import Testing
@@ -213,5 +214,55 @@ struct SidebarRowTests {
 
     @Test func onlyProjectAndHeaderRowsCanBeDragged() {
         #expect(SidebarRow.rows(for: model(listing: true), collapsed: []).map(\.movable?.id) == [app.id, nil, nil, notes.id])
+    }
+
+    @Test func sortingByNameMovesEachProjectWithItsRows() {
+        let model = model(listing: true)
+        model.projects = [notes, app]
+        model.projectOrder = .name
+
+        #expect(SidebarRow.rows(for: model, collapsed: []) == [
+            .header(app, isExpanded: true, isBusy: false),
+            .base(app, label: "main", pullRequest: nil),
+            .worktree(feature),
+            .project(notes, isMissing: false),
+        ])
+    }
+
+    @Test func theActivityOrderListsOnlyRowsWithAgentsAndPutsAWaitingWorktreeAboveADoneBase() {
+        let model = model(listing: true)
+        model.projectOrder = .activity
+        model.agents = [.project(app.id): [agent(.done, at: 2000)], .worktree(feature.path): [agent(.waiting, at: 1000)]]
+
+        #expect(SidebarRow.rows(for: model, collapsed: []) == [
+            .header(app, isExpanded: true, isBusy: false),
+            .worktree(feature),
+            .base(app, label: "main", pullRequest: nil),
+        ])
+    }
+
+    @Test func theActivityOrderKeepsTheSelectionAndADeletingWorktreeWhichHaveNoAgents() {
+        let doomed = WorktreeRow(Worktree(path: "/w/app/doomed", head: "def5678", branch: "doomed", isPrunable: false), isMissing: false, isDeleting: true)
+        let model = model(listing: true)
+        model.repositories = [app.id: RepositoryRows(base: base, worktrees: [feature, doomed])]
+        model.projectOrder = .activity
+        model.selected = .project(notes.id)
+
+        #expect(SidebarRow.rows(for: model, collapsed: []) == [
+            .header(app, isExpanded: true, isBusy: false),
+            .worktree(doomed),
+            .project(notes, isMissing: false),
+        ])
+    }
+
+    private func agent(_ state: AgentState, at seconds: Double) -> AgentLine {
+        let status = AgentStatus(
+            kind: AgentKind(rawValue: "claude"),
+            state: state,
+            since: Date(timeIntervalSince1970: seconds),
+            processID: 1,
+            agentSession: "s",
+        )
+        return AgentLine(terminal: TerminalID(rawValue: 1), title: "work", status: status)
     }
 }

@@ -17,15 +17,18 @@ enum SidebarRow: Identifiable, Equatable {
 
     @MainActor
     static func rows(for model: WorkspaceModel, collapsed: Set<ProjectID>) -> [SidebarRow] {
-        model.projects.flatMap { project -> [SidebarRow] in
+        model.shownProjects.flatMap { shown -> [SidebarRow] in
+            let project = shown.project
             guard let repository = model.repositories[project.id] else {
                 return [.project(project, isMissing: model.missing.contains(project.id))]
             }
             let isExpanded = !collapsed.contains(project.id)
             let header = SidebarRow.header(project, isExpanded: isExpanded, isBusy: model.busy.contains(project.id))
             guard isExpanded else { return [header] }
-            let base = SidebarRow.base(project, label: repository.baseLabel, pullRequest: repository.basePullRequest)
-            return [header, base] + repository.worktrees.map(SidebarRow.worktree)
+            let children = [SidebarRow.base(project, label: repository.baseLabel, pullRequest: repository.basePullRequest)]
+                + repository.worktrees.map(SidebarRow.worktree)
+            guard let spaces = shown.spaces else { return [header] + children }
+            return [header] + spaces.compactMap { space in children.first { $0.space == space } }
         }
     }
 }
