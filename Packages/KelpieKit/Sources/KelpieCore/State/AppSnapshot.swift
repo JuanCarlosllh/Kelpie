@@ -43,6 +43,9 @@ public struct WindowSnapshot: Codable, Sendable, Equatable {
     public let frame: CGRect
     public let isSidebarVisible: Bool
     public let isSidebarFocused: Bool
+    public let projectOrder: ProjectOrder
+    /// The projects in the order the sidebar shows them, which Agent Activity also filters.
+    public let sidebarProjects: [ProjectID]
     public let isInspectorVisible: Bool
     public let inspectorSection: InspectorSection
     public let canGoBack: Bool
@@ -61,6 +64,8 @@ public struct WindowSnapshot: Codable, Sendable, Equatable {
         frame: CGRect,
         isSidebarVisible: Bool = true,
         isSidebarFocused: Bool = false,
+        projectOrder: ProjectOrder = .manual,
+        sidebarProjects: [ProjectID] = [],
         isInspectorVisible: Bool = false,
         inspectorSection: InspectorSection = .files,
         canGoBack: Bool = false,
@@ -76,6 +81,8 @@ public struct WindowSnapshot: Codable, Sendable, Equatable {
         self.frame = frame
         self.isSidebarVisible = isSidebarVisible
         self.isSidebarFocused = isSidebarFocused
+        self.projectOrder = projectOrder
+        self.sidebarProjects = sidebarProjects
         self.isInspectorVisible = isInspectorVisible
         self.inspectorSection = inspectorSection
         self.canGoBack = canGoBack

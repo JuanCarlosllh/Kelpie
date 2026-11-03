@@ -228,8 +228,15 @@ bin/kelpie invoke project.add "path=$second" >/dev/null || fail "project.add of 
 bin/kelpie invoke project.move project=4 index=0 >/dev/null || fail "project.move failed"
 if bin/kelpie invoke project.move project=4 index=-1 2>/dev/null; then fail "project.move took a negative index"; fi
 bin/kelpie invoke space.select space=3 >/dev/null || fail "space.select before the relaunch failed"
+bin/kelpie invoke sidebar.sort mode=activity >/dev/null || fail "sidebar.sort failed"
+[[ "$(state '.windows[0].sidebarProjects | tostring')" == "[3]" ]] || fail "the activity order showed a project without agents or hid the selection"
+if bin/kelpie invoke sidebar.sort mode=size 2>/dev/null; then fail "sidebar.sort took an unknown mode"; fi
+if bin/kelpie invoke project.move project=3 index=0 2>/dev/null; then fail "project.move worked outside Manual"; fi
+bin/kelpie invoke sidebar.sort mode=added >/dev/null || fail "sidebar.sort mode=added failed"
 launch
 [[ "$(state '[.projects[].id] | tostring')" == "[4,3]" && "$(state '.selectedProject')" == 3 ]] || fail "the project order and the selection did not survive a relaunch"
+[[ "$(state '.windows[0].projectOrder')" == added && "$(state '.windows[0].sidebarProjects | tostring')" == "[4,3]" ]] || fail "the sort mode did not survive a relaunch"
+bin/kelpie invoke sidebar.sort mode=manual >/dev/null || fail "sidebar.sort mode=manual failed"
 [[ "$(state '.settings.values["terminal.font-size"]')" == 26 ]] || fail "the font size did not survive a relaunch"
 [[ "$(state '.settings.values["terminal.theme-dark"]')" == minimal-kiwi ]] || fail "the theme did not survive a relaunch"
 wait_text "$(open_terminal "command=bash $background_script")" "$kiwi"

@@ -86,6 +86,7 @@ extension MainWindow {
             )
         }
         layout.sidebarWidth = model.sidebarWidth
+        layout.projectOrder = model.projectOrder
         return layout
     }
 

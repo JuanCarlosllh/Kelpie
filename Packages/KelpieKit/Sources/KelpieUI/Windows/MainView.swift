@@ -56,6 +56,11 @@ public final class WorkspaceModel {
         isInspectorPresented ? inspectorSection : nil
     }
 
+    func restoreSidebar(from layout: SavedLayout?) {
+        sidebarWidth = layout?.sidebarWidth
+        projectOrder = layout?.projectOrder ?? .manual
+    }
+
     func run(_ descriptor: CommandDescriptor, _ arguments: [String: String] = [:]) {
         window?.run(descriptor, arguments)
     }

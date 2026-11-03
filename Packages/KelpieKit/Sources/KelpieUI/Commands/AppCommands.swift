@@ -116,6 +116,9 @@ public enum AppCommands {
             try arguments.rejectUnknown()
             window.focusSidebar()
         }
+        registry.register(.sortSidebar) { arguments in
+            try window.sortProjects(ProjectOrder.target(in: arguments))
+        }
     }
 
     private static func registerProjects(in registry: CommandRegistry, window: MainWindow) {

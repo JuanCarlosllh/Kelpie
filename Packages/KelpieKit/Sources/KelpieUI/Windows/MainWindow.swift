@@ -68,7 +68,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         let restore = Self.restoring(layoutStore.load(), sessions: sessions, projects: saved.projects, home: home, kinds: documentKinds)
         workspace = Workspace(saved: saved, layout: restore?.layout ?? SavedLayout())
         restoredTerminals = Dictionary((restore?.layout.terminals ?? []).map { ($0.id, $0) }) { first, _ in first }
-        model.sidebarWidth = restore?.layout.sidebarWidth
+        model.restoreSidebar(from: restore?.layout)
         stack = TerminalStack(model: model)
         window = WindowChrome.window(hosting: MainView(model: model, stack: stack), toolbar: toolbar)
         window.setContentSize(NSSize(width: 1100, height: 720))

@@ -24,6 +24,8 @@ extension MainWindow {
                 frame: window.frame,
                 isSidebarVisible: model.isSidebarVisible,
                 isSidebarFocused: model.sidebarHasFocus,
+                projectOrder: model.projectOrder,
+                sidebarProjects: model.shownProjects.map(\.project.id),
                 isInspectorVisible: model.isInspectorPresented,
                 inspectorSection: model.inspectorSection,
                 canGoBack: history.canGoBack,
