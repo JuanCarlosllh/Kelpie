@@ -4,7 +4,6 @@ import KelpieCore
 /// Numbers the lines that the TextKit 1 layout manager has laid out in the visible rectangle, and marks what the branch changed.
 @MainActor
 final class LineNumberRuler: NSRulerView {
-    private static let font = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular)
     private static let padding = 8.0
     private static let markWidth = 3.0
     private let textView: NSTextView
@@ -22,37 +21,51 @@ final class LineNumberRuler: NSRulerView {
         fatalError("init(coder:) is not supported")
     }
 
+    private var editor: EditorView? {
+        scrollView as? EditorView
+    }
+
     private var lines: LineStarts? {
-        (scrollView as? EditorView)?.lines
+        editor?.lines
     }
 
     private var marks: [LineMark] {
-        (scrollView as? EditorView)?.changeMarks ?? []
+        editor?.changeMarks ?? []
     }
 
+    /// Without numbers only the column of the change marks stays.
     func updateThickness() {
-        let digits = max(2, String(lines?.count ?? 1).count)
-        let digit = ("0" as NSString).size(withAttributes: [.font: Self.font]).width
-        let thickness = (Double(digits) * digit + 2 * Self.padding + Self.markWidth).rounded(.up)
+        guard let style = editor?.style else { return }
+        let thickness: Double
+        if style.settings.showsLineNumbers {
+            let digits = max(2, String(lines?.count ?? 1).count)
+            let digit = ("0" as NSString).size(withAttributes: [.font: style.gutterFont]).width
+            thickness = (Double(digits) * digit + 2 * Self.padding + Self.markWidth).rounded(.up)
+        } else {
+            thickness = (Self.padding + Self.markWidth).rounded(.up)
+        }
         if ruleThickness != thickness { ruleThickness = thickness }
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        NSColor.textBackgroundColor.setFill()
+        guard let colours = editor?.style.colours else { return }
+        colours.background.setFill()
         dirtyRect.fill()
         drawHashMarksAndLabels(in: dirtyRect)
         for (mark, rect) in markRects() {
-            Self.color(of: mark.kind).setFill()
+            Self.color(of: mark.kind, in: colours).setFill()
             rect.fill()
         }
     }
 
     override func drawHashMarksAndLabels(in _: NSRect) {
-        guard let layout = textView.layoutManager, let container = textView.textContainer, let lines else { return }
+        guard let style = editor?.style, style.settings.showsLineNumbers,
+              let layout = textView.layoutManager, let container = textView.textContainer, let lines
+        else { return }
         let text = textView.string as NSString
         let glyphs = layout.glyphRange(forBoundingRect: textView.visibleRect, in: container)
         let visible = layout.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
-        let attributes: [NSAttributedString.Key: Any] = [.font: Self.font, .foregroundColor: NSColor.secondaryLabelColor]
+        let attributes: [NSAttributedString.Key: Any] = [.font: style.gutterFont, .foregroundColor: style.colours.lineNumber]
         var index = text.lineRange(for: NSRange(location: visible.location, length: 0)).location
         var number = lines.line(at: index) + 1
         while index < NSMaxRange(visible) {
@@ -74,7 +87,7 @@ final class LineNumberRuler: NSRulerView {
             return super.mouseDown(with: event)
         }
         let label = NSTextField(wrappingLabelWithString: mark.oldLines.prefix(40).joined(separator: "\n"))
-        label.font = .monospacedSystemFont(ofSize: 11, weight: .regular)
+        label.font = .monospacedSystemFont(ofSize: editor?.style.gutterFont.pointSize ?? 11, weight: .regular)
         label.textColor = .secondaryLabelColor
         let controller = NSViewController()
         controller.view = NSStackView(views: [label])
@@ -116,11 +129,11 @@ final class LineNumberRuler: NSRulerView {
         }
     }
 
-    private static func color(of kind: LineMark.Kind) -> NSColor {
+    private static func color(of kind: LineMark.Kind, in colours: EditorColours) -> NSColor {
         switch kind {
-        case .added: .systemGreen
-        case .changed: .systemBlue
-        case .removed: .systemRed
+        case .added: colours.added
+        case .changed: colours.modified
+        case .removed: colours.removed
         }
     }
 }

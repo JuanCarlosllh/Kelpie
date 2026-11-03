@@ -34,6 +34,13 @@ public struct EditorStyle {
         colours = EditorColours(light: settings.lightTheme, dark: settings.darkTheme)
     }
 
+    /// Whether text laid out in the other style takes another place in this one.
+    func relayouts(from other: EditorStyle) -> Bool {
+        let (new, old) = (settings, other.settings)
+        return new.fontFamily != old.fontFamily || new.fontSize != old.fontSize || new.lineHeight != old.lineHeight
+            || new.usesLigatures != old.usesLigatures || new.tabWidth != old.tabWidth
+    }
+
     var attributes: [NSAttributedString.Key: Any] {
         [.font: font, .paragraphStyle: paragraph, .baselineOffset: lift, .ligature: settings.usesLigatures ? 1 : 0]
     }

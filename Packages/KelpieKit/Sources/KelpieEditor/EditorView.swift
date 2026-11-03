@@ -18,6 +18,7 @@ public final class EditorView: NSScrollView, DragHosting {
     }
 
     public private(set) var path: String
+    public private(set) var style = EditorStyle()
     private(set) var lines: LineStarts
     private var saved: NSString
     private var worker: HighlightWorker?
@@ -45,7 +46,7 @@ public final class EditorView: NSScrollView, DragHosting {
         rulersVisible = true
         contentView.postsBoundsChangedNotifications = true
         NotificationCenter.default.addObserver(self, selector: #selector(scrolled), name: NSView.boundsDidChangeNotification, object: contentView)
-        requestColours()
+        restyle(relayout: true)
     }
 
     @available(*, unavailable)
@@ -55,6 +56,55 @@ public final class EditorView: NSScrollView, DragHosting {
 
     public var text: String {
         textView.string
+    }
+
+    /// A change of metrics lays the text out again from the line at the top. Colours alone only repaint.
+    public func apply(_ style: EditorStyle) {
+        let top = topCharacter
+        let relayout = style.relayouts(from: self.style)
+        self.style = style
+        restyle(relayout: relayout)
+        if relayout { scroll(toCharacter: top) }
+    }
+
+    /// Non-contiguous layout knows a line's place only once the text above it is laid out.
+    func scroll(toCharacter index: Int) {
+        guard let layout = textView.layoutManager, index > 0, index < (textView.string as NSString).length else { return }
+        layout.ensureLayout(forCharacterRange: NSRange(location: 0, length: index + 1))
+        let line = layout.lineFragmentRect(forGlyphAt: layout.glyphIndexForCharacter(at: index), effectiveRange: nil)
+        let target = NSRect(origin: NSPoint(x: contentView.bounds.minX, y: line.minY + textView.textContainerOrigin.y), size: contentView.bounds.size)
+        contentView.scroll(to: contentView.constrainBoundsRect(target).origin)
+        reflectScrolledClipView(contentView)
+    }
+
+    private var topCharacter: Int {
+        guard let layout = textView.layoutManager, let container = textView.textContainer, !textView.string.isEmpty else { return 0 }
+        let point = NSPoint(x: 0, y: textView.visibleRect.minY - textView.textContainerOrigin.y + 1)
+        return layout.characterIndexForGlyph(at: layout.glyphIndex(for: point, in: container))
+    }
+
+    /// Attributes go straight to the storage, so a change of style is neither an edit nor an undo step.
+    private func restyle(relayout: Bool) {
+        let colours = style.colours
+        var attributes = style.attributes
+        attributes[.foregroundColor] = colours.foreground
+        textView.typingAttributes = attributes
+        textView.defaultParagraphStyle = style.paragraph
+        if let storage = textView.textStorage {
+            let all = NSRange(location: 0, length: storage.length)
+            if relayout {
+                storage.setAttributes(attributes, range: all)
+            } else {
+                storage.addAttribute(.foregroundColor, value: colours.foreground, range: all)
+            }
+        }
+        textView.backgroundColor = colours.background
+        backgroundColor = colours.background
+        textView.insertionPointColor = colours.cursor
+        textView.selectedTextAttributes = [.backgroundColor: colours.selection]
+        (verticalRulerView as? LineNumberRuler)?.updateThickness()
+        verticalRulerView?.needsDisplay = true
+        requestColours()
     }
 
     public func save() throws(TextFileError) {
@@ -139,9 +189,6 @@ public final class EditorView: NSScrollView, DragHosting {
         textView.isAutomaticSpellingCorrectionEnabled = false
         textView.isContinuousSpellCheckingEnabled = false
         textView.smartInsertDeleteEnabled = false
-        textView.font = .monospacedSystemFont(ofSize: 13, weight: .regular)
-        textView.textColor = .textColor
-        textView.backgroundColor = .textBackgroundColor
         textView.textContainerInset = NSSize(width: 4, height: 4)
         textView.isHorizontallyResizable = false
         textView.isVerticallyResizable = true
@@ -200,7 +247,7 @@ public final class EditorView: NSScrollView, DragHosting {
         for highlight in highlights {
             let clipped = NSIntersectionRange(highlight.range, range)
             guard clipped.length > 0 else { continue }
-            layout.addTemporaryAttribute(.foregroundColor, value: EditorPalette.color(for: highlight.kind), forCharacterRange: clipped)
+            layout.addTemporaryAttribute(.foregroundColor, value: style.colours.color(for: highlight.kind), forCharacterRange: clipped)
         }
     }
 
