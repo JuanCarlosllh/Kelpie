@@ -24,4 +24,47 @@ struct DocumentWireFormatTests {
             + #""location":"/w/app/README.md","pane":3,"project":1,"title":"README.md"}],"layouts":[],"projects":[],"#
             + #""terminals":[],"version":"1","windows":[],"worktrees":[]}"# + "\n")
     }
+
+    @Test func aPreviewDiffSaysSo() throws {
+        let document = DocumentSnapshot(
+            id: TabID(rawValue: 7),
+            kind: .diff,
+            location: "diff:/w/app?file=a.txt&scope=branch",
+            title: "a.txt · branch",
+            isEdited: false,
+            isFocused: false,
+            pane: nil,
+            project: nil,
+            worktree: nil,
+            isPreview: true,
+        )
+
+        let line = try String(bytes: LineCodec.encode(AppSnapshot(version: "1", windows: [], documents: [document])), encoding: .utf8)
+
+        #expect(line?.contains(#""isFocused":false,"isPreview":true,"kind":"diff""#) == true)
+    }
+
+    /// Smoke and agents follow a review through the files it holds and the one at the top.
+    @Test func aReviewReportsItsScopeFilesAndTopFile() throws {
+        let document = DocumentSnapshot(
+            id: TabID(rawValue: 4),
+            kind: .diff,
+            location: "diff:/w/app?scope=branch",
+            title: "branch · 2 files",
+            isEdited: false,
+            isFocused: false,
+            pane: nil,
+            project: nil,
+            worktree: nil,
+            scope: "branch",
+            files: ["a.txt", "b.txt"],
+            topFile: "b.txt",
+        )
+
+        let line = try String(bytes: LineCodec.encode(AppSnapshot(version: "1", windows: [], documents: [document])), encoding: .utf8)
+
+        #expect(line?.contains(#""files":["a.txt","b.txt"]"#) == true)
+        #expect(line?.contains(#""scope":"branch""#) == true)
+        #expect(line?.contains(#""topFile":"b.txt""#) == true)
+    }
 }

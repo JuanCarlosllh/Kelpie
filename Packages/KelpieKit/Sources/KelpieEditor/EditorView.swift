@@ -1,8 +1,9 @@
 import AppKit
+import KelpieCore
 
 /// A plain-text editor on TextKit 1. Colours are temporary attributes, so they reach the screen but never the text, undo or a save.
 @MainActor
-public final class EditorView: NSScrollView {
+public final class EditorView: NSScrollView, DragHosting {
     static let highlightLimit = 2 << 20
     static let longLine = 10000
     private static let unbounded = CGFloat(Float.greatestFiniteMagnitude)
@@ -10,6 +11,12 @@ public final class EditorView: NSScrollView {
     public let textView: NSTextView = EditorTextView(usingTextLayoutManager: false)
     public private(set) var isEdited = false
     public var onChange: (() -> Void)?
+    public var onTextChange: (() -> Void)?
+    /// What the branch changed in this file, drawn in the gutter.
+    public var changeMarks: [LineMark] = [] {
+        didSet { verticalRulerView?.needsDisplay = true }
+    }
+
     public private(set) var path: String
     private(set) var lines: LineStarts
     private var saved: NSString
@@ -18,8 +25,8 @@ public final class EditorView: NSScrollView {
     private var isColouring = false
     private var needsColours = false
     private var colouring: Task<Void, Never>?
-    private var needsWrap = false
-    private(set) var wrapsLines = false
+    private var needsPlain = false
+    private(set) var isPlain = false
     private let undo = UndoManager()
 
     public init(file: TextFile) {
@@ -32,7 +39,7 @@ public final class EditorView: NSScrollView {
         textView.setSelectedRange(NSRange(location: 0, length: 0))
         textView.delegate = self
         textView.textStorage?.delegate = self
-        colourOrWrap(file)
+        colourUnlessLong(file)
         verticalRulerView = LineNumberRuler(textView: textView, scrollView: self)
         hasVerticalRuler = true
         rulersVisible = true
@@ -50,14 +57,6 @@ public final class EditorView: NSScrollView {
         textView.string
     }
 
-    func dragHost(for types: [NSPasteboard.PasteboardType]) -> NSView? {
-        var view = superview
-        while let candidate = view, Set(candidate.registeredDraggedTypes).isDisjoint(with: types) {
-            view = candidate.superview
-        }
-        return view
-    }
-
     public func save() throws(TextFileError) {
         let text = textView.string
         try TextFile.write(text, to: path)
@@ -72,7 +71,7 @@ public final class EditorView: NSScrollView {
         saved = NSString(string: file.text)
         textView.string = file.text
         lines = LineStarts(file.text)
-        colourOrWrap(file)
+        colourUnlessLong(file)
         let length = (file.text as NSString).length
         let location = min(selection.location, length)
         textView.setSelectedRange(NSRange(location: location, length: min(selection.length, length - location)))
@@ -100,12 +99,12 @@ public final class EditorView: NSScrollView {
         }
     }
 
-    /// A minified file is one line of megabytes, and colouring or laying it out on every keystroke froze the app, so such a file stays plain and wrapped.
-    private func colourOrWrap(_ file: TextFile) {
+    /// A minified file is one line of megabytes, and colouring it on every keystroke froze the app, so such a file stays plain.
+    private func colourUnlessLong(_ file: TextFile) {
         dropColouring()
         let length = (file.text as NSString).length
-        if wrapsLines || lines.longestLine(length: length) > Self.longLine {
-            wrapLines()
+        if isPlain || lines.longestLine(length: length) > Self.longLine {
+            turnPlain()
         } else if length <= Self.highlightLimit, let grammar = Grammar.id(forPath: file.path, text: file.text) {
             worker = HighlightWorker(grammar: grammar)
         }
@@ -119,17 +118,13 @@ public final class EditorView: NSScrollView {
         needsColours = false
     }
 
-    private func wrapLines() {
+    private func turnPlain() {
         dropColouring()
-        needsWrap = false
-        guard !wrapsLines else { return }
-        wrapsLines = true
+        needsPlain = false
+        guard !isPlain else { return }
+        isPlain = true
         let all = NSRange(location: 0, length: (textView.string as NSString).length)
         textView.layoutManager?.removeTemporaryAttribute(.foregroundColor, forCharacterRange: all)
-        hasHorizontalScroller = false
-        textView.isHorizontallyResizable = false
-        textView.textContainer?.widthTracksTextView = true
-        textView.setFrameSize(NSSize(width: contentSize.width, height: textView.frame.height))
     }
 
     private func configure() {
@@ -148,16 +143,15 @@ public final class EditorView: NSScrollView {
         textView.textColor = .textColor
         textView.backgroundColor = .textBackgroundColor
         textView.textContainerInset = NSSize(width: 4, height: 4)
-        textView.isHorizontallyResizable = true
+        textView.isHorizontallyResizable = false
         textView.isVerticallyResizable = true
         textView.maxSize = NSSize(width: Self.unbounded, height: Self.unbounded)
         textView.autoresizingMask = [.width, .height]
         textView.textContainer?.containerSize = NSSize(width: Self.unbounded, height: Self.unbounded)
-        textView.textContainer?.widthTracksTextView = false
+        textView.textContainer?.widthTracksTextView = true
         textView.layoutManager?.allowsNonContiguousLayout = true
         documentView = textView
         hasVerticalScroller = true
-        hasHorizontalScroller = true
         autohidesScrollers = true
         borderType = .noBorder
     }
@@ -212,11 +206,12 @@ public final class EditorView: NSScrollView {
 
     /// Lines away from the screen are coloured when they scroll in, so an edit recolours only around what is on screen.
     private func textChanged() {
-        if needsWrap { wrapLines() }
+        if needsPlain { turnPlain() }
         requestColours()
         (verticalRulerView as? LineNumberRuler)?.updateThickness()
         verticalRulerView?.needsDisplay = true
         updateEdited()
+        onTextChange?()
     }
 
     /// A literal comparison, so undoing back to the saved text clears the mark and a change of normalisation does not.
@@ -249,8 +244,8 @@ extension EditorView: @preconcurrency NSTextStorageDelegate {
         guard mask.contains(.editedCharacters) else { return }
         let replaced = NSRange(location: range.location, length: range.length - delta)
         lines.replace(replaced, with: (storage.string as NSString).substring(with: range))
-        if lines.longestLine(touching: range, length: storage.length) > Self.longLine { needsWrap = true }
-        guard worker != nil, !needsWrap else { return }
+        if lines.longestLine(touching: range, length: storage.length) > Self.longLine { needsPlain = true }
+        guard worker != nil, !needsPlain else { return }
         edits.append(TextEdit(range: replaced, inserted: (storage.string as NSString).substring(with: range)))
     }
 }

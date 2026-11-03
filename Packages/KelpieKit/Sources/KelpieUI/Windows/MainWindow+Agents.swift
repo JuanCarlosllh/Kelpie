@@ -6,7 +6,9 @@ extension MainWindow {
         guard let session = workspace.session(of: id) else { return }
         sessions.watch(session) { [weak self] update in
             guard let self, workspace.session(of: id) == session else { return }
+            let before = agents.live[id]?.state
             agents.apply(update, to: id)
+            refreshSourceControl(after: before, of: id)
             foregrounds.apply(update, to: id)
             sync()
         }

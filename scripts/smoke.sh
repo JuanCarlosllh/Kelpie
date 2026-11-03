@@ -373,6 +373,51 @@ bin/kelpie invoke --timeout 60 space.select "space=$created" >/dev/null || fail 
 bin/kelpie invoke inspector.toggle >/dev/null || fail "inspector.toggle failed after the Pull Request section"
 sleep 1
 [[ "$(state '.windows[0].isInspectorVisible')" == false ]] || fail "inspector.toggle did not hide the Pull Request section"
+# The Source Control section lists the worktree's work, and a diff opens beside the terminal without taking its keys.
+created_git() { GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -c user.name=Kelpie -c user.email=kelpie@example.invalid -C "$created" "$@"; }
+[[ -z "$(state '.windows[0].sourceControlPanel // empty')" ]] || fail "state reports the Source Control section while the inspector hides it"
+printf 'one\ntwo\n' >"$created/notes.txt"
+printf 'a\n' >"$created/other.txt"
+created_git add notes.txt other.txt && created_git commit -q -m "add notes" || fail "the commit in the new worktree failed"
+commit="$(created_git rev-parse HEAD)"
+{ printf 'one\nTWO\n'; seq 1 60; } >"$created/notes.txt"
+seq 1 80 | sed 's/^/b /' >"$created/other.txt"
+keys="$(state '[.terminals[] | select(.isFocused)][0].id')"
+bin/kelpie invoke inspector.select section=sourceControl >/dev/null || fail "inspector.select of the Source Control section failed"
+sleep 1
+wait_state '.windows[0].sourceControlPanel.uncommitted.files | map(.path) | join(" ")' "notes.txt other.txt" "the Source Control section did not list the uncommitted files"
+wait_state '.windows[0].sourceControlPanel.commits[0].subject' "add notes" "the Source Control section did not list the commit of the branch"
+# A review holds every file of its scope. A file of the same scope only scrolls it, and Previous and Next scroll file to file.
+bin/kelpie invoke diff.open "path=$created/notes.txt" scope=uncommitted >/dev/null || fail "diff.open failed"
+diff_tab="$(state '[.documents[] | select(.kind == "diff")][0].id')"
+wait_text "$diff_tab" "+TWO"
+wait_state ".documents[] | select(.id == $diff_tab) | .files | join(\" \")" "notes.txt other.txt" "the review did not hold every uncommitted file"
+[[ "$(state ".documents[] | select(.id == $diff_tab) | .isPreview")" == true ]] || fail "diff.open did not open a preview tab"
+[[ "$(state '[.terminals[] | select(.isFocused)][0].id')" == "$keys" ]] || fail "diff.open took the keys from the terminal"
+bin/kelpie invoke diff.open "path=$created/other.txt" scope=uncommitted >/dev/null || fail "a second diff.open failed"
+wait_state ".documents[] | select(.id == $diff_tab) | .topFile" other.txt "diff.open of a file in the same review did not scroll to it"
+[[ "$(state '[.documents[] | select(.kind == "diff")] | length')" == 1 ]] || fail "a second diff.open did not reuse the review"
+bin/kelpie invoke diff.previous "terminal=$diff_tab" >/dev/null || fail "diff.previous failed"
+wait_state ".documents[] | select(.id == $diff_tab) | .topFile" notes.txt "diff.previous did not scroll to the previous file"
+printf 'THREE\n' >>"$created/notes.txt"
+wait_text "$diff_tab" "+THREE"
+bin/kelpie invoke diff.next "terminal=$diff_tab" >/dev/null || fail "diff.next failed"
+wait_state ".documents[] | select(.id == $diff_tab) | .topFile" other.txt "diff.next did not scroll to the next file"
+must_fail diff.open "path=$created/notes.txt" scope=commit
+must_fail diff.open path=notes.txt scope=branch
+must_fail diff.open path=/elsewhere/notes.txt scope=branch
+bin/kelpie invoke diff.keep "terminal=$diff_tab" >/dev/null || fail "diff.keep failed"
+[[ "$(state ".documents[] | select(.id == $diff_tab) | .isPreview // false")" == false ]] || fail "diff.keep did not keep the tab"
+# The root opens a commit's review at its top, in a new preview beside the kept review, and another scope retargets that preview.
+bin/kelpie invoke diff.open "path=$created" scope=commit "commit=$commit" >/dev/null || fail "diff.open of a commit's review failed"
+wait_state '[.documents[] | select(.kind == "diff" and .isPreview == true)][0].files | join(" ")' "notes.txt other.txt" "the commit's review did not hold its files"
+commit_tab="$(state '[.documents[] | select(.kind == "diff" and .isPreview == true)][0].id')"
+[[ "$(state ".documents[] | select(.id == $commit_tab) | .title")" == "${commit:0:7} · 2 files" ]] || fail "the commit's review was not titled by its hash and file count"
+bin/kelpie invoke diff.open "path=$created/notes.txt" scope=branch >/dev/null || fail "diff.open of the branch review failed"
+wait_state ".documents[] | select(.id == $commit_tab) | .scope" branch "a file of another scope did not retarget the preview"
+[[ "$(state '[.documents[] | select(.kind == "diff")] | length')" == 2 ]] || fail "a file of another scope opened a third review"
+bin/kelpie invoke inspector.toggle >/dev/null || fail "inspector.toggle failed after the Source Control section"
+sleep 1
 printf '#!/bin/sh\nsleep 2\n' >"$repo/.git/hooks/post-checkout"
 chmod +x "$repo/.git/hooks/post-checkout"
 bin/kelpie invoke --timeout 60 worktree.create name=slow >/dev/null &
@@ -449,6 +494,9 @@ repo_git config --unset core.fsmonitor
 bin/kelpie invoke space.select "space=$created" >/dev/null || fail "space.select of the new worktree failed"
 launch
 wait_state .selectedWorktree "$created" "the selected worktree did not survive a relaunch"
+[[ "$(state "[.documents[] | select(.id == $diff_tab and .kind == \"diff\")] | length")" == 1 ]] || fail "the review did not survive a relaunch"
+wait_state ".documents[] | select(.id == $diff_tab) | .files | join(\" \")" "notes.txt other.txt" "the restored review did not read its files"
+wait_text "$diff_tab" "+b 80"
 worktree_terminal="$(open_terminal command='exec sleep 300')"
 bin/kelpie invoke project.remove "project=$repo_project" force=true >/dev/null || fail "project.remove of the repository failed"
 ! has_terminal "$worktree_terminal" || fail "project.remove left a worktree terminal running"

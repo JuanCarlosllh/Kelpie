@@ -9,6 +9,12 @@ public protocol TabContent: AnyObject {
     var look: TabLook { get }
     func text() throws(TerminalError) -> String
     func end()
+    /// Tells the content its tab, for buttons inside it that run a command on that tab while the keys stay elsewhere.
+    func attach(as id: TabID, run: @escaping (CommandDescriptor, [String: String]) -> Void)
+}
+
+public extension TabContent {
+    func attach(as _: TabID, run _: @escaping (CommandDescriptor, [String: String]) -> Void) {}
 }
 
 public struct TabLook: Equatable, Sendable {
