@@ -31,6 +31,13 @@ struct Sidebar: View {
                     .accessibilityActions { AgentActions(model: model, space: .scratchpad) }
                     .id(SidebarRow.scratchpadID)
                     ProjectsHeader(model: model)
+                    if model.projectOrder == .activity, rows.isEmpty {
+                        Text("No agents in projects")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 8)
+                            .padding(.top, 6)
+                    }
                     ForEach(rows) { row in
                         SidebarItem(isSelected: highlighted == row.id, isEmphasized: isEmphasized) {
                             SpaceAgents(model: model, space: row.space, state: model.rowState(of: row), indent: row.isChild ? Self.childIndent : 0) {
@@ -38,7 +45,7 @@ struct Sidebar: View {
                             }
                         }
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.coordinates)) } action: { frames[row.id] = $0 }
-                        .modifier(ProjectDragSource(project: row.movable?.id))
+                        .modifier(ProjectDragSource(project: movable(row)?.id))
                         .padding(.top, spaced.contains(row.id) ? Self.projectGap : 0)
                         .disabled(row.isDeleting)
                         .onTapGesture { tap(row) }
@@ -63,7 +70,7 @@ struct Sidebar: View {
                     }
                 }
                 .onDrop(of: [ProjectDrag.type], delegate: ProjectDrop(model: model, groups: groups, marker: $marker, hasDropped: $hasDropped))
-                .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: model.projects.map(\.id))
+                .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: rows.map(\.id))
             }
             .focusable(interactions: .edit)
             .focusEffectDisabled()
@@ -102,6 +109,10 @@ struct Sidebar: View {
                 if let id { proxy.scrollTo(id) }
             }
             .onChange(of: model.projects.map(\.id)) {
+                if let highlighted { proxy.scrollTo(highlighted) }
+            }
+            .onChange(of: model.projectOrder) {
+                marker = nil
                 if let highlighted { proxy.scrollTo(highlighted) }
             }
         }
@@ -144,8 +155,10 @@ struct Sidebar: View {
     private func menu(for row: SidebarRow) -> some View {
         switch row {
         case let .project(project, _), let .header(project, _, _):
-            MoveProjectButtons(project: project.id, model: model, showsEnds: true)
-            Divider()
+            if movable(row) != nil {
+                MoveProjectButtons(project: project.id, model: model, showsEnds: true)
+                Divider()
+            }
             RemoveProjectButton(project: project, model: model)
         case .base: OpenPullRequestButton(row: row, model: model)
         case let .worktree(worktree):
@@ -161,7 +174,7 @@ struct Sidebar: View {
             Button(CommandDescriptor.createWorktree.title) { model.createWorktree(in: project.id) }
             RemoveProjectButton(project: project, model: model)
         }
-        if let project = row.movable {
+        if let project = movable(row) {
             MoveProjectButtons(project: project.id, model: model, showsEnds: false)
         }
         AgentActions(model: model, space: row.space)
@@ -172,6 +185,11 @@ struct Sidebar: View {
         if case let .worktree(worktree) = row {
             DeleteWorktreeButton(path: worktree.path, model: model)
         }
+    }
+
+    /// A move outside Manual would change only the hidden manual order.
+    private func movable(_ row: SidebarRow) -> Project? {
+        model.projectOrder == .manual ? row.movable : nil
     }
 
     private func tap(_ row: SidebarRow) {
@@ -208,26 +226,6 @@ struct Sidebar: View {
         guard space != model.selected else { return model.focusTerminal() }
         model.sidebarHasFocus = false
         model.run(.selectSpace, ["space": space.argument])
-    }
-}
-
-private struct ProjectsHeader: View {
-    let model: WorkspaceModel
-
-    var body: some View {
-        HStack {
-            Text("Projects")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.secondary)
-            Spacer()
-            Button(CommandDescriptor.addProject.title, systemImage: "plus", action: model.addProject)
-                .labelStyle(.iconOnly)
-                .buttonStyle(.borderless)
-                .hoverHighlight()
-        }
-        .padding(.horizontal, 8)
-        .frame(height: 19)
-        .padding(.top, 10)
     }
 }
 

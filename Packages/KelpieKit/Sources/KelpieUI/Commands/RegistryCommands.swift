@@ -41,6 +41,7 @@ public struct RegistryCommands: Commands {
                 .keyboardShortcut("s", modifiers: [.command, .control])
             Button(CommandDescriptor.focusSidebar.title) { window().run(.focusSidebar) }
                 .keyboardShortcut("e", modifiers: [.command, .shift])
+            ProjectOrderPicker(model: model)
             Button(model.isInspectorPresented ? "Hide Inspector" : "Show Inspector") { window().run(.toggleInspector) }
                 .keyboardShortcut("i", modifiers: [.command, .control])
         }
