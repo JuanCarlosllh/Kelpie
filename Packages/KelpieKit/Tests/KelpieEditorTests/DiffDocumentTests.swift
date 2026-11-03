@@ -42,6 +42,18 @@ struct DiffDocumentTests {
         #expect(document.rows.filter { $0.kind == .file || $0.kind == .note }.allSatisfy { $0.oldNumber == nil && $0.newNumber == nil })
     }
 
+    /// A run still reads as git printed it, and each line of a pair knows its changed words.
+    @Test func theRowsOfAPairCarryTheirChangedWordsInGitsOrder() throws {
+        let body = try hunks("@@ -1,2 +1,2 @@\n-let a = 1\n-let b = 2\n+var a = 1\n+var b = 2\n")
+        let document = DiffDocument(files: [FileDiff(change: change("a.swift", .modified, (2, 2)), body: body, oldText: nil, newText: nil)], more: 0)
+
+        #expect(document.rows.map(\.kind) == [.file, .header, .removed, .removed, .added, .added])
+        #expect(document.rows.dropFirst(2).map(\.text) == ["let a = 1", "let b = 2", "var a = 1", "var b = 2"])
+        #expect(document.rows[2].words == [NSRange(location: 0, length: 3)])
+        #expect(document.rows[5].words == [NSRange(location: 0, length: 3)])
+        #expect(document.rows[1].words.isEmpty)
+    }
+
     @Test func anOffsetBelongsToTheFileWhoseRowsHoldIt() throws {
         let document = try DiffDocument(files: files, more: 0)
 

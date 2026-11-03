@@ -308,7 +308,25 @@ final class DiffTextView: EditorTextView {
                     .intersection(rect)
                     .fill(using: .sourceOver)
             }
+            if !document.rows[index].words.isEmpty, let colour = DiffPalette.word(document.rows[index].kind) {
+                paintWords(of: index, in: document, colour: colour, clippedTo: rect)
+            }
             index += 1
+        }
+    }
+
+    /// A changed span is painted on every line fragment it takes, so a wrapped change stays marked.
+    private func paintWords(of index: Int, in document: DiffDocument, colour: NSColor, clippedTo rect: NSRect) {
+        guard let layout = layoutManager, let container = textContainer else { return }
+        let origin = textContainerOrigin
+        let unselected = NSRange(location: NSNotFound, length: 0)
+        colour.setFill()
+        for word in document.rows[index].words {
+            let characters = NSRange(location: document.starts[index] + word.location, length: word.length)
+            let glyphs = layout.glyphRange(forCharacterRange: characters, actualCharacterRange: nil)
+            layout.enumerateEnclosingRects(forGlyphRange: glyphs, withinSelectedGlyphRange: unselected, in: container) { enclosing, _ in
+                enclosing.offsetBy(dx: origin.x, dy: origin.y).intersection(rect).fill(using: .sourceOver)
+            }
         }
     }
 }

@@ -12,6 +12,17 @@ struct DiffRow: Equatable, Sendable {
     let oldNumber: Int?
     let newNumber: Int?
     let text: String
+    /// The changed words of a paired line, in UTF-16 offsets from the row's start.
+    let words: [NSRange]
+
+    init(kind: Kind, file: Int, oldNumber: Int?, newNumber: Int?, text: String, words: [NSRange] = []) {
+        self.kind = kind
+        self.file = file
+        self.oldNumber = oldNumber
+        self.newNumber = newNumber
+        self.text = text
+        self.words = words
+    }
 }
 
 /// The text a review shows: per file, a row with its path, then a header row per hunk and its lines, or a note on why there are none.
@@ -79,12 +90,27 @@ public struct DiffDocument: Equatable, Sendable {
         rows.isEmpty ? 0 : rows[row(at: offset)].file
     }
 
+    /// Each run shows its removed lines, then its added lines, as git prints them.
     private static func rows(_ hunks: [Hunk], file: Int) -> [DiffRow] {
         hunks.flatMap { hunk in
-            [DiffRow(kind: .header, file: file, oldNumber: nil, newNumber: nil, text: header(hunk))] + hunk.lines.map { line in
-                DiffRow(kind: kind(line.kind), file: file, oldNumber: line.oldNumber, newNumber: line.newNumber, text: line.text)
+            var rows = [DiffRow(kind: .header, file: file, oldNumber: nil, newNumber: nil, text: header(hunk))]
+            var added: [DiffRow] = []
+            for pair in hunk.pairs {
+                guard pair.isChange else {
+                    rows += added
+                    added = []
+                    if let line = pair.old { rows.append(row(line, file: file, words: [])) }
+                    continue
+                }
+                if let line = pair.old { rows.append(row(line, file: file, words: pair.oldWords)) }
+                if let line = pair.new { added.append(row(line, file: file, words: pair.newWords)) }
             }
+            return rows + added
         }
+    }
+
+    private static func row(_ line: DiffLine, file: Int, words: [NSRange]) -> DiffRow {
+        DiffRow(kind: kind(line.kind), file: file, oldNumber: line.oldNumber, newNumber: line.newNumber, text: line.text, words: words)
     }
 
     private static func title(_ change: FileChange) -> String {

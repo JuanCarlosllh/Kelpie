@@ -12,6 +12,15 @@ enum DiffPalette {
         }
     }
 
+    /// The changed words of a paired line, stronger than the wash of their row.
+    static func word(_ kind: DiffRow.Kind) -> NSColor? {
+        switch kind {
+        case .added: NSColor.systemGreen.withAlphaComponent(0.35)
+        case .removed: NSColor.systemRed.withAlphaComponent(0.35)
+        case .header, .context, .note, .file: nil
+        }
+    }
+
     /// A file's header: a band clearly apart from the code, edged by separators.
     static let header = NSColor.labelColor.withAlphaComponent(0.14)
     static let headerEdge = NSColor.separatorColor
