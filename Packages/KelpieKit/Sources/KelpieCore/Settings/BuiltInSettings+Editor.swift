@@ -12,7 +12,8 @@ public extension SettingDescriptor {
     )
     static let editorLineHeight = SettingDescriptor(
         key: "editor.line-height", title: "Line height", keywords: ["spacing", "leading"], section: .editor, group: "Font",
-        kind: .number(100 ... 200, step: 5, unit: "%"), fallback: .number(100),
+        kind: .number(50 ... 200, step: 5, unit: "%"), note: "Below 100 %, lines give up the room the font keeps above its letters.",
+        fallback: .number(100),
     )
     static let editorLigatures = SettingDescriptor(
         key: "editor.ligatures", title: "Font ligatures", section: .editor, group: "Font", kind: .toggle, fallback: .bool(true),

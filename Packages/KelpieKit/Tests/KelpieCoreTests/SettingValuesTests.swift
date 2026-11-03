@@ -60,14 +60,15 @@ struct SettingValuesTests {
     }
 
     /// A step of 0.1 would refuse 1.1 through floating point, so the line height counts whole percent.
-    @Test(arguments: ["100", "125", "200"])
+    /// Fonts with a tall natural line, such as Iosevka, need less than 100 %.
+    @Test(arguments: ["50", "85", "100", "125", "200"])
     func theLineHeightTakesWholePercentInStepsOfFive(text: String) throws {
         #expect(try SettingValues().setting("editor.line-height", to: text).effective("editor.line-height") == .number(Double(text) ?? 0))
     }
 
-    @Test(arguments: ["112", "250", "95", "1.25"])
+    @Test(arguments: ["112", "250", "45", "1.25"])
     func aLineHeightOffItsStepsNamesTheRange(text: String) {
-        rejects("editor.line-height must be a number from 100 to 200 % in steps of 5") {
+        rejects("editor.line-height must be a number from 50 to 200 % in steps of 5") {
             _ = try SettingValues().setting("editor.line-height", to: text)
         }
     }

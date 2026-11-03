@@ -30,7 +30,8 @@ public struct EditorStyle {
             paragraph.minimumLineHeight = (natural * settings.lineHeight).rounded()
             paragraph.maximumLineHeight = paragraph.minimumLineHeight
         }
-        lift = settings.lineHeight == 1 ? 0 : (paragraph.minimumLineHeight - natural) / 2
+        // TextKit cuts a shorter line from above the text and ignores a negative offset, so only a taller line lifts.
+        lift = settings.lineHeight > 1 ? (paragraph.minimumLineHeight - natural) / 2 : 0
         self.paragraph = paragraph
         colours = EditorColours(light: settings.lightTheme, dark: settings.darkTheme)
         diff = DiffPalette(colours: colours)

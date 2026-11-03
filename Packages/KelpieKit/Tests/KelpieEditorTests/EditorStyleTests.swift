@@ -91,6 +91,19 @@ struct EditorStyleTests {
         #expect(abs(tall.baseline - (tall.height - plain.height) / 2 - plain.baseline) <= 1)
     }
 
+    /// TextKit takes a shorter line's cut from above the text, where fonts keep room for accents, and the space below stays.
+    @Test func aLineHeightOfEightyPercentKeepsTheSpaceBelowTheText() {
+        let line = { (layout: NSLayoutManager) in
+            (height: layout.lineFragmentRect(forGlyphAt: 0, effectiveRange: nil).height, baseline: layout.location(forGlyphAt: 0).y)
+        }
+        let plain = measured("x\n", in: style(), line)
+        let short = measured("x\n", in: style { $0.lineHeight = 0.8 }, line)
+
+        #expect(abs(short.height - 0.8 * plain.height) <= 1)
+        #expect(abs((short.height - short.baseline) - (plain.height - plain.baseline)) <= 0.5)
+        #expect(style { $0.lineHeight = 0.8 }.lift == 0)
+    }
+
     /// Core Text drops the setting for a font without contextual alternates, and Kohinoor Devanagari ships with macOS and has them.
     @Test func ligaturesOffTurnOffContextualAlternates() throws {
         let off = style { $0.fontFamily = "Kohinoor Devanagari"; $0.usesLigatures = false }
