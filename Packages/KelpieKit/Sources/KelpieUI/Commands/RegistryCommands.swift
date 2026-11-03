@@ -11,6 +11,8 @@ public struct RegistryCommands: Commands {
     }
 
     public var body: some Commands {
+        // Find and Find Next reach the text view through the responder chain, which opens its find bar.
+        TextEditingCommands()
         CommandGroup(replacing: .appSettings) {
             Button(CommandDescriptor.openSettings.title) { window().run(.openSettings) }
                 .keyboardShortcut(",")
