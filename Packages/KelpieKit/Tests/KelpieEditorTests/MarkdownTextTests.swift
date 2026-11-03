@@ -129,7 +129,7 @@ struct MarkdownTextTests {
         let attachment = try #require(attributes(of: "\u{FFFC}")[.attachment] as? NSTextAttachment)
 
         #expect(attachment.bounds.size == CGSize(width: 64, height: 32))
-        #expect(attachment.bounds.width <= MarkdownStyle.column)
+        #expect(attachment.bounds.width <= MarkdownStyle.column(.medium))
     }
 
     @Test func aRemoteImageShowsItsAltTextAsALinkAndAMissingOneAsText() throws {

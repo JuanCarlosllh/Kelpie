@@ -15,11 +15,21 @@ private final class ShownFileList: FileListConfiguring {
 }
 
 @MainActor
+private final class ShownReaders: MarkdownConfiguring {
+    private(set) var widths: [MarkdownWidth] = []
+
+    func apply(_ width: MarkdownWidth) {
+        widths.append(width)
+    }
+}
+
+@MainActor
 struct SettingsModelTests {
     private let folder: URL
     private let file: SettingsFile
     private let terminals: GhosttyTerminals
     private let fileList = ShownFileList()
+    private let readers = ShownReaders()
 
     init() throws {
         folder = try FileManager.default.url(
@@ -30,7 +40,7 @@ struct SettingsModelTests {
     }
 
     private func model(store: (any SettingsStoring)? = nil) -> SettingsModel {
-        SettingsModel(values: file.load(), store: store ?? file, terminal: terminals, files: fileList)
+        SettingsModel(values: file.load(), store: store ?? file, terminal: terminals, files: fileList, readers: readers)
     }
 
     @Test func theFileListTogglesShowTheirOwnDefaultsAndNotGhosttys() {
@@ -50,6 +60,18 @@ struct SettingsModelTests {
 
         try model().reset("files.show-ignored")
         #expect(fileList.visibilities.last == FileVisibility())
+    }
+
+    @Test func aReaderWidthReachesTheReadersAndSurvivesARelaunch() throws {
+        try model().set("markdown.width", to: "wide")
+
+        #expect(readers.widths.last == .wide)
+        #expect(model().values.effective("markdown.width") == .string("wide"))
+        #expect(model().shown("markdown.width") == .string("wide"))
+
+        try model().reset("markdown.width")
+        #expect(readers.widths.last == .medium)
+        #expect(model().shown("markdown.width") == .string("medium"))
     }
 
     @Test func aChangedValueIsThereAfterARelaunch() throws {

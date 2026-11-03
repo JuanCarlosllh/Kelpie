@@ -1,4 +1,5 @@
 import AppKit
+import KelpieCore
 @testable import KelpieEditor
 import Testing
 
@@ -30,8 +31,8 @@ struct MarkdownViewTests {
     @Test func aWidePaneCentresAColumnOfLimitedWidth() {
         let view = view("# Title\n\nText.", width: 1200)
 
-        #expect(width(of: view) == MarkdownStyle.column)
-        #expect(Double(view.textView.textContainerOrigin.x) == (Double(view.contentSize.width) - MarkdownStyle.column) / 2)
+        #expect(width(of: view) == MarkdownStyle.column(.medium))
+        #expect(Double(view.textView.textContainerOrigin.x) == (Double(view.contentSize.width) - MarkdownStyle.column(.medium)) / 2)
         #expect(view.textView.usesFindBar)
         #expect(!view.textView.isEditable)
     }
@@ -49,8 +50,55 @@ struct MarkdownViewTests {
         view.frame.size.width = 900
         view.layoutSubtreeIfNeeded()
 
-        #expect(width(of: view) == MarkdownStyle.column)
-        #expect(Double(view.textView.textContainerOrigin.x) == (Double(view.contentSize.width) - MarkdownStyle.column) / 2)
+        #expect(width(of: view) == MarkdownStyle.column(.medium))
+        #expect(Double(view.textView.textContainerOrigin.x) == (Double(view.contentSize.width) - MarkdownStyle.column(.medium)) / 2)
+    }
+
+    @Test(arguments: [MarkdownWidth.narrow, .medium, .wide])
+    func eachWidthButFullLimitsTheColumn(choice: MarkdownWidth) {
+        let view = view("# Title\n\nText.", width: 1400)
+
+        view.width = choice
+
+        #expect(width(of: view) == MarkdownStyle.column(choice))
+        #expect(Double(view.textView.textContainerOrigin.x) == (Double(view.contentSize.width) - MarkdownStyle.column(choice)) / 2)
+    }
+
+    @Test func fullWidthFillsThePaneLessItsMargins() {
+        let view = view("# Title\n\nText.", width: 1400)
+
+        view.width = .full
+
+        #expect(width(of: view) == Double(view.contentSize.width) - 2 * MarkdownStyle.margin)
+    }
+
+    /// A narrower column wraps every paragraph again, and the section being read must not slide away.
+    @Test func aWidthChangeKeepsTheHeadingAtTheTopAndTheDistanceFromIt() {
+        let paragraph = String(repeating: "A line of words long enough to wrap at any of the widths. ", count: 12)
+        let view = view((1 ... 30).map { "## Section \($0)\n\n\(paragraph)\n\n" }.joined(), width: 1400)
+        view.scroll(toHeading: "section-20")
+        let below = top(of: view) + 30
+        view.contentView.scroll(to: NSPoint(x: 0, y: below))
+        let offset = below - view.y(ofHeading: "section-20")
+        let before = view.y(ofHeading: "section-20")
+
+        view.width = .narrow
+
+        #expect(view.y(ofHeading: "section-20") != before)
+        #expect(view.topHeading == "section-20")
+        #expect(abs(top(of: view) - view.y(ofHeading: "section-20") - offset) < 1)
+    }
+
+    /// A table sat as close to the text around it as a paragraph sits to the next one, so it looked cramped.
+    @Test func aTableStandsFurtherFromTheTextAroundItThanParagraphsDo() throws {
+        let view = view("Before.\n\n| Head |\n|---|\n| cell |\n\nAfter.\n\nLast.")
+        let paragraphs = try Double(rect(of: "Last", in: view).minY - rect(of: "After", in: view).maxY)
+        let cell = MarkdownStyle.cellPadding.height + 1
+        let above = try Double(rect(of: "Head", in: view).minY - rect(of: "Before", in: view).maxY) - cell
+        let below = try Double(rect(of: "After", in: view).minY - rect(of: "cell", in: view).maxY) - cell
+
+        #expect(above >= paragraphs + MarkdownStyle.tableMargin - 0.5, "\(above) above against \(paragraphs)")
+        #expect(below >= paragraphs + MarkdownStyle.tableMargin - 0.5, "\(below) below against \(paragraphs)")
     }
 
     /// Non-contiguous layout lost the height of code blocks and tables once the column moved, so lines piled up on each other.

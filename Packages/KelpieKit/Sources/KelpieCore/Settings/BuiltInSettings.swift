@@ -70,6 +70,10 @@ public extension SettingDescriptor {
         key: "files.show-ignored", title: "Show ignored files", keywords: ["gitignore"], section: .files, group: "File List",
         kind: .toggle, fallback: .bool(false),
     )
+    static let markdownWidth = SettingDescriptor(
+        key: "markdown.width", title: "Text width", keywords: ["column", "reader"], section: .markdown, group: "Reader",
+        kind: .choice(MarkdownWidth.allCases.map { SettingChoice($0.rawValue, $0.title) }), fallback: .string(MarkdownWidth.medium.rawValue),
+    )
 }
 
 public enum BuiltInSettings {
@@ -81,6 +85,7 @@ public enum BuiltInSettings {
         .optionAsAlt, .copyOnSelect, .hideMouseWhileTyping,
         .scrollbackSize,
         .showHiddenFiles, .showIgnoredFiles,
+        .markdownWidth,
     ]
 
     public static func descriptor(_ key: SettingKey) -> SettingDescriptor? {

@@ -12,12 +12,20 @@ public final class SettingsModel {
     @ObservationIgnored private let store: any SettingsStoring
     @ObservationIgnored private let terminal: any TerminalConfiguring
     @ObservationIgnored private let files: any FileListConfiguring
+    @ObservationIgnored private let readers: any MarkdownConfiguring
 
-    public init(values: SettingValues, store: any SettingsStoring, terminal: any TerminalConfiguring, files: any FileListConfiguring) {
+    public init(
+        values: SettingValues,
+        store: any SettingsStoring,
+        terminal: any TerminalConfiguring,
+        files: any FileListConfiguring,
+        readers: any MarkdownConfiguring,
+    ) {
         self.values = values
         self.store = store
         self.terminal = terminal
         self.files = files
+        self.readers = readers
     }
 
     /// Nil while the search field is empty, so the window shows the selected section.
@@ -70,6 +78,7 @@ public final class SettingsModel {
             try store.save(changed)
             values = changed
             files.apply(FileVisibility(values: changed))
+            readers.apply(MarkdownWidth(values: changed))
             try terminal.apply(changed)
             failures[key] = nil
         } catch {

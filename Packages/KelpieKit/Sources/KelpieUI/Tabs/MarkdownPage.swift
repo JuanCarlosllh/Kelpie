@@ -2,7 +2,7 @@ import AppKit
 import KelpieCore
 import SwiftUI
 
-/// The header over the reader: the file, why the text on screen is not current, and Edit.
+/// The header over the reader: the file, why the text on screen is not current, the text width, and Edit.
 final class MarkdownPage: NSView {
     private static let headerHeight = 30.0
     private let header = NSHostingView(rootView: AnyView(EmptyView()))
@@ -40,6 +40,8 @@ struct MarkdownHeader: View {
     let path: String
     let note: String?
     let canEdit: Bool
+    let width: MarkdownWidth
+    let choose: (MarkdownWidth) -> Void
     let edit: () -> Void
 
     var body: some View {
@@ -58,6 +60,19 @@ struct MarkdownHeader: View {
                 .foregroundStyle(.secondary)
             }
             Spacer(minLength: 8)
+            Menu("Text Width", systemImage: "arrow.left.and.right") {
+                Picker("Text Width", selection: Binding(get: { width }, set: choose)) {
+                    ForEach(MarkdownWidth.allCases, id: \.self) { width in
+                        Text(verbatim: width.title).tag(width)
+                    }
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .help("Text Width")
             Button("Edit", systemImage: "square.and.pencil", action: edit)
                 .help(CommandDescriptor.openFile.title)
                 .disabled(!canEdit)

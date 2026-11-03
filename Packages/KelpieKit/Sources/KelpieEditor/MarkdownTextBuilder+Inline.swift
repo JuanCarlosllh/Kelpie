@@ -6,16 +6,14 @@ extension MarkdownTextBuilder {
     ) {
         let table = NSTextTable()
         table.numberOfColumns = max(alignments.count, 1)
-        table.collapsesBorders = true
         table.setContentWidth(100, type: .percentageValueType)
         table.setWidth(context.indent, type: .absoluteValueType, for: .margin, edge: .minX)
-        table.setWidth(context.gap, type: .absoluteValueType, for: .margin, edge: .maxY)
+        table.setWidth(MarkdownStyle.tableMargin, type: .absoluteValueType, for: .margin, edge: .minY)
         for (row, cells) in ([header] + rows).enumerated() {
             let font = row == 0 ? MarkdownStyle.bold(MarkdownStyle.body) : MarkdownStyle.body
             for (column, cell) in cells.enumerated() {
                 let block = NSTextTableBlock(table: table, startingRow: row, rowSpan: 1, startingColumn: column, columnSpan: 1)
-                block.setWidth(1, type: .absoluteValueType, for: .border)
-                block.setBorderColor(.separatorColor)
+                Self.frame(block, closing: column == cells.count - 1, last: row == rows.count, below: context.gap + MarkdownStyle.tableMargin)
                 for edge in [NSRectEdge.minX, .maxX] {
                     block.setWidth(MarkdownStyle.cellPadding.width, type: .absoluteValueType, for: .padding, edge: edge)
                 }
@@ -33,6 +31,16 @@ extension MarkdownTextBuilder {
                 text.append(line)
             }
         }
+    }
+
+    /// Collapsed borders drop every bottom margin of a table, so each cell draws its top and left edges and the outer cells the rest.
+    private static func frame(_ block: NSTextTableBlock, closing: Bool, last: Bool, below: Double) {
+        block.setBorderColor(.separatorColor)
+        let edges: [NSRectEdge] = [.minX, .minY] + (closing ? [.maxX] : []) + (last ? [.maxY] : [])
+        for edge in edges {
+            block.setWidth(1, type: .absoluteValueType, for: .border, edge: edge)
+        }
+        if last { block.setWidth(below, type: .absoluteValueType, for: .margin, edge: .maxY) }
     }
 
     /// An image whose file loads becomes an attachment, once however many runs its alt text has. Otherwise the alt text shows,
@@ -96,10 +104,10 @@ extension MarkdownTextBuilder {
         return attributes
     }
 
-    /// Never wider than the column, and never larger than its pixels.
+    /// Never wider than the medium column, and never larger than its pixels.
     private static func picture(_ url: URL, font: NSFont) -> NSAttributedString? {
-        guard url.isFileURL, let image = MarkdownImages.load(url, maxPixels: Int(MarkdownStyle.column * 2)) else { return nil }
-        let width = min(Double(image.width), MarkdownStyle.column)
+        guard url.isFileURL, let image = MarkdownImages.load(url, maxPixels: Int(MarkdownStyle.column(.medium) * 2)) else { return nil }
+        let width = min(Double(image.width), MarkdownStyle.column(.medium))
         let size = CGSize(width: width, height: width * Double(image.height) / Double(image.width))
         let attachment = NSTextAttachment()
         attachment.image = NSImage(cgImage: image, size: size)

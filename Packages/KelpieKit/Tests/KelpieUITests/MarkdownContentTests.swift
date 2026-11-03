@@ -23,8 +23,8 @@ struct MarkdownContentTests {
         try Data(text.utf8).write(to: URL(filePath: path))
     }
 
-    private func open() throws -> MarkdownContent {
-        try #require(MarkdownKind(watcher: FolderEvents()).open(path) {} as? MarkdownContent)
+    private func open(_ widths: MarkdownWidths = MarkdownWidths(.medium)) throws -> MarkdownContent {
+        try #require(MarkdownKind(watcher: FolderEvents(), widths: widths).open(path) {} as? MarkdownContent)
     }
 
     /// FSEvents reports within its latency, and the reader waits a moment more for the writes to settle.
@@ -94,6 +94,23 @@ struct MarkdownContentTests {
         #expect(content.canEdit)
     }
 
+    /// The width is one setting for all readers, so the menu of one reader changes the setting and not only its own column.
+    @Test func aReaderTakesTheWidthSettingFollowsItAndItsMenuChangesIt() throws {
+        let widths = MarkdownWidths(.wide)
+        let content = try open(widths)
+        defer { content.end() }
+        var ran: [(CommandDescriptor, [String: String])] = []
+        content.attach(as: TabID(rawValue: 7)) { ran.append(($0, $1)) }
+
+        #expect(content.width == .wide)
+        widths.apply(.full)
+        #expect(content.width == .full)
+
+        content.choose(.narrow)
+        #expect(ran.map(\.0) == [.setSetting])
+        #expect(ran.map(\.1) == [["key": "markdown.width", "value": "narrow"]])
+    }
+
     @Test func anEmptyFileSaysSo() async throws {
         try write("")
         let content = try open()
@@ -114,7 +131,7 @@ struct MarkdownContentTests {
     }
 
     @Test func aMissingFileDoesNotExistAndABinaryOneDoesNotOpen() throws {
-        let kind = MarkdownKind(watcher: FolderEvents())
+        let kind = MarkdownKind(watcher: FolderEvents(), widths: MarkdownWidths(.medium))
         try (Data("PNG".utf8) + Data([0])).write(to: URL(filePath: path))
 
         #expect(!kind.exists(folder + "/missing.md"))

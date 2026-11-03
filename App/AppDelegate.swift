@@ -23,12 +23,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private lazy var settings = SettingsWindow(
-        model: SettingsModel(values: savedSettings, store: settingsFile, terminal: terminals, files: window),
+        model: SettingsModel(values: savedSettings, store: settingsFile, terminal: terminals, files: window, readers: markdownWidths),
         registry: registry,
     )
     private var sessions: SessionHosts?
     private lazy var changes = GitChanges { [terminals] in await terminals.shellEnvironment() }
     private let watcher = FolderEvents()
+    private lazy var markdownWidths = MarkdownWidths(MarkdownWidth(values: savedSettings))
     lazy var window = MainWindow(
         version: Self.version,
         home: NSHomeDirectory(),
@@ -41,7 +42,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         pullRequests: GitHubPullRequests { [terminals] in await terminals.shellEnvironment() },
         workspacesRoot: GitWorktrees.root(environment: Self.environment, home: NSHomeDirectory()),
         agentIntegrations: AgentIntegrations.all,
-        documentKinds: DocumentKinds.all(changes: changes, watcher: watcher),
+        documentKinds: DocumentKinds.all(changes: changes, watcher: watcher, widths: markdownWidths),
         folders: GitFolders { [terminals] in await terminals.shellEnvironment() },
         changes: changes,
         watcher: watcher,

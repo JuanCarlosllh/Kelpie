@@ -5,6 +5,7 @@ import KelpieEditor
 struct MarkdownKind: DocumentKind {
     let kind = TabKind.markdown
     let watcher: any FolderWatching
+    let widths: MarkdownWidths
 
     func exists(_ location: String) -> Bool {
         File.exists(location)
@@ -12,7 +13,9 @@ struct MarkdownKind: DocumentKind {
 
     /// The first read fails the open early, as a file tab does. The content reads again once it watches.
     func open(_ location: String, lookChanged: @escaping () -> Void) throws -> any TabContent {
-        try MarkdownContent(path: location, first: TextFile.read(location), watcher: watcher, lookChanged: lookChanged)
+        let content = try MarkdownContent(path: location, first: TextFile.read(location), watcher: watcher, lookChanged: lookChanged)
+        widths.join(content)
+        return content
     }
 }
 
@@ -42,6 +45,7 @@ final class MarkdownContent: TabContent {
     private(set) var links: Set<URL> = []
     private(set) var note: String?
     private(set) var canEdit = true
+    private(set) var width = MarkdownWidth.medium
     private var tab: TabID?
     private var run: ((CommandDescriptor, [String: String]) -> Void)?
 
@@ -96,6 +100,17 @@ final class MarkdownContent: TabContent {
     func scroll(to heading: String?) {
         guard rendered else { return pendingHeading = .some(heading) }
         reader.scroll(toHeading: heading)
+    }
+
+    func show(_ width: MarkdownWidth) {
+        self.width = width
+        reader.width = width
+        refreshPage()
+    }
+
+    /// One setting holds the width of every reader, so the menu changes it rather than this column alone.
+    func choose(_ width: MarkdownWidth) {
+        run?(.setSetting, ["key": SettingDescriptor.markdownWidth.key.rawValue, "value": width.rawValue])
     }
 
     private func changed() {
@@ -161,7 +176,10 @@ final class MarkdownContent: TabContent {
     }
 
     private func refreshPage() {
-        page.show(MarkdownHeader(path: path, note: note, canEdit: canEdit) { [weak self] in self?.edit() })
+        page.show(MarkdownHeader(
+            path: path, note: note, canEdit: canEdit, width: width,
+            choose: { [weak self] in self?.choose($0) }, edit: { [weak self] in self?.edit() },
+        ))
     }
 
     private func edit() {

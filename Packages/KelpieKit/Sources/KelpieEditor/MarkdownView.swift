@@ -1,4 +1,5 @@
 import AppKit
+import KelpieCore
 
 /// A read-only markdown document on TextKit 1, in a column of limited width centred in the pane.
 /// Code colours are temporary attributes, as in the editor, so a copy gives plain text.
@@ -26,6 +27,16 @@ public final class MarkdownView: NSScrollView, DragHosting, NSTextViewDelegate {
     public private(set) var topHeading: String?
     public var onTopHeadingChange: ((String?) -> Void)?
     public var onLink: ((URL) -> Void)?
+    /// The text wraps again, so the heading at the top keeps its place, as on a reload.
+    public var width = MarkdownWidth.medium {
+        didSet {
+            guard width != oldValue else { return }
+            let anchor = anchor()
+            tile()
+            restore(anchor)
+            updateTopHeading()
+        }
+    }
 
     public init() {
         textView = EditorTextView(usingTextLayoutManager: false)
@@ -43,7 +54,7 @@ public final class MarkdownView: NSScrollView, DragHosting, NSTextViewDelegate {
 
     override public func tile() {
         super.tile()
-        let side = max(MarkdownStyle.margin, (contentSize.width - MarkdownStyle.column) / 2)
+        let side = max(MarkdownStyle.margin, (contentSize.width - MarkdownStyle.column(width)) / 2)
         guard textView.textContainerInset.width != side else { return }
         textView.textContainerInset = NSSize(width: side, height: MarkdownStyle.margin)
     }

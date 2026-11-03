@@ -1,4 +1,5 @@
 import AppKit
+import KelpieCore
 
 extension NSAttributedString.Key {
     /// Marks inline code, whose tint the reader's layout manager draws as high as its text.
@@ -7,13 +8,13 @@ extension NSAttributedString.Key {
 
 /// The reader's measures: a first guess, tuned on screen. Colours are dynamic, so light and dark need no rebuild.
 enum MarkdownStyle {
-    static let column = 720.0
     static let margin = 24.0
     static let indent = 24.0
     static let markerGap = 8.0
     static let gap = 12.0
     static let padding = 16.0
     static let cellPadding = CGSize(width: 12, height: 6)
+    static let tableMargin = 8.0
     static let lineHeight = 1.25
     static let inlineCodeOutset = CGSize(width: 3, height: 1)
 
@@ -23,6 +24,15 @@ enum MarkdownStyle {
 
     static let inlineCodeFill = NSColor(name: "KelpieMarkdownInlineCodeFill") { appearance in
         isDark(appearance) ? NSColor(white: 1, alpha: 0.1) : NSColor(white: 0, alpha: 0.06)
+    }
+
+    static func column(_ width: MarkdownWidth) -> Double {
+        switch width {
+        case .narrow: 560
+        case .medium: 720
+        case .wide: 960
+        case .full: .infinity
+        }
     }
 
     static var body: NSFont {
