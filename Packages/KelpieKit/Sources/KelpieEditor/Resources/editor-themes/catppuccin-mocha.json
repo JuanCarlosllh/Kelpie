@@ -1,0 +1,26 @@
+{
+  "dark": true,
+  "background": "#1e1e2e",
+  "foreground": "#cdd6f4",
+  "selection": "#45475a",
+  "cursor": "#f5e0dc",
+  "currentLine": "#2a2b3c",
+  "lineNumber": "#7f849c",
+  "guide": "#45475a",
+  "invisible": "#585b70",
+  "added": "#a6e3a1",
+  "removed": "#f38ba8",
+  "modified": "#89b4fa",
+  "syntax": {
+    "keyword": "#cba6f7",
+    "string": "#a6e3a1",
+    "comment": "#9399b2",
+    "type": "#f9e2af",
+    "function": "#89b4fa",
+    "number": "#fab387",
+    "property": "#b4befe",
+    "attribute": "#f9e2af",
+    "operator": "#89dceb",
+    "punctuation": "#9399b2"
+  }
+}

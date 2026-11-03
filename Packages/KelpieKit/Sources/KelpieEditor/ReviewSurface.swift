@@ -21,4 +21,5 @@ public protocol ReviewSurface: NSView {
     func scroll(toFile index: Int)
     func scroll(to anchor: DiffAnchor)
     func end()
+    func apply(_ style: EditorStyle)
 }

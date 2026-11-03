@@ -23,6 +23,7 @@ final class RowAlignment: NSObject, @preconcurrency NSLayoutManagerDelegate {
     private var heights: [[Int: CGFloat]] = [[:], [:]]
     private var tops: [(row: Int, top: CGFloat)?] = [nil, nil]
     private var advances: [NSFont: CGFloat] = [:]
+    private var monospaced: [NSFont: Bool] = [:]
 
     init(old: DiffView, new: DiffView) {
         sides = [old, new]
@@ -81,9 +82,9 @@ final class RowAlignment: NSObject, @preconcurrency NSLayoutManagerDelegate {
         guard view.document.rows[row].kind != .file,
               text.utf16.allSatisfy({ (0x20 ... 0x7E).contains($0) }),
               let container = view.textView.textContainer,
-              let font = view.textView.font
+              isMonospaced(view.style.font)
         else { return false }
-        return CGFloat(text.utf16.count) * advance(of: font) <= container.size.width - 2 * container.lineFragmentPadding
+        return CGFloat(text.utf16.count) * advance(of: view.style.font) <= container.size.width - 2 * container.lineFragmentPadding
     }
 
     private func advance(of font: NSFont) -> CGFloat {
@@ -91,6 +92,14 @@ final class RowAlignment: NSObject, @preconcurrency NSLayoutManagerDelegate {
         let advance = ("0" as NSString).size(withAttributes: [.font: font]).width
         advances[font] = advance
         return advance
+    }
+
+    private func isMonospaced(_ font: NSFont) -> Bool {
+        if let known = monospaced[font] { return known }
+        let width = { (glyph: String) in (glyph as NSString).size(withAttributes: [.font: font]).width }
+        let same = width("i") == width("M")
+        monospaced[font] = same
+        return same
     }
 
     private func height(of row: Int, on side: Int) -> CGFloat {

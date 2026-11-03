@@ -70,7 +70,7 @@ let package = Package(
             dependencies: ["KelpieCore", .product(name: "SwiftTreeSitter", package: "swift-tree-sitter")]
                 + grammars.map { .product(name: $0.product, package: $0.package) }
                 + vendoredGrammars.map { .target(name: $0.target) },
-            resources: [.copy("Resources/queries")],
+            resources: [.copy("Resources/queries"), .copy("Resources/editor-themes")],
         ),
         .binaryTarget(name: "GhosttyKit", path: "Frameworks/GhosttyKit.xcframework"),
         .binaryTarget(name: "GhosttyVt", path: "Frameworks/GhosttyVt.xcframework"),

@@ -419,6 +419,27 @@ bin/kelpie invoke diff.previous "terminal=$diff_tab" >/dev/null || fail "diff.pr
 wait_state ".documents[] | select(.id == $diff_tab) | .topFile" notes.txt "diff.previous did not scroll side by side"
 bin/kelpie invoke settings.reset key=diff.layout >/dev/null || fail "settings.reset of diff.layout failed"
 wait_state ".documents[] | select(.id == $diff_tab) | .layout" unified "the review did not return to unified"
+# Editor settings restyle the open review in place: its patch stays, and a theme outside the list is refused.
+for setting in editor.font-size=20 editor.theme-dark=dracula editor.wrap-lines=false editor.invisibles=all; do
+    bin/kelpie invoke settings.set "key=${setting%%=*}" "value=${setting#*=}" >/dev/null || fail "settings.set of ${setting%%=*} failed"
+done
+must_fail settings.set key=editor.theme-dark value=no-such-theme
+[[ "$(bin/kelpie text --terminal "$diff_tab")" == "$patch" ]] || fail "the editor settings changed the patch of the review"
+# With whitespace ignored, an indent-only change stays in the review text, which git apply still takes.
+printf 'x\n' >"$created/space.txt"
+created_git add space.txt && created_git commit -q -m "add space" || fail "the commit of space.txt failed"
+printf '  x\n' >"$created/space.txt"
+bin/kelpie invoke settings.set key=diff.ignore-whitespace value=true >/dev/null || fail "settings.set of diff.ignore-whitespace failed"
+sleep 1
+wait_text "$diff_tab" "+  x"
+wait_state ".documents[] | select(.id == $diff_tab) | .files | join(\" \")" "notes.txt other.txt space.txt" "the review did not list the indent-only file"
+whitespace_patch="$(mktemp -d)/whitespace.patch"
+bin/kelpie text --terminal "$diff_tab" | jq -r .text >"$whitespace_patch"
+created_git apply -R --check "$whitespace_patch" || fail "the review text with whitespace ignored is not a patch git apply takes"
+printf 'x\n' >"$created/space.txt"
+for key in editor.font-size editor.theme-dark editor.wrap-lines editor.invisibles diff.ignore-whitespace; do
+    bin/kelpie invoke settings.reset "key=$key" >/dev/null || fail "settings.reset of $key failed"
+done
 # The root opens a commit's review at its top, in a new preview beside the kept review, and another scope retargets that preview.
 bin/kelpie invoke diff.open "path=$created" scope=commit "commit=$commit" >/dev/null || fail "diff.open of a commit's review failed"
 wait_state '[.documents[] | select(.kind == "diff" and .isPreview == true)][0].files | join(" ")' "notes.txt other.txt" "the commit's review did not hold its files"
@@ -648,7 +669,8 @@ wait_text "$split_terminal" "session ended"
 [[ "$(terminal "$split_terminal" .exitCode)" == null ]] || fail "a lost session was reported as a program exit"
 launch
 has_terminal "$split_terminal" || fail "the tab of the crashed host did not come back"
-new_split_child="$(record_child "$split_terminal")"
+new_split_child=""
+for _ in $(seq 25); do new_split_child="$(record_child "$split_terminal")" && break; sleep 0.2; done
 [[ -n "$new_split_child" && "$new_split_child" != "$split_child" ]] || fail "the tab of the crashed host did not get a fresh shell"
 [[ "$(record_child "$child_terminal")" == "$child" ]] || fail "a host crash touched the other tab"
 kill -0 "$child" 2>/dev/null || fail "a host crash ended the child of another tab"

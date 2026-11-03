@@ -2,7 +2,7 @@ import Foundation
 import KelpieCore
 import SwiftTreeSitter
 
-public enum HighlightKind: String, Sendable {
+public enum HighlightKind: String, CaseIterable, Sendable {
     case keyword, string, comment, type, function, number, constant, property, variable, `operator`, punctuation, tag, attribute, heading, link
 
     private static let names: [String: HighlightKind] = [

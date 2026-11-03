@@ -1,5 +1,6 @@
 import AppKit
 import KelpieCore
+import KelpieEditor
 
 /// What a tab shows. Terminals are one kind; files, and later markdown, images or a browser, are others.
 @MainActor
@@ -11,10 +12,14 @@ public protocol TabContent: AnyObject {
     func end()
     /// Tells the content its tab, for buttons inside it that run a command on that tab while the keys stay elsewhere.
     func attach(as id: TabID, run: @escaping (CommandDescriptor, [String: String]) -> Void)
+    /// The editor settings of the window, for tabs that show text.
+    func apply(_ style: EditorStyle)
 }
 
 public extension TabContent {
     func attach(as _: TabID, run _: @escaping (CommandDescriptor, [String: String]) -> Void) {}
+
+    func apply(_: EditorStyle) {}
 }
 
 public struct TabLook: Equatable, Sendable {

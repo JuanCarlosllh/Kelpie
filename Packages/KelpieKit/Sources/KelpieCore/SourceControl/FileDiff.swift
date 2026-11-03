@@ -51,6 +51,8 @@ public enum DiffBody: Equatable, Sendable {
     case noTextChanges
     /// The review was full before it reached this file.
     case leftOut
+    /// Whitespace is ignored, and the file changed nothing else.
+    case whitespaceOnly
 }
 
 public struct FileDiff: Equatable, Sendable {
@@ -59,12 +61,15 @@ public struct FileDiff: Equatable, Sendable {
     /// The whole old and new files, so each side colours as part of its file. Nil for a side that does not exist or cannot be shown.
     public let oldText: String?
     public let newText: String?
+    /// The hunks with whitespace, so the review text stays a patch that git apply takes. Nil when whitespace counts.
+    public let patchHunks: [Hunk]?
 
-    public init(change: FileChange, body: DiffBody, oldText: String?, newText: String?) {
+    public init(change: FileChange, body: DiffBody, oldText: String?, newText: String?, patchHunks: [Hunk]? = nil) {
         self.change = change
         self.body = body
         self.oldText = oldText
         self.newText = newText
+        self.patchHunks = patchHunks
     }
 }
 

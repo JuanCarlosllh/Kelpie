@@ -324,3 +324,47 @@ struct DiffContentTests {
         #expect(content.topFile == "b.txt")
     }
 }
+
+extension DiffContentTests {
+    /// The window styles a review right after it opens, before its read arrives, so the surface it builds later must take it.
+    @Test func aStyleSetBeforeTheReviewArrivesReachesItsSurface() async throws {
+        try commit("a\n", to: "a.txt")
+        try write(Data("b\n".utf8), to: "a.txt")
+        let content = try #require(kind.open(DiffTarget(root: repo, scope: .uncommitted).location) {} as? DiffContent)
+        content.view.frame = NSRect(x: 0, y: 0, width: 600, height: 300)
+        var settings = EditorSettings()
+        settings.fontSize = 20
+
+        content.apply(EditorStyle(settings: settings))
+        await content.loaded()
+
+        #expect(content.surface?.textView.font?.pointSize == 20)
+    }
+
+    /// The text is what git apply takes, so hiding whitespace on screen must keep it in the patch.
+    @Test func withWhitespaceIgnoredTheTextIsStillAPatchGitApplyTakes() async throws {
+        try write(Data("one\n  two\n".utf8), to: "a.txt")
+        let content = try #require(kind.open(DiffTarget(root: repo, scope: .uncommitted).location) {} as? DiffContent)
+        content.apply(DiffOptions(contextLines: 3, ignoresWhitespace: true))
+        await content.loaded()
+        let patch = URL(fileURLWithPath: "\(repo)/../whitespace.patch")
+        try content.text().write(to: patch, atomically: true, encoding: .utf8)
+
+        #expect(content.review?.files.first?.body == .whitespaceOnly)
+        _ = try git("apply", "-R", "--check", patch.path)
+    }
+
+    @Test func newOptionsReadTheReviewAgain() async throws {
+        let numbers = (1 ... 20).map { "line \($0)\n" }.joined()
+        try commit(numbers, to: "a.txt")
+        try write(Data(numbers.replacingOccurrences(of: "line 10\n", with: "line ten\n").utf8), to: "a.txt")
+        let content = try await open(.uncommitted)
+        let three = try content.text()
+
+        content.apply(DiffOptions(contextLines: 1, ignoresWhitespace: false))
+        await content.loaded()
+
+        #expect(try content.text().count < three.count)
+        #expect(try content.text().contains(" line 9\n-line 10\n+line ten\n line 11\n"))
+    }
+}

@@ -11,6 +11,11 @@ public struct SettingValues: Equatable, Sendable {
         return value
     }
 
+    /// The stored value, or the setting's own default.
+    public func resolved(_ setting: SettingDescriptor) -> SettingValue? {
+        effective(setting.key) ?? setting.fallback
+    }
+
     public func setting(_ key: SettingKey, to text: String) throws(CommandError) -> SettingValues {
         var next = self
         next.stored[key] = try Self.known(key).kind.parse(text, key: key)

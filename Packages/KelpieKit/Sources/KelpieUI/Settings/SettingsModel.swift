@@ -13,6 +13,7 @@ public final class SettingsModel {
     @ObservationIgnored private let terminal: any TerminalConfiguring
     @ObservationIgnored private let files: any FileListConfiguring
     @ObservationIgnored private let reviews: any ReviewConfiguring
+    @ObservationIgnored private let editors: any EditorConfiguring
     @ObservationIgnored private let readers: any MarkdownConfiguring
 
     public init(
@@ -21,6 +22,7 @@ public final class SettingsModel {
         terminal: any TerminalConfiguring,
         files: any FileListConfiguring,
         reviews: any ReviewConfiguring,
+        editors: any EditorConfiguring,
         readers: any MarkdownConfiguring,
     ) {
         self.values = values
@@ -28,6 +30,7 @@ public final class SettingsModel {
         self.terminal = terminal
         self.files = files
         self.reviews = reviews
+        self.editors = editors
         self.readers = readers
     }
 
@@ -66,9 +69,12 @@ public final class SettingsModel {
         window?.run(.openSettings, ["section": section.rawValue])
     }
 
+    /// Only terminal settings come from Ghostty. The others have their own default, or none, as the system font.
     func inherited(_ key: SettingKey) -> InheritedSetting {
-        guard let fallback = BuiltInSettings.descriptor(key)?.fallback else { return terminal.inherited(key) }
-        return InheritedSetting(value: fallback, isFromGhosttyConfig: false)
+        guard let setting = BuiltInSettings.descriptor(key), setting.section == .terminal, setting.fallback == nil else {
+            return InheritedSetting(value: BuiltInSettings.descriptor(key)?.fallback, isFromGhosttyConfig: false)
+        }
+        return terminal.inherited(key)
     }
 
     func shown(_ key: SettingKey) -> SettingValue? {
@@ -82,8 +88,10 @@ public final class SettingsModel {
             values = changed
             files.apply(FileVisibility(values: changed))
             reviews.apply(DiffLayout(values: changed))
+            reviews.apply(DiffOptions(values: changed))
+            editors.apply(EditorSettings(values: changed))
             readers.apply(MarkdownWidth(values: changed))
-            try terminal.apply(changed)
+            if BuiltInSettings.descriptor(key)?.section == .terminal { try terminal.apply(changed) }
             failures[key] = nil
         } catch {
             failures[key] = (error as? CommandError).flatMap(\.reason) ?? String(describing: error)

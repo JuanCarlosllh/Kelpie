@@ -8,6 +8,8 @@ public struct SettingDescriptor: Equatable, Sendable {
     public let note: String?
     /// The value when the user set none, for settings that the terminal engine does not own.
     public let fallback: SettingValue?
+    /// What the row shows while the user set no value, for a default that is no value, such as the system font.
+    public let defaultTitle: String?
 
     public init(
         key: SettingKey,
@@ -18,6 +20,7 @@ public struct SettingDescriptor: Equatable, Sendable {
         kind: SettingKind,
         note: String? = nil,
         fallback: SettingValue? = nil,
+        defaultTitle: String? = nil,
     ) {
         self.key = key
         self.title = title
@@ -27,5 +30,6 @@ public struct SettingDescriptor: Equatable, Sendable {
         self.kind = kind
         self.note = note
         self.fallback = fallback
+        self.defaultTitle = defaultTitle
     }
 }

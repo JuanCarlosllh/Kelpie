@@ -24,7 +24,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private lazy var settings = SettingsWindow(
         model: SettingsModel(
-            values: savedSettings, store: settingsFile, terminal: terminals, files: window, reviews: window, readers: markdownWidths,
+            values: savedSettings, store: settingsFile, terminal: terminals, files: window, reviews: window, editors: window,
+            readers: markdownWidths,
         ),
         registry: registry,
     )
@@ -68,6 +69,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         AppCommands.register(in: registry, window: window, settings: settings)
         window.apply(FileVisibility(values: savedSettings))
         window.apply(DiffLayout(values: savedSettings))
+        window.apply(DiffOptions(values: savedSettings))
+        window.apply(EditorSettings(values: savedSettings))
         window.show()
         #if DEBUG
             activity = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "Kelpie control channel")

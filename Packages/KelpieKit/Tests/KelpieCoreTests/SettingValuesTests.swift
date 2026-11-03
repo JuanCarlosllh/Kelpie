@@ -59,6 +59,58 @@ struct SettingValuesTests {
         rejects("\(key.rawValue) must be true or false") { _ = try SettingValues().setting(key, to: "yes") }
     }
 
+    /// A step of 0.1 would refuse 1.1 through floating point, so the line height counts whole percent.
+    /// Fonts with a tall natural line, such as Iosevka, need less than 100 %.
+    @Test(arguments: ["50", "85", "100", "125", "200"])
+    func theLineHeightTakesWholePercentInStepsOfFive(text: String) throws {
+        #expect(try SettingValues().setting("editor.line-height", to: text).effective("editor.line-height") == .number(Double(text) ?? 0))
+    }
+
+    @Test(arguments: ["112", "250", "45", "1.25"])
+    func aLineHeightOffItsStepsNamesTheRange(text: String) {
+        rejects("editor.line-height must be a number from 50 to 200 % in steps of 5") {
+            _ = try SettingValues().setting("editor.line-height", to: text)
+        }
+    }
+
+    /// git apply refuses a patch without context, and the review text must stay one it takes.
+    @Test func contextLinesStartAtOne() throws {
+        #expect(try SettingValues().setting("diff.context-lines", to: "1").effective("diff.context-lines") == .number(1))
+        rejects("diff.context-lines must be a number from 1 to 1000 lines in steps of 1") {
+            _ = try SettingValues().setting("diff.context-lines", to: "0")
+        }
+    }
+
+    @Test(arguments: ["editor.theme-light", "editor.theme-dark"])
+    func bothEditorThemeRowsTakeSameAsTerminalAndEveryEditorTheme(key: String) throws {
+        let key = SettingKey(rawValue: key)
+
+        for choice in EditorThemes.choices {
+            #expect(try SettingValues().setting(key, to: choice.value).effective(key) == .string(choice.value))
+        }
+        #expect(throws: CommandError.self) { try SettingValues().setting(key, to: "terminal-basic") }
+    }
+
+    @Test(arguments: BuiltInSettings.all.filter { $0.section != .terminal })
+    func everySettingOutsideTheTerminalRefusesAWrongValueAndAcceptsItsDefault(setting: SettingDescriptor) {
+        let wrong = switch setting.kind {
+        case .toggle: "yes"
+        case let .number(range, _, _): SettingValue.number(range.upperBound + 1).text
+        case .choice: "no-such-value"
+        case .text, .fontFamily: ""
+        }
+
+        #expect(throws: CommandError.self) { try SettingValues().setting(setting.key, to: wrong) }
+        #expect(setting.fallback.map(setting.kind.accepts) ?? true, "\(setting.key.rawValue)")
+    }
+
+    /// The settings window starts a group at each row whose group differs from the row above, so a row out of place splits its group.
+    @Test func theEditorRowsComeInFiveGroupsInOrder() {
+        let groups = BuiltInSettings.all.filter { $0.section == .editor }.map(\.group)
+
+        #expect(groups.reduce(into: [String]()) { if $0.last != $1 { $0.append($1) } } == ["Font", "Colors", "Display", "Indentation", "Saving"])
+    }
+
     @Test(arguments: ["yes", "1", "TRUE"])
     func aToggleTakesOnlyTrueOrFalse(text: String) {
         rejects("terminal.font-thicken must be true or false") {

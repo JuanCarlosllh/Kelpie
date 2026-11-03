@@ -3,12 +3,18 @@ import AppKit
 /// The old and the new line number of each row the TextKit 1 layout manager has laid out on screen.
 @MainActor
 final class DiffRuler: NSRulerView {
-    private static let font = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular)
     private static let padding = 8.0
     private let textView: NSTextView
     private var column = 0.0
 
     var document: DiffDocument? {
+        didSet {
+            updateThickness()
+            needsDisplay = true
+        }
+    }
+
+    var style = EditorStyle() {
         didSet {
             updateThickness()
             needsDisplay = true
@@ -31,16 +37,16 @@ final class DiffRuler: NSRulerView {
     private func updateThickness() {
         let largest = document?.rows.map { max($0.oldNumber ?? 0, $0.newNumber ?? 0) }.max() ?? 0
         let digits = max(2, String(largest).count)
-        column = (Double(digits) * ("0" as NSString).size(withAttributes: [.font: Self.font]).width + Self.padding).rounded(.up)
+        column = (Double(digits) * ("0" as NSString).size(withAttributes: [.font: style.gutterFont]).width + Self.padding).rounded(.up)
         let thickness = (document?.side == nil ? 2 : 1) * column + Self.padding
         if ruleThickness != thickness { ruleThickness = thickness }
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        NSColor.textBackgroundColor.setFill()
+        style.colours.background.setFill()
         dirtyRect.fill()
         for band in headerBands() {
-            DiffPalette.drawHeader(in: band, clippedTo: dirtyRect)
+            style.diff.drawHeader(in: band, clippedTo: dirtyRect)
         }
         drawHashMarksAndLabels(in: dirtyRect)
     }
@@ -64,7 +70,7 @@ final class DiffRuler: NSRulerView {
     }
 
     override func drawHashMarksAndLabels(in _: NSRect) {
-        let attributes: [NSAttributedString.Key: Any] = [.font: Self.font, .foregroundColor: NSColor.secondaryLabelColor]
+        let attributes: [NSAttributedString.Key: Any] = [.font: style.gutterFont, .foregroundColor: style.colours.lineNumber]
         for label in labels() {
             draw(label, attributes: attributes)
         }

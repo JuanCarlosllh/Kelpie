@@ -62,6 +62,10 @@ final class FileContent: TabContent {
         marking?.cancel()
     }
 
+    func apply(_ style: EditorStyle) {
+        editor.apply(style)
+    }
+
     /// The branch may have moved, so the base is read again after each read of the space.
     func refreshBase() {
         guard let changes else { return }

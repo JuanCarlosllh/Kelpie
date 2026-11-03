@@ -8,6 +8,15 @@ extension MainWindow: ReviewConfiguring {
             review.show(layout)
         }
     }
+
+    /// Every open review reads again with the new options.
+    public func apply(_ options: DiffOptions) {
+        guard options != model.diffOptions else { return }
+        model.diffOptions = options
+        for review in tabs.all(DiffContent.self) {
+            review.apply(options)
+        }
+    }
 }
 
 extension MainWindow {
@@ -65,6 +74,8 @@ extension MainWindow {
         guard let content = try kind.open(location, lookChanged: { [weak self] in self?.sync() }) as? DiffContent else {
             throw CommandError.invalidArguments("\(location) is not a diff")
         }
+        content.apply(model.editorStyle)
+        content.apply(model.diffOptions)
         content.show(model.diffLayout)
         let id = workspace.newDocument(.diff, at: location, isPreview: preview)
         do {

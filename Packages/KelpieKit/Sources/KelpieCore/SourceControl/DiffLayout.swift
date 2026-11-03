@@ -16,4 +16,5 @@ public enum DiffLayout: String, Equatable, Sendable {
 @MainActor
 public protocol ReviewConfiguring: AnyObject {
     func apply(_ layout: DiffLayout)
+    func apply(_ options: DiffOptions)
 }

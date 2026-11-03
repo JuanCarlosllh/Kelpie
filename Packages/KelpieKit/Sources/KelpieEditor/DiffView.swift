@@ -5,12 +5,12 @@ import KelpieCore
 @MainActor
 public final class DiffView: NSScrollView, DragHosting, NSTextViewDelegate {
     private static let unbounded = CGFloat(Float.greatestFiniteMagnitude)
-    private static let font = NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)
-    private static let headerFont = NSFont.systemFont(ofSize: 13, weight: .semibold)
+    /// The header's height and gap at the 13 pt default, scaled with the font size.
     static let headerHeight = 30.0
     private static let headerGap = 18.0
 
     public let textView: NSTextView
+    public private(set) var style = EditorStyle()
     private let rowsView: DiffTextView
     private(set) var document = DiffDocument(files: [], more: 0)
     private(set) var files: [FileDiff] = []
@@ -54,13 +54,40 @@ public final class DiffView: NSScrollView, DragHosting, NSTextViewDelegate {
         self.document = document
         self.files = files
         textView.string = document.text
-        style()
+        wrapRows()
+        styleRows()
         rowsView.document = document
         (verticalRulerView as? DiffRuler)?.document = document
         scroll(toRow: anchor.flatMap(index(matching:)) ?? 0)
         if let selection { textView.setSelectedRange(selection) }
         updateTopFile()
         colour()
+    }
+
+    /// A change of metrics lays the review out again at the same line. Colours alone only repaint.
+    public func apply(_ style: EditorStyle) {
+        let relayout = style.relayouts(from: self.style)
+        let anchor = relayout ? anchor : nil
+        restyle(style)
+        if relayout { layOutInOrder() }
+        if let anchor { scroll(to: anchor) }
+    }
+
+    /// Takes the style without laying out or moving, for a split review that does both once its sides agree.
+    func restyle(_ style: EditorStyle) {
+        self.style = style
+        wrapRows()
+        rowsView.style = style
+        (verticalRulerView as? DiffRuler)?.style = style
+        textView.backgroundColor = style.colours.background
+        backgroundColor = style.colours.background
+        textView.insertionPointColor = style.colours.cursor
+        textView.selectedTextAttributes = [.backgroundColor: style.colours.selection]
+        styleRows()
+        for (index, file) in files.enumerated() {
+            if let kept = colours[file.change.path], kept.file == file { paint(kept.highlights, from: start(of: index, in: document)) }
+        }
+        verticalRulerView?.needsDisplay = true
     }
 
     public func scroll(toFile index: Int) {
@@ -88,13 +115,6 @@ public final class DiffView: NSScrollView, DragHosting, NSTextViewDelegate {
     @objc private func scrolled(_: Notification) {
         verticalRulerView?.needsDisplay = true
         updateTopFile()
-    }
-
-    var firstVisibleIndex: Int? {
-        guard let layout = textView.layoutManager, let container = textView.textContainer, !document.rows.isEmpty else { return nil }
-        let top = NSPoint(x: 0, y: textView.visibleRect.minY - textView.textContainerOrigin.y + 1)
-        let glyph = layout.glyphIndex(for: top, in: container)
-        return document.row(at: layout.characterIndexForGlyph(at: glyph))
     }
 
     func updateTopFile() {
@@ -138,18 +158,28 @@ public final class DiffView: NSScrollView, DragHosting, NSTextViewDelegate {
         reflectScrolledClipView(contentView)
     }
 
-    /// File rows are headers and notes quiet. The link of a left-out file holds its index, never a URL.
-    private func style() {
+    /// Without wrapping, rows narrower than the screen still need their background to its edge.
+    override public func tile() {
+        super.tile()
+        textView.minSize = NSSize(width: contentSize.width, height: textView.minSize.height)
+    }
+
+    /// Code takes the style, file rows are headers and notes quiet. The link of a left-out file holds its index, never a URL.
+    private func styleRows() {
         guard let storage = textView.textStorage else { return }
         let link = DiffDocument.showFile.utf16.count
+        var code = style.attributes
+        code[.foregroundColor] = style.colours.foreground
+        textView.typingAttributes = code
         storage.beginEditing()
+        storage.setAttributes(code, range: NSRange(location: 0, length: storage.length))
         for (index, row) in document.rows.enumerated() where row.kind == .file || row.kind == .note {
             let range = NSRange(location: document.starts[index], length: row.text.utf16.count)
             guard row.kind == .note else {
                 styleHeader(row, at: range, first: index == 0, in: storage)
                 continue
             }
-            storage.addAttribute(.foregroundColor, value: NSColor.secondaryLabelColor, range: range)
+            storage.addAttribute(.foregroundColor, value: style.colours.lineNumber, range: range)
             if files.indices.contains(row.file), files[row.file].body == .leftOut, row.text.hasSuffix(DiffDocument.showFile) {
                 storage.addAttribute(.link, value: row.file, range: NSRange(location: NSMaxRange(range) - link, length: link))
             }
@@ -159,21 +189,24 @@ public final class DiffView: NSScrollView, DragHosting, NSTextViewDelegate {
 
     /// Taller than a code line and after a gap, in the interface font, with the status letter and counts in colour.
     private func styleHeader(_ row: DiffRow, at range: NSRange, first: Bool, in storage: NSTextStorage) {
+        let scale = style.settings.fontSize / 13
+        let height = (Self.headerHeight * scale).rounded()
+        let font = NSFont.systemFont(ofSize: style.settings.fontSize, weight: .semibold)
         let paragraph = NSMutableParagraphStyle()
-        paragraph.minimumLineHeight = Self.headerHeight
-        paragraph.maximumLineHeight = Self.headerHeight
-        paragraph.paragraphSpacingBefore = first ? 0 : Self.headerGap
-        let lift = (Self.headerHeight - Self.headerFont.ascender + Self.headerFont.descender) / 2
+        paragraph.minimumLineHeight = height
+        paragraph.maximumLineHeight = height
+        paragraph.paragraphSpacingBefore = first ? 0 : (Self.headerGap * scale).rounded()
+        let lift = (height - font.ascender + font.descender) / 2
         let line = NSRange(location: range.location, length: range.length + 1)
-        storage.addAttributes([.font: Self.headerFont, .paragraphStyle: paragraph, .baselineOffset: lift], range: line)
+        storage.addAttributes([.font: font, .paragraphStyle: paragraph, .baselineOffset: lift], range: line)
         guard files.indices.contains(row.file), !row.text.isEmpty else { return }
         let change = files[row.file].change
         storage.addAttribute(.foregroundColor, value: DiffPalette.status(change.status), range: NSRange(location: range.location, length: 1))
         guard let additions = change.additions, let deletions = change.deletions else { return }
         let added = "+\(additions)".utf16.count
         let removed = "−\(deletions)".utf16.count
-        storage.addAttribute(.foregroundColor, value: NSColor.systemGreen, range: NSRange(location: NSMaxRange(range) - removed - 1 - added, length: added))
-        storage.addAttribute(.foregroundColor, value: NSColor.systemRed, range: NSRange(location: NSMaxRange(range) - removed, length: removed))
+        storage.addAttribute(.foregroundColor, value: style.colours.added, range: NSRange(location: NSMaxRange(range) - removed - 1 - added, length: added))
+        storage.addAttribute(.foregroundColor, value: style.colours.removed, range: NSRange(location: NSMaxRange(range) - removed, length: removed))
     }
 
     /// Unchanged files paint their kept colours at once. The others colour one by one, from the file on screen down.
@@ -231,7 +264,7 @@ public final class DiffView: NSScrollView, DragHosting, NSTextViewDelegate {
         guard let layout = textView.layoutManager else { return }
         for highlight in highlights {
             let range = NSRange(location: highlight.range.location + start, length: highlight.range.length)
-            layout.addTemporaryAttribute(.foregroundColor, value: EditorPalette.color(for: highlight.kind), forCharacterRange: range)
+            layout.addTemporaryAttribute(.foregroundColor, value: style.colours.color(for: highlight.kind), forCharacterRange: range)
         }
     }
 
@@ -242,9 +275,10 @@ public final class DiffView: NSScrollView, DragHosting, NSTextViewDelegate {
         textView.importsGraphics = false
         textView.usesFindBar = true
         textView.isIncrementalSearchingEnabled = true
-        textView.font = Self.font
-        textView.textColor = .textColor
-        textView.backgroundColor = .textBackgroundColor
+        textView.font = style.font
+        textView.textColor = style.colours.foreground
+        textView.backgroundColor = style.colours.background
+        backgroundColor = style.colours.background
         textView.textContainerInset = NSSize(width: 4, height: 4)
         textView.isHorizontallyResizable = false
         textView.isVerticallyResizable = true
@@ -276,18 +310,18 @@ final class DiffTextView: EditorTextView {
         while index < document.rows.count, document.starts[index] <= NSMaxRange(characters) {
             if document.rows[index].kind == .file {
                 let used = layout.band(of: document.range(ofRow: index))
-                DiffPalette.drawHeader(
+                style.diff.drawHeader(
                     in: NSRect(x: bounds.minX, y: used.minY + textContainerOrigin.y, width: bounds.width, height: used.height),
                     clippedTo: rect,
                 )
-            } else if let colour = DiffPalette.background(document.rows[index].kind) {
+            } else if let colour = style.diff.background(document.rows[index].kind) {
                 let fragment = layout.fragments(of: document.range(ofRow: index))
                 colour.setFill()
                 NSRect(x: bounds.minX, y: fragment.minY + textContainerOrigin.y, width: bounds.width, height: fragment.height)
                     .intersection(rect)
                     .fill(using: .sourceOver)
             }
-            if !document.rows[index].words.isEmpty, let colour = DiffPalette.word(document.rows[index].kind) {
+            if !document.rows[index].words.isEmpty, let colour = style.diff.word(document.rows[index].kind) {
                 paintWords(of: index, in: document, colour: colour, clippedTo: rect)
             }
             index += 1

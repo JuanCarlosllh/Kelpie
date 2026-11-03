@@ -22,10 +22,12 @@ extension MainWindow {
         guard let kind = documentKinds.first(where: { $0.kind == document.kind }) else { return workspace.detach(document.id) }
         do {
             let content = try kind.open(document.location) { [weak self] in self?.sync() }
+            content.apply(model.editorStyle)
             stack.add(content.view)
             tabs.add(content, as: document.id)
             content.attach(as: document.id) { [weak self] descriptor, arguments in self?.run(descriptor, arguments) }
             if let review = content as? DiffContent {
+                review.apply(model.diffOptions)
                 review.show(model.diffLayout)
                 if let file { review.scroll(to: file) }
             }
@@ -57,6 +59,7 @@ extension MainWindow {
             throw CommandError.invalidArguments("this build cannot open \(kind.rawValue) tabs")
         }
         let content = try opener.open(path) { [weak self] in self?.sync() }
+        content.apply(model.editorStyle)
         let id = workspace.newDocument(kind, at: path)
         if let pane {
             do { try workspace.open(id, in: pane) } catch {

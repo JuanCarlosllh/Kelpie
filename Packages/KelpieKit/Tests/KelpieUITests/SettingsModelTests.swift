@@ -21,6 +21,37 @@ private final class ShownReviews: ReviewConfiguring {
     func apply(_ layout: DiffLayout) {
         layouts.append(layout)
     }
+
+    private(set) var options: [DiffOptions] = []
+
+    func apply(_ options: DiffOptions) {
+        self.options.append(options)
+    }
+}
+
+@MainActor
+private final class ShownEditors: EditorConfiguring {
+    private(set) var settings: [EditorSettings] = []
+
+    func apply(_ settings: EditorSettings) {
+        self.settings.append(settings)
+    }
+}
+
+/// Records what reaches the terminal engine, so a test can tell that a key outside the terminal never reloads it.
+@MainActor
+private final class CountedTerminal: TerminalConfiguring {
+    private(set) var applies = 0
+    private(set) var lookups: [SettingKey] = []
+
+    func apply(_: SettingValues) throws(TerminalError) {
+        applies += 1
+    }
+
+    func inherited(_ key: SettingKey) -> InheritedSetting {
+        lookups.append(key)
+        return InheritedSetting(value: nil, isFromGhosttyConfig: false)
+    }
 }
 
 @MainActor
@@ -39,6 +70,7 @@ struct SettingsModelTests {
     private let terminals: GhosttyTerminals
     private let fileList = ShownFileList()
     private let reviews = ShownReviews()
+    private let editors = ShownEditors()
     private let readers = ShownReaders()
 
     init() throws {
@@ -49,8 +81,54 @@ struct SettingsModelTests {
         terminals = GhosttyTerminals(environment: ["KELPIE_GHOSTTY_USER_CONFIG": "off"], settings: file.ghosttyURL, values: file.load())
     }
 
-    private func model(store: (any SettingsStoring)? = nil) -> SettingsModel {
-        SettingsModel(values: file.load(), store: store ?? file, terminal: terminals, files: fileList, reviews: reviews, readers: readers)
+    private func model(store: (any SettingsStoring)? = nil, terminal: (any TerminalConfiguring)? = nil) -> SettingsModel {
+        SettingsModel(
+            values: file.load(), store: store ?? file, terminal: terminal ?? terminals, files: fileList, reviews: reviews, editors: editors,
+            readers: readers,
+        )
+    }
+
+    @Test func anEditorValueReachesTheEditors() throws {
+        try model().set("editor.font-size", to: "20")
+
+        #expect(editors.settings.last?.fontSize == 20)
+    }
+
+    /// Same as Terminal is the default, so a terminal theme must restyle open files too.
+    @Test func aTerminalThemeReachesTheEditorsUnderSameAsTerminal() throws {
+        try model().set("terminal.theme-dark", to: "nord")
+
+        #expect(editors.settings.last?.darkTheme == "nord")
+    }
+
+    /// Every terminal reloads its config on an apply, so a font size stepper in the editor must never cause one.
+    @Test func onlyATerminalKeyReloadsTheTerminals() throws {
+        let terminal = CountedTerminal()
+        let settings = model(terminal: terminal)
+
+        try settings.set("editor.font-size", to: "20")
+        try settings.set("diff.layout", to: "split")
+        try settings.set("files.show-hidden", to: "false")
+        try settings.set("markdown.width", to: "wide")
+        #expect(terminal.applies == 0)
+
+        try settings.set("terminal.font-size", to: "15")
+        #expect(terminal.applies == 1)
+    }
+
+    @Test func diffOptionsReachTheReviews() throws {
+        try model().set("diff.context-lines", to: "10")
+
+        #expect(reviews.options.last == DiffOptions(contextLines: 10, ignoresWhitespace: false))
+    }
+
+    @Test func anEditorSettingNeverAsksGhosttyForItsValue() {
+        let terminal = CountedTerminal()
+        let settings = model(terminal: terminal)
+
+        #expect(settings.inherited("editor.font-family") == InheritedSetting(value: nil, isFromGhosttyConfig: false))
+        #expect(settings.inherited("editor.font-size").value == .number(13))
+        #expect(terminal.lookups.isEmpty)
     }
 
     @Test func theFileListTogglesShowTheirOwnDefaultsAndNotGhosttys() {

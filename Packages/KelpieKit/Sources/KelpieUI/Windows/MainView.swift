@@ -1,5 +1,6 @@
 import Foundation
 import KelpieCore
+import KelpieEditor
 import Observation
 import SwiftUI
 
@@ -43,6 +44,8 @@ public final class WorkspaceModel {
     var files = FileTree()
     var fileVisibility = FileVisibility()
     var diffLayout = DiffLayout.unified
+    @ObservationIgnored var diffOptions = DiffOptions()
+    @ObservationIgnored var editorStyle = EditorStyle()
     var fileFilter = FileFilterState()
     var editors = InstalledEditors.current()
     @ObservationIgnored var sidebarWidth: Double?

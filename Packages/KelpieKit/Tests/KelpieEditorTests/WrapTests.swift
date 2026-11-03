@@ -73,9 +73,45 @@ struct EditorWrapTests {
         #expect(rects[0].height == last.maxY - first.minY)
         #expect(rects[1].midY == bottom)
     }
+
+    private func unwrapped() -> EditorStyle {
+        var settings = EditorSettings()
+        settings.wrapsLines = false
+        return EditorStyle(settings: settings)
+    }
+
+    @Test func wrapOffKeepsALongLineOnOneRowAndScrollsSideways() throws {
+        let view = try editor("let text = \"\(Self.prose)\"\nshort\n", name: "main.swift")
+
+        view.apply(unwrapped())
+
+        let end = ("let text = \"\(Self.prose)\"" as NSString).length - 1
+        #expect(try used(by: view).width > view.contentView.bounds.width)
+        #expect(try fragment(at: end, in: view).minY == fragment(at: 0, in: view).minY)
+        #expect(view.hasHorizontalScroller)
+    }
+
+    @Test func turningWrapBackOnWrapsAtTheWidthOfTheTab() throws {
+        let view = try editor("let text = \"\(Self.prose)\"\n", name: "main.swift")
+        view.apply(unwrapped())
+
+        view.apply(EditorStyle())
+
+        #expect(try used(by: view).width <= view.contentView.bounds.width)
+        #expect(!view.hasHorizontalScroller)
+    }
+
+    /// Laying out a line of megabytes unwrapped froze typing, so such a file wraps whatever the setting says.
+    @Test func aLineOverTenThousandCharactersWrapsEvenWithWrapOff() throws {
+        let view = try editor(String(repeating: "x", count: EditorView.longLine + 1) + "\n")
+
+        view.apply(unwrapped())
+
+        #expect(try used(by: view).width <= view.contentView.bounds.width)
+        #expect(!view.hasHorizontalScroller)
+    }
 }
 
-/// A wrapped diff row must still read as one row: one background, one band, one pair of numbers.
 @MainActor
 struct DiffWrapTests {
     private static let prose = String(repeating: "word ", count: 120)
@@ -158,5 +194,31 @@ struct DiffWrapTests {
 
         #expect(view.topFile == 1)
         #expect(view.firstVisibleRow?.kind == .file)
+    }
+
+    @Test func wrapOffKeepsALongRowOnOneLineAndItsWashToTheRightEdge() throws {
+        let view = try review([file("notes.md", line: Self.prose)])
+        var settings = EditorSettings()
+        settings.wrapsLines = false
+
+        view.apply(EditorStyle(settings: settings))
+        let layout = try #require(view.textView.layoutManager)
+        layout.ensureLayout(forCharacterRange: NSRange(location: 0, length: (view.textView.string as NSString).length))
+
+        let added = try rows(of: 3, in: view)
+        #expect(added.last.minY == added.first.minY)
+        #expect(view.hasHorizontalScroller)
+        #expect(view.textView.frame.width > view.contentView.bounds.width)
+    }
+
+    @Test func aShortReviewWithoutWrapStillFillsTheWidth() throws {
+        let view = try review([file("notes.md", line: "short")])
+        var settings = EditorSettings()
+        settings.wrapsLines = false
+
+        view.apply(EditorStyle(settings: settings))
+        view.layoutSubtreeIfNeeded()
+
+        #expect(view.textView.frame.width >= view.contentView.bounds.width)
     }
 }

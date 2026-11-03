@@ -38,6 +38,11 @@ struct SplitDiffViewTests {
         side.textView.layoutManager?.temporaryAttribute(.foregroundColor, atCharacterIndex: side.document.starts[row], effectiveRange: nil) as? NSColor
     }
 
+    /// Theme colours are new dynamic objects, so a kind is matched by what it draws in both modes.
+    private func isColoured(_ row: Int, as kind: HighlightKind, in side: DiffView) -> Bool {
+        drawn(colour(at: row, in: side)) == drawn(side.style.colours.color(for: kind))
+    }
+
     @Test func scrollingToAFileBringsItToTheTopOfBothSidesAndReportsIt() throws {
         let view = try split(review())
         var reported: [Int?] = []
@@ -79,9 +84,9 @@ struct SplitDiffViewTests {
         await view.coloursSettled()
 
         #expect(view.old.document.rows.map(\.kind) == [.file, .header, .filler, .context, .removed])
-        #expect(colour(at: 3, in: view.old) == EditorPalette.color(for: .keyword))
-        #expect(colour(at: 2, in: view.new) == EditorPalette.color(for: .comment))
-        #expect(colour(at: 4, in: view.new) == EditorPalette.color(for: .keyword))
+        #expect(isColoured(3, as: .keyword, in: view.old))
+        #expect(isColoured(2, as: .comment, in: view.new))
+        #expect(isColoured(4, as: .keyword, in: view.new))
     }
 
     @Test func theLinkOfALeftOutFileOnTheOldSideAsksForThatFile() throws {
@@ -136,5 +141,36 @@ struct SplitDiffViewTests {
         #expect(documents.unified.rows.count >= 20000)
         #expect(shown?.topFile == 19)
         #expect(try #require(split.min()) <= #require(unified.min()) * 3)
+    }
+
+    @Test func aLargerFontKeepsBothSidesRowForRow() throws {
+        let long = String(repeating: "word ", count: 40)
+        let files = try [file("a.txt", "@@ -1,2 +1,2 @@\n-\(long)\n+short\n end\n", old: nil, new: nil)]
+        let view = split(files)
+        var settings = EditorSettings()
+        settings.fontSize = 20
+
+        view.apply(EditorStyle(settings: settings))
+
+        for side in [view.old, view.new] {
+            try #require(side.textView.layoutManager).ensureLayout(forCharacterRange: NSRange(location: 0, length: (side.textView.string as NSString).length))
+        }
+        let top = { (side: DiffView) in side.textView.layoutManager?.fragments(of: side.document.range(ofRow: 3), used: false).minY }
+        #expect(top(view.old) == top(view.new))
+        #expect(view.old.textView.font?.pointSize == 20)
+    }
+
+    @Test func withoutWrapBothSidesStayRowForRowAndTheLongSideScrollsSideways() throws {
+        let long = String(repeating: "word ", count: 40)
+        let view = try split([file("a.txt", "@@ -1,2 +1,2 @@\n-\(long)\n+short\n end\n", old: nil, new: nil)])
+        var settings = EditorSettings()
+        settings.wrapsLines = false
+
+        view.apply(EditorStyle(settings: settings))
+
+        let top = { (side: DiffView, row: Int) in side.textView.layoutManager?.fragments(of: side.document.range(ofRow: row), used: false) }
+        #expect(top(view.old, 3)?.minY == top(view.new, 3)?.minY)
+        #expect(top(view.old, 2)?.height == top(view.old, 3)?.height)
+        #expect(view.old.textView.frame.width > view.old.contentView.bounds.width)
     }
 }
