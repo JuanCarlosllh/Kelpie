@@ -14,6 +14,8 @@ public struct DocumentSnapshot: Codable, Sendable, Equatable {
     public let scope: String?
     public let files: [String]?
     public let topFile: String?
+    /// Set on a reader: the anchor of the heading at the top of the screen.
+    public let topHeading: String?
 
     public init(
         id: TabID,
@@ -29,6 +31,7 @@ public struct DocumentSnapshot: Codable, Sendable, Equatable {
         scope: String? = nil,
         files: [String]? = nil,
         topFile: String? = nil,
+        topHeading: String? = nil,
     ) {
         self.id = id
         self.kind = kind
@@ -43,5 +46,6 @@ public struct DocumentSnapshot: Codable, Sendable, Equatable {
         self.scope = scope
         self.files = files
         self.topFile = topFile
+        self.topHeading = topHeading
     }
 }

@@ -67,4 +67,25 @@ struct DocumentWireFormatTests {
         #expect(line?.contains(#""scope":"branch""#) == true)
         #expect(line?.contains(#""topFile":"b.txt""#) == true)
     }
+
+    /// Smoke and agents check where a reader stands by the anchor of the heading at its top.
+    @Test func aReaderReportsTheHeadingAtItsTop() throws {
+        let document = DocumentSnapshot(
+            id: TabID(rawValue: 9),
+            kind: .markdown,
+            location: "/w/app/plans/plan.md",
+            title: "plan.md",
+            isEdited: false,
+            isFocused: true,
+            pane: nil,
+            project: nil,
+            worktree: nil,
+            topHeading: "step-3",
+        )
+
+        let line = try String(bytes: LineCodec.encode(AppSnapshot(version: "1", windows: [], documents: [document])), encoding: .utf8)
+
+        #expect(line?.contains(#""kind":"markdown""#) == true)
+        #expect(line?.contains(#""topHeading":"step-3""#) == true)
+    }
 }

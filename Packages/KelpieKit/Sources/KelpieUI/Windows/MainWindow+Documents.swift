@@ -34,18 +34,28 @@ extension MainWindow {
         }
     }
 
-    /// One tab per file: opening it again selects that tab wherever it is, and ignores `pane`.
     func openFile(_ request: FileOpenRequest) throws {
-        if let id = workspace.tab(.file, at: request.path) { return try select(terminal: id) }
-        let space = try request.pane.map { pane throws(CommandError) in
+        try openDocument(.file, at: request.path, pane: request.pane)
+    }
+
+    /// One tab per kind and file: opening it again selects that tab wherever it is, and ignores `pane`.
+    @discardableResult
+    func openDocument(_ kind: TabKind, at path: String, pane: PaneID?) throws -> TabID {
+        if let id = workspace.tab(kind, at: path) {
+            try select(terminal: id)
+            return id
+        }
+        let space = try pane.map { pane throws(CommandError) in
             guard let space = workspace.space(of: pane) else { throw .invalidArguments("no pane \(pane.rawValue)") }
             return space
-        } ?? workspace.space(containing: request.path)
+        } ?? workspace.space(containing: path)
         guard !workspace.isDeleting(space) else { throw TerminalError.worktreeDeleting }
-        guard let kind = documentKinds.first(where: { $0.kind == .file }) else { throw CommandError.invalidArguments("this build cannot open files") }
-        let content = try kind.open(request.path) { [weak self] in self?.sync() }
-        let id = workspace.newDocument(.file, at: request.path)
-        if let pane = request.pane {
+        guard let opener = documentKinds.first(where: { $0.kind == kind }) else {
+            throw CommandError.invalidArguments("this build cannot open \(kind.rawValue) tabs")
+        }
+        let content = try opener.open(path) { [weak self] in self?.sync() }
+        let id = workspace.newDocument(kind, at: path)
+        if let pane {
             do { try workspace.open(id, in: pane) } catch {
                 workspace.detach(id)
                 throw error
@@ -55,7 +65,9 @@ extension MainWindow {
         }
         stack.add(content.view)
         tabs.add(content, as: id)
+        content.attach(as: id) { [weak self] descriptor, arguments in self?.run(descriptor, arguments) }
         try select(terminal: id)
+        return id
     }
 
     func saveFile(_ id: TabID?) throws {
@@ -89,6 +101,7 @@ extension MainWindow {
                 scope: review?.target.scope.name,
                 files: review?.paths,
                 topFile: review?.topFile,
+                topHeading: (tabs.content(of: id) as? MarkdownContent)?.topHeading,
             )
         }
     }

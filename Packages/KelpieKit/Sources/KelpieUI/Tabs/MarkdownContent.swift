@@ -51,9 +51,9 @@ final class MarkdownContent: TabContent {
         source = first.text
         page = MarkdownPage(body: reader)
         reader.onLink = { [weak self] url in self?.follow(url) }
-        watch = watcher.watch([(path as NSString).deletingLastPathComponent]) { [path] paths in
+        watch = watcher.watch([(path as NSString).deletingLastPathComponent]) { [path, weak self] paths in
             guard paths?.contains(path) ?? true else { return }
-            Task { @MainActor [weak self] in self?.changed() }
+            Task { @MainActor in self?.changed() }
         }
         refreshPage()
         load()
