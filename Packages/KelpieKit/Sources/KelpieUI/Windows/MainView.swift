@@ -29,6 +29,8 @@ public final class WorkspaceModel {
     var repositories: [ProjectID: RepositoryRows] = [:]
     var busy: Set<ProjectID> = []
     var collapsed: Set<ProjectID> = []
+    var projectOrder = ProjectOrder.manual
+    var groupBy = SidebarGrouping.project
     var agents: [Space: [AgentLine]] = [:]
     var agentsCollapsed: Set<Space> = []
     var panes: [PaneID: PaneStrip] = [:]
@@ -55,6 +57,12 @@ public final class WorkspaceModel {
 
     var shownInspectorSection: InspectorSection? {
         isInspectorPresented ? inspectorSection : nil
+    }
+
+    func restoreSidebar(from layout: SavedLayout?) {
+        sidebarWidth = layout?.sidebarWidth
+        projectOrder = layout?.projectOrder ?? .manual
+        groupBy = layout?.groupBy ?? .project
     }
 
     func run(_ descriptor: CommandDescriptor, _ arguments: [String: String] = [:]) {
@@ -172,7 +180,7 @@ public final class WorkspaceModel {
     }
 
     func moveProject(_ project: ProjectID, by offset: Int) {
-        guard let index = projectIndex(moving: project, by: offset) else { return }
+        guard canReorder, let index = projectIndex(moving: project, by: offset) else { return }
         run(.moveProject, ["project": String(project.rawValue), "index": String(index)])
     }
 

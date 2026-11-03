@@ -111,6 +111,18 @@ struct SidebarAgentsTests {
         #expect(AgentLine.canCollapse([line(.done), line(.running, two)]))
     }
 
+    @Test func aSpaceRanksByItsNewestChangeAndWaitsWhenAnyOfItsAgentsWaits() {
+        let older = AgentLine(terminal: one, title: "a", status: status(.waiting))
+        let newer = AgentLine(
+            terminal: two,
+            title: "b",
+            status: AgentStatus(kind: claude, state: .done, since: Date(timeIntervalSince1970: 3000), processID: 11, agentSession: "t"),
+        )
+
+        #expect(AgentLine.activity(of: [older, newer]) == SpaceActivity(state: .waiting, latest: Date(timeIntervalSince1970: 3000)))
+        #expect(AgentLine.activity(of: [newer]).isWaiting == false)
+    }
+
     @Test func anUnknownKindShowsItsRawNameAndTheGenericIcon() {
         #expect(AgentLook(AgentKind(rawValue: "codex")) == AgentLook(name: "codex", symbol: AgentLook.genericSymbol))
         #expect(AgentLook(claude).name == "Claude")

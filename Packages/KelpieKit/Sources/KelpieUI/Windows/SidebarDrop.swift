@@ -8,7 +8,7 @@ struct ProjectDrop: DropDelegate {
     @Binding var marker: DropMarker
 
     func validateDrop(info: DropInfo) -> Bool {
-        !groups.isEmpty && info.hasItemsConforming(to: [ProjectDrag.type])
+        model.canReorder && !groups.isEmpty && info.hasItemsConforming(to: [ProjectDrag.type])
     }
 
     func dropEntered(info _: DropInfo) {
@@ -28,7 +28,8 @@ struct ProjectDrop: DropDelegate {
         let slot = ProjectDrag.slot(at: info.location.y, in: groups)
         marker.drop()
         // An item provider takes about 330 ms to hand back the payload, and the drag pasteboard answers at once.
-        guard let project = ProjectDrag.project(in: NSPasteboard(name: .drag).data(forType: ProjectDrag.pasteboardType)) else { return false }
+        guard model.canReorder,
+              let project = ProjectDrag.project(in: NSPasteboard(name: .drag).data(forType: ProjectDrag.pasteboardType)) else { return false }
         model.dropProject(project, slot: slot)
         return true
     }

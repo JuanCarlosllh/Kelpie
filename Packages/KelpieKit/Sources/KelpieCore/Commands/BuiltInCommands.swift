@@ -21,6 +21,8 @@ public extension CommandDescriptor {
     static let zoomPane = CommandDescriptor(id: "pane.zoom", title: "Zoom Pane")
     static let toggleSidebar = CommandDescriptor(id: "sidebar.toggle", title: "Toggle Sidebar")
     static let focusSidebar = CommandDescriptor(id: "sidebar.focus", title: "Focus Sidebar")
+    static let sortSidebar = CommandDescriptor(id: "sidebar.sort", title: "Sort By")
+    static let groupSidebar = CommandDescriptor(id: "sidebar.group", title: "Group By")
     static let toggleInspector = CommandDescriptor(id: "inspector.toggle", title: "Toggle Inspector")
     static let selectInspectorSection = CommandDescriptor(id: "inspector.select", title: "Select Inspector Section")
     static let goBack = CommandDescriptor(id: "history.back", title: "Back")
