@@ -7,6 +7,31 @@ extension WorkspaceModel {
         projectOrder.arrange(projects, spaces: spaces(of:), activity: agents.mapValues(AgentLine.activity(of:)), pinned: pinnedSpaces)
     }
 
+    var shownGroups: [ShownGroup] {
+        projectOrder.arrange(spaceFacts, by: groupBy, pinned: pinnedSpaces)
+    }
+
+    /// The spaces in the user order: projects as listed, each base first, then its worktrees as git lists them.
+    var spaceFacts: [SpaceFacts] {
+        projects.flatMap { project in
+            spaces(of: project.id).map { space in
+                let worktree = space.worktreePath.flatMap { path in repositories[project.id]?.worktrees.first { $0.path == path } }
+                return SpaceFacts(
+                    space: space,
+                    project: project.id,
+                    title: worktree?.name ?? project.name,
+                    activity: agents[space].map(AgentLine.activity(of:)),
+                    pullRequest: (worktree.map(\.pullRequest) ?? repositories[project.id]?.basePullRequest)?.status,
+                )
+            }
+        }
+    }
+
+    /// A drag or a move changes the manual order, which only the project tree with Manual sort shows.
+    var canReorder: Bool {
+        groupBy == .project && projectOrder == .manual
+    }
+
     /// The highlight needs its row, and a Deleting… row has no agents left.
     private var pinnedSpaces: Set<Space> {
         Set([selected] + repositories.values.flatMap(\.worktrees).filter(\.isDeleting).map { Space.worktree($0.path) })

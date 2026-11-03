@@ -29,6 +29,7 @@ public final class WorkspaceModel {
     var busy: Set<ProjectID> = []
     var collapsed: Set<ProjectID> = []
     var projectOrder = ProjectOrder.manual
+    var groupBy = SidebarGrouping.project
     var agents: [Space: [AgentLine]] = [:]
     var agentsCollapsed: Set<Space> = []
     var panes: [PaneID: PaneStrip] = [:]
@@ -59,6 +60,7 @@ public final class WorkspaceModel {
     func restoreSidebar(from layout: SavedLayout?) {
         sidebarWidth = layout?.sidebarWidth
         projectOrder = layout?.projectOrder ?? .manual
+        groupBy = layout?.groupBy ?? .project
     }
 
     func run(_ descriptor: CommandDescriptor, _ arguments: [String: String] = [:]) {

@@ -6,18 +6,21 @@ enum SidebarRow: Identifiable, Equatable {
     case header(Project, isExpanded: Bool, isBusy: Bool)
     case base(Project, label: String, pullRequest: PullRequest?)
     case worktree(WorktreeRow)
+    case group(SpaceGroup, count: Int)
 
     var id: String {
         switch self {
         case let .project(project, _), let .header(project, _, _): "project-\(project.id.rawValue)"
         case let .base(project, _, _): "base-\(project.id.rawValue)"
         case let .worktree(row): "worktree-\(row.path)"
+        case let .group(group, _): "group-\(group.id)"
         }
     }
 
     @MainActor
     static func rows(for model: WorkspaceModel, collapsed: Set<ProjectID>) -> [SidebarRow] {
-        model.shownProjects.flatMap { shown -> [SidebarRow] in
+        guard model.groupBy == .project else { return groupedRows(for: model) }
+        return model.shownProjects.flatMap { shown -> [SidebarRow] in
             let project = shown.project
             guard let repository = model.repositories[project.id] else {
                 return [.project(project, isMissing: model.missing.contains(project.id))]
@@ -31,6 +34,29 @@ enum SidebarRow: Identifiable, Equatable {
             return [header] + spaces.compactMap { space in children.first { $0.space == space } }
         }
     }
+
+    /// Outside Project grouping the rows are spaces, and collapsing a project hides nothing.
+    @MainActor
+    private static func groupedRows(for model: WorkspaceModel) -> [SidebarRow] {
+        model.shownGroups.flatMap { shown -> [SidebarRow] in
+            let header = shown.group == .all ? [] : [SidebarRow.group(shown.group, count: shown.spaces.count)]
+            return header + shown.spaces.compactMap { row(for: $0, in: model) }
+        }
+    }
+
+    @MainActor
+    private static func row(for space: Space, in model: WorkspaceModel) -> SidebarRow? {
+        switch space {
+        case .scratchpad:
+            return nil
+        case let .project(id):
+            guard let project = model.projects.first(where: { $0.id == id }) else { return nil }
+            guard let repository = model.repositories[id] else { return .project(project, isMissing: model.missing.contains(id)) }
+            return .base(project, label: repository.baseLabel, pullRequest: repository.basePullRequest)
+        case let .worktree(path):
+            return model.repositories.values.lazy.flatMap(\.worktrees).first { $0.path == path }.map(SidebarRow.worktree)
+        }
+    }
 }
 
 extension SidebarRow {
@@ -40,7 +66,7 @@ extension SidebarRow {
         switch self {
         case let .project(project, _), let .base(project, _, _): .project(project.id)
         case let .worktree(row): .worktree(row.path)
-        case .header: nil
+        case .header, .group: nil
         }
     }
 
@@ -48,7 +74,7 @@ extension SidebarRow {
         switch self {
         case let .base(_, _, pullRequest): pullRequest
         case let .worktree(row): row.pullRequest
-        case .project, .header: nil
+        case .project, .header, .group: nil
         }
     }
 
@@ -90,8 +116,10 @@ extension SidebarRow {
         header(of: selected, in: rows, model: model)?.expansion.flatMap { $0.isExpanded ? nil : $0.project }
     }
 
-    static func spaced(in rows: [SidebarRow]) -> Set<String> {
-        Set(zip(rows, rows.dropFirst()).compactMap { above, row in
+    /// A project tree leaves a gap after each project's rows, and a grouped list only before each later group.
+    static func spaced(in rows: [SidebarRow], byProject: Bool = true) -> Set<String> {
+        guard byProject else { return Set(rows.dropFirst().filter(\.isGroup).map(\.id)) }
+        return Set(zip(rows, rows.dropFirst()).compactMap { above, row in
             above.isChild && !row.isChild ? row.id : nil
         })
     }
@@ -100,7 +128,7 @@ extension SidebarRow {
     var movable: Project? {
         switch self {
         case let .project(project, _), let .header(project, _, _): project
-        case .base, .worktree: nil
+        case .base, .worktree, .group: nil
         }
     }
 
@@ -116,13 +144,17 @@ extension SidebarRow {
     }
 
     var isHeader: Bool {
-        expansion != nil
+        expansion != nil || isGroup
+    }
+
+    var isGroup: Bool {
+        if case .group = self { true } else { false }
     }
 
     var isChild: Bool {
         switch self {
         case .base, .worktree: true
-        case .project, .header: false
+        case .project, .header, .group: false
         }
     }
 

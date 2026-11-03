@@ -255,6 +255,52 @@ struct SidebarRowTests {
         ])
     }
 
+    @Test func groupingByStatusPutsAHeaderAboveEachGroupThatKeysAndSpacingSkip() {
+        let model = model(listing: true)
+        model.groupBy = .status
+        model.agents = [.worktree(feature.path): [agent(.waiting, at: 1000)]]
+        let rows = SidebarRow.rows(for: model, collapsed: [])
+
+        #expect(rows == [
+            .group(.agents(.waiting), count: 1),
+            .worktree(feature),
+            .group(.agents(nil), count: 2),
+            .base(app, label: "main", pullRequest: nil),
+            .project(notes, isMissing: false),
+        ])
+        #expect(SidebarRow.stops(in: rows).map(\.space) == [.scratchpad, .worktree(feature.path), .project(app.id), .project(notes.id)])
+        #expect(SidebarRow.spaced(in: rows, byProject: false) == ["group-agents-none"])
+    }
+
+    @Test func noGroupingListsEverySpaceWithoutHeadersOrGapsEvenForACollapsedProject() {
+        let model = model(listing: true)
+        model.groupBy = .none
+        let rows = SidebarRow.rows(for: model, collapsed: [app.id])
+
+        #expect(rows == [.base(app, label: "main", pullRequest: nil), .worktree(feature), .project(notes, isMissing: false)])
+        #expect(SidebarRow.spaced(in: rows, byProject: false).isEmpty)
+    }
+
+    /// Rows from different projects mix, so a base goes by its project's name and Name sorts by what the row shows.
+    @Test func theFactsTitleABaseByItsProjectAndAWorktreeByItsFolderAndCarryTheirPullRequests() {
+        let model = model(listing: true)
+        model.repositories = [app.id: RepositoryRows(base: base, worktrees: [feature], pullRequests: ["main": pullRequest(4)])]
+
+        #expect(model.spaceFacts.map(\.title) == ["app", "feature", "notes"])
+        #expect(model.spaceFacts.map(\.pullRequest) == [pullRequest(4).status, nil, nil])
+        #expect(model.spaceFacts.map(\.project) == [app.id, app.id, notes.id])
+    }
+
+    @Test func onlyProjectGroupingWithManualSortCanReorder() {
+        let model = model(listing: true)
+        #expect(model.canReorder)
+        model.groupBy = .status
+        #expect(!model.canReorder)
+        model.groupBy = .project
+        model.projectOrder = .name
+        #expect(!model.canReorder)
+    }
+
     private func agent(_ state: AgentState, at seconds: Double) -> AgentLine {
         let status = AgentStatus(
             kind: AgentKind(rawValue: "claude"),

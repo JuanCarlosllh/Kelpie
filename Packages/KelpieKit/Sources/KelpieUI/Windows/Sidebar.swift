@@ -16,7 +16,7 @@ struct Sidebar: View {
 
     var body: some View {
         let highlighted = highlightedID
-        let spaced = SidebarRow.spaced(in: rows)
+        let spaced = SidebarRow.spaced(in: rows, byProject: model.groupBy == .project)
         let groups = ProjectDrag.groups(of: rows, frames: frames)
         ScrollViewReader { proxy in
             ScrollView {
@@ -148,6 +148,15 @@ struct Sidebar: View {
         case let .worktree(worktree):
             WorktreeRowView(row: worktree, model: model)
                 .padding(.leading, Self.childIndent)
+        case let .group(group, count):
+            HStack {
+                Text(group.title)
+                Spacer()
+                Text(count, format: .number).monospacedDigit()
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .accessibilityAddTraits(.isHeader)
         }
     }
 
@@ -164,6 +173,8 @@ struct Sidebar: View {
         case let .worktree(worktree):
             OpenPullRequestButton(row: row, model: model)
             DeleteWorktreeButton(path: worktree.path, model: model)
+        case .group:
+            EmptyView()
         }
     }
 
