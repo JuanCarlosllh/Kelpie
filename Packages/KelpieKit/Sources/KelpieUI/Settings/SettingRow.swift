@@ -14,7 +14,7 @@ struct SettingRow: View {
                     .labelStyle(.iconOnly)
                     .buttonStyle(.borderless)
                     .hoverHighlight()
-                    .help(setting.fallback == nil ? "Use the Ghostty value" : "Use the default value")
+                    .help(setting.section == .terminal && setting.fallback == nil ? "Use the Ghostty value" : "Use the default value")
                     .opacity(isChanged && isHovering ? 1 : 0)
                     .disabled(!isChanged)
                 SettingControl(model: model, setting: setting)
@@ -76,7 +76,7 @@ struct SettingControl: View {
             .labelsHidden()
             .fixedSize()
         case .fontFamily:
-            FontFamilyPicker(model: model, key: setting.key)
+            FontFamilyPicker(model: model, key: setting.key, unset: setting.defaultTitle ?? "Ghostty")
         case .text:
             DraftField(model: model, key: setting.key, width: 200)
         }
@@ -108,7 +108,7 @@ struct DraftField: View {
     @State private var draft = ""
 
     var body: some View {
-        TextField(key.rawValue, text: $draft, prompt: Text("Ghostty"))
+        TextField(key.rawValue, text: $draft, prompt: Text(BuiltInSettings.descriptor(key)?.defaultTitle ?? "Ghostty"))
             .labelsHidden()
             .multilineTextAlignment(.trailing)
             .frame(width: width)
@@ -134,10 +134,11 @@ struct DraftField: View {
 struct FontFamilyPicker: View {
     let model: SettingsModel
     let key: SettingKey
+    let unset: String
 
     var body: some View {
         Picker("Font family", selection: Binding(get: { saved ?? "" }, set: choose)) {
-            Text("Ghostty").tag("")
+            Text(unset).tag("")
             Divider()
             ForEach(families, id: \.self) { Text($0).tag($0) }
         }

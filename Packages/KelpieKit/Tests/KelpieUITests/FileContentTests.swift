@@ -1,5 +1,6 @@
 import AppKit
 import KelpieCore
+import KelpieEditor
 @testable import KelpieUI
 import Testing
 
@@ -43,5 +44,15 @@ struct FileContentTests {
         try (Data("PNG".utf8) + Data([0])).write(to: URL(filePath: path))
 
         #expect(throws: (any Error).self) { try FileKind().open(path) {} }
+    }
+
+    @Test func aStyleReachesTheEditorOfTheTab() throws {
+        let content = try FileKind().open(path) {}
+        var settings = EditorSettings()
+        settings.fontSize = 20
+
+        content.apply(EditorStyle(settings: settings))
+
+        #expect(try #require(content.focusTarget as? NSTextView).font?.pointSize == 20)
     }
 }

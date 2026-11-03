@@ -324,3 +324,20 @@ struct DiffContentTests {
         #expect(content.topFile == "b.txt")
     }
 }
+
+extension DiffContentTests {
+    /// The window styles a review right after it opens, before its read arrives, so the surface it builds later must take it.
+    @Test func aStyleSetBeforeTheReviewArrivesReachesItsSurface() async throws {
+        try commit("a\n", to: "a.txt")
+        try write(Data("b\n".utf8), to: "a.txt")
+        let content = try #require(kind.open(DiffTarget(root: repo, scope: .uncommitted).location) {} as? DiffContent)
+        content.view.frame = NSRect(x: 0, y: 0, width: 600, height: 300)
+        var settings = EditorSettings()
+        settings.fontSize = 20
+
+        content.apply(EditorStyle(settings: settings))
+        await content.loaded()
+
+        #expect(content.surface?.textView.font?.pointSize == 20)
+    }
+}

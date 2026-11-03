@@ -65,6 +65,7 @@ extension MainWindow {
         guard let content = try kind.open(location, lookChanged: { [weak self] in self?.sync() }) as? DiffContent else {
             throw CommandError.invalidArguments("\(location) is not a diff")
         }
+        content.apply(model.editorStyle)
         content.show(model.diffLayout)
         let id = workspace.newDocument(.diff, at: location, isPreview: preview)
         do {

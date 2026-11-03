@@ -22,6 +22,7 @@ extension MainWindow {
         guard let kind = documentKinds.first(where: { $0.kind == document.kind }) else { return workspace.detach(document.id) }
         do {
             let content = try kind.open(document.location) { [weak self] in self?.sync() }
+            content.apply(model.editorStyle)
             stack.add(content.view)
             tabs.add(content, as: document.id)
             content.attach(as: document.id) { [weak self] descriptor, arguments in self?.run(descriptor, arguments) }
@@ -47,6 +48,7 @@ extension MainWindow {
         guard !workspace.isDeleting(space) else { throw TerminalError.worktreeDeleting }
         guard let kind = documentKinds.first(where: { $0.kind == .file }) else { throw CommandError.invalidArguments("this build cannot open files") }
         let content = try kind.open(request.path) { [weak self] in self?.sync() }
+        content.apply(model.editorStyle)
         let id = workspace.newDocument(.file, at: request.path)
         if let pane = request.pane {
             do { try workspace.open(id, in: pane) } catch {
