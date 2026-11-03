@@ -4,6 +4,20 @@ public enum ChangeStatus: String, Codable, Sendable {
     case added, modified, deleted, renamed, untracked, conflicted
 }
 
+public extension ChangeStatus {
+    /// The letter the Source Control section and a review's file rows show.
+    var letter: String {
+        switch self {
+        case .added: "A"
+        case .modified: "M"
+        case .deleted: "D"
+        case .renamed: "R"
+        case .untracked: "?"
+        case .conflicted: "U"
+        }
+    }
+}
+
 public struct FileChange: Codable, Equatable, Sendable, Identifiable {
     /// Relative to the root of the worktree.
     public let path: String

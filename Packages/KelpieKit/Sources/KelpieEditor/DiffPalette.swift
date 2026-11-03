@@ -7,7 +7,8 @@ enum DiffPalette {
         case .added: NSColor.systemGreen.withAlphaComponent(0.15)
         case .removed: NSColor.systemRed.withAlphaComponent(0.15)
         case .header: NSColor.systemBlue.withAlphaComponent(0.08)
-        case .context: nil
+        case .file: NSColor.labelColor.withAlphaComponent(0.08)
+        case .context, .note: nil
         }
     }
 }

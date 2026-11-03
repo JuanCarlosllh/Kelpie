@@ -7,13 +7,35 @@ enum DiffColours {
         let starts: [Int]
     }
 
+    /// One side of a file: its highlights and its whole text.
+    struct ColouredText {
+        let highlights: [Highlight]
+        let text: String?
+    }
+
     static func highlights(for document: DiffDocument, old: [Highlight], oldText: String?, new: [Highlight], newText: String?) -> [Highlight] {
-        let oldLines = lines(old, in: oldText)
-        let newLines = lines(new, in: newText)
-        return document.rows.indices.flatMap { index -> [Highlight] in
+        highlights(
+            in: document.rows.indices,
+            of: document,
+            old: ColouredText(highlights: old, text: oldText),
+            new: ColouredText(highlights: new, text: newText),
+        )
+    }
+
+    /// One file of a review, coloured on its own.
+    static func highlights(for document: DiffDocument, file: Int, old: ColouredText, new: ColouredText) -> [Highlight] {
+        guard document.fileRows.indices.contains(file) else { return [] }
+        let end = file + 1 < document.fileRows.count ? document.fileRows[file + 1] : document.rows.count
+        return highlights(in: document.fileRows[file] ..< end, of: document, old: old, new: new)
+    }
+
+    private static func highlights(in rows: Range<Int>, of document: DiffDocument, old: ColouredText, new: ColouredText) -> [Highlight] {
+        let oldLines = lines(old.highlights, in: old.text)
+        let newLines = lines(new.highlights, in: new.text)
+        return rows.flatMap { index -> [Highlight] in
             let row = document.rows[index]
             let (source, number): (Side?, Int?) = switch row.kind {
-            case .header: (nil, nil)
+            case .file, .note, .header: (nil, nil)
             case .removed: (oldLines, row.oldNumber)
             case .context, .added: (newLines, row.newNumber)
             }

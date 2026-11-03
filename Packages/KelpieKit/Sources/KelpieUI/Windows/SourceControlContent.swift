@@ -28,14 +28,7 @@ struct SourceControlContent: Equatable {
         }
 
         var letter: String {
-            switch change.status {
-            case .added: "A"
-            case .modified: "M"
-            case .deleted: "D"
-            case .renamed: "R"
-            case .untracked: "?"
-            case .conflicted: "U"
-            }
+            change.status.letter
         }
     }
 
