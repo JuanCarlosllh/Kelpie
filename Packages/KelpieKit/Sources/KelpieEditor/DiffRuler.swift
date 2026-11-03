@@ -42,26 +42,40 @@ final class DiffRuler: NSRulerView {
         drawHashMarksAndLabels(in: dirtyRect)
     }
 
+    struct Label: Equatable {
+        let number: Int
+        let right: Double
+        let fragment: NSRect
+    }
+
     override func drawHashMarksAndLabels(in _: NSRect) {
-        guard let document, let layout = textView.layoutManager, let container = textView.textContainer else { return }
+        let attributes: [NSAttributedString.Key: Any] = [.font: Self.font, .foregroundColor: NSColor.secondaryLabelColor]
+        for label in labels() {
+            draw(label, attributes: attributes)
+        }
+    }
+
+    /// The numbers of the rows on screen. File, note and header rows have none.
+    func labels() -> [Label] {
+        guard let document, let layout = textView.layoutManager, let container = textView.textContainer else { return [] }
         let glyphs = layout.glyphRange(forBoundingRect: textView.visibleRect, in: container)
         let visible = layout.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
-        let attributes: [NSAttributedString.Key: Any] = [.font: Self.font, .foregroundColor: NSColor.secondaryLabelColor]
+        var labels: [Label] = []
         var index = document.row(at: visible.location)
         while index < document.rows.count, document.starts[index] <= NSMaxRange(visible) {
             let row = document.rows[index]
             let fragment = layout.lineFragmentRect(forGlyphAt: layout.glyphIndexForCharacter(at: document.starts[index]), effectiveRange: nil)
-            label(row.oldNumber, right: column, at: fragment, attributes: attributes)
-            label(row.newNumber, right: 2 * column, at: fragment, attributes: attributes)
+            if let old = row.oldNumber { labels.append(Label(number: old, right: column, fragment: fragment)) }
+            if let new = row.newNumber { labels.append(Label(number: new, right: 2 * column, fragment: fragment)) }
             index += 1
         }
+        return labels
     }
 
-    private func label(_ number: Int?, right: Double, at fragment: NSRect, attributes: [NSAttributedString.Key: Any]) {
-        guard let number else { return }
-        let top = convert(NSPoint(x: 0, y: fragment.minY + textView.textContainerOrigin.y), from: textView).y
-        let string = String(number) as NSString
+    private func draw(_ label: Label, attributes: [NSAttributedString.Key: Any]) {
+        let top = convert(NSPoint(x: 0, y: label.fragment.minY + textView.textContainerOrigin.y), from: textView).y
+        let string = String(label.number) as NSString
         let size = string.size(withAttributes: attributes)
-        string.draw(at: NSPoint(x: right - size.width, y: top + (fragment.height - size.height) / 2), withAttributes: attributes)
+        string.draw(at: NSPoint(x: label.right - size.width, y: top + (label.fragment.height - size.height) / 2), withAttributes: attributes)
     }
 }

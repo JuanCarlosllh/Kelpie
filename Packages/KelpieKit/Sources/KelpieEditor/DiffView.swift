@@ -1,21 +1,35 @@
 import AppKit
 import KelpieCore
 
-/// A read-only diff on TextKit 1, coloured as the editor colours. Colours are temporary attributes, so a copy gives plain code.
+/// A read-only review on TextKit 1, coloured as the editor colours. Colours are temporary attributes, so a copy gives plain code.
 @MainActor
-public final class DiffView: NSScrollView, DragHosting {
+public final class DiffView: NSScrollView, DragHosting, NSTextViewDelegate {
     private static let unbounded = CGFloat(Float.greatestFiniteMagnitude)
+    private static let font = NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)
+    private static let bold = NSFont.monospacedSystemFont(ofSize: 13, weight: .semibold)
+
+    /// Where the screen stood, by file path and line, so it survives files moving above it.
+    private struct Anchor {
+        let path: String
+        let row: DiffRow
+        let later: [String]
+    }
 
     public let textView: NSTextView
     private let rowsView: DiffTextView
-    private let path: String
-    private(set) var document = DiffDocument(hunks: [])
+    private(set) var document = DiffDocument(files: [], more: 0)
+    private(set) var files: [FileDiff] = []
     private var colouring: Task<Void, Never>?
+    /// Each file's colours from its file row, kept while the file stays the same.
+    private var colours: [String: (file: FileDiff, highlights: [Highlight])] = [:]
 
-    public init(diff: FileDiff, path: String) {
+    public private(set) var topFile: Int?
+    public var onTopFileChange: ((Int?) -> Void)?
+    public var onShowFile: ((Int) -> Void)?
+
+    public init() {
         rowsView = DiffTextView(usingTextLayoutManager: false)
         textView = rowsView
-        self.path = path
         super.init(frame: .zero)
         configure()
         verticalRulerView = DiffRuler(textView: textView, scrollView: self)
@@ -23,7 +37,6 @@ public final class DiffView: NSScrollView, DragHosting {
         rulersVisible = true
         contentView.postsBoundsChangedNotifications = true
         NotificationCenter.default.addObserver(self, selector: #selector(scrolled), name: NSView.boundsDidChangeNotification, object: contentView)
-        show(diff)
     }
 
     @available(*, unavailable)
@@ -33,25 +46,35 @@ public final class DiffView: NSScrollView, DragHosting {
 
     /// The row at the top of the screen.
     var firstVisibleRow: DiffRow? {
-        guard let layout = textView.layoutManager, let container = textView.textContainer, !document.rows.isEmpty else { return nil }
-        let top = NSPoint(x: 0, y: textView.visibleRect.minY - textView.textContainerOrigin.y + 1)
-        let glyph = layout.glyphIndex(for: top, in: container)
-        return document.rows[document.row(at: layout.characterIndexForGlyph(at: glyph))]
+        firstVisibleIndex.map { document.rows[$0] }
     }
 
-    /// Keeps the line at the top of the screen at the top, wherever the new diff has it.
-    public func show(_ diff: FileDiff) {
-        let anchor = firstVisibleRow
-        if case let .hunks(hunks) = diff.body {
-            document = DiffDocument(hunks: hunks)
-        } else {
-            document = DiffDocument(hunks: [])
-        }
+    /// An equal review changes nothing. Otherwise the top line, the selection and the colours of unchanged files stay.
+    public func show(_ document: DiffDocument, files: [FileDiff]) {
+        guard document != self.document || files != self.files else { return }
+        let anchor = anchor()
+        let selection = carriedSelection(to: document, files: files)
+        self.document = document
+        self.files = files
         textView.string = document.text
+        style()
         rowsView.document = document
         (verticalRulerView as? DiffRuler)?.document = document
-        if let anchor, let index = row(matching: anchor) { scroll(toRow: index) }
-        colour(diff)
+        scroll(toRow: anchor.flatMap(row(matching:)) ?? 0)
+        if let selection { textView.setSelectedRange(selection) }
+        updateTopFile()
+        colour()
+    }
+
+    public func scroll(toFile index: Int) {
+        guard document.fileRows.indices.contains(index) else { return }
+        scroll(toRow: document.fileRows[index])
+        updateTopFile()
+    }
+
+    /// Stops colouring. A file being coloured finishes off the main thread and is dropped.
+    public func end() {
+        colouring?.cancel()
     }
 
     /// Lines past a short line still need its row's background, so the text is never narrower than the screen.
@@ -60,48 +83,155 @@ public final class DiffView: NSScrollView, DragHosting {
         textView.minSize = NSSize(width: contentSize.width, height: contentSize.height)
     }
 
-    /// Tests wait here until the colours of the current diff are on screen.
+    public func textView(_: NSTextView, clickedOnLink link: Any, at _: Int) -> Bool {
+        guard let index = link as? Int else { return false }
+        onShowFile?(index)
+        return true
+    }
+
+    /// Tests wait here until the colours of the current review are on screen.
     func coloursSettled() async {
         await colouring?.value
     }
 
     @objc private func scrolled(_: Notification) {
         verticalRulerView?.needsDisplay = true
+        updateTopFile()
     }
 
-    /// The old side of an uncommitted or branch diff stays put while the agent edits, so its number anchors first.
-    private func row(matching anchor: DiffRow) -> Int? {
-        if let old = anchor.oldNumber, let index = document.rows.firstIndex(where: { $0.oldNumber == old }) { return index }
-        guard let new = anchor.newNumber else { return nil }
-        return document.rows.firstIndex { $0.newNumber == new }
+    private var firstVisibleIndex: Int? {
+        guard let layout = textView.layoutManager, let container = textView.textContainer, !document.rows.isEmpty else { return nil }
+        let top = NSPoint(x: 0, y: textView.visibleRect.minY - textView.textContainerOrigin.y + 1)
+        let glyph = layout.glyphIndex(for: top, in: container)
+        return document.row(at: layout.characterIndexForGlyph(at: glyph))
+    }
+
+    private func updateTopFile() {
+        let top = firstVisibleRow?.file
+        guard top != topFile else { return }
+        topFile = top
+        onTopFileChange?(top)
+    }
+
+    private func anchor() -> Anchor? {
+        guard let index = firstVisibleIndex, document.paths.indices.contains(document.rows[index].file) else { return nil }
+        let row = document.rows[index]
+        return Anchor(path: document.paths[row.file], row: row, later: Array(document.paths.dropFirst(row.file + 1)))
+    }
+
+    /// The old side of a live review stays put while the agent edits, so its number anchors first. A file gone takes the next one.
+    private func row(matching anchor: Anchor) -> Int? {
+        guard let file = document.paths.firstIndex(of: anchor.path) else {
+            return anchor.later.lazy.compactMap { self.document.paths.firstIndex(of: $0) }.first.map { document.fileRows[$0] }
+        }
+        let rows = document.fileRows[file] ..< (file + 1 < document.fileRows.count ? document.fileRows[file + 1] : document.rows.count)
+        if let old = anchor.row.oldNumber, let index = rows.first(where: { document.rows[$0].oldNumber == old }) { return index }
+        if let new = anchor.row.newNumber, let index = rows.first(where: { document.rows[$0].newNumber == new }) { return index }
+        return document.fileRows[file]
+    }
+
+    /// A selection inside one file that did not change moves with that file.
+    private func carriedSelection(to next: DiffDocument, files nextFiles: [FileDiff]) -> NSRange? {
+        let range = textView.selectedRange()
+        guard range.length > 0, !document.fileRows.isEmpty else { return nil }
+        let file = document.file(at: range.location)
+        guard document.file(at: NSMaxRange(range) - 1) == file,
+              let moved = nextFiles.firstIndex(where: { $0.change.path == document.paths[file] }),
+              files[file] == nextFiles[moved]
+        else { return nil }
+        return NSRange(location: range.location - start(of: file, in: document) + start(of: moved, in: next), length: range.length)
+    }
+
+    private func start(of file: Int, in document: DiffDocument) -> Int {
+        document.starts[document.fileRows[file]]
     }
 
     private func scroll(toRow index: Int) {
         guard let layout = textView.layoutManager else { return }
-        let fragment = layout.lineFragmentRect(forGlyphAt: layout.glyphIndexForCharacter(at: document.starts[index]), effectiveRange: nil)
-        contentView.scroll(to: NSPoint(x: contentView.bounds.minX, y: fragment.minY + textView.textContainerOrigin.y))
+        var top = 0.0
+        if document.starts.indices.contains(index) {
+            let glyph = layout.glyphIndexForCharacter(at: document.starts[index])
+            top = layout.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil).minY + textView.textContainerOrigin.y
+        }
+        contentView.scroll(to: NSPoint(x: contentView.bounds.minX, y: top))
         reflectScrolledClipView(contentView)
     }
 
-    private func colour(_ diff: FileDiff) {
-        colouring?.cancel()
-        colouring = nil
-        let oldText = diff.oldText
-        let newText = diff.newText
-        let size = max(oldText?.utf16.count ?? 0, newText?.utf16.count ?? 0)
-        guard size <= EditorView.highlightLimit, let grammar = Grammar.id(forPath: path, text: newText ?? oldText ?? "") else { return }
-        let document = document
-        colouring = Task { [weak self] in
-            let highlights = await Task.detached {
-                guard let loaded = Grammar(id: grammar) else { return [Highlight]() }
-                let old = oldText.map { Highlighter(grammar: loaded, text: $0).highlights(in: NSRange(location: 0, length: ($0 as NSString).length)) }
-                let new = newText.map { Highlighter(grammar: loaded, text: $0).highlights(in: NSRange(location: 0, length: ($0 as NSString).length)) }
-                return DiffColours.highlights(for: document, old: old ?? [], oldText: oldText, new: new ?? [], newText: newText)
-            }.value
-            guard let self, !Task.isCancelled, self.document == document, let layout = textView.layoutManager else { return }
-            for highlight in highlights {
-                layout.addTemporaryAttribute(.foregroundColor, value: EditorPalette.color(for: highlight.kind), forCharacterRange: highlight.range)
+    /// File rows are bold and notes quiet. The link of a left-out file holds its index, never a URL.
+    private func style() {
+        guard let storage = textView.textStorage else { return }
+        let link = DiffDocument.showFile.utf16.count
+        storage.beginEditing()
+        for (index, row) in document.rows.enumerated() where row.kind == .file || row.kind == .note {
+            let range = NSRange(location: document.starts[index], length: row.text.utf16.count)
+            guard row.kind == .note else {
+                storage.addAttribute(.font, value: Self.bold, range: range)
+                continue
             }
+            storage.addAttribute(.foregroundColor, value: NSColor.secondaryLabelColor, range: range)
+            if files.indices.contains(row.file), files[row.file].body == .leftOut, row.text.hasSuffix(DiffDocument.showFile) {
+                storage.addAttribute(.link, value: row.file, range: NSRange(location: NSMaxRange(range) - link, length: link))
+            }
+        }
+        storage.endEditing()
+    }
+
+    /// Unchanged files paint their kept colours at once. The others colour one by one, from the file on screen down.
+    private func colour() {
+        colouring?.cancel()
+        let document = document
+        let files = files
+        var kept: [String: (file: FileDiff, highlights: [Highlight])] = [:]
+        var queue: [Int] = []
+        for (index, file) in files.enumerated() {
+            guard case .hunks = file.body else { continue }
+            if let cached = colours[file.change.path], cached.file == file {
+                kept[file.change.path] = cached
+                paint(cached.highlights, from: start(of: index, in: document))
+            } else {
+                queue.append(index)
+            }
+        }
+        colours = kept
+        let top = topFile ?? 0
+        queue.sort { ($0 < top ? 1 : 0, $0) < ($1 < top ? 1 : 0, $1) }
+        colouring = Task { [weak self] in
+            for index in queue {
+                guard !Task.isCancelled, let self else { return }
+                let file = files[index]
+                let size = max(file.oldText?.utf16.count ?? 0, file.newText?.utf16.count ?? 0)
+                guard size <= EditorView.highlightLimit,
+                      let grammar = Grammar.id(forPath: file.change.path, text: file.newText ?? file.oldText ?? "")
+                else { continue }
+                let highlights = await Self.highlights(of: file, at: index, in: document, grammar: grammar)
+                guard !Task.isCancelled, self.document == document else { return }
+                colours[file.change.path] = (file, highlights)
+                paint(highlights, from: start(of: index, in: document))
+            }
+        }
+    }
+
+    /// Each side is highlighted whole off the main thread, then laid onto the file's rows, counted from its file row.
+    private nonisolated static func highlights(of file: FileDiff, at index: Int, in document: DiffDocument, grammar: String) async -> [Highlight] {
+        await Task.detached {
+            guard let loaded = Grammar(id: grammar) else { return [] }
+            let old = file.oldText.map { Highlighter(grammar: loaded, text: $0).highlights(in: NSRange(location: 0, length: ($0 as NSString).length)) }
+            let new = file.newText.map { Highlighter(grammar: loaded, text: $0).highlights(in: NSRange(location: 0, length: ($0 as NSString).length)) }
+            let start = document.starts[document.fileRows[index]]
+            return DiffColours.highlights(
+                for: document,
+                file: index,
+                old: DiffColours.ColouredText(highlights: old ?? [], text: file.oldText),
+                new: DiffColours.ColouredText(highlights: new ?? [], text: file.newText),
+            ).map { Highlight(range: NSRange(location: $0.range.location - start, length: $0.range.length), kind: $0.kind) }
+        }.value
+    }
+
+    private func paint(_ highlights: [Highlight], from start: Int) {
+        guard let layout = textView.layoutManager else { return }
+        for highlight in highlights {
+            let range = NSRange(location: highlight.range.location + start, length: highlight.range.length)
+            layout.addTemporaryAttribute(.foregroundColor, value: EditorPalette.color(for: highlight.kind), forCharacterRange: range)
         }
     }
 
@@ -112,7 +242,7 @@ public final class DiffView: NSScrollView, DragHosting {
         textView.importsGraphics = false
         textView.usesFindBar = true
         textView.isIncrementalSearchingEnabled = true
-        textView.font = .monospacedSystemFont(ofSize: 13, weight: .regular)
+        textView.font = Self.font
         textView.textColor = .textColor
         textView.backgroundColor = .textBackgroundColor
         textView.textContainerInset = NSSize(width: 4, height: 4)
@@ -122,6 +252,8 @@ public final class DiffView: NSScrollView, DragHosting {
         textView.autoresizingMask = [.width, .height]
         textView.textContainer?.containerSize = NSSize(width: Self.unbounded, height: Self.unbounded)
         textView.textContainer?.widthTracksTextView = false
+        textView.layoutManager?.allowsNonContiguousLayout = true
+        textView.delegate = self
         documentView = textView
         hasVerticalScroller = true
         hasHorizontalScroller = true
@@ -130,7 +262,7 @@ public final class DiffView: NSScrollView, DragHosting {
     }
 }
 
-/// Paints each added, removed and header row across the whole width, behind the text and the selection.
+/// Paints each added, removed, header and file row across the whole width, behind the text and the selection.
 final class DiffTextView: EditorTextView {
     var document: DiffDocument? {
         didSet { needsDisplay = true }

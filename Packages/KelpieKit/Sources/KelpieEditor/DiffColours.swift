@@ -13,15 +13,6 @@ enum DiffColours {
         let text: String?
     }
 
-    static func highlights(for document: DiffDocument, old: [Highlight], oldText: String?, new: [Highlight], newText: String?) -> [Highlight] {
-        highlights(
-            in: document.rows.indices,
-            of: document,
-            old: ColouredText(highlights: old, text: oldText),
-            new: ColouredText(highlights: new, text: newText),
-        )
-    }
-
     /// One file of a review, coloured on its own.
     static func highlights(for document: DiffDocument, file: Int, old: ColouredText, new: ColouredText) -> [Highlight] {
         guard document.fileRows.indices.contains(file) else { return [] }

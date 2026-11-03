@@ -6,20 +6,28 @@ import Testing
 @MainActor
 struct DiffViewTests {
     private static let tab = NSPasteboard.PasteboardType("dev.kelpie.test.tab")
+    private static let lines = (1 ... 120).map { "let a\($0) = \($0)\n" }.joined()
+    private static let context = (1 ... 120).map { " let a\($0) = \($0)\n" }.joined()
 
-    private func diff(_ patch: String, old: String?, new: String?) throws -> FileDiff {
+    private func file(_ path: String, _ patch: String, old: String?, new: String?, status: ChangeStatus = .modified) throws -> FileDiff {
         try FileDiff(
-            change: FileChange(path: "a.swift", previousPath: nil, status: .modified, additions: 1, deletions: 1),
+            change: FileChange(path: path, previousPath: nil, status: status, additions: 1, deletions: 1),
             body: .hunks(PatchParser.hunks(patch)),
             oldText: old,
             newText: new,
         )
     }
 
-    private func view(_ diff: FileDiff) -> DiffView {
-        let view = DiffView(diff: diff, path: "/w/a.swift")
+    /// Three long Swift files, so each can reach the top of the screen.
+    private func review() throws -> [FileDiff] {
+        try ["a.swift", "b.swift", "c.swift"].map { try file($0, "@@ -1,120 +1,120 @@\n" + Self.context, old: Self.lines, new: Self.lines) }
+    }
+
+    private func view(_ files: [FileDiff], more: Int = 0) -> DiffView {
+        let view = DiffView()
         view.frame = NSRect(x: 0, y: 0, width: 600, height: 200)
         view.layoutSubtreeIfNeeded()
+        view.show(DiffDocument(files: files, more: more), files: files)
         return view
     }
 
@@ -27,48 +35,167 @@ struct DiffViewTests {
         view.textView.layoutManager?.temporaryAttribute(.foregroundColor, atCharacterIndex: index, effectiveRange: nil) as? NSColor
     }
 
+    private func start(of row: Int, in view: DiffView) -> Int {
+        view.document.starts[row]
+    }
+
     @Test func aKeywordColoursOnTheRemovedAndTheAddedLineButNotInTheText() async throws {
-        let view = try view(diff("@@ -1 +1 @@\n-let a = 1\n+var a = 1\n", old: "let a = 1\n", new: "var a = 1\n"))
+        let view = try view([file("a.swift", "@@ -1 +1 @@\n-let a = 1\n+var a = 1\n", old: "let a = 1\n", new: "var a = 1\n")])
         let keyword = EditorPalette.color(for: .keyword)
 
         await view.coloursSettled()
 
-        #expect(colour(at: view.document.starts[1], in: view) == keyword)
-        #expect(colour(at: view.document.starts[2], in: view) == keyword)
-        #expect(view.textView.textStorage?.attribute(.foregroundColor, at: view.document.starts[1], effectiveRange: nil) as? NSColor != keyword)
+        #expect(colour(at: start(of: 2, in: view), in: view) == keyword)
+        #expect(colour(at: start(of: 3, in: view), in: view) == keyword)
+        #expect(view.textView.textStorage?.attribute(.foregroundColor, at: start(of: 2, in: view), effectiveRange: nil) as? NSColor != keyword)
         #expect(!view.textView.isEditable)
     }
 
-    @Test func aReloadKeepsTheFirstVisibleLine() throws {
-        let lines = (1 ... 300).map { "line \($0)\n" }.joined()
-        let context = (1 ... 300).map { " line \($0)\n" }.joined()
-        let view = try view(diff("@@ -1,300 +1,300 @@\n" + context, old: lines, new: lines))
-        let target = view.document.starts[150]
-        view.textView.scrollRangeToVisible(NSRange(location: target, length: 0))
-        let before = try #require(view.firstVisibleRow)
+    @Test func scrollingToAFileBringsItsRowToTheTopAndReportsIt() throws {
+        let view = try view(review())
+        var reported: [Int?] = []
+        view.onTopFileChange = { reported.append($0) }
 
-        try view.show(diff("@@ -0,0 +1,2 @@\n+a\n+b\n@@ -1,300 +3,300 @@\n" + context, old: lines, new: "a\nb\n" + lines))
+        view.scroll(toFile: 1)
+
+        #expect(view.topFile == 1)
+        #expect(view.firstVisibleRow?.kind == .file)
+        #expect(reported == [1])
+        #expect(view.textView.layoutManager?.allowsNonContiguousLayout == true)
+    }
+
+    /// While the agent edits, a file above the screen grows, and the line being read stays at the top.
+    @Test func aReloadKeepsTheTopLineByFileAndLine() throws {
+        var files = try review()
+        let view = view(files)
+        view.textView.scrollRangeToVisible(NSRange(location: start(of: view.document.fileRows[1] + 60, in: view), length: 0))
+        let before = try #require(view.firstVisibleRow)
+        files[0] = try file(
+            "a.swift",
+            "@@ -0,0 +1,2 @@\n+let x = 0\n+let y = 0\n@@ -1,120 +3,120 @@\n" + Self.context,
+            old: Self.lines,
+            new: "let x = 0\nlet y = 0\n" + Self.lines,
+        )
+
+        view.show(DiffDocument(files: files, more: 0), files: files)
 
         let after = try #require(view.firstVisibleRow)
-        #expect(before.oldNumber != nil)
+        #expect(view.topFile == 1)
         #expect(after.oldNumber == before.oldNumber)
-        #expect(after.newNumber == before.newNumber.map { $0 + 2 })
+        #expect(after.newNumber == before.newNumber)
+    }
+
+    @Test func aReloadKeepsTheSelectionAndColoursOfFilesThatDidNotChange() async throws {
+        var files = try review()
+        let view = view(files)
+        await view.coloursSettled()
+        let selected = NSRange(location: start(of: view.document.fileRows[2] + 5, in: view), length: 8)
+        view.textView.setSelectedRange(selected)
+        let text = (view.textView.string as NSString).substring(with: selected)
+        files[0] = try file("a.swift", "@@ -1 +1,2 @@\n let a1 = 1\n+let b = 2\n", old: Self.lines, new: "let a1 = 1\nlet b = 2\n")
+
+        view.show(DiffDocument(files: files, more: 0), files: files)
+
+        let moved = view.textView.selectedRange()
+        #expect(moved.location != selected.location)
+        #expect((view.textView.string as NSString).substring(with: moved) == text)
+        #expect(colour(at: start(of: view.document.fileRows[2] + 2, in: view), in: view) == EditorPalette.color(for: .keyword))
+    }
+
+    @Test func anEqualReviewIsNotShownAgain() async throws {
+        let files = try review()
+        let view = view(files)
+        await view.coloursSettled()
+        let marker = NSRange(location: start(of: 3, in: view), length: 3)
+        view.textView.layoutManager?.addTemporaryAttribute(.underlineStyle, value: 1, forCharacterRange: marker)
+
+        view.show(DiffDocument(files: files, more: 0), files: files)
+
+        let underline = view.textView.layoutManager?.temporaryAttribute(.underlineStyle, atCharacterIndex: marker.location, effectiveRange: nil)
+        #expect(underline as? Int == 1)
+    }
+
+    /// The link holds the file's index, never a URL, and only the tab decides what loading it means.
+    @Test func theLinkOfALeftOutFileAsksForThatFile() throws {
+        let left = FileDiff(
+            change: FileChange(path: "big.txt", previousPath: nil, status: .added, additions: 9, deletions: 0),
+            body: .leftOut,
+            oldText: nil,
+            newText: nil,
+        )
+        let view = try view([file("a.swift", "@@ -1 +1 @@\n-a\n+b\n", old: "a\n", new: "b\n"), left])
+        var asked: [Int] = []
+        view.onShowFile = { asked.append($0) }
+        let note = view.document.fileRows[1] + 1
+        let end = start(of: note, in: view) + view.document.rows[note].text.utf16.count
+
+        let link = view.textView.textStorage?.attribute(.link, at: end - 1, effectiveRange: nil)
+        _ = try view.textView(view.textView, clickedOnLink: #require(link), at: end - 1)
+
+        #expect(link as? Int == 1)
+        #expect(asked == [1])
+    }
+
+    @Test func theRulerNumbersNeitherFileNorNoteRows() throws {
+        let binary = FileDiff(
+            change: FileChange(path: "b.bin", previousPath: nil, status: .added, additions: nil, deletions: nil),
+            body: .binary,
+            oldText: nil,
+            newText: nil,
+        )
+        let view = try view([file("a.swift", "@@ -1 +1 @@\n x\n", old: "x\n", new: "x\n"), binary])
+        let ruler = try #require(view.verticalRulerView as? DiffRuler)
+        let layout = try #require(view.textView.layoutManager)
+        func top(of row: Int) -> CGFloat {
+            layout.lineFragmentRect(forGlyphAt: layout.glyphIndexForCharacter(at: start(of: row, in: view)), effectiveRange: nil).minY
+        }
+
+        #expect(ruler.labels().map(\.fragment.minY) == [top(of: 2), top(of: 2)])
+        #expect(ruler.labels().map(\.number) == [1, 1])
+    }
+
+    @Test func endingTheViewStopsItsColouring() async throws {
+        let view = try view(review())
+
+        view.end()
+        await view.coloursSettled()
+
+        let starts = view.document.fileRows.map { start(of: $0 + 2, in: view) }
+        #expect(starts.allSatisfy { colour(at: $0, in: view) == nil })
     }
 
     @Test func aTabDraggedOverTheDiffGoesToThePaneThatTakesIt() throws {
         let host = NSView()
         host.registerForDraggedTypes([Self.tab])
-        let view = try view(diff("@@ -1 +1 @@\n-a\n+b\n", old: "a\n", new: "b\n"))
+        let view = try view([file("a.swift", "@@ -1 +1 @@\n-a\n+b\n", old: "a\n", new: "b\n")])
         host.addSubview(view)
 
         #expect(view.dragHost(for: [Self.tab]) === host)
     }
 }
 
-/// A short added line must read as a whole green row, so the background reaches the right edge, not only the text.
+/// A short added line must read as a whole green row, and a file row as a whole band, so backgrounds reach the right edge.
 @MainActor
 struct DiffRenderTests {
     private let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 200), styleMask: [.titled], backing: .buffered, defer: false)
+
+    private func rightEdge(of files: [FileDiff], counting matches: (NSColor) -> Bool) throws -> Int {
+        let view = DiffView()
+        window.appearance = NSAppearance(named: .darkAqua)
+        view.frame = NSRect(x: 0, y: 0, width: 600, height: 200)
+        window.contentView = view
+        view.show(DiffDocument(files: files, more: 0), files: files)
+        view.layoutSubtreeIfNeeded()
+        let image = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: image)
+        let edge = (image.pixelsWide - 20) ..< image.pixelsWide
+        return edge.reduce(0) { count, column in
+            count + (0 ..< image.pixelsHigh).count { row in
+                guard let colour = image.colorAt(x: column, y: row)?.usingColorSpace(.sRGB) else { return false }
+                return matches(colour)
+            }
+        }
+    }
 
     @Test func anAddedLineIsGreenAcrossTheWholeWidth() throws {
         let diff = try FileDiff(
@@ -77,21 +204,18 @@ struct DiffRenderTests {
             oldText: "a\n",
             newText: "b\n",
         )
-        let view = DiffView(diff: diff, path: "/w/a.txt")
-        window.appearance = NSAppearance(named: .darkAqua)
-        view.frame = NSRect(x: 0, y: 0, width: 600, height: 200)
-        window.contentView = view
-        view.layoutSubtreeIfNeeded()
-        let image = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
-        view.cacheDisplay(in: view.bounds, to: image)
+        #expect(try rightEdge(of: [diff]) { $0.greenComponent - $0.redComponent > 0.03 } > 0)
+    }
 
-        let edge = (image.pixelsWide - 20) ..< image.pixelsWide
-        let green = edge.reduce(0) { count, column in
-            count + (0 ..< image.pixelsHigh).count { row in
-                guard let colour = image.colorAt(x: column, y: row)?.usingColorSpace(.sRGB) else { return false }
-                return colour.greenComponent - colour.redComponent > 0.03
-            }
-        }
-        #expect(green > 0)
+    @Test func aFileRowIsABandAcrossTheWholeWidth() throws {
+        let binary = FileDiff(
+            change: FileChange(path: "b.bin", previousPath: nil, status: .added, additions: nil, deletions: nil),
+            body: .binary,
+            oldText: nil,
+            newText: nil,
+        )
+        let background = try #require(NSColor.textBackgroundColor.usingColorSpace(.sRGB))
+        let lighter = try rightEdge(of: [binary]) { $0.brightnessComponent > background.brightnessComponent + 0.02 }
+        #expect(lighter > 0)
     }
 }

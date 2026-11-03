@@ -44,11 +44,6 @@ public struct DiffDocument: Equatable, Sendable {
         self.init(rows: rows, fileRows: fileRows, paths: files.map(\.change.path))
     }
 
-    /// One file's hunks, as the single-file tab shows them.
-    init(hunks: [Hunk]) {
-        self.init(rows: Self.rows(hunks, file: 0), fileRows: [], paths: [])
-    }
-
     private init(rows: [DiffRow], fileRows: [Int], paths: [String]) {
         self.rows = rows
         self.fileRows = fileRows

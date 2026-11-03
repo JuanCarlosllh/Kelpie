@@ -76,7 +76,7 @@ struct DiffContentTests {
 
         #expect(content.look.title == "a.txt · uncommitted")
         #expect(content.message == nil)
-        #expect(content.diffView?.textView.string == "@@ -1,2 +1,2 @@\none\ntwo\nTWO\n")
+        #expect(content.diffView?.textView.string == "M  a.txt  +1 −1\n@@ -1,2 +1,2 @@\none\ntwo\nTWO\n")
         #expect(try content.text() == "@@ -1,2 +1,2 @@\n one\n-two\n+TWO\n")
     }
 
@@ -133,7 +133,7 @@ struct DiffContentTests {
         await content.loaded()
 
         #expect(content.look.title == "n.txt · uncommitted")
-        #expect(content.diffView?.textView.string == "@@ -0,0 +1,1 @@\nnew\n")
+        #expect(content.diffView?.textView.string == "?  n.txt  +1 −0\n@@ -0,0 +1,1 @@\nnew\n")
         #expect(titles > 0)
     }
 
@@ -145,6 +145,6 @@ struct DiffContentTests {
 
         #expect(content.target == DiffTarget(root: repo, scope: .uncommitted))
         #expect(content.look.title == "a.txt · uncommitted")
-        #expect(content.diffView?.textView.string == "@@ -1,2 +1,2 @@\none\ntwo\nTWO\n")
+        #expect(content.diffView?.textView.string == "M  a.txt  +1 −1\n@@ -1,2 +1,2 @@\none\ntwo\nTWO\n")
     }
 }

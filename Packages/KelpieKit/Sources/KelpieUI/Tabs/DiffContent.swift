@@ -64,6 +64,7 @@ final class DiffContent: TabContent {
 
     func end() {
         loading?.cancel()
+        diffView?.end()
     }
 
     func attach(as id: TabID, run: @escaping (CommandDescriptor, [String: String]) -> Void) {
@@ -82,6 +83,7 @@ final class DiffContent: TabContent {
         self.target = target
         self.file = file
         diff = nil
+        diffView?.end()
         diffView = nil
         load()
         lookChanged()
@@ -121,7 +123,9 @@ final class DiffContent: TabContent {
         case let .success(diff) where diff.body.isHunks:
             self.diff = diff
             message = nil
-            if let diffView { diffView.show(diff) } else { diffView = DiffView(diff: diff, path: file ?? "") }
+            let view = diffView ?? DiffView()
+            diffView = view
+            view.show(DiffDocument(files: [diff], more: 0), files: [diff])
         case let .success(diff):
             self.diff = diff
             message = Self.message(for: diff.body)
