@@ -154,6 +154,22 @@ struct DiffViewTests {
         #expect(ruler.labels().map(\.number) == [1, 1])
     }
 
+    /// A side shows only its own numbers, so its gutter holds one column.
+    @Test func aSidesRulerHasOneColumnOfItsOwnNumbers() throws {
+        let files = try [file("a.swift", "@@ -1,2 +1,2 @@\n-a\n+b\n c\n", old: "a\nc\n", new: "b\nc\n")]
+        let unified = view(files)
+        let side = DiffView()
+        side.frame = NSRect(x: 0, y: 0, width: 600, height: 200)
+        side.layoutSubtreeIfNeeded()
+        side.show(DiffDocuments(files: files, more: 0).new, files: files)
+        let ruler = try #require(side.verticalRulerView as? DiffRuler)
+        let both = try #require(unified.verticalRulerView as? DiffRuler)
+
+        #expect(ruler.labels().map(\.number) == [1, 2])
+        #expect(Set(ruler.labels().map(\.right)).count == 1)
+        #expect(ruler.ruleThickness < both.ruleThickness)
+    }
+
     @Test func endingTheViewStopsItsColouring() async throws {
         let view = try view(review())
 

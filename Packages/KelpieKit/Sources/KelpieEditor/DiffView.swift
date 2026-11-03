@@ -186,8 +186,9 @@ public final class DiffView: NSScrollView, DragHosting, NSTextViewDelegate {
         paragraph.maximumLineHeight = Self.headerHeight
         paragraph.paragraphSpacingBefore = first ? 0 : Self.headerGap
         let lift = (Self.headerHeight - Self.headerFont.ascender + Self.headerFont.descender) / 2
-        storage.addAttributes([.font: Self.headerFont, .paragraphStyle: paragraph, .baselineOffset: lift], range: range)
-        guard files.indices.contains(row.file) else { return }
+        let line = NSRange(location: range.location, length: range.length + 1)
+        storage.addAttributes([.font: Self.headerFont, .paragraphStyle: paragraph, .baselineOffset: lift], range: line)
+        guard files.indices.contains(row.file), !row.text.isEmpty else { return }
         let change = files[row.file].change
         storage.addAttribute(.foregroundColor, value: DiffPalette.status(change.status), range: NSRange(location: range.location, length: 1))
         guard let additions = change.additions, let deletions = change.deletions else { return }

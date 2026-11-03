@@ -32,7 +32,7 @@ final class DiffRuler: NSRulerView {
         let largest = document?.rows.map { max($0.oldNumber ?? 0, $0.newNumber ?? 0) }.max() ?? 0
         let digits = max(2, String(largest).count)
         column = (Double(digits) * ("0" as NSString).size(withAttributes: [.font: Self.font]).width + Self.padding).rounded(.up)
-        let thickness = 2 * column + Self.padding
+        let thickness = (document?.side == nil ? 2 : 1) * column + Self.padding
         if ruleThickness != thickness { ruleThickness = thickness }
     }
 
@@ -81,7 +81,7 @@ final class DiffRuler: NSRulerView {
             let row = document.rows[index]
             let fragment = layout.lineFragmentRect(forGlyphAt: layout.glyphIndexForCharacter(at: document.starts[index]), effectiveRange: nil)
             if let old = row.oldNumber { labels.append(Label(number: old, right: column, fragment: fragment)) }
-            if let new = row.newNumber { labels.append(Label(number: new, right: 2 * column, fragment: fragment)) }
+            if let new = row.newNumber { labels.append(Label(number: new, right: document.side == nil ? 2 * column : column, fragment: fragment)) }
             index += 1
         }
         return labels

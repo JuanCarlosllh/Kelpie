@@ -26,8 +26,9 @@ enum DiffColours {
         return rows.flatMap { index -> [Highlight] in
             let row = document.rows[index]
             let (source, number): (Side?, Int?) = switch row.kind {
-            case .file, .note, .header: (nil, nil)
+            case .file, .note, .header, .filler: (nil, nil)
             case .removed: (oldLines, row.oldNumber)
+            case .context where row.newNumber == nil: (oldLines, row.oldNumber)
             case .context, .added: (newLines, row.newNumber)
             }
             guard let source, let number, source.starts.indices.contains(number - 1) else { return [] }
