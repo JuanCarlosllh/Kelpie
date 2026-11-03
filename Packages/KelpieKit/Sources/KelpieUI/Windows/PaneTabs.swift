@@ -8,7 +8,7 @@ struct PaneTabs: View {
     let model: WorkspaceModel
     let pane: PaneID
     @State private var midpoints: [TabID: CGFloat] = [:]
-    @State private var marker: Int?
+    @State private var marker = DropMarker()
     @State private var hovered: TabID?
     @Namespace private var selection
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -18,7 +18,7 @@ struct PaneTabs: View {
         let tabs = strip?.tabs ?? []
         HStack(spacing: 2) {
             ForEach(Array(tabs.enumerated()), id: \.element.id) { slot, tab in
-                if marker == slot { InsertionMarker() }
+                if marker.slot == slot { InsertionMarker() }
                 TerminalTabButton(
                     model: model,
                     pane: pane,
@@ -40,7 +40,7 @@ struct PaneTabs: View {
                 .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(Self.space)).midX } action: { midpoints[tab.id] = $0 }
                 .onDrag { TerminalDrag(terminal: tab.id).provider }
             }
-            if marker == tabs.count { InsertionMarker() }
+            if marker.slot == tabs.count { InsertionMarker() }
             Button(CommandDescriptor.newTerminal.title, systemImage: "plus") {
                 model.run(.newTerminal, ["pane": String(pane.rawValue)])
             }
@@ -77,21 +77,25 @@ struct PaneTabs: View {
 private struct StripDrop: DropDelegate {
     let model: WorkspaceModel
     let pane: PaneID
-    @Binding var marker: Int?
+    @Binding var marker: DropMarker
     let slot: (CGPoint) -> Int
 
+    func dropEntered(info _: DropInfo) {
+        marker.enter()
+    }
+
     func dropUpdated(info: DropInfo) -> DropProposal? {
-        marker = slot(info.location)
+        marker.move(to: slot(info.location))
         return DropProposal(operation: .move)
     }
 
     func dropExited(info _: DropInfo) {
-        marker = nil
+        marker.exit()
     }
 
     func performDrop(info: DropInfo) -> Bool {
         let slot = slot(info.location)
-        marker = nil
+        marker.drop()
         // An item provider takes about 330 ms to hand back the payload, and the drag pasteboard answers at once.
         model.drop(NSPasteboard(name: .drag).data(forType: TerminalDrag.pasteboardType), into: pane, slot: slot)
         return true

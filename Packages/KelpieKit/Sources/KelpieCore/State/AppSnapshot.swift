@@ -43,6 +43,10 @@ public struct WindowSnapshot: Codable, Sendable, Equatable {
     public let frame: CGRect
     public let isSidebarVisible: Bool
     public let isSidebarFocused: Bool
+    public let projectOrder: ProjectOrder
+    public let groupBy: SidebarGrouping
+    /// What the sidebar lists, in its order: projects in Project grouping, the groups of spaces otherwise.
+    public let sidebarGroups: [SidebarGroupSnapshot]
     public let isInspectorVisible: Bool
     public let inspectorSection: InspectorSection
     public let canGoBack: Bool
@@ -63,6 +67,9 @@ public struct WindowSnapshot: Codable, Sendable, Equatable {
         frame: CGRect,
         isSidebarVisible: Bool = true,
         isSidebarFocused: Bool = false,
+        projectOrder: ProjectOrder = .manual,
+        groupBy: SidebarGrouping = .project,
+        sidebarGroups: [SidebarGroupSnapshot] = [],
         isInspectorVisible: Bool = false,
         inspectorSection: InspectorSection = .files,
         canGoBack: Bool = false,
@@ -79,6 +86,9 @@ public struct WindowSnapshot: Codable, Sendable, Equatable {
         self.frame = frame
         self.isSidebarVisible = isSidebarVisible
         self.isSidebarFocused = isSidebarFocused
+        self.projectOrder = projectOrder
+        self.groupBy = groupBy
+        self.sidebarGroups = sidebarGroups
         self.isInspectorVisible = isInspectorVisible
         self.inspectorSection = inspectorSection
         self.canGoBack = canGoBack
@@ -87,6 +97,18 @@ public struct WindowSnapshot: Codable, Sendable, Equatable {
         self.pullRequestPanel = pullRequestPanel
         self.sourceControlPanel = sourceControlPanel
         self.filesPanel = filesPanel
+    }
+}
+
+public struct SidebarGroupSnapshot: Codable, Sendable, Equatable {
+    /// `project-<id>`, or a group id such as `agents-waiting`, `pullRequests-none` or `all`.
+    public let id: String
+    /// Space arguments, as `space.select` takes them.
+    public let spaces: [String]
+
+    public init(id: String, spaces: [String]) {
+        self.id = id
+        self.spaces = spaces
     }
 }
 
