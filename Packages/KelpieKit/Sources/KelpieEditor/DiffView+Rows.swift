@@ -33,6 +33,22 @@ extension DiffView: ReviewSurface {
         return document.fileRows[file]
     }
 
+    var firstVisibleIndex: Int? {
+        guard let layout = textView.layoutManager, let container = textView.textContainer, !document.rows.isEmpty else { return nil }
+        let top = NSPoint(x: 0, y: textView.visibleRect.minY - textView.textContainerOrigin.y + 1)
+        let glyph = layout.glyphIndex(for: top, in: container)
+        return document.row(at: layout.characterIndexForGlyph(at: glyph))
+    }
+
+    /// After a change of metrics, non-contiguous layout kept parts laid out before the change, placed apart from the
+    /// text above them, so the whole review is laid out in order once.
+    func layOutInOrder() {
+        guard let layout = textView.layoutManager else { return }
+        layout.allowsNonContiguousLayout = false
+        layout.ensureLayout(forCharacterRange: NSRange(location: 0, length: (textView.string as NSString).length))
+        layout.allowsNonContiguousLayout = true
+    }
+
     /// The row at the top of the screen, and how far the screen sits below that row's top.
     var topRow: (row: Int, offset: CGFloat)? {
         guard let index = firstVisibleIndex else { return nil }

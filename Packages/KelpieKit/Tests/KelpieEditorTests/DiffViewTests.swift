@@ -35,19 +35,23 @@ struct DiffViewTests {
         view.textView.layoutManager?.temporaryAttribute(.foregroundColor, atCharacterIndex: index, effectiveRange: nil) as? NSColor
     }
 
+    /// Theme colours are new dynamic objects, so a kind is matched by what it draws in both modes.
+    private func isColoured(_ index: Int, as kind: HighlightKind, in view: DiffView) -> Bool {
+        drawn(colour(at: index, in: view)) == drawn(view.style.colours.color(for: kind))
+    }
+
     private func start(of row: Int, in view: DiffView) -> Int {
         view.document.starts[row]
     }
 
     @Test func aKeywordColoursOnTheRemovedAndTheAddedLineButNotInTheText() async throws {
         let view = try view([file("a.swift", "@@ -1 +1 @@\n-let a = 1\n+var a = 1\n", old: "let a = 1\n", new: "var a = 1\n")])
-        let keyword = EditorPalette.color(for: .keyword)
-
         await view.coloursSettled()
 
-        #expect(colour(at: start(of: 2, in: view), in: view) == keyword)
-        #expect(colour(at: start(of: 3, in: view), in: view) == keyword)
-        #expect(view.textView.textStorage?.attribute(.foregroundColor, at: start(of: 2, in: view), effectiveRange: nil) as? NSColor != keyword)
+        #expect(isColoured(start(of: 2, in: view), as: .keyword, in: view))
+        #expect(isColoured(start(of: 3, in: view), as: .keyword, in: view))
+        let stored = view.textView.textStorage?.attribute(.foregroundColor, at: start(of: 2, in: view), effectiveRange: nil) as? NSColor
+        #expect(drawn(stored) != drawn(view.style.colours.color(for: .keyword)))
         #expect(!view.textView.isEditable)
     }
 
@@ -99,7 +103,7 @@ struct DiffViewTests {
         let moved = view.textView.selectedRange()
         #expect(moved.location != selected.location)
         #expect((view.textView.string as NSString).substring(with: moved) == text)
-        #expect(colour(at: start(of: view.document.fileRows[2] + 2, in: view), in: view) == EditorPalette.color(for: .keyword))
+        #expect(isColoured(start(of: view.document.fileRows[2] + 2, in: view), as: .keyword, in: view))
     }
 
     @Test func anEqualReviewIsNotShownAgain() async throws {

@@ -12,6 +12,7 @@ public struct EditorStyle {
     let lift: CGFloat
     let advance: CGFloat
     let colours: EditorColours
+    let diff: DiffPalette
 
     public init(settings: EditorSettings = EditorSettings()) {
         self.settings = settings
@@ -32,6 +33,7 @@ public struct EditorStyle {
         lift = settings.lineHeight == 1 ? 0 : (paragraph.minimumLineHeight - natural) / 2
         self.paragraph = paragraph
         colours = EditorColours(light: settings.lightTheme, dark: settings.darkTheme)
+        diff = DiffPalette(colours: colours)
     }
 
     /// Whether text laid out in the other style takes another place in this one.

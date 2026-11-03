@@ -39,6 +39,7 @@ final class DiffContent: TabContent {
     private(set) var problem: String?
     private(set) var surface: (any ReviewSurface)?
     private(set) var layout = DiffLayout.unified
+    private(set) var style = EditorStyle()
     private var documents: DiffDocuments?
     private var loading: Task<Void, Never>?
     private var generation = 0
@@ -228,8 +229,14 @@ final class DiffContent: TabContent {
         lookChanged()
     }
 
+    func apply(_ style: EditorStyle) {
+        self.style = style
+        surface?.apply(style)
+    }
+
     private func makeSurface() -> any ReviewSurface {
         let surface: any ReviewSurface = layout == .split ? SplitDiffView() : DiffView()
+        surface.apply(style)
         surface.onTopFileChange = { [weak self] _ in self?.refreshPage() }
         surface.onShowFile = { [weak self] index in self?.showFile(at: index) }
         return surface

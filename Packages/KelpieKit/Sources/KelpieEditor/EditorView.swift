@@ -103,6 +103,7 @@ public final class EditorView: NSScrollView, DragHosting {
         textView.insertionPointColor = colours.cursor
         textView.selectedTextAttributes = [.backgroundColor: colours.selection]
         (verticalRulerView as? LineNumberRuler)?.updateThickness()
+        tile()
         verticalRulerView?.needsDisplay = true
         requestColours()
     }

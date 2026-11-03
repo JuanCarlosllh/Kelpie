@@ -79,6 +79,21 @@ public final class SplitDiffView: NSView, ReviewSurface {
         new.end()
     }
 
+    /// Both sides take the style and their new gutter width before either lays out, so the rows level against the new metrics.
+    public func apply(_ style: EditorStyle) {
+        let anchor = anchor
+        isFollowing = true
+        old.restyle(style)
+        new.restyle(style)
+        old.layoutSubtreeIfNeeded()
+        new.layoutSubtreeIfNeeded()
+        alignment.reset()
+        old.layOutInOrder()
+        new.layOutInOrder()
+        isFollowing = false
+        scroll(to: anchor)
+    }
+
     override public func layout() {
         super.layout()
         let half = ((bounds.width - 1) / 2).rounded(.down)

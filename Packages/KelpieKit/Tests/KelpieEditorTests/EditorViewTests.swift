@@ -28,15 +28,6 @@ struct EditorViewTests {
         view.textView.layoutManager?.temporaryAttribute(.foregroundColor, atCharacterIndex: index, effectiveRange: nil) as? NSColor
     }
 
-    /// Theme colours are new dynamic objects, so a kind is matched by what it draws in both modes.
-    private func drawn(_ color: NSColor?) -> [NSColor?] {
-        [NSAppearance.Name.aqua, .darkAqua].map { name in
-            var resolved: NSColor?
-            NSAppearance(named: name)?.performAsCurrentDrawingAppearance { resolved = color?.usingColorSpace(.sRGB) }
-            return resolved
-        }
-    }
-
     private func isColoured(_ index: Int, as kind: HighlightKind, in view: EditorView) -> Bool {
         drawn(colour(at: index, in: view)) == drawn(view.style.colours.color(for: kind))
     }
@@ -217,6 +208,20 @@ struct EditorStyleChangeTests {
         #expect(view.textView.font?.pointSize == 20)
         #expect(try topLine(of: view) == before)
         #expect(view.textView.selectedRange() == selection)
+    }
+
+    /// Non-contiguous layout once kept a part laid out before a font change, placed apart from the text above it.
+    @Test func everyLineFollowsTheLineAboveAfterAFontChange() throws {
+        let view = try editor((1 ... 300).map { "line \($0)" }.joined(separator: "\n") + "\n", name: "notes.txt")
+        NSTextView(usingTextLayoutManager: false).typingAttributes = EditorStyle().attributes
+
+        view.apply(style { $0.fontSize = 20 })
+
+        let layout = try #require(view.textView.layoutManager)
+        let text = view.textView.string as NSString
+        layout.ensureLayout(forCharacterRange: NSRange(location: 0, length: text.length))
+        let tops = view.lines.starts.dropLast().map { layout.lineFragmentRect(forGlyphAt: layout.glyphIndexForCharacter(at: $0), effectiveRange: nil).minY }
+        #expect(zip(tops, tops.dropFirst()).allSatisfy { $1 > $0 })
     }
 
     @Test func aStyleChangeIsNoEditAndNothingToUndo() throws {

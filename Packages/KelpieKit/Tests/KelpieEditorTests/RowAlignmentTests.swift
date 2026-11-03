@@ -24,10 +24,12 @@ struct RowAlignmentTests {
         )
     }
 
-    private func sides(_ files: [FileDiff]) throws -> Sides {
+    private func sides(_ files: [FileDiff], style: EditorStyle = EditorStyle()) throws -> Sides {
         let documents = DiffDocuments(files: files, more: 0)
         let old = DiffView()
         let new = DiffView()
+        old.apply(style)
+        new.apply(style)
         let host = NSView(frame: NSRect(x: 0, y: 0, width: 600, height: 400))
         window.appearance = NSAppearance(named: .darkAqua)
         window.contentView = host
@@ -72,6 +74,17 @@ struct RowAlignmentTests {
         try resize(sides, to: 200)
 
         #expect(try rect(ofRow: 3, in: sides.new).minY > wide)
+        #expect(try rect(ofRow: 3, in: sides.old).minY == rect(ofRow: 3, in: sides.new).minY)
+    }
+
+    /// The one-line shortcut counts the advance of a digit, which a proportional font's capitals exceed.
+    @Test func aProportionalFontMeasuresItsRowsInsteadOfCountingCharacters() throws {
+        var settings = EditorSettings()
+        settings.fontFamily = "Helvetica"
+        let wide = String(repeating: "M", count: 30)
+        let sides = try sides([file("@@ -1,2 +1,2 @@\n-\(wide)\n+short\n end\n")], style: EditorStyle(settings: settings))
+
+        #expect(try rect(ofRow: 2, in: sides.old).height > rect(ofRow: 3, in: sides.old).height)
         #expect(try rect(ofRow: 3, in: sides.old).minY == rect(ofRow: 3, in: sides.new).minY)
     }
 
