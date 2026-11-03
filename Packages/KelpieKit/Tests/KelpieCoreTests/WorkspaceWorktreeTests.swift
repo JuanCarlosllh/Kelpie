@@ -5,6 +5,7 @@ struct WorkspaceWorktreeTests {
     private let one = TerminalID(rawValue: 1)
     private let two = TerminalID(rawValue: 2)
     private let app = ProjectID(rawValue: 1)
+    private let docs = ProjectID(rawValue: 2)
     private let feature = "/w/app/feature"
 
     private func worktree(_ path: String, branch: String? = nil, prunable: Bool = false) -> Worktree {
@@ -19,6 +20,14 @@ struct WorkspaceWorktreeTests {
         var workspace = Workspace()
         workspace.add(folder: "/work/app")
         workspace.update([main, worktree(feature)], of: app)
+        return workspace
+    }
+
+    /// Two projects of one repository list the same linked worktree.
+    private func monorepo() -> Workspace {
+        var workspace = repository()
+        workspace.add(folder: "/work/app/docs")
+        workspace.update([main, worktree(feature)], of: docs)
         return workspace
     }
 
@@ -120,6 +129,27 @@ struct WorkspaceWorktreeTests {
         #expect(workspace.selected == .project(app))
         #expect(workspace.saved.selectedWorktree == nil)
         #expect(throws: CommandError.invalidArguments("no worktree with this path")) { try workspace.select(.worktree("/w/other")) }
+    }
+
+    @Test func aSharedWorktreeStaysWithTheOldestProjectWhenTheOrderChanges() throws {
+        var workspace = monorepo()
+
+        try workspace.move(docs, to: 0)
+
+        #expect(workspace.project(of: .worktree(feature)) == app)
+        #expect(workspace.worktrees(of: app).map(\.path) == [feature])
+    }
+
+    /// Moving the owner below the other project keeps the shared worktree, and its selection, with the owner.
+    @Test func aMoveKeepsASelectedWorktreeOfTheMovedProjectAndOtherwiseSelectsTheMovedProject() throws {
+        var workspace = monorepo()
+        try workspace.select(.worktree(feature))
+
+        try workspace.move(app, to: 1)
+        #expect(workspace.selected == .worktree(feature))
+
+        try workspace.move(docs, to: 1)
+        #expect(workspace.selected == .project(docs))
     }
 
     @Test func selectingAWorktreeTerminalSelectsTheWorktree() throws {

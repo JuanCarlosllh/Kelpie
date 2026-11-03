@@ -70,13 +70,6 @@ public struct AgentStatus: Codable, Equatable, Sendable {
     }
 }
 
-public enum AgentUpdate: Equatable, Sendable {
-    /// What the host says: its agent, or none.
-    case reported(AgentStatus?)
-    /// The host went away, so its agent can still be resumed.
-    case lost
-}
-
 public extension AgentStatus {
     static func after(_ report: AgentReport, current: AgentStatus?, now: Date) -> AgentStatus? {
         if let current, current.processID != report.processID { return current }

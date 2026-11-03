@@ -24,7 +24,7 @@ struct TerminalTabButton: View {
                 .truncationMode(.middle)
                 .foregroundStyle(tab.exitCode == nil ? .primary : .secondary)
             Spacer(minLength: 0)
-            CloseTabButton { run(.closeTerminal) }
+            CloseTabButton { model.closeTab(tab.id) }
                 .opacity(showsClose ? 1 : 0)
                 .allowsHitTesting(showsClose)
         }
@@ -34,11 +34,12 @@ struct TerminalTabButton: View {
         .padding(.vertical, 4)
         .frame(maxWidth: 200, alignment: .leading)
         .background { highlight }
-        .background { MiddleClickArea { run(.closeTerminal) } }
+        .background { MiddleClickArea { model.closeTab(tab.id) } }
         .overlay(alignment: .trailing) {
             Rectangle().fill(.separator).frame(width: 1, height: 14).offset(x: 1.5).opacity(showsSeparator ? 1 : 0)
         }
         .contentShape(.rect)
+        .clickable()
         .help(tab.title)
         .onHover(perform: hover)
         .onTapGesture { run(.selectTerminal) }
@@ -60,8 +61,8 @@ struct TerminalTabButton: View {
     }
 
     @ViewBuilder private var menu: some View {
-        Button(CommandDescriptor.closeTerminal.title) { run(.closeTerminal) }
-        Button(CommandDescriptor.closeOtherTerminals.title) { run(.closeOtherTerminals) }
+        Button(CommandDescriptor.closeTerminal.title) { model.closeTab(tab.id) }
+        Button(CommandDescriptor.closeOtherTerminals.title) { model.closeOtherTabs(tab.id) }
             .disabled(!hasSiblings)
         Divider()
         Button("Move to New Pane on Right") { run(.splitPane, ["pane": String(pane.rawValue), "direction": Side.right.rawValue]) }
@@ -89,6 +90,7 @@ private struct CloseTabButton: View {
         }
         .buttonStyle(.plain)
         .foregroundStyle(.secondary)
+        .clickable()
         .accessibilityLabel(CommandDescriptor.closeTerminal.title)
         .help(CommandDescriptor.closeTerminal.title)
         .onHover { isHovered = $0 }

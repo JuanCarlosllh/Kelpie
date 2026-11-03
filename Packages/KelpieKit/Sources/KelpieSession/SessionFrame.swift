@@ -10,6 +10,7 @@ public enum SessionFrame: Equatable, Sendable {
     case end
     case report(AgentReport)
     case agent(AgentStatus?)
+    case foreground(String?)
 
     public enum Role: UInt8, Sendable {
         case relay = 1
@@ -39,6 +40,7 @@ public extension SessionFrame {
         case .end: (6, [])
         case let .report(report): (7, Self.json(report))
         case let .agent(status): (8, status.map(Self.json) ?? [])
+        case let .foreground(name): (9, name.map { Array($0.utf8) } ?? [])
         }
         return [type] + UInt32(payload.count).bigEndianBytes + payload
     }
@@ -95,7 +97,9 @@ public struct SessionFrameDecoder: Sendable {
         case 7:
             try .report(json(AgentReport.self, payload, type: type))
         case 8:
-            if payload.isEmpty { .agent(nil) } else { try .agent(json(AgentStatus.self, payload, type: type)) }
+            try .agent(payload.isEmpty ? nil : json(AgentStatus.self, payload, type: type))
+        case 9:
+            try foreground(payload)
         default:
             nil
         }
@@ -119,6 +123,12 @@ public struct SessionFrameDecoder: Sendable {
         } catch {
             throw .malformed(type: type)
         }
+    }
+
+    private static func foreground(_ payload: [UInt8]) throws(SessionFrameError) -> SessionFrame {
+        guard !payload.isEmpty else { return .foreground(nil) }
+        guard let name = String(bytes: payload, encoding: .utf8) else { throw .malformed(type: 9) }
+        return .foreground(name)
     }
 
     private static func hello(_ payload: [UInt8]) throws(SessionFrameError) -> SessionFrame {

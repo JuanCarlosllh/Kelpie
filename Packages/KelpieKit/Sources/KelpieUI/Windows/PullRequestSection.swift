@@ -36,6 +36,9 @@ private struct PullRequestDetailView: View {
 
     @State private var showsFolded = false
     @State private var openGroups: Set<String> = []
+    /// Kept across pull requests, as a group the user closed is one they do not want to read.
+    @State private var closedGroups: Set<DetailGroup> = []
+    @State private var audience = CommentAudience.all
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -88,6 +91,7 @@ private struct PullRequestDetailView: View {
                     .multilineTextAlignment(.leading)
             }
             .buttonStyle(.plain)
+            .hoverUnderline()
             .help(pullRequest.openTitle)
             VStack(alignment: .leading, spacing: 3) {
                 Text(verbatim: content.reference)
@@ -103,7 +107,7 @@ private struct PullRequestDetailView: View {
     @ViewBuilder
     private func groups(_ content: PullRequestSectionContent, activity: PullRequestActivity) -> some View {
         if !activity.checks.isEmpty || content.moreChecks != nil {
-            group("Checks", count: nil) {
+            group(.checks, activity: activity) {
                 if let overview = content.overview { summary(overview, folds: !content.folded.isEmpty) }
                 ForEach(content.checks) { entry in check(entry) }
                 if showsFolded {
@@ -113,32 +117,21 @@ private struct PullRequestDetailView: View {
             }
         }
         if !content.reviews.isEmpty {
-            group("Reviews", count: nil) {
+            group(.reviews, activity: activity) {
                 ForEach(content.reviews) { row in line(row) }
             }
         }
         if !content.threads.isEmpty {
-            group("Unresolved", count: content.threads.count) {
+            group(.unresolved, activity: activity) {
                 ForEach(content.threads) { row in link(row, item: "thread") }
                 if let more = content.moreThreads { Text(verbatim: more).foregroundStyle(.secondary) }
             }
         }
         if !activity.comments.isEmpty || activity.hasMoreComments {
-            group("Comments", count: activity.comments.count) {
-                PullRequestComments(activity: activity, base: pullRequest.webURL) { open($0) }
+            let comments = PullRequestCommentsContent(activity, audience: audience)
+            group(.comments, activity: activity) {
+                PullRequestComments(content: comments, emoji: activity.emoji, base: pullRequest.webURL) { open($0) }
             }
-        }
-    }
-
-    private func group(_ title: String, count: Int?, @ViewBuilder rows: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text(title).font(.caption.weight(.semibold)).textCase(.uppercase)
-                Spacer()
-                if let count { Text(verbatim: String(count)).font(.caption).monospacedDigit() }
-            }
-            .foregroundStyle(.secondary)
-            rows().font(.subheadline)
         }
     }
 
@@ -177,6 +170,7 @@ private struct PullRequestDetailView: View {
                 label
             }
             .buttonStyle(.plain)
+            .hoverHighlight(spread: 4)
             .help(showsFolded ? "Hide passed and skipped checks" : "Show passed and skipped checks")
         } else {
             label
@@ -195,6 +189,7 @@ private struct PullRequestDetailView: View {
                 line(entry.row, count: entry.count, isOpen: isOpen).contentShape(.rect)
             }
             .buttonStyle(.plain)
+            .hoverHighlight(spread: 4)
             .help(isOpen ? "Hide the \(entry.row.text) checks" : "Show the \(entry.row.text) checks")
             if isOpen {
                 ForEach(entry.members) { row in link(row, item: "check").padding(.leading, Self.groupIndent) }
@@ -209,6 +204,7 @@ private struct PullRequestDetailView: View {
             line(row).contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .hoverHighlight(spread: 4)
         .help(row.help ?? row.text)
     }
 
@@ -243,6 +239,64 @@ private struct PullRequestDetailView: View {
 
     private func ink(_ tint: StatusTint) -> Color {
         tint.color(isDark: colorScheme == .dark, increasedContrast: contrast == .increased)
+    }
+}
+
+private enum DetailGroup: String, CaseIterable {
+    case checks = "Checks"
+    case reviews = "Reviews"
+    case unresolved = "Unresolved"
+    case comments = "Comments"
+}
+
+extension PullRequestDetailView {
+    private func group(_ kind: DetailGroup, activity: PullRequestActivity, @ViewBuilder rows: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            groupHeader(kind, activity: activity) {
+                withAnimation(.snappy) { closedGroups.formSymmetricDifference([kind]) }
+            }
+            if !closedGroups.contains(kind) { rows().font(.subheadline) }
+        }
+    }
+
+    private func groupHeader(_ kind: DetailGroup, activity: PullRequestActivity, toggle: @escaping () -> Void) -> some View {
+        let isOpen = !closedGroups.contains(kind)
+        let title = kind.rawValue
+        let count: Int? = switch kind {
+        case .unresolved: activity.threads.count
+        case .comments: activity.comments.count
+        case .checks, .reviews: nil
+        }
+        return VStack(alignment: .leading, spacing: 10) {
+            Button(action: toggle) {
+                HStack(spacing: 6) {
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .rotationEffect(.degrees(isOpen ? 90 : 0))
+                    Text(verbatim: title).font(.subheadline.weight(.semibold))
+                    Spacer()
+                    if let count { Text(verbatim: String(count)).font(.caption).monospacedDigit() }
+                }
+                .foregroundStyle(.secondary)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .hoverHighlight(spread: 4)
+            .help(isOpen ? "Hide \(title.lowercased())" : "Show \(title.lowercased())")
+            .accessibilityLabel(title)
+            .accessibilityValue(isOpen ? "Expanded" : "Collapsed")
+            if isOpen, kind == .comments {
+                Picker("Show comments from", selection: $audience) {
+                    ForEach(PullRequestCommentsContent(activity, audience: audience).tabs, id: \.audience) { tab in
+                        Text(verbatim: tab.title).tag(tab.audience)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .controlSize(.small)
+                .labelsHidden()
+                .clickable()
+            }
+        }
     }
 }
 

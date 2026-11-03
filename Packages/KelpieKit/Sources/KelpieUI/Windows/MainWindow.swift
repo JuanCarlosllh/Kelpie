@@ -11,7 +11,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
     let terminals: GhosttyTerminals
     let sessions: any SessionHosting
     let layoutStore: any LayoutStoring
-    private let store: any ProjectStoring
+    let store: any ProjectStoring
     let worktreeTasks: WorktreeTasks
     let pullRequestTasks: PullRequestTasks
     let sourceControlTasks: SourceControlTasks
@@ -23,9 +23,10 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
     var workspace: Workspace
     var activity = TerminalActivity()
     var agents = TerminalAgents()
+    var foregrounds = TerminalForegrounds()
     let agentIntegrations: [any AgentIntegration]
     let documentKinds: [any DocumentKind]
-    let folders: any FolderReading
+    let fileTasks: FileFilterTasks
     let tabs = TabContents()
     var history = TabHistory()
     var restoredTerminals: [TerminalID: SavedTerminal]
@@ -65,7 +66,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         self.workspacesRoot = workspacesRoot
         self.agentIntegrations = agentIntegrations
         self.documentKinds = documentKinds
-        self.folders = folders
+        fileTasks = FileFilterTasks(model: model, folders: folders)
         self.model = model
         let saved = store.load()
         let restore = Self.restoring(layoutStore.load(), sessions: sessions, projects: saved.projects, home: home, kinds: documentKinds)
@@ -80,7 +81,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         window.isReleasedWhenClosed = false
         window.center()
         terminals.onChange = { [weak self] _ in self?.sync() }
-        terminals.onCloseRequest = { [weak self] id in try? self?.close(id) }
+        terminals.onCloseRequest = { [weak self] id in try? self?.close(id, force: true) }
         terminals.onFocus = { [weak self] id in self?.surfaceFocused(id) }
         terminals.onActivity = { [weak self] id in self?.noteActivity(id) }
         toolbar.toggleSidebar = { [weak self] in self?.run(.toggleSidebar) }
@@ -133,7 +134,8 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
             return
         }
         guard window.isVisible else { return }
-        run(terminal && workspace.focusedTerminal != nil ? .closeTerminal : .closeWindow)
+        guard terminal, let focused = workspace.focusedTerminal else { return run(.closeWindow) }
+        confirmClose(focused)
     }
 
     public func close(window number: Int?) throws(CommandError) {
@@ -158,9 +160,10 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         await refreshWorktrees(of: [id])
     }
 
-    public func removeProject(_ id: ProjectID?) throws {
+    public func removeProject(_ id: ProjectID?, force: Bool) throws {
         var next = workspace
         let closing = try next.remove(id)
+        try requireSafeToEnd(closing, force: force)
         try store.commit(next, to: &workspace)
         for terminal in closing {
             end(terminal)
@@ -212,6 +215,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
     }
 
     private func becameKey() {
+        model.editors = InstalledEditors.current()
         sync()
         Task { await refreshWorktrees() }
     }

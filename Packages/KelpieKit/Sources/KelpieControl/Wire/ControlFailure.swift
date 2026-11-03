@@ -17,7 +17,7 @@ public extension ControlFailure {
         case let .unknown(id): .unknownTerminal(id: id)
         case .noTerminal: .noTerminal
         case .launchFailed, .unavailable, .terminating, .spaceRemoved, .paneRemoved, .worktreeDeleting,
-             .settingsNotWritten: .commandFailed(reason: error.description)
+             .settingsNotWritten, .running: .commandFailed(reason: error.description)
         }
     }
 }

@@ -34,10 +34,14 @@ public enum AppCommands {
             }
         }
         registry.register(.closeTerminal) { arguments in
-            try window.close(TerminalID.target(in: arguments))
+            var rest = arguments
+            let force = try rest.takeFlag("force")
+            try window.close(TerminalID.target(in: rest), force: force)
         }
         registry.register(.closeOtherTerminals) { arguments in
-            try window.closeOthers(TerminalID.target(in: arguments))
+            var rest = arguments
+            let force = try rest.takeFlag("force")
+            try window.closeOthers(TerminalID.target(in: rest), force: force)
         }
         registry.register(.selectTerminal) { arguments in
             switch try TerminalSelection(arguments: arguments) {
@@ -76,6 +80,20 @@ public enum AppCommands {
         }
         registry.register(.saveFile) { arguments in
             try window.saveFile(TerminalID.target(in: arguments))
+        }
+        registry.register(.filterFiles) { arguments in
+            try window.filterFiles(FilesFilterRequest(arguments: arguments).query)
+        }
+        registry.register(.refreshFiles) { arguments in
+            try arguments.rejectUnknown()
+            try window.refreshFiles()
+        }
+        registry.register(.showFilesInFinder) { arguments in
+            try arguments.rejectUnknown()
+            try window.showFilesInFinder()
+        }
+        registry.register(.openFilesWith) { arguments in
+            try await window.openFiles(with: FilesOpenWithRequest(arguments: arguments))
         }
     }
 
@@ -121,7 +139,12 @@ public enum AppCommands {
             try await window.addProject(folder: Folder.target(in: arguments, home: NSHomeDirectory()))
         }
         registry.register(.removeProject) { arguments in
-            try window.removeProject(ProjectID.target(in: arguments))
+            var rest = arguments
+            let force = try rest.takeFlag("force")
+            try window.removeProject(ProjectID.target(in: rest), force: force)
+        }
+        registry.register(.moveProject) { arguments in
+            try window.moveProject(ProjectMoveRequest(arguments: arguments))
         }
         registry.register(.selectSpace) { arguments in
             try await window.select(Space.target(in: arguments))

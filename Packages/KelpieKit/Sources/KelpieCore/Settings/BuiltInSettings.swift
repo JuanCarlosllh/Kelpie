@@ -62,6 +62,14 @@ public extension SettingDescriptor {
         key: "terminal.scrollback-size", title: "Scrollback size", keywords: ["history", "buffer"], section: .terminal, group: "Scrollback",
         kind: .number(1 ... 1000, step: 1, unit: "MB"), note: newTerminalsOnly,
     )
+    static let showHiddenFiles = SettingDescriptor(
+        key: "files.show-hidden", title: "Show hidden files", keywords: ["dotfiles"], section: .files, group: "File List",
+        kind: .toggle, fallback: .bool(true),
+    )
+    static let showIgnoredFiles = SettingDescriptor(
+        key: "files.show-ignored", title: "Show ignored files", keywords: ["gitignore"], section: .files, group: "File List",
+        kind: .toggle, fallback: .bool(false),
+    )
 }
 
 public enum BuiltInSettings {
@@ -72,6 +80,7 @@ public enum BuiltInSettings {
         .paddingX, .paddingY,
         .optionAsAlt, .copyOnSelect, .hideMouseWhileTyping,
         .scrollbackSize,
+        .showHiddenFiles, .showIgnoredFiles,
     ]
 
     public static func descriptor(_ key: SettingKey) -> SettingDescriptor? {

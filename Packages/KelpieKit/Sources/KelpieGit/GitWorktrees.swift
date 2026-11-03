@@ -8,6 +8,7 @@ public final class GitWorktrees: WorktreeManaging {
     private static let previewTimeout: Duration = .seconds(30)
     static let redirects = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"]
     private static let notRepository: Int32 = 128
+    private static let landingTries = 10
 
     private let environment: @Sendable () async -> [String: String]
 
@@ -131,16 +132,61 @@ public final class GitWorktrees: WorktreeManaging {
         return ["refs/heads/\(main)"] + (hasRemote ? [remote] : [])
     }
 
-    /// Merged means merging into the base changes no file, which also holds after a squash or a rebase. A conflict counts as unmerged.
+    /// Merged means merging into the base, or into a commit where the base took the revision in, changes no file. A conflict counts as unmerged.
+    /// Trying those commits keeps a squash merged after later commits on the base edit the same lines.
     private func isMerged(_ revision: String, into bases: [String], in folder: String) async throws(WorktreeError) -> Bool {
+        for base in bases where try await mergingChangesNothing(revision, into: base, in: folder) {
+            return true
+        }
+        var tried: Set<String> = []
         for base in bases {
-            let merged = try await git(["-C", folder, "merge-tree", "--write-tree", base, revision], timeout: Self.previewTimeout)
-            guard merged.status == 0 else { continue }
-            if try await merged.output.trimmingCharacters(in: .whitespacesAndNewlines) == read(["-C", folder, "rev-parse", "\(base)^{tree}"]) {
-                return true
+            for commit in try await landings(of: revision, on: base, in: folder) {
+                guard tried.insert(commit).inserted else { continue }
+                if try await mergingChangesNothing(revision, into: commit, in: folder) {
+                    return true
+                }
             }
         }
         return false
+    }
+
+    private func mergingChangesNothing(_ revision: String, into base: String, in folder: String) async throws(WorktreeError) -> Bool {
+        let merged = try await git(["-C", folder, "merge-tree", "--write-tree", base, revision], timeout: Self.previewTimeout)
+        guard merged.status == 0 else { return false }
+        return try await merged.output.trimmingCharacters(in: .whitespacesAndNewlines) == read(["-C", folder, "rev-parse", "\(base)^{tree}"])
+    }
+
+    /// A squash lands after the last commit of its branch and touches its files, so only the first such commits of the base are tried.
+    private func landings(of revision: String, on base: String, in folder: String) async throws(WorktreeError) -> [String] {
+        guard let changed = try await nulSeparated(["-C", folder, "diff", "--no-renames", "--name-only", "-z", "\(base)...\(revision)"]),
+              !changed.isEmpty else { return [] }
+        let files = Set(changed)
+        let since = try await read(["-C", folder, "log", "-1", "--format=%ct", revision])
+        guard let log = try await nulSeparated([
+            "-C", folder, "log", "-z", "--first-parent", "--reverse", "--since=@\(since)", "--format=%x00%H", "--name-only", base, "^\(revision)",
+        ]) else { return [] }
+        var landings: [String] = []
+        var commit: Substring?
+        var isCommitNext = false
+        for field in log where landings.count < Self.landingTries {
+            if field.isEmpty {
+                isCommitNext = true
+            } else if isCommitNext {
+                commit = field
+                isCommitNext = false
+            } else if let touching = commit, files.contains(field.trimmingPrefix("\n")) {
+                landings.append(String(touching))
+                commit = nil
+            }
+        }
+        return landings
+    }
+
+    /// Names in git output can hold any byte but NUL, so these reads are never trimmed. Unrelated histories have no three-dot diff and give nil.
+    private func nulSeparated(_ arguments: [String]) async throws(WorktreeError) -> [Substring]? {
+        let result = try await git(arguments, timeout: Self.previewTimeout)
+        guard result.status == 0 else { return nil }
+        return result.output.split(separator: "\0", omittingEmptySubsequences: false).dropLast()
     }
 
     /// A detached HEAD keeps its commits after the delete only while a surviving branch or a base holds them.

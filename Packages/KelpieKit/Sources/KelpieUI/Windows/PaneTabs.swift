@@ -1,3 +1,4 @@
+import AppKit
 import KelpieCore
 import SwiftUI
 
@@ -37,10 +38,7 @@ struct PaneTabs: View {
                 }
                 .transition(.opacity)
                 .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(Self.space)).midX } action: { midpoints[tab.id] = $0 }
-                .onDrag {
-                    model.dragging = tab.id
-                    return TerminalDrag(terminal: tab.id).provider
-                }
+                .onDrag { TerminalDrag(terminal: tab.id).provider }
             }
             if marker == tabs.count { InsertionMarker() }
             Button(CommandDescriptor.newTerminal.title, systemImage: "plus") {
@@ -48,6 +46,7 @@ struct PaneTabs: View {
             }
             .labelStyle(.iconOnly)
             .buttonStyle(.borderless)
+            .hoverHighlight()
             Spacer(minLength: 0)
         }
         .padding(.horizontal, TerminalStack.tabMargin)
@@ -93,10 +92,8 @@ private struct StripDrop: DropDelegate {
     func performDrop(info: DropInfo) -> Bool {
         let slot = slot(info.location)
         marker = nil
-        guard let provider = info.itemProviders(for: [TerminalDrag.type]).first else { return false }
-        _ = provider.loadDataRepresentation(forTypeIdentifier: TerminalDrag.type.identifier) { [model, pane] data, _ in
-            Task { @MainActor in model.drop(data, into: pane, slot: slot) }
-        }
+        // An item provider takes about 330 ms to hand back the payload, and the drag pasteboard answers at once.
+        model.drop(NSPasteboard(name: .drag).data(forType: TerminalDrag.pasteboardType), into: pane, slot: slot)
         return true
     }
 }

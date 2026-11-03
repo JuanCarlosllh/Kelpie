@@ -1,0 +1,61 @@
+import AppKit
+import KelpieCore
+
+struct CloseText: Equatable {
+    let message: String
+    let details: String
+    let button: String
+
+    static func tab(_ title: String, _ risk: CloseRisk) -> CloseText {
+        let details = switch risk {
+        case let .program(name): "\(name) is running. Closing the tab stops it."
+        case let .agent(kind, .running): "\(AgentLook(kind).name) is working. Closing the tab stops it."
+        case let .agent(kind, .waiting): "\(AgentLook(kind).name) is waiting for your answer. Closing the tab stops it."
+        case let .agent(kind, .idle), let .agent(kind, .done): "\(AgentLook(kind).name) is open. Closing the tab ends its session."
+        }
+        return CloseText(message: "Close the tab “\(title)”?", details: details, button: "Close")
+    }
+
+    static func otherTabs(_ running: [(title: String, risk: CloseRisk)]) -> CloseText {
+        CloseText(message: "Close the other tabs?", details: listing(running, then: "Closing the tabs stops"), button: "Close Tabs")
+    }
+
+    static func project(_ name: String, _ running: [(title: String, risk: CloseRisk)]) -> CloseText {
+        let details = listing(running, then: "Removing the project closes its terminals and stops")
+        return CloseText(message: "Remove the project “\(name)”?", details: details, button: "Remove")
+    }
+
+    static func name(of risk: CloseRisk) -> String {
+        switch risk {
+        case let .program(name): name
+        case let .agent(kind, _): AgentLook(kind).name
+        }
+    }
+
+    static func joined(_ names: [String]) -> String {
+        names.count < 2 ? names.joined() : names.dropLast().joined(separator: ", ") + " and " + names[names.count - 1]
+    }
+
+    private static func listing(_ running: [(title: String, risk: CloseRisk)], then consequence: String) -> String {
+        let lines = running.map { "\(name(of: $0.risk)) in “\($0.title)”" }
+        return lines.joined(separator: "\n") + "\n\n\(consequence) \(running.count == 1 ? "it" : "them")."
+    }
+}
+
+@MainActor
+enum CloseAlert {
+    static func confirm(_ text: CloseText, in window: NSWindow) async -> Bool {
+        await alert(for: text).beginSheetModal(for: window) == .alertFirstButtonReturn
+    }
+
+    /// Nothing is lost that the user cannot start again, so Return confirms. Layout takes Return from a destructive button.
+    static func alert(for text: CloseText) -> NSAlert {
+        let alert = NSAlert()
+        alert.messageText = text.message
+        alert.informativeText = text.details
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: text.button)
+        alert.addButton(withTitle: "Cancel")
+        return alert
+    }
+}

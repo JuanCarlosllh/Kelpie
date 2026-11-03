@@ -12,6 +12,7 @@ extension MainWindow {
             agent: agents.live[id]?.state,
             isEdited: look.isEdited,
             isPreview: workspace.document(id)?.isPreview == true,
+            foreground: foregrounds.names[id],
         )
     }
 
@@ -34,8 +35,10 @@ extension MainWindow {
         window.makeFirstResponder(view)
     }
 
-    func closeOthers(_ id: TabID?) throws(TerminalError) {
-        for other in try workspace.otherTabs(of: resolve(id)) {
+    func closeOthers(_ id: TabID?, force: Bool) throws(TerminalError) {
+        let others = try workspace.otherTabs(of: resolve(id))
+        try requireSafeToEnd(others, force: force)
+        for other in others {
             end(other)
         }
         sync()

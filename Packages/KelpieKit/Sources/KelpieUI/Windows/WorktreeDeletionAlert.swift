@@ -6,7 +6,7 @@ struct WorktreeDeletionText: Equatable {
     let details: [String]
     let defaultsToCancel: Bool
 
-    init(_ deletion: WorktreeDeletion, terminals: Int) {
+    init(_ deletion: WorktreeDeletion, terminals: Int, running: [CloseRisk] = []) {
         let name = deletion.path.split(separator: "/").last.map(String.init) ?? deletion.path
         message = "Delete the worktree “\(name)”?"
         defaultsToCancel = deletion.losesWork(deleting: deletion.branches)
@@ -25,7 +25,22 @@ struct WorktreeDeletionText: Equatable {
         if terminals > 0 {
             details.append(terminals == 1 ? "Its terminal will close." : "Its \(terminals) terminals will close.")
         }
+        if let stopping = Self.stopping(running, terminals: terminals) {
+            details.append(stopping)
+        }
         self.details = details
+    }
+
+    private static func stopping(_ running: [CloseRisk], terminals: Int) -> String? {
+        let names = running.map(CloseText.name(of:)).reduce(into: [String]()) { names, name in
+            if !names.contains(name) { names.append(name) }
+        }
+        let place = terminals == 1 ? "its terminal" : "its terminals"
+        switch names.count {
+        case 0: return nil
+        case 1: return "\(names[0]) runs in \(place). It will stop."
+        default: return "\(CloseText.joined(names)) run in \(place). They will stop."
+        }
     }
 
     private static func deleted(_ deletion: WorktreeDeletion) -> String {

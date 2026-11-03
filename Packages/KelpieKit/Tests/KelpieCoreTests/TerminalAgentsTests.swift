@@ -15,7 +15,7 @@ struct TerminalAgentsTests {
 
     private func reported(_ status: AgentStatus?) -> TerminalAgents {
         var agents = TerminalAgents()
-        agents.apply(.reported(status), to: tab)
+        agents.apply(.agent(status), to: tab)
         return agents
     }
 
@@ -30,7 +30,7 @@ struct TerminalAgentsTests {
     @Test func aNewSessionReplacesTheResumePoint() {
         var agents = reported(status())
 
-        agents.apply(.reported(status(session: "two")), to: tab)
+        agents.apply(.agent(status(session: "two")), to: tab)
 
         #expect(agents.resumable[tab]?.session == "two")
     }
@@ -47,7 +47,7 @@ struct TerminalAgentsTests {
     @Test func anAgentThatEndsLeavesNothingToResume() {
         var agents = reported(status())
 
-        agents.apply(.reported(nil), to: tab)
+        agents.apply(.agent(nil), to: tab)
 
         #expect(agents == TerminalAgents())
     }
@@ -60,6 +60,14 @@ struct TerminalAgentsTests {
 
         #expect(agents.live[tab] == nil)
         #expect(agents.resumable[tab]?.session == "one")
+    }
+
+    @Test func aForegroundReportLeavesTheAgent() {
+        var agents = reported(status())
+
+        agents.apply(.foreground("npm"), to: tab)
+
+        #expect(agents == reported(status()))
     }
 
     @Test func aClosedTabForgetsBoth() {

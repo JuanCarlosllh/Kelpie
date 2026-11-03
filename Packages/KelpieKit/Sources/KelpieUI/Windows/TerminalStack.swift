@@ -140,7 +140,7 @@ extension TerminalStack {
     }
 
     override func draggingUpdated(_ info: NSDraggingInfo) -> NSDragOperation {
-        guard let drop = drop(at: convert(info.draggingLocation, from: nil)) else {
+        guard let drop = drop(info) else {
             overlay.hide()
             return []
         }
@@ -159,16 +159,19 @@ extension TerminalStack {
 
     override func performDragOperation(_ info: NSDraggingInfo) -> Bool {
         overlay.hide()
-        guard let drop = drop(at: convert(info.draggingLocation, from: nil)) else { return false }
+        guard let drop = drop(info) else { return false }
         model.drop(info.draggingPasteboard.data(forType: TerminalDrag.pasteboardType), onto: drop.pane, side: drop.side)
         return true
     }
 
-    private func drop(at point: CGPoint) -> Drop? {
+    /// SwiftUI starts a tab drag only once per tab view, so the tab comes from the pasteboard of each drag.
+    private func drop(_ info: NSDraggingInfo) -> Drop? {
+        let point = convert(info.draggingLocation, from: nil)
         guard let (pane, rect) = panes.frames(in: bounds).panes.first(where: { $0.value.contains(point) }) else { return nil }
         let body = split(rect).rest
         let side = PaneLayout.dropZone(at: point, in: body)
-        guard model.canDrop(on: pane, side: side) else { return nil }
+        let terminal = TerminalDrag.terminal(in: info.draggingPasteboard.data(forType: TerminalDrag.pasteboardType))
+        guard model.canDrop(terminal, on: pane, side: side) else { return nil }
         return Drop(pane: pane, side: side, highlight: body.half(toward: side))
     }
 }

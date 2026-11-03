@@ -3,7 +3,7 @@ import KelpieCore
 @testable import KelpieGit
 import Testing
 
-/// The tree must hide what git ignores, or build output and dependencies bury the code, and must still list a folder without git.
+/// The tree must know what git ignores, or build output and dependencies bury the code, and must still list a folder without git.
 struct GitFoldersTests {
     private static let isolated = [
         "GIT_CONFIG_GLOBAL": "/dev/null",
@@ -51,7 +51,12 @@ struct GitFoldersTests {
         await reader.entries(of: path).map(\.name).sorted()
     }
 
-    @Test func ignoredFilesAndFoldersAndTheGitFolderAreHidden() async throws {
+    private func ignoredNames(in path: String) async -> [String] {
+        await reader.entries(of: path).filter(\.isIgnored).map(\.name).sorted()
+    }
+
+    /// A toggle shows ignored files without reading the disk again, so the listing keeps them and says which they are.
+    @Test func ignoredEntriesAreFlaggedAndTheGitFolderIsHidden() async throws {
         let repo = "\(folder)/repo"
         try make(repo, folder: true)
         try git("init", "-q", "-b", "main", in: repo)
@@ -61,10 +66,13 @@ struct GitFoldersTests {
         try make("\(repo)/debug.log")
         try make("\(repo)/README.md")
         try make("\(repo)/.github", folder: true)
+        try make("\(repo)/.DS_Store")
 
-        #expect(await names(in: repo) == [".github", ".gitignore", "README.md", "src"])
+        #expect(await names(in: repo) == [".github", ".gitignore", "README.md", "build", "debug.log", "src"])
+        #expect(await ignoredNames(in: repo) == ["build", "debug.log"])
         #expect(await reader.entries(of: repo).first { $0.name == "src" }?.isFolder == true)
-        #expect(await names(in: "\(repo)/src") == ["main.swift"])
+        #expect(await ignoredNames(in: "\(repo)/src").isEmpty)
+        #expect(await ignoredNames(in: "\(repo)/build") == ["out.o"])
     }
 
     @Test func aWorktreeHidesTheGitFileThatPointsAtItsRepository() async throws {
@@ -86,6 +94,7 @@ struct GitFoldersTests {
         try make("\(plain)/notes.txt")
 
         #expect(await names(in: plain) == ["build", "node_modules", "notes.txt"])
+        #expect(await ignoredNames(in: plain).isEmpty)
     }
 
     @Test func anUnreadableFolderIsEmpty() async throws {
@@ -95,5 +104,65 @@ struct GitFoldersTests {
         defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked) }
 
         #expect(await reader.entries(of: locked).isEmpty)
+    }
+
+    private func listed(_ root: String, ignored: Bool = false, limit: Int = GitFolders.fileLimit) async -> [String] {
+        await reader.files(under: root, includingIgnored: ignored, limit: limit).files.map { $0.isIgnored ? "\($0.path) (ignored)" : $0.path }.sorted()
+    }
+
+    private func committedRepo() throws -> String {
+        let repo = "\(folder)/repo"
+        try make(repo, folder: true)
+        try git("init", "-q", "-b", "main", in: repo)
+        try Data("build/\n".utf8).write(to: URL(filePath: "\(repo)/.gitignore"))
+        try make("\(repo)/src/a.swift")
+        try make("\(repo)/src/gone.swift")
+        try git("add", ".", in: repo)
+        try git("commit", "-q", "-m", "first", in: repo)
+        try FileManager.default.removeItem(atPath: "\(repo)/src/gone.swift")
+        try make("\(repo)/notes.md")
+        try make("\(repo)/build/out.o")
+        try make("\(repo)/.DS_Store")
+        return repo
+    }
+
+    /// The filter searches this list, so a missing file cannot be found and a deleted one would open nothing.
+    @Test func everyFileIsListedRelativeToTheRootAndIgnoredOnesOnlyWhenAsked() async throws {
+        let repo = try committedRepo()
+
+        #expect(await listed(repo) == [".gitignore", "notes.md", "src/a.swift"])
+        #expect(await listed(repo, ignored: true) == [".gitignore", "build/out.o (ignored)", "notes.md", "src/a.swift"])
+    }
+
+    @Test func aSubfolderRootListsOnlyItsOwnFiles() async throws {
+        let repo = try committedRepo()
+
+        #expect(await listed("\(repo)/src") == ["a.swift"])
+    }
+
+    @Test func outsideARepositoryTheWalkListsFilesWithoutTheGitFolder() async throws {
+        let plain = "\(folder)/plain"
+        try make("\(plain)/.git", folder: true)
+        try make("\(plain)/node_modules/x.js")
+        try make("\(plain)/notes.txt")
+
+        #expect(await listed(plain) == ["node_modules/x.js", "notes.txt"])
+    }
+
+    /// A huge folder must not stall the filter, and the Files section says the list is cut short.
+    @Test(arguments: [true, false])
+    func theListingStopsAtTheLimitAndSaysSo(inRepository: Bool) async throws {
+        let root = "\(folder)/limited"
+        try make(root, folder: true)
+        if inRepository { try git("init", "-q", "-b", "main", in: root) }
+        for name in ["a.txt", "b.txt", "c.txt"] {
+            try make("\(root)/\(name)")
+        }
+
+        let listing = await reader.files(under: root, includingIgnored: false, limit: 2)
+
+        #expect(listing.files.count == 2)
+        #expect(!listing.isComplete)
+        #expect(await reader.files(under: root, includingIgnored: false, limit: 3).isComplete)
     }
 }

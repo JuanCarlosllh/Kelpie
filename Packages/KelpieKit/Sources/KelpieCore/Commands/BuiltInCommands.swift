@@ -7,6 +7,7 @@ public extension CommandDescriptor {
     static let selectTerminal = CommandDescriptor(id: "terminal.select", title: "Select Terminal")
     static let addProject = CommandDescriptor(id: "project.add", title: "Add Project…")
     static let removeProject = CommandDescriptor(id: "project.remove", title: "Remove Project")
+    static let moveProject = CommandDescriptor(id: "project.move", title: "Move Project")
     static let selectSpace = CommandDescriptor(id: "space.select", title: "Select Space")
     static let createWorktree = CommandDescriptor(id: "worktree.create", title: "New Worktree…")
     static let deleteWorktree = CommandDescriptor(id: "worktree.delete", title: "Delete Worktree…")
@@ -33,4 +34,8 @@ public extension CommandDescriptor {
     static let keepDiff = CommandDescriptor(id: "diff.keep", title: "Keep Open")
     static let nextDiff = CommandDescriptor(id: "diff.next", title: "Next File")
     static let previousDiff = CommandDescriptor(id: "diff.previous", title: "Previous File")
+    static let filterFiles = CommandDescriptor(id: "files.filter", title: "Filter Files")
+    static let refreshFiles = CommandDescriptor(id: "files.refresh", title: "Refresh Files")
+    static let showFilesInFinder = CommandDescriptor(id: "files.showInFinder", title: "Show in Finder")
+    static let openFilesWith = CommandDescriptor(id: "files.openWith", title: "Open With")
 }

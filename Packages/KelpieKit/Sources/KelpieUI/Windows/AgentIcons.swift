@@ -4,6 +4,7 @@ import SwiftUI
 enum TabIndicator: Equatable {
     case exited(success: Bool)
     case agent(AgentState)
+    case running(String)
     case edited
     case activity
 
@@ -13,6 +14,8 @@ enum TabIndicator: Equatable {
             self = .exited(success: code == 0)
         } else if let state = tab.agent {
             self = .agent(state)
+        } else if let program = tab.foreground {
+            self = .running(program)
         } else if tab.isEdited {
             self = .edited
         } else if tab.hasActivity {
@@ -40,6 +43,7 @@ struct TabIndicatorView: View {
     var body: some View {
         switch indicator {
         case let .agent(state): AgentStateIcon(state: state)
+        case let .running(program): ProgramIcon(program: program)
         case let .exited(success): dot(success ? .secondary : .red)
         case .edited: dot(.primary)
         case .activity: dot(.accentColor)
@@ -64,7 +68,7 @@ struct AgentStateIcon: View {
 
     @ViewBuilder private var icon: some View {
         switch state {
-        case .running: RunningArc(size: size)
+        case .running: RunningArc(size: size, color: .yellow)
         case .waiting: symbol("exclamationmark.circle.fill", .orange)
         case .done: symbol("checkmark.circle", .green)
         case .idle: symbol("circle", .secondary)
@@ -78,15 +82,28 @@ struct AgentStateIcon: View {
     }
 }
 
+struct ProgramIcon: View {
+    let program: String
+    var size = 11.0
+
+    var body: some View {
+        RunningArc(size: size, color: .secondary)
+            .frame(width: size, height: size)
+            .accessibilityElement()
+            .accessibilityLabel("Running \(program)")
+    }
+}
+
 private struct RunningArc: View {
     let size: Double
+    let color: Color
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         TimelineView(.animation(paused: reduceMotion)) { context in
             Circle()
                 .trim(from: 0, to: 0.7)
-                .stroke(Color.yellow, style: StrokeStyle(lineWidth: size / 5.5, lineCap: .round))
+                .stroke(color, style: StrokeStyle(lineWidth: size / 5.5, lineCap: .round))
                 .rotationEffect(.degrees(reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1) * 360))
                 .padding(size / 11)
         }

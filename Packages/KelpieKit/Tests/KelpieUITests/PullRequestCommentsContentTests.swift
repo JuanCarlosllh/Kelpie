@@ -62,14 +62,17 @@ struct PullRequestCommentsContentTests {
         #expect(content(comments, audience: .bots).cards.map(\.id) == ["IC_2", "IC_1"])
     }
 
+    /// The line under the author says who wrote it and what a review decided, and is absent for a plain comment by a person.
     @Test(arguments: [
-        (PullRequestComment.Kind.comment, nil),
-        (.approval, "Approved"),
-        (.changeRequest, "Changes requested"),
-        (.review, "Reviewed"),
-    ] as [(PullRequestComment.Kind, String?)])
-    func aReviewSaysWhatItDecided(kind: PullRequestComment.Kind, label: String?) {
-        #expect(content([comment("C_1", kind: kind)]).cards.first?.label == label)
+        (comment("C_1"), nil),
+        (comment("C_1", kind: .approval), "Approved"),
+        (comment("C_1", kind: .changeRequest), "Changes requested"),
+        (comment("C_1", kind: .review), "Reviewed"),
+        (comment("C_1", isBot: true), "Bot"),
+        (comment("C_1", isBot: true, kind: .approval), "Bot · Approved"),
+    ] as [(PullRequestComment, String?)])
+    func theDetailSaysWhoAndWhatAReviewDecided(comment: PullRequestComment, detail: String?) {
+        #expect(content([comment]).cards.first?.detail == detail)
     }
 
     /// Avatars load only from GitHub's avatar host, so a comment can never make Kelpie fetch another server.

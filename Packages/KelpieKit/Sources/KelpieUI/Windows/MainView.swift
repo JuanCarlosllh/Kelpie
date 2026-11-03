@@ -11,6 +11,7 @@ struct TerminalTab: Identifiable, Equatable {
     let agent: AgentState?
     var isEdited = false
     var isPreview = false
+    var foreground: String?
 }
 
 struct PaneStrip: Equatable {
@@ -38,8 +39,10 @@ public final class WorkspaceModel {
     var pullRequestPanel = PullRequestPanel.absent(.scratchpad)
     var sourceControlPanel = SourceControlPanel.absent(.scratchpad)
     var files = FileTree()
+    var fileVisibility = FileVisibility()
+    var fileFilter = FileFilterState()
+    var editors = InstalledEditors.current()
     @ObservationIgnored var sidebarWidth: Double?
-    @ObservationIgnored var dragging: TabID?
     @ObservationIgnored var sidebarHasFocus = false
     @ObservationIgnored weak var window: MainWindow?
     @ObservationIgnored private(set) lazy var pullRequestCard = PullRequestCard(model: self)
@@ -70,6 +73,18 @@ public final class WorkspaceModel {
         window?.confirmDeletion(of: path)
     }
 
+    func closeTab(_ id: TabID) {
+        window?.confirmClose(id)
+    }
+
+    func closeOtherTabs(_ id: TabID) {
+        window?.confirmCloseOthers(id)
+    }
+
+    func removeProject(_ id: ProjectID) {
+        window?.confirmRemoval(of: id)
+    }
+
     func focusTerminal() {
         window?.focusTerminal()
     }
@@ -98,6 +113,15 @@ public final class WorkspaceModel {
         window?.openChangedFile(file)
     }
 
+    /// The header only shows with a folder, so there is no error to report.
+    func filterFiles(_ query: String) {
+        try? window?.filterFiles(query)
+    }
+
+    func focusFileList() {
+        window?.focusFileList()
+    }
+
     func followInspector() {
         window?.toolbar.showInspector(shownInspectorSection)
         window?.updatePullRequestPanel()
@@ -122,14 +146,13 @@ public final class WorkspaceModel {
         if collapsed.remove(project) == nil { collapsed.insert(project) }
     }
 
-    func canDrop(on pane: PaneID, side: Side?) -> Bool {
-        guard let dragging, let window else { return false }
-        return window.canDrop(dragging, on: pane, side: side)
+    func canDrop(_ terminal: TabID?, on pane: PaneID, side: Side?) -> Bool {
+        guard let terminal, let window else { return false }
+        return window.canDrop(terminal, on: pane, side: side)
     }
 
     /// A drop on a strip moves the tab to that slot of the pane.
     func drop(_ data: Data?, into pane: PaneID, slot: Int) {
-        dragging = nil
         guard let terminal = TerminalDrag.terminal(in: data), let tabs = panes[pane]?.tabs.map(\.id) else { return }
         let index = TerminalDrag.index(slot: slot, dragging: terminal, in: tabs)
         run(.moveTerminal, ["terminal": String(terminal.rawValue), "pane": String(pane.rawValue), "index": String(index)])
@@ -137,12 +160,26 @@ public final class WorkspaceModel {
 
     /// A drop on a pane edge splits it, and a drop on its centre moves the tab in.
     func drop(_ data: Data?, onto pane: PaneID, side: Side?) {
-        dragging = nil
         guard let terminal = TerminalDrag.terminal(in: data) else { return }
         var arguments = ["terminal": String(terminal.rawValue), "pane": String(pane.rawValue)]
         guard let side else { return run(.moveTerminal, arguments) }
         arguments["direction"] = side.rawValue
         run(.splitPane, arguments)
+    }
+
+    func projectIndex(moving project: ProjectID, by offset: Int) -> Int? {
+        SidebarRow.index(moving: project, by: offset, in: projects.map(\.id))
+    }
+
+    func moveProject(_ project: ProjectID, by offset: Int) {
+        guard let index = projectIndex(moving: project, by: offset) else { return }
+        run(.moveProject, ["project": String(project.rawValue), "index": String(index)])
+    }
+
+    /// A drop between project groups moves the project to that slot.
+    func dropProject(_ project: ProjectID, slot: Int) {
+        let index = ProjectDrag.index(slot: slot, dragging: project, in: projects.map(\.id))
+        run(.moveProject, ["project": String(project.rawValue), "index": String(index)])
     }
 
     func resize(_ divider: SplitDivider, ratio: Double) {

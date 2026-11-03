@@ -93,6 +93,21 @@ extension SidebarRow {
         })
     }
 
+    /// The project that a drag, Move Up or Move Down of this row moves.
+    var movable: Project? {
+        switch self {
+        case let .project(project, _), let .header(project, _, _): project
+        case .base, .worktree: nil
+        }
+    }
+
+    /// Moving by one takes the neighbour's place, which is also its index counted without the moved project.
+    static func index(moving project: ProjectID, by offset: Int, in projects: [ProjectID]) -> Int? {
+        guard let source = projects.firstIndex(of: project) else { return nil }
+        let target = source + offset
+        return projects.indices.contains(target) ? target : nil
+    }
+
     var isDeleting: Bool {
         if case let .worktree(row) = self { row.isDeleting } else { false }
     }
@@ -119,7 +134,7 @@ extension SidebarRow {
     }
 
     @MainActor
-    private static func owner(of space: Space, in model: WorkspaceModel) -> ProjectID? {
+    static func owner(of space: Space, in model: WorkspaceModel) -> ProjectID? {
         switch space {
         case .scratchpad: nil
         case let .project(id): id

@@ -131,6 +131,16 @@ if bin/kelpie text --terminal 99 >/dev/null 2>&1; then fail "reading terminal 99
 
 terminal() { state ".terminals[] | select(.id == $1) | $2"; }
 has_terminal() { [[ -n "$(terminal "$1" .id)" ]]; }
+busy="$(open_terminal command='exec sleep 300')"
+idle="$(open_terminal)"
+wait_state ".terminals[] | select(.id == $busy) | .foreground" sleep "terminal $busy did not report sleep as its foreground program"
+[[ "$(terminal "$idle" .foreground)" == null ]] || fail "a login shell at its prompt reported $(terminal "$idle" .foreground)"
+if bin/kelpie invoke terminal.close "terminal=$busy" >/dev/null 2>&1; then fail "terminal.close stopped sleep without force"; fi
+if bin/kelpie invoke terminal.closeOthers "terminal=$idle" >/dev/null 2>&1; then fail "terminal.closeOthers stopped sleep without force"; fi
+has_terminal "$busy" && has_terminal "$exited" || fail "a refused close ended a tab"
+bin/kelpie invoke terminal.close "terminal=$busy" force=true >/dev/null || fail "terminal.close force=true failed"
+! has_terminal "$busy" || fail "terminal.close force=true kept the tab"
+bin/kelpie invoke terminal.close "terminal=$idle" >/dev/null || fail "terminal.close of a login shell at its prompt failed"
 project="$(mktemp -d)"
 bin/kelpie invoke project.add "path=$project" >/dev/null || fail "project.add failed"
 [[ "$(state '.selectedProject')" == 1 ]] || fail "the new project is not selected"
@@ -159,7 +169,9 @@ rmdir "$missing"
 if bin/kelpie invoke terminal.new >/dev/null 2>&1; then fail "terminal.new started in a missing project folder"; fi
 bin/kelpie invoke project.remove >/dev/null || fail "project.remove of the selected project failed"
 [[ "$(state '.selectedProject')" == null ]] || fail "removing the selected project did not select the Scratchpad"
-bin/kelpie invoke project.remove project=1 >/dev/null || fail "project.remove project=1 failed"
+if bin/kelpie invoke project.remove project=1 >/dev/null 2>&1; then fail "project.remove stopped sleep without force"; fi
+[[ "$(state '.projects | length')" == 1 ]] && has_terminal "$agent" || fail "a refused project.remove changed something"
+bin/kelpie invoke project.remove project=1 force=true >/dev/null || fail "project.remove project=1 failed"
 ! has_terminal "$agent" || fail "project.remove left terminal $agent running"
 
 kept="$(open_terminal command='sleep 300')"
@@ -211,8 +223,13 @@ bin/kelpie invoke settings.open key=terminal.cursor-style >/dev/null || fail "se
 bin/kelpie screenshot --window "$(state '.settings.window')" "$shot" >/dev/null || fail "no screenshot of the settings window"
 
 bin/kelpie invoke project.add "path=$project" >/dev/null || fail "project.add before the relaunch failed"
+second="$(mktemp -d)"
+bin/kelpie invoke project.add "path=$second" >/dev/null || fail "project.add of a second folder before the relaunch failed"
+bin/kelpie invoke project.move project=4 index=0 >/dev/null || fail "project.move failed"
+if bin/kelpie invoke project.move project=4 index=-1 2>/dev/null; then fail "project.move took a negative index"; fi
+bin/kelpie invoke space.select space=3 >/dev/null || fail "space.select before the relaunch failed"
 launch
-[[ "$(state '.projects[0].id')" == 3 && "$(state '.selectedProject')" == 3 ]] || fail "the projects and the selection did not survive a relaunch"
+[[ "$(state '[.projects[].id] | tostring')" == "[4,3]" && "$(state '.selectedProject')" == 3 ]] || fail "the project order and the selection did not survive a relaunch"
 [[ "$(state '.settings.values["terminal.font-size"]')" == 26 ]] || fail "the font size did not survive a relaunch"
 [[ "$(state '.settings.values["terminal.theme-dark"]')" == minimal-kiwi ]] || fail "the theme did not survive a relaunch"
 wait_text "$(open_terminal "command=bash $background_script")" "$kiwi"
@@ -268,7 +285,7 @@ bin/kelpie invoke terminal.move "terminal=$right" "pane=$lower_pane" >/dev/null 
 [[ "$(space_layout .root.split)" == right && "$(space_layout '.root.second.tabs | tojson')" == "[$extra,$lower,$right]" ]] || fail "terminal.move did not collapse the emptied pane"
 
 bin/kelpie invoke terminal.select "terminal=$left" >/dev/null || fail "terminal.select before the close failed"
-bin/kelpie invoke terminal.close "terminal=$left" >/dev/null || fail "terminal.close of a pane's last tab failed"
+bin/kelpie invoke terminal.close "terminal=$left" force=true >/dev/null || fail "terminal.close of a pane's last tab failed"
 [[ "$(space_layout .root.pane)" == "$lower_pane" && "$(space_layout .focusedPane)" == "$lower_pane" ]] || fail "closing the last tab of a pane did not hand its place and focus to the sibling"
 
 bin/kelpie invoke pane.split direction=right command='exec sleep 300' >/dev/null || fail "pane.split for the key checks failed"
@@ -297,7 +314,7 @@ bin/kelpie invoke terminal.select "terminal=$extra" >/dev/null || fail "terminal
 wait_state ".terminals[] | select(.id == $noisy) | .hasActivity" true "a finished command in a hidden tab did not set hasActivity"
 bin/kelpie invoke terminal.select "terminal=$noisy" >/dev/null || fail "terminal.select of the active tab failed"
 [[ "$(terminal "$noisy" .hasActivity)" == false ]] || fail "showing a tab did not clear its activity"
-bin/kelpie invoke terminal.closeOthers "terminal=$noisy" >/dev/null || fail "terminal.closeOthers failed"
+bin/kelpie invoke terminal.closeOthers "terminal=$noisy" force=true >/dev/null || fail "terminal.closeOthers failed"
 [[ "$(space_layout '.root.first.tabs | tojson')" == "[$noisy]" ]] || fail "terminal.closeOthers did not close the other tabs of the pane"
 has_terminal "$far" || fail "terminal.closeOthers closed a tab of another pane"
 
@@ -441,7 +458,7 @@ must_fail --timeout 60 worktree.delete "worktree=$lone"
 [[ -d "$lone" ]] || fail "worktree.delete dropped a commit only a detached HEAD held without force"
 bin/kelpie invoke --timeout 60 worktree.delete "worktree=$lone" force=true >/dev/null || fail "worktree.delete of a detached worktree with force failed"
 [[ ! -e "$lone" && -z "$(repo_git branch --list lone)" ]] || fail "worktree.delete with force kept the detached worktree or its branch"
-bin/kelpie invoke --timeout 60 worktree.delete "worktree=$outside" >/dev/null || fail "worktree.delete of a worktree git no longer lists failed"
+bin/kelpie invoke --timeout 60 worktree.delete "worktree=$outside" force=true >/dev/null || fail "worktree.delete of a worktree git no longer lists failed"
 ! has_terminal "$outside_terminal" || fail "worktree.delete left the terminal of an unlisted worktree running"
 [[ "$(state "[.worktrees[] | select(.path == \"$outside\")] | length")" == 0 ]] || fail "worktree.delete kept the row of an unlisted worktree"
 fading_status="$(mktemp -d)/slow-status.sh"
@@ -468,9 +485,43 @@ wait_state .selectedWorktree "$created" "the selected worktree did not survive a
 wait_state ".documents[] | select(.id == $diff_tab) | .files | join(\" \")" "notes.txt other.txt" "the restored review did not read its files"
 wait_text "$diff_tab" "+b 80"
 worktree_terminal="$(open_terminal command='exec sleep 300')"
-bin/kelpie invoke project.remove "project=$repo_project" >/dev/null || fail "project.remove of the repository failed"
+bin/kelpie invoke project.remove "project=$repo_project" force=true >/dev/null || fail "project.remove of the repository failed"
 ! has_terminal "$worktree_terminal" || fail "project.remove left a worktree terminal running"
 [[ -d "$created" ]] || fail "project.remove deleted a worktree folder"
+
+files_repo="$(mktemp -d)/files"
+mkdir -p "$files_repo/src" "$files_repo/build" "$files_repo/.github"
+GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -C "$files_repo" init -q -b main
+printf 'build/\n' >"$files_repo/.gitignore"
+touch "$files_repo/src/SetAsDefault.tsx" "$files_repo/build/out.o" "$files_repo/.github/ci.yml"
+bin/kelpie invoke project.add "path=$files_repo" >/dev/null || fail "project.add for the Files checks failed"
+files_project="$(state '.selectedProject')"
+bin/kelpie invoke inspector.select section=files >/dev/null || fail "inspector.select of the Files section failed"
+rows='.windows[0].filesPanel.rows | join(" ")'
+wait_state "$rows" '.github/ src/ .gitignore' "the Files section did not list the folder without its ignored files"
+bin/kelpie invoke files.filter query=asd >/dev/null || fail "files.filter failed"
+wait_state "$rows" 'src/ src/SetAsDefault.tsx' "files.filter did not show the match under its folder"
+[[ "$(state '.windows[0].filesPanel.matchCount')" == 1 ]] || fail "files.filter did not count one match"
+bin/kelpie invoke files.filter >/dev/null || fail "files.filter without a query failed"
+wait_state "$rows" '.github/ src/ .gitignore' "clearing the filter did not bring back the tree"
+bin/kelpie invoke settings.set key=files.show-hidden value=false >/dev/null || fail "settings.set of files.show-hidden failed"
+wait_state "$rows" 'src/' "turning off hidden files left dot files in the Files section"
+bin/kelpie invoke settings.set key=files.show-ignored value=true >/dev/null || fail "settings.set of files.show-ignored failed"
+wait_state "$rows" 'build/ src/' "turning on ignored files did not show the ignored folder"
+bin/kelpie invoke settings.reset key=files.show-hidden >/dev/null || fail "settings.reset of files.show-hidden failed"
+bin/kelpie invoke settings.reset key=files.show-ignored >/dev/null || fail "settings.reset of files.show-ignored failed"
+touch "$files_repo/notes.md"
+bin/kelpie invoke files.refresh >/dev/null || fail "files.refresh failed"
+wait_state "$rows" '.github/ src/ .gitignore notes.md' "files.refresh did not show a new file"
+must_fail files.openWith app=com.apple.Terminal
+must_fail files.filter query=x path=/etc
+bin/kelpie invoke space.select space=scratchpad >/dev/null || fail "space.select of the Scratchpad for the Files checks failed"
+must_fail files.filter query=x
+must_fail files.refresh
+must_fail files.showInFinder
+bin/kelpie invoke project.remove "project=$files_project" >/dev/null || fail "project.remove after the Files checks failed"
+bin/kelpie invoke inspector.toggle >/dev/null || fail "inspector.toggle after the Files checks failed"
+sleep 1
 
 bin/kelpie invoke space.select space=scratchpad >/dev/null || fail "space.select before the session checks failed"
 child_terminal="$(open_terminal command="sh -c 'echo child-\$\$; exec sleep 300'")"
@@ -555,7 +606,7 @@ new_split_child="$(record_child "$split_terminal")"
 kill -0 "$child" 2>/dev/null || fail "a host crash ended the child of another tab"
 
 child_session="$(session_of "$child_terminal")"
-bin/kelpie invoke terminal.close "terminal=$child_terminal" >/dev/null || fail "terminal.close of the session tab failed"
+bin/kelpie invoke terminal.close "terminal=$child_terminal" force=true >/dev/null || fail "terminal.close of the session tab failed"
 for _ in $(seq 50); do kill -0 "$child" 2>/dev/null || break; sleep 0.2; done
 ! kill -0 "$child" 2>/dev/null || fail "terminal.close left the child $child running"
 for _ in $(seq 25); do [[ -e "$KELPIE_SESSIONS/$child_session.json" ]] || break; sleep 0.2; done

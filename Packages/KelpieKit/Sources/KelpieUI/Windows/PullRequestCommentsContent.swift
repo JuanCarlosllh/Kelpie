@@ -6,9 +6,8 @@ struct PullRequestCommentsContent: Equatable {
     struct Card: Equatable, Identifiable {
         let id: String
         let author: String
-        let isBot: Bool
         let avatarURL: URL?
-        let label: String?
+        let detail: String?
         let createdAt: Date
         let body: String
     }
@@ -56,9 +55,8 @@ struct PullRequestCommentsContent: Equatable {
         return Card(
             id: comment.id,
             author: comment.author,
-            isBot: comment.isBot,
             avatarURL: avatar,
-            label: comment.kind.label,
+            detail: [comment.isBot ? "Bot" : nil, comment.kind.label].compactMap(\.self).joined(separator: " · ").nilIfEmpty,
             createdAt: comment.createdAt,
             body: comment.body,
         )
@@ -80,6 +78,12 @@ private extension CommentAudience {
         case .humans: "No comments from people"
         case .bots: "No comments from bots"
         }
+    }
+}
+
+private extension String {
+    var nilIfEmpty: String? {
+        isEmpty ? nil : self
     }
 }
 

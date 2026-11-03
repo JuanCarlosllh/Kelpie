@@ -8,6 +8,7 @@ public enum TerminalError: Error, Equatable {
     case paneRemoved
     case worktreeDeleting
     case settingsNotWritten
+    case running(String)
 }
 
 extension TerminalError: CustomStringConvertible {
@@ -22,6 +23,7 @@ extension TerminalError: CustomStringConvertible {
         case .paneRemoved: "the pane was closed"
         case .worktreeDeleting: "the worktree of this terminal is being deleted"
         case .settingsNotWritten: "the terminal settings could not be written, see scripts/logs.sh"
+        case let .running(summary): "still running: \(summary), pass force=true to stop anyway"
         }
     }
 }

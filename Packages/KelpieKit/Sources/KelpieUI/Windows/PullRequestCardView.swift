@@ -27,17 +27,7 @@ struct PullRequestCardView: View {
                     .foregroundStyle(ink(pullRequest.status.tint))
                     .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 }
                 VStack(alignment: .leading, spacing: 3) {
-                    Button {
-                        model.run(.openPullRequest, ["space": space.argument])
-                    } label: {
-                        Text(verbatim: pullRequest.title)
-                            .fontWeight(.medium)
-                            .underline()
-                            .lineLimit(2)
-                            .multilineTextAlignment(.leading)
-                    }
-                    .buttonStyle(.plain)
-                    .help(pullRequest.openTitle)
+                    title(pullRequest)
                     Text(verbatim: content.reference)
                         .foregroundStyle(.secondary)
                 }
@@ -66,6 +56,21 @@ struct PullRequestCardView: View {
         .frame(width: PullRequestCard.width, alignment: .leading)
         .glassEffect(in: .rect(cornerRadius: 14))
         .accessibilityElement(children: .contain)
+    }
+
+    private func title(_ pullRequest: PullRequest) -> some View {
+        Button {
+            model.run(.openPullRequest, ["space": space.argument])
+        } label: {
+            Text(verbatim: pullRequest.title)
+                .fontWeight(.medium)
+                .underline()
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+        }
+        .buttonStyle(.plain)
+        .clickable()
+        .help(pullRequest.openTitle)
     }
 
     private func ink(_ tint: StatusTint) -> Color {
