@@ -53,6 +53,17 @@ struct MarkdownViewTests {
         #expect(Double(view.textView.textContainerOrigin.x) == (Double(view.contentSize.width) - MarkdownStyle.column) / 2)
     }
 
+    /// Non-contiguous layout lost the height of code blocks and tables once the column moved, so lines piled up on each other.
+    @Test func aResizeKeepsEveryLineInItsPlace() throws {
+        let view = view("```\ncode\n```\n\n| A |\n|---|\n| b |\n\n" + Self.sections(), width: 1200)
+        let before = try rect(of: "Section 20", in: view).minY
+
+        view.frame.size.width = 1100
+        view.layoutSubtreeIfNeeded()
+
+        #expect(try Double(rect(of: "Section 20", in: view).minY) == Double(before))
+    }
+
     @Test func scrollingToAHeadingBringsItToTheTopAndReportsIt() {
         let view = view(Self.sections())
         var reported: [String?] = []
@@ -126,7 +137,91 @@ struct MarkdownViewTests {
         #expect(clicked == [url])
     }
 
+    /// A marker at the start of the indent stood apart from its text, like a column of its own.
+    @Test func aMarkerEndsJustBeforeItsTextAndANestedOneRightOfItsParentText() throws {
+        let view = view("- Bullet\n  - Nested\n\n10. Tenth\n\n- [ ] Task")
+
+        for (marker, words) in [("•", "Bullet"), ("◦", "Nested"), ("10.", "Tenth"), ("☐", "Task")] {
+            let gap = try Double(rect(of: words, in: view).minX - rect(of: marker, in: view).maxX)
+            #expect(abs(gap - MarkdownStyle.markerGap) < 0.5, "\(marker) ends \(gap) before its text")
+        }
+        #expect(try rect(of: "◦", in: view).minX > rect(of: "Bullet", in: view).minX)
+    }
+
+    /// A background colour fills the whole line, so the inline code of wrapped lines joined into one band.
+    @Test func inlineCodeIsTintedOnlyAsHighAsItsText() throws {
+        let view = view("Some `code` here.")
+        let font = try #require(view.textView.textStorage?.attribute(.font, at: glyphs(of: "code", in: view).location, effectiveRange: nil) as? NSFont)
+        let bitmap = try backgrounds(of: view)
+        let column = try Int(rect(of: "code", in: view).midX)
+
+        let alphas = (0 ..< bitmap.pixelsHigh).map { bitmap.colorAt(x: column, y: $0)?.alphaComponent ?? 0 }
+        let tinted = alphas.filter { $0 > 0 && $0 >= (alphas.max() ?? 0) / 2 }
+
+        #expect(!tinted.isEmpty)
+        #expect(Double(tinted.count) <= Double(font.ascender - font.descender) + 2 * MarkdownStyle.inlineCodeOutset.height + 1)
+    }
+
+    /// The tint reached into the spaces around the code, so the words beside it looked glued to it.
+    @Test func inlineCodeKeepsClearOfTheWordsBesideIt() throws {
+        let view = view("Some `code` here.")
+        let bitmap = try backgrounds(of: view)
+        let row = try Int(baseline(of: "code", in: view)) - 3
+
+        let tinted = (0 ..< bitmap.pixelsWide).filter { (bitmap.colorAt(x: $0, y: row)?.alphaComponent ?? 0) > 0 }
+        let before = try Double(#require(tinted.first)) - Double(rect(of: "Some", in: view).maxX)
+        let after = try Double(rect(of: "here", in: view).minX) - Double(#require(tinted.last) + 1)
+
+        #expect(before > 3)
+        #expect(after > 3)
+    }
+
+    @Test func aSelectionShowsOverInlineCode() throws {
+        let view = view("Some `code` here.")
+        view.textView.setSelectedRange(NSRange(location: 0, length: (view.textView.string as NSString).length))
+        let bitmap = try backgrounds(of: view)
+        let row = try Int(baseline(of: "code", in: view)) - 3
+
+        #expect(try bitmap.colorAt(x: Int(rect(of: "code", in: view).midX), y: row) == bitmap.colorAt(x: Int(rect(of: "Some", in: view).midX), y: row))
+    }
+
     private func colour(at index: Int, in view: MarkdownView) -> NSColor? {
         view.textView.layoutManager?.temporaryAttribute(.foregroundColor, atCharacterIndex: index, effectiveRange: nil) as? NSColor
+    }
+
+    private func glyphs(of words: String, in view: MarkdownView) throws -> NSRange {
+        let range = (view.textView.string as NSString).range(of: words)
+        try #require(range.location != NSNotFound, "\(words) is not in the text")
+        return try #require(view.textView.layoutManager).glyphRange(forCharacterRange: range, actualCharacterRange: nil)
+    }
+
+    private func rect(of words: String, in view: MarkdownView) throws -> NSRect {
+        let layout = try #require(view.textView.layoutManager)
+        return try layout.boundingRect(forGlyphRange: glyphs(of: words, in: view), in: #require(view.textView.textContainer))
+    }
+
+    private func baseline(of words: String, in view: MarkdownView) throws -> Double {
+        let layout = try #require(view.textView.layoutManager)
+        let glyph = try glyphs(of: words, in: view).location
+        return Double(layout.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil).minY + layout.location(forGlyphAt: glyph).y)
+    }
+
+    /// Only the backgrounds of the first lines, in container points with the top left at the origin, as the text view draws them.
+    private func backgrounds(of view: MarkdownView) throws -> NSBitmapImageRep {
+        let layout = try #require(view.textView.layoutManager)
+        let container = try #require(view.textView.textContainer)
+        let width = Int(container.size.width)
+        let height = Int(layout.lineFragmentRect(forGlyphAt: 0, effectiveRange: nil).maxY.rounded(.up)) + 2
+        let bitmap = try #require(NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0,
+        ))
+        let context = try #require(NSGraphicsContext(bitmapImageRep: bitmap)).cgContext
+        context.translateBy(x: 0, y: CGFloat(height))
+        context.scaleBy(x: 1, y: -1)
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)
+        layout.drawBackground(forGlyphRange: layout.glyphRange(for: container), at: .zero)
+        NSGraphicsContext.current = nil
+        return bitmap
     }
 }

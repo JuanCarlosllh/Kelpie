@@ -49,9 +49,12 @@ struct MarkdownTextBuilder {
         let style = Self.style(in: context, before: before)
         let line = NSMutableAttributedString()
         if let marker {
-            style.firstLineHeadIndent = context.indent - MarkdownStyle.indent
-            style.tabStops = [NSTextTab(textAlignment: .left, location: context.indent)]
-            line.append(NSAttributedString(string: marker + "\t", attributes: [.font: font, .foregroundColor: NSColor.secondaryLabelColor]))
+            style.firstLineHeadIndent = 0
+            style.tabStops = [
+                NSTextTab(textAlignment: .right, location: context.indent - MarkdownStyle.markerGap),
+                NSTextTab(textAlignment: .left, location: context.indent),
+            ]
+            line.append(NSAttributedString(string: "\t" + marker + "\t", attributes: [.font: font, .foregroundColor: context.colour]))
         }
         line.append(self.inline(inline, font: font, colour: context.colour))
         line.append(NSAttributedString(string: "\n", attributes: [.font: font]))
@@ -67,7 +70,8 @@ struct MarkdownTextBuilder {
 
     private mutating func list(ordered: Bool, start: Int, items: [MarkdownItem], in context: MarkdownContext) {
         var inner = context
-        inner.indent += MarkdownStyle.indent
+        let numbers = ordered ? items.indices.map { NSAttributedString(string: "\(start + $0).", attributes: [.font: MarkdownStyle.body]).size().width } : []
+        inner.indent += max(MarkdownStyle.indent, ((numbers.max() ?? 0) + MarkdownStyle.markerGap).rounded(.up))
         inner.level += 1
         inner.gap = MarkdownStyle.gap / 3
         for (offset, item) in items.enumerated() {

@@ -16,7 +16,12 @@ extension MarkdownTextBuilder {
                 let block = NSTextTableBlock(table: table, startingRow: row, rowSpan: 1, startingColumn: column, columnSpan: 1)
                 block.setWidth(1, type: .absoluteValueType, for: .border)
                 block.setBorderColor(.separatorColor)
-                block.setWidth(6, type: .absoluteValueType, for: .padding)
+                for edge in [NSRectEdge.minX, .maxX] {
+                    block.setWidth(MarkdownStyle.cellPadding.width, type: .absoluteValueType, for: .padding, edge: edge)
+                }
+                for edge in [NSRectEdge.minY, .maxY] {
+                    block.setWidth(MarkdownStyle.cellPadding.height, type: .absoluteValueType, for: .padding, edge: edge)
+                }
                 if row == 0 { block.backgroundColor = .quaternarySystemFill }
                 var inside = Self.entering(block, from: context)
                 inside.gap = 0
@@ -51,7 +56,23 @@ extension MarkdownTextBuilder {
             }
             result.append(NSAttributedString(string: String(source[run.range].characters), attributes: attributes))
         }
+        Self.makeRoom(aroundCodeIn: result)
         return result
+    }
+
+    /// The tint of inline code reaches past its text, so the characters on either side move away by as much.
+    private static func makeRoom(aroundCodeIn text: NSMutableAttributedString) {
+        var code: [NSRange] = []
+        text.enumerateAttribute(.inlineCode, in: NSRange(location: 0, length: text.length)) { value, range, _ in
+            if value != nil { code.append(range) }
+        }
+        let string = text.string as NSString
+        for range in code {
+            let ends = [range.location > 0 ? range.location - 1 : nil, NSMaxRange(range) - 1].compactMap(\.self)
+            for end in ends {
+                text.addAttribute(.kern, value: MarkdownStyle.inlineCodeOutset.width, range: string.rangeOfComposedCharacterSequence(at: end))
+            }
+        }
     }
 
     private mutating func attributes(of run: AttributedString.Runs.Run, font: NSFont, colour: NSColor) -> [NSAttributedString.Key: Any] {
@@ -59,7 +80,8 @@ extension MarkdownTextBuilder {
         var attributes: [NSAttributedString.Key: Any] = [.foregroundColor: colour]
         if intent.contains(.code) {
             attributes[.font] = NSFont.monospacedSystemFont(ofSize: font.pointSize * 0.875, weight: .regular)
-            attributes[.backgroundColor] = NSColor.quaternarySystemFill
+            attributes[.foregroundColor] = MarkdownStyle.inlineCode
+            attributes[.inlineCode] = true
         } else {
             var traits: NSFontDescriptor.SymbolicTraits = []
             if intent.contains(.stronglyEmphasized) { traits.insert(.bold) }

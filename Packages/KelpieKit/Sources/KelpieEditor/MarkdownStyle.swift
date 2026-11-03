@@ -1,13 +1,29 @@
 import AppKit
 
-/// The reader's measures: a first guess, tuned on screen. Colours are dynamic system colours, so light and dark need no rebuild.
+extension NSAttributedString.Key {
+    /// Marks inline code, whose tint the reader's layout manager draws as high as its text.
+    static let inlineCode = NSAttributedString.Key("KelpieInlineCode")
+}
+
+/// The reader's measures: a first guess, tuned on screen. Colours are dynamic, so light and dark need no rebuild.
 enum MarkdownStyle {
     static let column = 720.0
     static let margin = 24.0
     static let indent = 24.0
+    static let markerGap = 8.0
     static let gap = 12.0
-    static let padding = 12.0
+    static let padding = 16.0
+    static let cellPadding = CGSize(width: 12, height: 6)
     static let lineHeight = 1.25
+    static let inlineCodeOutset = CGSize(width: 3, height: 1)
+
+    static let inlineCode = NSColor(name: "KelpieMarkdownInlineCode") { appearance in
+        isDark(appearance) ? NSColor(srgbRed: 0.84, green: 0.73, blue: 0.49, alpha: 1) : NSColor(srgbRed: 0.58, green: 0.36, blue: 0, alpha: 1)
+    }
+
+    static let inlineCodeFill = NSColor(name: "KelpieMarkdownInlineCodeFill") { appearance in
+        isDark(appearance) ? NSColor(white: 1, alpha: 0.1) : NSColor(white: 0, alpha: 0.06)
+    }
 
     static var body: NSFont {
         .systemFont(ofSize: 16)
@@ -28,5 +44,9 @@ enum MarkdownStyle {
 
     static func adding(_ traits: NSFontDescriptor.SymbolicTraits, to font: NSFont) -> NSFont {
         NSFont(descriptor: font.fontDescriptor.withSymbolicTraits(font.fontDescriptor.symbolicTraits.union(traits)), size: font.pointSize) ?? font
+    }
+
+    private static func isDark(_ appearance: NSAppearance) -> Bool {
+        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
     }
 }

@@ -29,6 +29,7 @@ public final class MarkdownView: NSScrollView, DragHosting, NSTextViewDelegate {
 
     public init() {
         textView = EditorTextView(usingTextLayoutManager: false)
+        textView.textContainer?.replaceLayoutManager(MarkdownLayoutManager())
         super.init(frame: .zero)
         configure()
         contentView.postsBoundsChangedNotifications = true
@@ -113,7 +114,7 @@ public final class MarkdownView: NSScrollView, DragHosting, NSTextViewDelegate {
         }
     }
 
-    /// Non-contiguous layout knows a line's place only once the text above it is laid out, and the clip view does not clamp.
+    /// Layout runs lazily, so a line's place is known only once the text above it is laid out, and the clip view does not clamp.
     private func scroll(toY target: Double) {
         guard target > 0, let layout = textView.layoutManager, let container = textView.textContainer else {
             contentView.scroll(to: NSPoint(x: contentView.bounds.minX, y: 0))
@@ -191,7 +192,8 @@ public final class MarkdownView: NSScrollView, DragHosting, NSTextViewDelegate {
         textView.autoresizingMask = [.width, .height]
         textView.textContainer?.containerSize = NSSize(width: Self.unbounded, height: Self.unbounded)
         textView.textContainer?.widthTracksTextView = true
-        textView.layoutManager?.allowsNonContiguousLayout = true
+        // Non-contiguous layout lost the height of text blocks and tables when the column moved, and no later layout repaired it.
+        textView.layoutManager?.allowsNonContiguousLayout = false
         textView.delegate = self
         documentView = textView
         hasVerticalScroller = true

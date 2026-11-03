@@ -46,6 +46,16 @@ struct MarkdownTextTests {
         #expect(block.backgroundColor != nil)
     }
 
+    /// In the body colour on a faint tint, inline code read as plain text.
+    @Test func inlineCodeHasItsOwnColourAndTint() throws {
+        let code = try attributes(of: "inline code")
+
+        #expect(code[.foregroundColor] as? NSColor == MarkdownStyle.inlineCode)
+        #expect(try attributes(of: "A paragraph")[.foregroundColor] as? NSColor != MarkdownStyle.inlineCode)
+        #expect(code[.inlineCode] != nil)
+        #expect(code[.backgroundColor] == nil)
+    }
+
     @Test func eachCodeBlockIsListedWithItsLanguageForColouring() {
         let code = rendering.code.map { ($0.language, (rendering.text.string as NSString).substring(with: $0.range)) }
 
