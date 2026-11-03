@@ -6,7 +6,9 @@ import KelpieCore
 public final class DiffView: NSScrollView, DragHosting, NSTextViewDelegate {
     private static let unbounded = CGFloat(Float.greatestFiniteMagnitude)
     private static let font = NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)
-    private static let bold = NSFont.monospacedSystemFont(ofSize: 13, weight: .semibold)
+    private static let headerFont = NSFont.systemFont(ofSize: 13, weight: .semibold)
+    static let headerHeight = 30.0
+    private static let headerGap = 18.0
 
     /// Where the screen stood, by file path and line, so it survives files moving above it.
     private struct Anchor {
@@ -164,7 +166,7 @@ public final class DiffView: NSScrollView, DragHosting, NSTextViewDelegate {
         reflectScrolledClipView(contentView)
     }
 
-    /// File rows are bold and notes quiet. The link of a left-out file holds its index, never a URL.
+    /// File rows are headers and notes quiet. The link of a left-out file holds its index, never a URL.
     private func style() {
         guard let storage = textView.textStorage else { return }
         let link = DiffDocument.showFile.utf16.count
@@ -172,7 +174,7 @@ public final class DiffView: NSScrollView, DragHosting, NSTextViewDelegate {
         for (index, row) in document.rows.enumerated() where row.kind == .file || row.kind == .note {
             let range = NSRange(location: document.starts[index], length: row.text.utf16.count)
             guard row.kind == .note else {
-                storage.addAttribute(.font, value: Self.bold, range: range)
+                styleHeader(row, at: range, first: index == 0, in: storage)
                 continue
             }
             storage.addAttribute(.foregroundColor, value: NSColor.secondaryLabelColor, range: range)
@@ -181,6 +183,24 @@ public final class DiffView: NSScrollView, DragHosting, NSTextViewDelegate {
             }
         }
         storage.endEditing()
+    }
+
+    /// Taller than a code line and after a gap, in the interface font, with the status letter and counts in colour.
+    private func styleHeader(_ row: DiffRow, at range: NSRange, first: Bool, in storage: NSTextStorage) {
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.minimumLineHeight = Self.headerHeight
+        paragraph.maximumLineHeight = Self.headerHeight
+        paragraph.paragraphSpacingBefore = first ? 0 : Self.headerGap
+        let lift = (Self.headerHeight - Self.headerFont.ascender + Self.headerFont.descender) / 2
+        storage.addAttributes([.font: Self.headerFont, .paragraphStyle: paragraph, .baselineOffset: lift], range: range)
+        guard files.indices.contains(row.file) else { return }
+        let change = files[row.file].change
+        storage.addAttribute(.foregroundColor, value: DiffPalette.status(change.status), range: NSRange(location: range.location, length: 1))
+        guard let additions = change.additions, let deletions = change.deletions else { return }
+        let added = "+\(additions)".utf16.count
+        let removed = "−\(deletions)".utf16.count
+        storage.addAttribute(.foregroundColor, value: NSColor.systemGreen, range: NSRange(location: NSMaxRange(range) - removed - 1 - added, length: added))
+        storage.addAttribute(.foregroundColor, value: NSColor.systemRed, range: NSRange(location: NSMaxRange(range) - removed, length: removed))
     }
 
     /// Unchanged files paint their kept colours at once. The others colour one by one, from the file on screen down.
@@ -269,7 +289,7 @@ public final class DiffView: NSScrollView, DragHosting, NSTextViewDelegate {
     }
 }
 
-/// Paints each added, removed, header and file row across the whole width, behind the text and the selection.
+/// Paints each added, removed and hunk header row, and each file header, across the whole width, behind the text and the selection.
 final class DiffTextView: EditorTextView {
     var document: DiffDocument? {
         didSet { needsDisplay = true }
@@ -282,7 +302,13 @@ final class DiffTextView: EditorTextView {
         let characters = layout.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
         var index = document.row(at: characters.location)
         while index < document.rows.count, document.starts[index] <= NSMaxRange(characters) {
-            if let colour = DiffPalette.background(document.rows[index].kind) {
+            if document.rows[index].kind == .file {
+                let used = layout.lineFragmentUsedRect(forGlyphAt: layout.glyphIndexForCharacter(at: document.starts[index]), effectiveRange: nil)
+                DiffPalette.drawHeader(
+                    in: NSRect(x: bounds.minX, y: used.minY + textContainerOrigin.y, width: bounds.width, height: used.height),
+                    clippedTo: rect,
+                )
+            } else if let colour = DiffPalette.background(document.rows[index].kind) {
                 let fragment = layout.lineFragmentRect(forGlyphAt: layout.glyphIndexForCharacter(at: document.starts[index]), effectiveRange: nil)
                 colour.setFill()
                 NSRect(x: bounds.minX, y: fragment.minY + textContainerOrigin.y, width: bounds.width, height: fragment.height)

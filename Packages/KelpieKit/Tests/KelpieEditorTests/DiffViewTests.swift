@@ -218,4 +218,44 @@ struct DiffRenderTests {
         let lighter = try rightEdge(of: [binary]) { $0.brightnessComponent > background.brightnessComponent + 0.02 }
         #expect(lighter > 0)
     }
+
+    /// Files must stand apart, so each header is a tall band from edge to edge, gutter included, with a gap before it.
+    @Test func aFileHeaderIsATallBandFromEdgeToEdgeAfterAGap() throws {
+        let files = try ["a.txt", "b.txt"].map { path in
+            try FileDiff(
+                change: FileChange(path: path, previousPath: nil, status: .modified, additions: 1, deletions: 1),
+                body: .hunks(PatchParser.hunks("@@ -1 +1 @@\n-a\n+b\n")),
+                oldText: "a\n",
+                newText: "b\n",
+            )
+        }
+        let view = DiffView()
+        window.appearance = NSAppearance(named: .darkAqua)
+        view.frame = NSRect(x: 0, y: 0, width: 600, height: 200)
+        window.contentView = view
+        view.show(DiffDocument(files: files, more: 0), files: files)
+        view.layoutSubtreeIfNeeded()
+        let layout = try #require(view.textView.layoutManager)
+        try layout.ensureLayout(for: #require(view.textView.textContainer))
+        let second = view.document.starts[view.document.fileRows[1]]
+        let glyph = layout.glyphIndexForCharacter(at: second)
+        let header = layout.lineFragmentUsedRect(forGlyphAt: glyph, effectiveRange: nil)
+        let fragment = layout.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
+        let code = layout.lineFragmentUsedRect(forGlyphAt: layout.glyphIndexForCharacter(at: view.document.starts[2]), effectiveRange: nil)
+        let image = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: image)
+        let scale = Double(image.pixelsHigh) / view.bounds.height
+        func brightness(x left: Double, y top: Double) -> Double {
+            let point = view.convert(NSPoint(x: left, y: top + view.textView.textContainerOrigin.y), from: view.textView)
+            let row = Int((view.isFlipped ? point.y : view.bounds.height - point.y) * scale)
+            return Double(image.colorAt(x: Int(left * scale), y: row)?.usingColorSpace(.sRGB)?.brightnessComponent ?? 0)
+        }
+        let background = brightness(x: 2, y: code.midY)
+
+        #expect(header.height >= code.height + 8)
+        #expect(header.minY - fragment.minY >= 8)
+        #expect(brightness(x: 590, y: header.midY) > background + 0.03)
+        #expect(brightness(x: 2, y: header.midY) > background + 0.03)
+        #expect(abs(brightness(x: 590, y: (fragment.minY + header.minY) / 2) - background) < 0.02)
+    }
 }
