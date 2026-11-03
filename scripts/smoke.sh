@@ -669,7 +669,8 @@ wait_text "$split_terminal" "session ended"
 [[ "$(terminal "$split_terminal" .exitCode)" == null ]] || fail "a lost session was reported as a program exit"
 launch
 has_terminal "$split_terminal" || fail "the tab of the crashed host did not come back"
-new_split_child="$(record_child "$split_terminal")"
+new_split_child=""
+for _ in $(seq 25); do new_split_child="$(record_child "$split_terminal")" && break; sleep 0.2; done
 [[ -n "$new_split_child" && "$new_split_child" != "$split_child" ]] || fail "the tab of the crashed host did not get a fresh shell"
 [[ "$(record_child "$child_terminal")" == "$child" ]] || fail "a host crash touched the other tab"
 kill -0 "$child" 2>/dev/null || fail "a host crash ended the child of another tab"
