@@ -16,10 +16,17 @@ enum GitChangeOutput {
         let letters: Substring
         let path: String
         let previous: String?
+        let oldBlob: String?
+        let newBlob: String?
     }
 
     static func diff(_ data: Data) -> [FileChange] {
-        changes(fields(data)[...])
+        listed(data).map(\.change)
+    }
+
+    /// `diff --raw --numstat -z --no-abbrev`, with the blob ids a review reads.
+    static func listed(_ data: Data) -> [ListedChange] {
+        listed(fields(data)[...])
     }
 
     /// Records start with 0x1E, the header fields part on 0x1F, and a merge has no body.
@@ -36,7 +43,7 @@ enum GitChangeOutput {
                 date: Date(timeIntervalSince1970: seconds),
                 parents: header[3].split(separator: " ").map(String.init),
                 subject: String(header[4]),
-                files: changes(fields(Data(body))[...]),
+                files: listed(fields(Data(body))[...]).map(\.change),
             )
         }
     }
@@ -67,16 +74,21 @@ enum GitChangeOutput {
     }
 
     /// The status entries come first, then the counts in the same order, so they pair by position.
-    private static func changes(_ fields: ArraySlice<String>) -> [FileChange] {
+    static func listed(_ fields: ArraySlice<String>) -> [ListedChange] {
         var fields = fields
         var entries: [Entry] = []
         while let field = fields.first, field.hasPrefix(":") {
             fields.removeFirst()
-            let letters = field.split(separator: " ").last ?? ""
-            let isRename = letters.hasPrefix("R") || letters.hasPrefix("C")
+            let parts = field.split(separator: " ")
             let first = fields.popFirst() ?? ""
-            let second = isRename ? fields.popFirst() : nil
-            entries.append(Entry(letters: letters, path: second ?? first, previous: second == nil ? nil : first))
+            let second = hasTwoPaths(field) ? fields.popFirst() : nil
+            entries.append(Entry(
+                letters: parts.last ?? "",
+                path: second ?? first,
+                previous: second == nil ? nil : first,
+                oldBlob: parts.count > 2 ? blob(parts[2]) : nil,
+                newBlob: parts.count > 3 ? blob(parts[3]) : nil,
+            ))
         }
         var counts: [(Int?, Int?)] = []
         while let field = fields.popFirst() {
@@ -87,8 +99,20 @@ enum GitChangeOutput {
         }
         return entries.enumerated().map { index, entry in
             let count = counts.indices.contains(index) ? counts[index] : (nil, nil)
-            return FileChange(path: entry.path, previousPath: entry.previous, status: status(entry.letters), additions: count.0, deletions: count.1)
+            let change = FileChange(path: entry.path, previousPath: entry.previous, status: status(entry.letters), additions: count.0, deletions: count.1)
+            return ListedChange(change: change, oldBlob: entry.oldBlob, newBlob: entry.newBlob)
         }
+    }
+
+    /// A rename or a copy names its old path before its new one.
+    static func hasTwoPaths(_ record: String) -> Bool {
+        let letters = record.split(separator: " ").last ?? ""
+        return letters.hasPrefix("R") || letters.hasPrefix("C")
+    }
+
+    /// git writes zeros for a side that does not exist, or a worktree file it has not hashed.
+    private static func blob(_ id: Substring) -> String? {
+        id.allSatisfy { $0 == "0" } ? nil : String(id)
     }
 
     private static func status(_ letters: Substring) -> ChangeStatus {
