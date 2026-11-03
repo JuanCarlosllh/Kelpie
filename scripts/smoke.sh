@@ -654,6 +654,8 @@ for _ in $(seq 50); do [[ -e "$resume_record" ]] && break; sleep 0.2; done
 resume_child="$(jq -r .childPID "$resume_record")"
 for _ in $(seq 50); do [[ "$(ps -o args= -p "$resume_child")" == -* ]] && break; sleep 0.2; done
 [[ "$(ps -o args= -p "$resume_child")" == -* ]] || fail "the login shell did not take the tab after the agent exited"
+# The host names the foreground program once a second, so the exited agent can still guard the tab for a moment.
+wait_state "[.terminals[] | select(.id == $resume_terminal)][0].foreground" null "the resumed tab still reported a program at its prompt"
 bin/kelpie invoke terminal.close "terminal=$resume_terminal" >/dev/null || fail "terminal.close of the resumed tab failed"
 
 jq -cn --arg screenshot "$shot" --argjson quit "$quit_seconds" '{smoke: "passed", screenshot: $screenshot, quitSeconds: $quit}'
