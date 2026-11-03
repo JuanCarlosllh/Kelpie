@@ -10,13 +10,6 @@ public final class DiffView: NSScrollView, DragHosting, NSTextViewDelegate {
     static let headerHeight = 30.0
     private static let headerGap = 18.0
 
-    /// Where the screen stood, by file path and line, so it survives files moving above it.
-    private struct Anchor {
-        let path: String
-        let row: DiffRow
-        let later: [String]
-    }
-
     public let textView: NSTextView
     private let rowsView: DiffTextView
     private(set) var document = DiffDocument(files: [], more: 0)
@@ -29,11 +22,13 @@ public final class DiffView: NSScrollView, DragHosting, NSTextViewDelegate {
     public var onTopFileChange: ((Int?) -> Void)?
     public var onShowFile: ((Int) -> Void)?
 
-    public init() {
+    /// The old side of a split review scrolls with the new side, which alone shows a scroller.
+    public init(side: DiffSide? = nil) {
         rowsView = DiffTextView(usingTextLayoutManager: false)
         textView = rowsView
         super.init(frame: .zero)
         configure()
+        hasVerticalScroller = side != .old
         verticalRulerView = DiffRuler(textView: textView, scrollView: self)
         hasVerticalRuler = true
         rulersVisible = true
@@ -54,7 +49,7 @@ public final class DiffView: NSScrollView, DragHosting, NSTextViewDelegate {
     /// An equal review changes nothing. Otherwise the top line, the selection and the colours of unchanged files stay.
     public func show(_ document: DiffDocument, files: [FileDiff]) {
         guard document != self.document || files != self.files else { return }
-        let anchor = anchor()
+        let anchor = anchor
         let selection = carriedSelection(to: document, files: files)
         self.document = document
         self.files = files
@@ -62,7 +57,7 @@ public final class DiffView: NSScrollView, DragHosting, NSTextViewDelegate {
         style()
         rowsView.document = document
         (verticalRulerView as? DiffRuler)?.document = document
-        scroll(toRow: anchor.flatMap(row(matching:)) ?? 0)
+        scroll(toRow: anchor.flatMap(index(matching:)) ?? 0)
         if let selection { textView.setSelectedRange(selection) }
         updateTopFile()
         colour()
@@ -95,35 +90,18 @@ public final class DiffView: NSScrollView, DragHosting, NSTextViewDelegate {
         updateTopFile()
     }
 
-    private var firstVisibleIndex: Int? {
+    var firstVisibleIndex: Int? {
         guard let layout = textView.layoutManager, let container = textView.textContainer, !document.rows.isEmpty else { return nil }
         let top = NSPoint(x: 0, y: textView.visibleRect.minY - textView.textContainerOrigin.y + 1)
         let glyph = layout.glyphIndex(for: top, in: container)
         return document.row(at: layout.characterIndexForGlyph(at: glyph))
     }
 
-    private func updateTopFile() {
+    func updateTopFile() {
         let top = firstVisibleRow?.file
         guard top != topFile else { return }
         topFile = top
         onTopFileChange?(top)
-    }
-
-    private func anchor() -> Anchor? {
-        guard let index = firstVisibleIndex, document.paths.indices.contains(document.rows[index].file) else { return nil }
-        let row = document.rows[index]
-        return Anchor(path: document.paths[row.file], row: row, later: Array(document.paths.dropFirst(row.file + 1)))
-    }
-
-    /// The old side of a live review stays put while the agent edits, so its number anchors first. A file gone takes the next one.
-    private func row(matching anchor: Anchor) -> Int? {
-        guard let file = document.paths.firstIndex(of: anchor.path) else {
-            return anchor.later.lazy.compactMap { self.document.paths.firstIndex(of: $0) }.first.map { document.fileRows[$0] }
-        }
-        let rows = document.fileRows[file] ..< (file + 1 < document.fileRows.count ? document.fileRows[file + 1] : document.rows.count)
-        if let old = anchor.row.oldNumber, let index = rows.first(where: { document.rows[$0].oldNumber == old }) { return index }
-        if let new = anchor.row.newNumber, let index = rows.first(where: { document.rows[$0].newNumber == new }) { return index }
-        return document.fileRows[file]
     }
 
     /// A selection inside one file that did not change moves with that file.
@@ -144,7 +122,7 @@ public final class DiffView: NSScrollView, DragHosting, NSTextViewDelegate {
 
     /// Non-contiguous layout knows a line's place only once the text above it is laid out, so a scroll past the first
     /// row lays out the whole review. A file too short to reach the top then stops where the review ends.
-    private func scroll(toRow index: Int) {
+    func scroll(toRow index: Int) {
         guard let layout = textView.layoutManager, index > 0, document.starts.indices.contains(index) else {
             contentView.scroll(to: NSPoint(x: contentView.bounds.minX, y: 0))
             reflectScrolledClipView(contentView)

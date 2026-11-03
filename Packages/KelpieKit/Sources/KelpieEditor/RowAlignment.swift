@@ -20,6 +20,7 @@ final class RowAlignment: NSObject, @preconcurrency NSLayoutManagerDelegate {
     private let sides: [DiffView]
     private let measures = [Measure(), Measure()]
     private var heights: [[Int: CGFloat]] = [[:], [:]]
+    private var advances: [NSFont: CGFloat] = [:]
 
     init(old: DiffView, new: DiffView) {
         sides = [old, new]
@@ -65,8 +66,14 @@ final class RowAlignment: NSObject, @preconcurrency NSLayoutManagerDelegate {
               let container = view.textView.textContainer,
               let font = view.textView.font
         else { return false }
+        return CGFloat(text.utf16.count) * advance(of: font) <= container.size.width - 2 * container.lineFragmentPadding
+    }
+
+    private func advance(of font: NSFont) -> CGFloat {
+        if let advance = advances[font] { return advance }
         let advance = ("0" as NSString).size(withAttributes: [.font: font]).width
-        return CGFloat(text.utf16.count) * advance <= container.size.width - 2 * container.lineFragmentPadding
+        advances[font] = advance
+        return advance
     }
 
     private func height(of row: Int, on side: Int) -> CGFloat {

@@ -1,0 +1,55 @@
+import AppKit
+import KelpieCore
+
+extension DiffView: ReviewSurface {
+    public var anchor: DiffAnchor? {
+        guard let index = firstVisibleIndex, document.paths.indices.contains(document.rows[index].file) else { return nil }
+        let row = document.rows[index]
+        return DiffAnchor(
+            path: document.paths[row.file],
+            oldNumber: row.oldNumber,
+            newNumber: row.newNumber,
+            later: Array(document.paths.dropFirst(row.file + 1)),
+        )
+    }
+
+    public func show(_ documents: DiffDocuments, files: [FileDiff]) {
+        show(documents.unified, files: files)
+    }
+
+    public func scroll(to anchor: DiffAnchor) {
+        scroll(toRow: index(matching: anchor) ?? 0)
+        updateTopFile()
+    }
+
+    /// The old side of a live review stays put while the agent edits, so its number anchors first. A file gone takes the next one.
+    func index(matching anchor: DiffAnchor) -> Int? {
+        guard let file = document.paths.firstIndex(of: anchor.path) else {
+            return anchor.later.lazy.compactMap { self.document.paths.firstIndex(of: $0) }.first.map { document.fileRows[$0] }
+        }
+        let rows = document.fileRows[file] ..< (file + 1 < document.fileRows.count ? document.fileRows[file + 1] : document.rows.count)
+        if let old = anchor.oldNumber, let index = rows.first(where: { document.rows[$0].oldNumber == old }) { return index }
+        if let new = anchor.newNumber, let index = rows.first(where: { document.rows[$0].newNumber == new }) { return index }
+        return document.fileRows[file]
+    }
+
+    /// The row at the top of the screen, and how far the screen sits below that row's top.
+    var topRow: (row: Int, offset: CGFloat)? {
+        guard let index = firstVisibleIndex else { return nil }
+        return (index, textView.visibleRect.minY - top(ofRow: index))
+    }
+
+    /// Lays out only up to the row, so a split review can follow its other side on every scroll.
+    func scroll(toRow index: Int, offset: CGFloat) {
+        guard document.starts.indices.contains(index) else { return }
+        let bottom = max(0, textView.frame.height - contentView.bounds.height)
+        contentView.scroll(to: NSPoint(x: contentView.bounds.minX, y: min(max(0, top(ofRow: index) + offset), bottom)))
+        reflectScrolledClipView(contentView)
+    }
+
+    private func top(ofRow index: Int) -> CGFloat {
+        guard let layout = textView.layoutManager else { return 0 }
+        let glyph = layout.glyphIndexForCharacter(at: document.starts[index])
+        return layout.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil).minY + textView.textContainerOrigin.y
+    }
+}
