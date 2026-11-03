@@ -63,7 +63,8 @@ struct DiffContentTests {
     }
 
     private func open(_ path: String, _ scope: DiffScope) async throws -> DiffContent {
-        let content = try #require(kind.open(DiffTarget(root: repo, path: path, scope: scope).location) {} as? DiffContent)
+        let content = try #require(kind.open(DiffTarget(root: repo, scope: scope).location) {} as? DiffContent)
+        content.show(file: path)
         await content.loaded()
         return content
     }
@@ -99,11 +100,12 @@ struct DiffContentTests {
     }
 
     @Test func aTabWhoseFolderIsGoneIsDroppedOnRestoreAndSaysSoWhenOpen() async throws {
-        let location = DiffTarget(root: repo, path: "a.txt", scope: .branch).location
+        let location = DiffTarget(root: repo, scope: .branch).location
         try FileManager.default.removeItem(atPath: repo)
 
         #expect(!kind.exists(location))
         let content = try #require(kind.open(location) {} as? DiffContent)
+        content.show(file: "a.txt")
         await content.loaded()
         #expect(content.message == "The folder is gone or is not a git repository.")
     }
@@ -123,14 +125,26 @@ struct DiffContentTests {
         try write(Data("one\nTWO\n".utf8), to: "a.txt")
         try write(Data("new\n".utf8), to: "n.txt")
         var titles = 0
-        let content = try #require(kind.open(DiffTarget(root: repo, path: "a.txt", scope: .uncommitted).location) { titles += 1 } as? DiffContent)
+        let content = try #require(kind.open(DiffTarget(root: repo, scope: .uncommitted).location) { titles += 1 } as? DiffContent)
+        content.show(file: "a.txt")
         await content.loaded()
 
-        content.retarget(DiffTarget(root: repo, path: "n.txt", scope: .uncommitted))
+        content.retarget(DiffTarget(root: repo, scope: .uncommitted), file: "n.txt")
         await content.loaded()
 
         #expect(content.look.title == "n.txt · uncommitted")
         #expect(content.diffView?.textView.string == "@@ -0,0 +1,1 @@\nnew\n")
         #expect(titles > 0)
+    }
+
+    /// A layout saved before reviews named one file, and the tab restores showing it.
+    @Test func aLocationSavedWithAFileOpensShowingThatFile() async throws {
+        try write(Data("one\nTWO\n".utf8), to: "a.txt")
+        let content = try #require(kind.open("diff:\(repo)?file=a.txt&scope=uncommitted") {} as? DiffContent)
+        await content.loaded()
+
+        #expect(content.target == DiffTarget(root: repo, scope: .uncommitted))
+        #expect(content.look.title == "a.txt · uncommitted")
+        #expect(content.diffView?.textView.string == "@@ -1,2 +1,2 @@\none\ntwo\nTWO\n")
     }
 }

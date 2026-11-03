@@ -1,21 +1,24 @@
 import KelpieCore
 
 extension MainWindow {
-    /// An open diff of the target is selected. A preview is retargeted. Otherwise a tab opens in the review pane. The keys stay where they are.
+    /// An open review of the target is selected and shows the file. A preview is retargeted.
+    /// Otherwise a tab opens in the review pane. The keys stay where they are.
     func openDiff(_ request: DiffOpenRequest) throws {
-        let (space, target) = try request.target(in: workspace)
+        let destination = try request.target(in: workspace)
+        let (space, target, file) = (destination.space, destination.target, destination.file)
         guard !workspace.isDeleting(space) else { throw TerminalError.worktreeDeleting }
         if workspace.selected != space { try workspace.select(space) }
         let location = target.location
         if let open = workspace.tab(.diff, at: location) {
             if !request.isPreview { workspace.keep(open) }
             try workspace.reveal(open)
+            (tabs.content(of: open) as? DiffContent)?.show(file: file)
         } else if request.isPreview, let preview = workspace.preview(of: .diff, in: space), let content = tabs.content(of: preview) as? DiffContent {
             workspace.retarget(preview, to: location)
-            content.retarget(target)
+            content.retarget(target, file: file)
             try workspace.reveal(preview)
         } else {
-            try openDiffTab(at: location, in: space, preview: request.isPreview)
+            try openDiffTab(at: location, in: space, preview: request.isPreview).show(file: file)
         }
         sync()
     }
@@ -33,16 +36,9 @@ extension MainWindow {
         guard let content = tabs.content(of: id) as? DiffContent, let space = workspace.space(of: id) else {
             throw CommandError.invalidArguments("tab \(id.rawValue) is not a diff")
         }
-        let target = content.target
-        let files = diffFiles(of: target.scope, in: space)
-        guard let index = files.firstIndex(of: target.path), files.indices.contains(index + offset) else { return }
-        let next = DiffTarget(root: target.root, path: files[index + offset], scope: target.scope)
-        if let open = workspace.tab(.diff, at: next.location) {
-            try workspace.reveal(open)
-        } else {
-            workspace.retarget(id, to: next.location)
-            content.retarget(next)
-        }
+        let files = diffFiles(of: content.target.scope, in: space)
+        guard let file = content.file, let index = files.firstIndex(of: file), files.indices.contains(index + offset) else { return }
+        content.show(file: files[index + offset])
         sync()
     }
 
@@ -58,9 +54,11 @@ extension MainWindow {
         workspace.layout(of: space).terminals.contains { workspace.document($0)?.kind == .diff }
     }
 
-    private func openDiffTab(at location: String, in space: Space, preview: Bool) throws {
+    private func openDiffTab(at location: String, in space: Space, preview: Bool) throws -> DiffContent {
         guard let kind = documentKinds.first(where: { $0.kind == .diff }) else { throw CommandError.invalidArguments("this build cannot show diffs") }
-        let content = try kind.open(location) { [weak self] in self?.sync() }
+        guard let content = try kind.open(location, lookChanged: { [weak self] in self?.sync() }) as? DiffContent else {
+            throw CommandError.invalidArguments("\(location) is not a diff")
+        }
         let id = workspace.newDocument(.diff, at: location, isPreview: preview)
         do {
             try workspace.openForReview(id, in: space)
@@ -71,6 +69,7 @@ extension MainWindow {
         stack.add(content.view)
         tabs.add(content, as: id)
         content.attach(as: id) { [weak self] descriptor, arguments in self?.run(descriptor, arguments) }
+        return content
     }
 
     private func diffFiles(of scope: DiffScope, in space: Space) -> [String] {

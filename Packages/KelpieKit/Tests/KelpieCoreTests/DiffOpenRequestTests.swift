@@ -43,16 +43,35 @@ struct DiffOpenRequestTests {
 
     @Test func aFileInAWorktreeDiffsAgainstThatWorktree() throws {
         let request = try DiffOpenRequest(arguments: ["path": "/w/app/feature/Sources/a.swift", "scope": "branch"], home: home)
-        let (space, target) = try request.target(in: workspace)
+        let destination = try request.target(in: workspace)
+        let (space, target, file) = (destination.space, destination.target, destination.file)
         #expect(space == .worktree(feature))
-        #expect(target == DiffTarget(root: feature, path: "Sources/a.swift", scope: .branch))
+        #expect(target == DiffTarget(root: feature, scope: .branch))
+        #expect(file == "Sources/a.swift")
+    }
+
+    @Test func theRootOpensItsReviewAtTheTop() throws {
+        let request = try DiffOpenRequest(arguments: ["path": feature, "scope": "uncommitted"], home: home)
+        let destination = try request.target(in: workspace)
+        let (space, target, file) = (destination.space, destination.target, destination.file)
+        #expect(space == .worktree(feature))
+        #expect(target == DiffTarget(root: feature, scope: .uncommitted))
+        #expect(file == nil)
+    }
+
+    /// The section passes lowercase hashes, so an uppercase one from the socket still finds its open review.
+    @Test func aCommitHashIsLowercased() throws {
+        let request = try DiffOpenRequest(arguments: ["path": feature, "scope": "commit", "commit": "9F8E7D6"], home: home)
+        #expect(request.scope == .commit("9f8e7d6"))
     }
 
     @Test func aFileInTheProjectDiffsAgainstItsCheckout() throws {
         let request = try DiffOpenRequest(arguments: ["path": "/work/app/README.md", "scope": "uncommitted"], home: home)
-        let (space, target) = try request.target(in: workspace)
+        let destination = try request.target(in: workspace)
+        let (space, target, file) = (destination.space, destination.target, destination.file)
         #expect(space == .project(app))
-        #expect(target == DiffTarget(root: "/work/app", path: "README.md", scope: .uncommitted))
+        #expect(target == DiffTarget(root: "/work/app", scope: .uncommitted))
+        #expect(file == "README.md")
     }
 
     /// `..` is resolved before the lookup, so it cannot climb out of the worktree it names.

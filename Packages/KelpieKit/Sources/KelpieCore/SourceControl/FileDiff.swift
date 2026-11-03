@@ -49,6 +49,8 @@ public enum DiffBody: Equatable, Sendable {
     case notUTF8
     /// A revert, a mode change or a pure rename.
     case noTextChanges
+    /// The review was full before it reached this file.
+    case leftOut
 }
 
 public struct FileDiff: Equatable, Sendable {

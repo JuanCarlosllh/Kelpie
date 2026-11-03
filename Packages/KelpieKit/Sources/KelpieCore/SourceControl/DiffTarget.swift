@@ -9,36 +9,35 @@ public enum DiffScope: Equatable, Hashable, Sendable {
     case commit(String)
 }
 
+/// A review: every file of one scope in one repository. Which file shows is never part of it.
 public struct DiffTarget: Equatable, Hashable, Sendable {
     public let root: String
-    /// Relative to `root`.
-    public let path: String
     public let scope: DiffScope
 
-    public init(root: String, path: String, scope: DiffScope) {
+    public init(root: String, scope: DiffScope) {
         self.root = root
-        self.path = path
         self.scope = scope
     }
 }
 
 public extension DiffTarget {
-    /// `diff:/abs/root?file=rel/path&scope=commit&commit=hash`, always in this order, so an open tab is found by comparing strings.
+    /// `diff:/abs/root?scope=commit&commit=hash`, always in this order, so an open tab is found by comparing strings.
     var location: String {
         var components = URLComponents()
         components.scheme = "diff"
         components.path = root
-        var items = [URLQueryItem(name: "file", value: path), URLQueryItem(name: "scope", value: scope.name)]
+        var items = [URLQueryItem(name: "scope", value: scope.name)]
         if case let .commit(hash) = scope { items.append(URLQueryItem(name: "commit", value: hash)) }
         components.queryItems = items
         return components.string ?? ""
     }
 
-    init?(location: String) {
+    /// A `file` item, written before reviews, is only where to scroll.
+    static func parse(_ location: String) -> (target: DiffTarget, file: String?)? {
         guard let components = URLComponents(string: location), components.scheme == "diff", components.path.hasPrefix("/") else { return nil }
         let items = Dictionary((components.queryItems ?? []).map { ($0.name, $0.value ?? "") }) { first, _ in first }
-        guard let path = items["file"], !path.isEmpty, let scope = DiffScope(name: items["scope"], commit: items["commit"]) else { return nil }
-        self.init(root: components.path, path: path, scope: scope)
+        guard let scope = DiffScope(name: items["scope"], commit: items["commit"]) else { return nil }
+        return (DiffTarget(root: components.path, scope: scope), items["file"].flatMap { $0.isEmpty ? nil : $0 })
     }
 }
 

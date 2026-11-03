@@ -9,12 +9,12 @@ struct DiffKind: DocumentKind {
 
     /// A deleted file still has a diff, so only its folder must remain.
     func exists(_ location: String) -> Bool {
-        DiffTarget(location: location).map { Folder.exists($0.root) } ?? false
+        DiffTarget.parse(location).map { Folder.exists($0.target.root) } ?? false
     }
 
     func open(_ location: String, lookChanged: @escaping () -> Void) throws -> any TabContent {
-        guard let target = DiffTarget(location: location) else { throw CommandError.invalidArguments("\(location) is not a diff") }
-        return DiffContent(target: target, changes: changes, lookChanged: lookChanged)
+        guard let (target, file) = DiffTarget.parse(location) else { throw CommandError.invalidArguments("\(location) is not a diff") }
+        return DiffContent(target: target, file: file, changes: changes, lookChanged: lookChanged)
     }
 }
 
@@ -22,13 +22,14 @@ enum DiffAction {
     case previous, next, keep, openFile
 }
 
-/// A read-only diff of one file in one scope, read again on demand and retargeted when it is the preview.
+/// A read-only diff of one file of a review, read again on demand and retargeted when it is the preview.
 @MainActor
 final class DiffContent: TabContent {
     private let changes: any ChangeReading
     private let lookChanged: () -> Void
     private let page = DiffPage()
     private(set) var target: DiffTarget
+    private(set) var file: String?
     private(set) var diff: FileDiff?
     private(set) var message: String?
     private(set) var diffView: DiffView?
@@ -36,8 +37,9 @@ final class DiffContent: TabContent {
     private var tab: TabID?
     private var run: ((CommandDescriptor, [String: String]) -> Void)?
 
-    init(target: DiffTarget, changes: any ChangeReading, lookChanged: @escaping () -> Void) {
+    init(target: DiffTarget, file: String?, changes: any ChangeReading, lookChanged: @escaping () -> Void) {
         self.target = target
+        self.file = file
         self.changes = changes
         self.lookChanged = lookChanged
         load()
@@ -52,7 +54,7 @@ final class DiffContent: TabContent {
     }
 
     var look: TabLook {
-        TabLook(title: "\((target.path as NSString).lastPathComponent) · \(scopeLabel)")
+        TabLook(title: file.map { "\(($0 as NSString).lastPathComponent) · \(scopeLabel)" } ?? scopeLabel)
     }
 
     func text() throws(TerminalError) -> String {
@@ -69,9 +71,16 @@ final class DiffContent: TabContent {
         self.run = run
     }
 
+    /// Another file of the same review, or nothing for no file.
+    func show(file: String?) {
+        guard let file, file != self.file else { return }
+        retarget(target, file: file)
+    }
+
     /// The preview shows another file from the top.
-    func retarget(_ target: DiffTarget) {
+    func retarget(_ target: DiffTarget, file: String?) {
         self.target = target
+        self.file = file
         diff = nil
         diffView = nil
         load()
@@ -92,15 +101,17 @@ final class DiffContent: TabContent {
         loading?.cancel()
         let target = target
         let changes = changes
+        message = file == nil ? Self.message(for: .noTextChanges) : nil
         show(nil)
+        guard let file else { return }
         loading = Task { [weak self] in
             let result: Result<FileDiff, ChangeError>
             do throws(ChangeError) {
-                result = try await .success(changes.diff(of: target))
+                result = try await .success(changes.diff(of: file, in: target))
             } catch {
                 result = .failure(error)
             }
-            guard let self, !Task.isCancelled, self.target == target else { return }
+            guard let self, !Task.isCancelled, self.target == target, self.file == file else { return }
             show(result)
         }
     }
@@ -110,7 +121,7 @@ final class DiffContent: TabContent {
         case let .success(diff) where diff.body.isHunks:
             self.diff = diff
             message = nil
-            if let diffView { diffView.show(diff) } else { diffView = DiffView(diff: diff, path: target.path) }
+            if let diffView { diffView.show(diff) } else { diffView = DiffView(diff: diff, path: file ?? "") }
         case let .success(diff):
             self.diff = diff
             message = Self.message(for: diff.body)
@@ -122,7 +133,7 @@ final class DiffContent: TabContent {
         case nil:
             break
         }
-        let header = DiffHeader(path: target.path, scope: scopeLabel, isDeleted: diff?.change.status == .deleted) { [weak self] in self?.act($0) }
+        let header = DiffHeader(path: file ?? "", scope: scopeLabel, isDeleted: file == nil || diff?.change.status == .deleted) { [weak self] in self?.act($0) }
         page.show(header: header, body: diffView, message: message)
     }
 
@@ -133,7 +144,9 @@ final class DiffContent: TabContent {
         case .previous: run(.previousDiff, arguments)
         case .next: run(.nextDiff, arguments)
         case .keep: run(.keepDiff, arguments)
-        case .openFile: run(.openFile, ["path": (target.root as NSString).appendingPathComponent(target.path)])
+        case .openFile:
+            guard let file else { return }
+            run(.openFile, ["path": (target.root as NSString).appendingPathComponent(file)])
         }
     }
 
@@ -151,6 +164,7 @@ final class DiffContent: TabContent {
         case .tooLarge: "Larger than 8 MiB, not shown."
         case .notUTF8: "Not UTF-8 text, not shown."
         case .noTextChanges, .hunks: "No changes in this scope."
+        case .leftOut: "Not loaded: the review is full."
         }
     }
 

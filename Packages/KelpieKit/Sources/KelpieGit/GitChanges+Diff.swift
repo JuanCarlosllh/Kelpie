@@ -9,19 +9,19 @@ extension GitChanges {
 
     private static let patchFlags = ["--no-ext-diff", "--no-color", "--no-textconv", "--no-relative", "-M", "-p"]
 
-    public func diff(of target: DiffTarget) async throws(ChangeError) -> FileDiff {
+    public func diff(of file: String, in target: DiffTarget) async throws(ChangeError) -> FileDiff {
         let repository = try await repository(of: target.root)
         let root = repository.root
         guard let head = try await currentHead(in: root) else { throw .noCommits }
         switch target.scope {
         case let .commit(hash):
-            return try await commitDiff(of: target.path, in: hash, head: head, root: root)
+            return try await commitDiff(of: file, in: hash, head: head, root: root)
         case .uncommitted, .branch:
             let index = Self.copy(index: repository.index)
             defer { if let index { try? FileManager.default.removeItem(atPath: index) } }
             var start = head
             if target.scope == .branch, let base = try await base(of: head, in: root) { start = base.mergeBase }
-            return try await worktreeDiff(of: target.path, against: start, root: root, index: index)
+            return try await worktreeDiff(of: file, against: start, root: root, index: index)
         }
     }
 

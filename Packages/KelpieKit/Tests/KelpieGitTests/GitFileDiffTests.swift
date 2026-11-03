@@ -13,7 +13,7 @@ struct GitFileDiffTests {
     }
 
     private func diff(_ path: String, _ scope: DiffScope, in repo: String) async throws -> FileDiff {
-        try await git.diff(of: DiffTarget(root: repo, path: path, scope: scope))
+        try await git.diff(of: path, in: DiffTarget(root: repo, scope: scope))
     }
 
     private func lines(of body: DiffBody) -> [String] {
