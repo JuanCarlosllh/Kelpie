@@ -95,7 +95,7 @@ struct MarkdownTextBuilder {
     }
 
     private mutating func codeBlock(language: String?, source: String, in context: MarkdownContext) {
-        let block = Self.block(in: context)
+        let block = Self.block(in: context, tinted: true)
         block.backgroundColor = .quaternarySystemFill
         block.setWidth(MarkdownStyle.padding, type: .absoluteValueType, for: .padding)
         var inside = Self.entering(block, from: context)
@@ -144,8 +144,8 @@ struct MarkdownTextBuilder {
     }
 
     /// A block starts at the indent of its context, and what it holds starts at its own edge.
-    static func block(in context: MarkdownContext) -> NSTextBlock {
-        let block = NSTextBlock()
+    static func block(in context: MarkdownContext, tinted: Bool = false) -> NSTextBlock {
+        let block = tinted ? TintedTextBlock() : NSTextBlock()
         block.setContentWidth(100, type: .percentageValueType)
         block.setWidth(context.indent, type: .absoluteValueType, for: .margin, edge: .minX)
         block.setWidth(context.gap, type: .absoluteValueType, for: .margin, edge: .maxY)
@@ -157,5 +157,22 @@ struct MarkdownTextBuilder {
         inner.blocks.append(block)
         inner.indent = 0
         return inner
+    }
+}
+
+/// AppKit fills a block's background over its margins too, which joins consecutive code blocks and tints a list's indent.
+final class TintedTextBlock: NSTextBlock {
+    override func drawBackground(withFrame frameRect: NSRect, in _: NSView?, characterRange _: NSRange, layoutManager _: NSLayoutManager) {
+        guard let colour = backgroundColor else { return }
+        let left = width(for: .margin, edge: .minX)
+        let top = width(for: .margin, edge: .minY)
+        let inside = NSRect(
+            x: frameRect.minX + left,
+            y: frameRect.minY + top,
+            width: frameRect.width - left - width(for: .margin, edge: .maxX),
+            height: frameRect.height - top - width(for: .margin, edge: .maxY),
+        )
+        colour.setFill()
+        NSBezierPath(roundedRect: inside, xRadius: 6, yRadius: 6).fill()
     }
 }

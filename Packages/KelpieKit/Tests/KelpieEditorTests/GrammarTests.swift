@@ -83,6 +83,16 @@ struct GrammarTests {
         #expect(Grammar.id(forPath: "/work/tool.py", text: "#!/bin/bash\n") == "python")
     }
 
+    /// A markdown fence names its language by grammar, extension, interpreter or a common alias, in any case.
+    @Test(arguments: [
+        ("swift", "swift"), ("Swift", "swift"), ("ts", "typescript"), ("js {1,3}", "javascript"), ("sh", "bash"),
+        ("shell", "bash"), ("console", "bash"), ("yml", "yaml"), ("golang", "go"), ("python3", "python"), ("tf", "terraform"),
+        ("mermaid", nil), ("", nil),
+    ] as [(String, String?)])
+    func aFenceNamesItsGrammar(info: String, id: String?) {
+        #expect(Grammar.id(forFence: info) == id)
+    }
+
     /// The Swift highlight query takes about 0.3 s to compile, which every opened file would otherwise pay on the main thread.
     @Test func aLanguageCompilesItsQueryOnce() throws {
         let first = try #require(Grammar(id: "swift")?.configuration.queries[.highlights])

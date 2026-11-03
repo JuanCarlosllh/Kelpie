@@ -60,7 +60,26 @@ struct MarkdownTextTests {
         #expect(quote.width(for: .border, edge: .minX) > 0)
         #expect(try blocks(of: "Quoted item").first === quote)
         #expect(try blocks(of: "quoted code").first === quote)
-        #expect(try blocks(of: "quoted code").count == 2)
+        #expect(try blocks(of: "quoted code").last?.backgroundColor != nil)
+    }
+
+    /// AppKit fills a block's background over its margins too, which joined consecutive code blocks and tinted a list's indent.
+    @Test func codeTintStaysInsideTheMargins() throws {
+        let block = try #require(blocks(of: "let answer = 42").last)
+        let bitmap = try #require(NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: 100, pixelsHigh: 100, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0,
+        ))
+        block.backgroundColor = .red
+        block.setWidth(20, type: .absoluteValueType, for: .margin)
+
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+        block.drawBackground(withFrame: NSRect(x: 0, y: 0, width: 100, height: 100), in: NSView(), characterRange: NSRange(), layoutManager: NSLayoutManager())
+        NSGraphicsContext.current = nil
+
+        #expect(bitmap.colorAt(x: 10, y: 50)?.alphaComponent == 0)
+        #expect(bitmap.colorAt(x: 50, y: 10)?.alphaComponent == 0)
+        #expect(bitmap.colorAt(x: 50, y: 50)?.alphaComponent == 1)
     }
 
     @Test func tableCellsKeepTheirColumnAndAlignment() throws {
@@ -89,11 +108,11 @@ struct MarkdownTextTests {
     }
 
     @Test func codeAndTablesInsideAListAreIndentedWithTheItem() throws {
-        let code = try #require(blocks(of: "nested code").last)
+        let code = try blocks(of: "nested code")
         let table = try #require((blocks(of: "Inner").last as? NSTextTableBlock)?.table)
 
-        #expect(code.width(for: .margin, edge: .minX) > 0)
-        #expect(table.width(for: .margin, edge: .minX) > 0)
+        #expect(code.last.map { Double($0.width(for: .margin, edge: .minX)) } == MarkdownStyle.indent)
+        #expect(Double(table.width(for: .margin, edge: .minX)) == MarkdownStyle.indent)
     }
 
     @Test func aLocalImageIsAnAttachmentWithinTheColumn() throws {
