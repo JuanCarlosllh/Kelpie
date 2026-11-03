@@ -8,4 +8,5 @@ public struct TabKind: RawRepresentable, Hashable, Codable, Sendable {
 
     public static let file = TabKind(rawValue: "file")
     public static let diff = TabKind(rawValue: "diff")
+    public static let markdown = TabKind(rawValue: "markdown")
 }

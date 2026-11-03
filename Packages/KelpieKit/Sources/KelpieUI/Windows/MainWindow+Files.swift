@@ -80,7 +80,7 @@ extension MainWindow: FileListConfiguring {
             NSWorkspace.shared.open(URL(filePath: path))
             return
         }
-        run(.openFile, ["path": path])
+        run(MarkdownLink.isMarkdown(path) ? .openMarkdown : .openFile, ["path": path])
     }
 
     private func load(_ folder: String) {

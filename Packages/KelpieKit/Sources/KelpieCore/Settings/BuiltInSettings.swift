@@ -74,6 +74,10 @@ public extension SettingDescriptor {
         key: "diff.layout", title: "Layout", keywords: ["side by side", "split", "unified"], section: .diff, group: "Review",
         kind: .choice([SettingChoice("unified", "Unified"), SettingChoice("split", "Side by Side")]), fallback: .string("unified"),
     )
+    static let markdownWidth = SettingDescriptor(
+        key: "markdown.width", title: "Text width", keywords: ["column", "reader"], section: .markdown, group: "Reader",
+        kind: .choice(MarkdownWidth.allCases.map { SettingChoice($0.rawValue, $0.title) }), fallback: .string(MarkdownWidth.medium.rawValue),
+    )
 }
 
 public enum BuiltInSettings {
@@ -86,6 +90,7 @@ public enum BuiltInSettings {
         .scrollbackSize,
         .showHiddenFiles, .showIgnoredFiles,
         .diffLayout,
+        .markdownWidth,
     ]
 
     public static func descriptor(_ key: SettingKey) -> SettingDescriptor? {

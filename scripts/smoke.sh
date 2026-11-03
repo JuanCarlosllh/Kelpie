@@ -429,6 +429,25 @@ wait_state ".documents[] | select(.id == $commit_tab) | .scope" branch "a file o
 [[ "$(state '[.documents[] | select(.kind == "diff")] | length')" == 2 ]] || fail "a file of another scope opened a third review"
 bin/kelpie invoke inspector.toggle >/dev/null || fail "inspector.toggle failed after the Source Control section"
 sleep 1
+# A reader scrolls to a heading, follows only the links it shows, and renders its file again when it changes.
+# The files live outside the worktree, so its uncommitted review keeps the files it had.
+reading="$(cd "$(mktemp -d)" && pwd -P)"
+{ printf -- '---\nstatus: draft\n---\n# Guide\n\nSee [usage](other.md#usage).\n\n## Install\n\n'; for i in $(seq 80); do printf 'Step %s.\n\n' "$i"; done; } >"$reading/guide.md"
+{ printf '# Other\n\n'; for i in $(seq 60); do printf 'Intro %s.\n\n' "$i"; done; printf '## Usage\n\n'; for i in $(seq 80); do printf 'Use %s.\n\n' "$i"; done; } >"$reading/other.md"
+bin/kelpie invoke markdown.open "path=$reading/guide.md" >/dev/null || fail "markdown.open failed"
+reader="$(state '[.documents[] | select(.kind == "markdown")][0].id')"
+[[ "$(state ".documents[] | select(.id == $reader) | .title")" == guide.md ]] || fail "the reader was not titled by its file"
+wait_text "$reader" "## Install"
+bin/kelpie invoke markdown.open "path=$reading/guide.md" heading=install >/dev/null || fail "markdown.open of a heading failed"
+wait_state ".documents[] | select(.id == $reader) | .topHeading" install "markdown.open did not scroll the reader to its heading"
+[[ "$(state '[.documents[] | select(.kind == "markdown")] | length')" == 1 ]] || fail "a second markdown.open did not reuse the reader"
+bin/kelpie invoke markdown.follow "terminal=$reader" "link=file://$reading/other.md#usage" >/dev/null || fail "markdown.follow of a link the reader shows failed"
+other_reader="$(state '[.documents[] | select(.kind == "markdown" and .title == "other.md")][0].id')"
+wait_state ".documents[] | select(.id == $other_reader) | .topHeading" usage "markdown.follow did not open the other file at its heading"
+must_fail markdown.follow "terminal=$reader" link=https://example.com/absent
+printf '\nAppended line.\n' >>"$reading/guide.md"
+wait_text "$reader" "Appended line."
+bin/kelpie invoke --timeout 60 space.select "space=$created" >/dev/null || fail "space.select of the new worktree after the readers failed"
 printf '#!/bin/sh\nsleep 2\n' >"$repo/.git/hooks/post-checkout"
 chmod +x "$repo/.git/hooks/post-checkout"
 bin/kelpie invoke --timeout 60 worktree.create name=slow >/dev/null &
@@ -509,6 +528,8 @@ wait_state .selectedWorktree "$created" "the selected worktree did not survive a
 [[ "$(state "[.documents[] | select(.id == $diff_tab and .kind == \"diff\")] | length")" == 1 ]] || fail "the review did not survive a relaunch"
 wait_state ".documents[] | select(.id == $diff_tab) | .files | join(\" \")" "notes.txt other.txt" "the restored review did not read its files"
 wait_text "$diff_tab" "+b 80"
+[[ "$(state "[.documents[] | select(.id == $reader and .kind == \"markdown\")] | length")" == 1 ]] || fail "the reader did not survive a relaunch"
+wait_text "$reader" "Appended line."
 wait_state ".documents[] | select(.id == $diff_tab) | .layout" split "side by side did not survive a relaunch"
 bin/kelpie invoke settings.reset key=diff.layout >/dev/null || fail "settings.reset of diff.layout after the relaunch failed"
 worktree_terminal="$(open_terminal command='exec sleep 300')"

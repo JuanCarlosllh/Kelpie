@@ -24,12 +24,22 @@ private final class ShownReviews: ReviewConfiguring {
 }
 
 @MainActor
+private final class ShownReaders: MarkdownConfiguring {
+    private(set) var widths: [MarkdownWidth] = []
+
+    func apply(_ width: MarkdownWidth) {
+        widths.append(width)
+    }
+}
+
+@MainActor
 struct SettingsModelTests {
     private let folder: URL
     private let file: SettingsFile
     private let terminals: GhosttyTerminals
     private let fileList = ShownFileList()
     private let reviews = ShownReviews()
+    private let readers = ShownReaders()
 
     init() throws {
         folder = try FileManager.default.url(
@@ -40,7 +50,7 @@ struct SettingsModelTests {
     }
 
     private func model(store: (any SettingsStoring)? = nil) -> SettingsModel {
-        SettingsModel(values: file.load(), store: store ?? file, terminal: terminals, files: fileList, reviews: reviews)
+        SettingsModel(values: file.load(), store: store ?? file, terminal: terminals, files: fileList, reviews: reviews, readers: readers)
     }
 
     @Test func theFileListTogglesShowTheirOwnDefaultsAndNotGhosttys() {
@@ -80,6 +90,18 @@ struct SettingsModelTests {
         } throws: { error in
             String(describing: error).contains("one of unified or split")
         }
+    }
+
+    @Test func aReaderWidthReachesTheReadersAndSurvivesARelaunch() throws {
+        try model().set("markdown.width", to: "wide")
+
+        #expect(readers.widths.last == .wide)
+        #expect(model().values.effective("markdown.width") == .string("wide"))
+        #expect(model().shown("markdown.width") == .string("wide"))
+
+        try model().reset("markdown.width")
+        #expect(readers.widths.last == .medium)
+        #expect(model().shown("markdown.width") == .string("medium"))
     }
 
     @Test func aChangedValueIsThereAfterARelaunch() throws {
