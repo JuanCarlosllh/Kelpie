@@ -1,7 +1,7 @@
 import AppKit
 
 /// Each row of a split review takes the height of its taller side, so the two sides stay row for row.
-/// Natural heights come from a private layout of the row alone, never from the other side's live layout,
+/// A side lays out its own rows; a row the other side has not laid out yet is measured on a private layout,
 /// because asking a layout manager for geometry while the other lays out can re-enter it.
 @MainActor
 final class RowAlignment: NSObject, @preconcurrency NSLayoutManagerDelegate {
@@ -19,7 +19,9 @@ final class RowAlignment: NSObject, @preconcurrency NSLayoutManagerDelegate {
 
     private let sides: [DiffView]
     private let measures = [Measure(), Measure()]
+    /// Heights from the top of a row's text to the bottom of its last line, without padding, so a header's gap never counts.
     private var heights: [[Int: CGFloat]] = [[:], [:]]
+    private var tops: [(row: Int, top: CGFloat)?] = [nil, nil]
     private var advances: [NSFont: CGFloat] = [:]
 
     init(old: DiffView, new: DiffView) {
@@ -33,6 +35,7 @@ final class RowAlignment: NSObject, @preconcurrency NSLayoutManagerDelegate {
     /// After a change of width or of documents. Lays both sides out again with the new heights.
     func reset() {
         heights = [[:], [:]]
+        tops = [nil, nil]
         for side in sides {
             guard let layout = side.textView.layoutManager else { continue }
             let all = NSRange(location: 0, length: (side.textView.string as NSString).length)
@@ -42,13 +45,27 @@ final class RowAlignment: NSObject, @preconcurrency NSLayoutManagerDelegate {
         }
     }
 
-    func layoutManager(_ layoutManager: NSLayoutManager, paragraphSpacingAfterGlyphAt glyph: Int, withProposedLineFragmentRect _: NSRect) -> CGFloat {
-        guard let side = sides.firstIndex(where: { $0.textView.layoutManager === layoutManager }) else { return 0 }
-        let character = layoutManager.characterIndexForGlyph(at: glyph)
+    // swiftlint:disable:next function_parameter_count
+    func layoutManager(
+        _ layoutManager: NSLayoutManager,
+        shouldSetLineFragmentRect lineFragmentRect: UnsafeMutablePointer<NSRect>,
+        lineFragmentUsedRect: UnsafeMutablePointer<NSRect>,
+        baselineOffset _: UnsafeMutablePointer<CGFloat>,
+        in _: NSTextContainer,
+        forGlyphRange glyphRange: NSRange,
+    ) -> Bool {
+        guard let side = sides.firstIndex(where: { $0.textView.layoutManager === layoutManager }) else { return false }
+        let characters = layoutManager.characterRange(forGlyphRange: glyphRange, actualGlyphRange: nil)
         let document = sides[side].document
-        let row = document.row(at: character)
-        guard document.rows.indices.contains(row), character == NSMaxRange(document.range(ofRow: row)) - 1 else { return 0 }
-        return padding(of: row, on: side)
+        let row = document.row(at: characters.location)
+        guard document.rows.indices.contains(row) else { return false }
+        if characters.location == document.starts[row] { tops[side] = (row, lineFragmentUsedRect.pointee.minY) }
+        guard NSMaxRange(characters) == NSMaxRange(document.range(ofRow: row)) else { return false }
+        if let top = tops[side], top.row == row { heights[side][row] = lineFragmentRect.pointee.maxY - top.top }
+        let padding = padding(of: row, on: side)
+        guard padding > 0 else { return false }
+        lineFragmentRect.pointee.size.height += padding
+        return true
     }
 
     private func padding(of row: Int, on side: Int) -> CGFloat {
@@ -84,7 +101,7 @@ final class RowAlignment: NSObject, @preconcurrency NSLayoutManagerDelegate {
         measure.container.size = NSSize(width: container.size.width, height: CGFloat.greatestFiniteMagnitude)
         measure.container.lineFragmentPadding = container.lineFragmentPadding
         measure.storage.setAttributedString(storage.attributedSubstring(from: view.document.range(ofRow: row)))
-        let height = measure.layout.fragments(of: NSRange(location: 0, length: measure.storage.length)).height
+        let height = measure.layout.band(of: NSRange(location: 0, length: measure.storage.length)).height
         heights[side][row] = height
         return height
     }

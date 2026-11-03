@@ -89,6 +89,7 @@ extension MainWindow {
                 scope: review?.target.scope.name,
                 files: review?.paths,
                 topFile: review?.topFile,
+                layout: review?.layout.rawValue,
             )
         }
     }

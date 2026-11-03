@@ -39,11 +39,12 @@ extension DiffView: ReviewSurface {
         return (index, textView.visibleRect.minY - top(ofRow: index))
     }
 
-    /// Lays out only up to the row, so a split review can follow its other side on every scroll.
+    /// Lays out only through the row, so a split review can follow its other side on every scroll. The text view's
+    /// height is stale until then, so it never clamps: both sides hold rows of equal height, so the leader's place fits.
     func scroll(toRow index: Int, offset: CGFloat) {
-        guard document.starts.indices.contains(index) else { return }
-        let bottom = max(0, textView.frame.height - contentView.bounds.height)
-        contentView.scroll(to: NSPoint(x: contentView.bounds.minX, y: min(max(0, top(ofRow: index) + offset), bottom)))
+        guard let layout = textView.layoutManager, document.starts.indices.contains(index) else { return }
+        layout.ensureLayout(forCharacterRange: NSRange(location: 0, length: NSMaxRange(document.range(ofRow: index))))
+        contentView.scroll(to: NSPoint(x: contentView.bounds.minX, y: max(0, top(ofRow: index) + offset)))
         reflectScrolledClipView(contentView)
     }
 

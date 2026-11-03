@@ -20,12 +20,13 @@ struct DiffKind: DocumentKind {
 
 enum DiffAction {
     case previous, next, keep, openFile
+    case layout(DiffLayout)
 }
 
 /// Every file of one scope, one after another. Reads coalesce: one in flight and at most one more queued.
 @MainActor
 final class DiffContent: TabContent {
-    private typealias Loaded = Result<(review: ScopeReview, document: DiffDocument), ChangeError>
+    private typealias Loaded = Result<(review: ScopeReview, documents: DiffDocuments), ChangeError>
 
     private let changes: any ChangeReading
     private let lookChanged: () -> Void
@@ -36,7 +37,9 @@ final class DiffContent: TabContent {
     private(set) var message: String?
     /// Why the review on screen is not the latest.
     private(set) var problem: String?
-    private(set) var diffView: DiffView?
+    private(set) var surface: (any ReviewSurface)?
+    private(set) var layout = DiffLayout.unified
+    private var documents: DiffDocuments?
     private var loading: Task<Void, Never>?
     private var generation = 0
     private var queued = false
@@ -62,7 +65,7 @@ final class DiffContent: TabContent {
     }
 
     var focusTarget: NSView {
-        diffView?.textView ?? page
+        surface?.textView ?? page
     }
 
     var look: TabLook {
@@ -75,23 +78,12 @@ final class DiffContent: TabContent {
     }
 
     var topFile: String? {
-        diffView?.topFile.flatMap { paths.indices.contains($0) ? paths[$0] : nil }
-    }
-
-    /// A patch of every file with hunks, which `git apply` takes.
-    func text() throws(TerminalError) -> String {
-        (review?.files ?? []).compactMap { file -> String? in
-            guard case let .hunks(hunks) = file.body else { return nil }
-            let change = file.change
-            let old = change.status == .added || change.status == .untracked ? "/dev/null" : "a/\(change.previousPath ?? change.path)"
-            let new = change.status == .deleted ? "/dev/null" : "b/\(change.path)"
-            return "--- \(old)\n+++ \(new)\n" + hunks.map(Self.patch).joined()
-        }.joined()
+        surface?.topFile.flatMap { paths.indices.contains($0) ? paths[$0] : nil }
     }
 
     func end() {
         loading?.cancel()
-        diffView?.end()
+        surface?.end()
     }
 
     func attach(as id: TabID, run: @escaping (CommandDescriptor, [String: String]) -> Void) {
@@ -110,8 +102,9 @@ final class DiffContent: TabContent {
         problem = nil
         shown = []
         commanded = nil
-        diffView?.end()
-        diffView = nil
+        surface?.end()
+        surface = nil
+        documents = nil
         pendingScroll = .some(file)
         refreshPage()
         load()
@@ -120,7 +113,7 @@ final class DiffContent: TabContent {
 
     /// A missing file opens the review at its top. A rename is found by either path.
     func scroll(to file: String?) {
-        guard let review, let view = diffView else {
+        guard let review, let view = surface else {
             pendingScroll = .some(file)
             return
         }
@@ -131,7 +124,7 @@ final class DiffContent: TabContent {
 
     /// From the file last commanded while the screen stayed there, so a short last file cannot trap Next.
     func step(by offset: Int) {
-        guard let view = diffView, let count = review?.files.count, count > 0 else { return }
+        guard let view = surface, let count = review?.files.count, count > 0 else { return }
         let base = commanded.flatMap { $0.top == view.topFile ? $0.file : nil } ?? view.topFile ?? 0
         guard (0 ..< count).contains(base + offset) else { return }
         view.scroll(toFile: base + offset)
@@ -140,6 +133,25 @@ final class DiffContent: TabContent {
 
     func reload() {
         load()
+    }
+
+    /// Swaps the review on screen for the other layout at the same line. The keys move with it.
+    func show(_ layout: DiffLayout) {
+        guard layout != self.layout else { return }
+        self.layout = layout
+        commanded = nil
+        guard let previous = surface, let review, let documents else { return refreshPage() }
+        let anchor = previous.anchor
+        let hadKeys = previous.window.map { $0.firstResponder === previous.textView } ?? false
+        previous.end()
+        let next = makeSurface()
+        surface = next
+        refreshPage()
+        page.layoutSubtreeIfNeeded()
+        next.show(documents, files: review.files)
+        if let anchor { next.scroll(to: anchor) }
+        if hadKeys { page.window?.makeFirstResponder(next.textView) }
+        refreshPage()
     }
 
     /// Tests wait here until no read is in flight or queued.
@@ -181,7 +193,7 @@ final class DiffContent: TabContent {
             for (index, file) in files.enumerated() where file.body == .leftOut && shown.contains(file.change.path) {
                 if let alone = try? await changes.diff(of: file.change.path, in: target) { files[index] = alone }
             }
-            return .success((ScopeReview(files: files, more: review.more), DiffDocument(files: files, more: review.more)))
+            return .success((ScopeReview(files: files, more: review.more), DiffDocuments(files: files, more: review.more)))
         } catch {
             return .failure(error)
         }
@@ -189,20 +201,21 @@ final class DiffContent: TabContent {
 
     private func apply(_ loaded: Loaded) {
         switch loaded {
-        case let .success((review, document)):
+        case let .success((review, documents)):
             self.review = review
+            self.documents = documents
             problem = nil
             if review.files.isEmpty {
                 message = "No changes in this scope."
-                diffView?.end()
-                diffView = nil
+                surface?.end()
+                surface = nil
             } else {
                 message = nil
-                let view = diffView ?? makeView()
-                diffView = view
+                let view = surface ?? makeSurface()
+                surface = view
                 refreshPage()
                 page.layoutSubtreeIfNeeded()
-                view.show(document, files: review.files)
+                view.show(documents, files: review.files)
                 if let file = pendingScroll {
                     pendingScroll = nil
                     scroll(to: file)
@@ -215,11 +228,11 @@ final class DiffContent: TabContent {
         lookChanged()
     }
 
-    private func makeView() -> DiffView {
-        let view = DiffView()
-        view.onTopFileChange = { [weak self] _ in self?.refreshPage() }
-        view.onShowFile = { [weak self] index in self?.showFile(at: index) }
-        return view
+    private func makeSurface() -> any ReviewSurface {
+        let surface: any ReviewSurface = layout == .split ? SplitDiffView() : DiffView()
+        surface.onTopFileChange = { [weak self] _ in self?.refreshPage() }
+        surface.onShowFile = { [weak self] index in self?.showFile(at: index) }
+        return surface
     }
 
     private func showFile(at index: Int) {
@@ -228,24 +241,29 @@ final class DiffContent: TabContent {
         load()
     }
 
-    private func refreshPage() {
+    var header: DiffHeader {
         let files = review?.files ?? []
-        let header = DiffHeader(
+        return DiffHeader(
             scope: scopeLabel,
             summary: review.map { review in
                 "\(Self.count(review.files.count + review.more))  +\(Self.total(\.additions, of: files)) −\(Self.total(\.deletions, of: files))"
             },
             problem: problem,
             canStep: !files.isEmpty,
+            isSplit: layout == .split,
         ) { [weak self] in self?.act($0) }
-        let top = diffView?.topFile.flatMap { files.indices.contains($0) ? files[$0] : nil }
+    }
+
+    private func refreshPage() {
+        let files = review?.files ?? []
+        let top = surface?.topFile.flatMap { files.indices.contains($0) ? files[$0] : nil }
         let bar = top.map { file in
             FileBar(path: file.change.path, canOpen: file.change.status != .deleted) { [weak self] in self?.act(.openFile) }
         }
-        page.show(header: header, bar: bar, body: diffView, message: message)
+        page.show(header: header, bar: bar, body: surface, message: message)
     }
 
-    private func act(_ action: DiffAction) {
+    func act(_ action: DiffAction) {
         guard let run, let tab else { return }
         let arguments = ["terminal": String(tab.rawValue)]
         switch action {
@@ -255,6 +273,8 @@ final class DiffContent: TabContent {
         case .openFile:
             guard let file = topFile else { return }
             run(.openFile, ["path": (target.root as NSString).appendingPathComponent(file)])
+        case let .layout(layout):
+            run(.setSetting, ["key": SettingDescriptor.diffLayout.key.rawValue, "value": layout.rawValue])
         }
     }
 
@@ -281,6 +301,19 @@ final class DiffContent: TabContent {
         case .noCommits: "The repository has no commits yet."
         case .timedOut, .failed: "The review could not be read: \(error)."
         }
+    }
+}
+
+extension DiffContent {
+    /// A patch of every file with hunks, which `git apply` takes.
+    func text() throws(TerminalError) -> String {
+        (review?.files ?? []).compactMap { file -> String? in
+            guard case let .hunks(hunks) = file.body else { return nil }
+            let change = file.change
+            let old = change.status == .added || change.status == .untracked ? "/dev/null" : "a/\(change.previousPath ?? change.path)"
+            let new = change.status == .deleted ? "/dev/null" : "b/\(change.path)"
+            return "--- \(old)\n+++ \(new)\n" + hunks.map(Self.patch).joined()
+        }.joined()
     }
 
     private static func patch(_ hunk: Hunk) -> String {

@@ -59,6 +59,7 @@ struct DocumentWireFormatTests {
             scope: "branch",
             files: ["a.txt", "b.txt"],
             topFile: "b.txt",
+            layout: "split",
         )
 
         let line = try String(bytes: LineCodec.encode(AppSnapshot(version: "1", windows: [], documents: [document])), encoding: .utf8)
@@ -66,5 +67,6 @@ struct DocumentWireFormatTests {
         #expect(line?.contains(#""files":["a.txt","b.txt"]"#) == true)
         #expect(line?.contains(#""scope":"branch""#) == true)
         #expect(line?.contains(#""topFile":"b.txt""#) == true)
+        #expect(line?.contains(#""layout":"split""#) == true)
     }
 }

@@ -90,6 +90,16 @@ struct RowAlignmentTests {
         #expect(try rect(ofRow: 3, in: sides.old).minY == rect(ofRow: 3, in: sides.new).minY)
     }
 
+    /// A header after the first has a gap above it, which must count the same on a side laid out and a side measured.
+    @Test func aWrappedPathOfALaterFileKeepsTheRowsBelowLevel() throws {
+        let path = String(repeating: "a-long-folder-name/", count: 4) + "notes.txt"
+        let sides = try sides([file("@@ -1 +1 @@\n-a\n+b\n"), file("@@ -1 +1 @@\n-c\n+d\n", path: path)])
+        let header = sides.new.document.fileRows[1]
+
+        #expect(try rect(ofRow: header + 1, in: sides.old).minY == rect(ofRow: header + 1, in: sides.new).minY)
+        #expect(try rect(ofRow: header + 2, in: sides.old).minY == rect(ofRow: header + 2, in: sides.new).minY)
+    }
+
     /// The new side's file row is empty, so its band must still cover the height the wrapped path takes on the old side.
     @Test func aWrappedPathKeepsTheBandOfTheEmptySideOverItsPadding() throws {
         let path = String(repeating: "a-long-folder-name/", count: 4) + "notes.txt"

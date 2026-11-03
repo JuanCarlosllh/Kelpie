@@ -74,6 +74,7 @@ struct DiffHeader: View {
     let summary: String?
     let problem: String?
     let canStep: Bool
+    let isSplit: Bool
     let act: (DiffAction) -> Void
 
     var body: some View {
@@ -97,6 +98,11 @@ struct DiffHeader: View {
             Button(CommandDescriptor.nextDiff.title, systemImage: "chevron.down") { act(.next) }
                 .help(CommandDescriptor.nextDiff.title)
                 .disabled(!canStep)
+            Toggle(isOn: Binding(get: { isSplit }, set: { act(.layout($0 ? .split : .unified)) })) {
+                Label("Side by Side", systemImage: "rectangle.split.2x1")
+            }
+            .toggleStyle(.button)
+            .help("Side by Side")
             Button(CommandDescriptor.keepDiff.title, systemImage: "pin") { act(.keep) }
                 .help(CommandDescriptor.keepDiff.title)
         }
