@@ -17,20 +17,31 @@ public struct MarkdownItem: Equatable, Sendable {
     public let blocks: [MarkdownBlock]
 }
 
+/// Which links a parse keeps. A comment opens only web links and shows an image as a link; the reader also follows files and draws images.
+public struct MarkdownLinks: Sendable {
+    let schemes: Set<String>
+    let keepsImages: Bool
+
+    public static let comment = MarkdownLinks(schemes: ["http", "https"], keepsImages: false)
+    public static let reader = MarkdownLinks(schemes: ["http", "https", "file"], keepsImages: true)
+}
+
 /// A comment's markdown as blocks to draw. Foundation parses it, and Kelpie adds what GitHub draws beyond CommonMark:
-/// details, task boxes and emoji shortcodes. Inline text keeps only its style and a web link.
+/// details, task boxes and emoji shortcodes. Inline text keeps only its style, a link and, for the reader, an image.
 public enum CommentMarkdown {
+    static let depthLimit = 32
+
     private static let options = AttributedString.MarkdownParsingOptions(
         allowsExtendedAttributes: true,
         interpretedSyntax: .full,
         failurePolicy: .returnPartiallyParsedIfPossible,
     )
 
-    public static func blocks(of markdown: String, emoji: [String: String] = [:], base: URL?) -> [MarkdownBlock] {
+    public static func blocks(of markdown: String, emoji: [String: String] = [:], base: URL?, links: MarkdownLinks = .comment) -> [MarkdownBlock] {
         guard let parsed = try? AttributedString(markdown: markdown, options: options, baseURL: base) else {
             return [.paragraph(AttributedString(markdown))]
         }
-        let leaves = parsed.runs.map { Leaf(run: $0, in: parsed, emoji: emoji) }
+        let leaves = parsed.runs.map { Leaf(run: $0, in: parsed, emoji: emoji, links: links) }
         return blocks(leaves[...], depth: 0)
     }
 
@@ -52,6 +63,7 @@ public enum CommentMarkdown {
 
     /// Groups the leaves under the same block at `depth`. HTML that sits right in this container opens and closes details.
     private static func blocks(_ leaves: ArraySlice<Leaf>, depth: Int) -> [MarkdownBlock] {
+        guard depth < depthLimit else { return [.paragraph(text(of: leaves))] }
         var container = DetailsStack()
         var index = leaves.startIndex
         while index < leaves.endIndex {
@@ -147,7 +159,7 @@ private struct Leaf {
     let text: AttributedString
     let html: String?
 
-    init(run: AttributedString.Runs.Run, in parsed: AttributedString, emoji: [String: String]) {
+    init(run: AttributedString.Runs.Run, in parsed: AttributedString, emoji: [String: String], links: MarkdownLinks) {
         path = (run.presentationIntent?.components ?? []).reversed()
         let raw = String(parsed[run.range].characters)
         let style = run.inlinePresentationIntent ?? []
@@ -163,7 +175,9 @@ private struct Leaf {
         }
         var attributes = AttributeContainer()
         attributes.inlinePresentationIntent = run.inlinePresentationIntent
-        attributes.link = (run.imageURL ?? run.link).map(\.absoluteURL).flatMap { ["http", "https"].contains($0.scheme?.lowercased()) ? $0 : nil }
+        let target = links.keepsImages ? run.link : run.imageURL ?? run.link
+        attributes.link = target.map(\.absoluteURL).flatMap { url in url.scheme.map { links.schemes.contains($0.lowercased()) } == true ? url : nil }
+        if links.keepsImages { attributes.imageURL = run.imageURL.map(\.absoluteURL) }
         let isCode = style.contains(.code) || path.contains { $0.kind.isCodeBlock }
         text = AttributedString(isCode ? raw : Self.replacingShortcodes(in: raw, emoji: emoji), attributes: attributes)
     }
