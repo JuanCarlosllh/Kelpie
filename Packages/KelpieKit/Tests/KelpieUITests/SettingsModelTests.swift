@@ -21,6 +21,12 @@ private final class ShownReviews: ReviewConfiguring {
     func apply(_ layout: DiffLayout) {
         layouts.append(layout)
     }
+
+    private(set) var options: [DiffOptions] = []
+
+    func apply(_ options: DiffOptions) {
+        self.options.append(options)
+    }
 }
 
 @MainActor
@@ -94,6 +100,12 @@ struct SettingsModelTests {
 
         try settings.set("terminal.font-size", to: "15")
         #expect(terminal.applies == 1)
+    }
+
+    @Test func diffOptionsReachTheReviews() throws {
+        try model().set("diff.context-lines", to: "10")
+
+        #expect(reviews.options.last == DiffOptions(contextLines: 10, ignoresWhitespace: false))
     }
 
     @Test func anEditorSettingNeverAsksGhosttyForItsValue() {

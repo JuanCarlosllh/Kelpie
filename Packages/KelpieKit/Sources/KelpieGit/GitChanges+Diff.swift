@@ -9,24 +9,24 @@ extension GitChanges {
 
     static let patchFlags = ["--no-ext-diff", "--no-color", "--no-textconv", "--no-relative", "-M", "-p"]
 
-    public func diff(of file: String, in target: DiffTarget) async throws(ChangeError) -> FileDiff {
+    public func diff(of file: String, in target: DiffTarget, options: DiffOptions = DiffOptions()) async throws(ChangeError) -> FileDiff {
         let repository = try await repository(of: target.root)
         let root = repository.root
         guard let head = try await currentHead(in: root) else { throw .noCommits }
         switch target.scope {
         case let .commit(hash):
-            return try await commitDiff(of: file, in: hash, head: head, root: root)
+            return try await commitDiff(of: file, in: hash, head: head, root: root, options: options)
         case .uncommitted, .branch:
             let index = Self.copy(index: repository.index)
             defer { if let index { try? FileManager.default.removeItem(atPath: index) } }
             var start = head
             if target.scope == .branch, let base = try await base(of: head, in: root) { start = base.mergeBase }
-            return try await worktreeDiff(of: file, against: start, root: root, index: index)
+            return try await worktreeDiff(of: file, against: start, root: root, index: index, options: options)
         }
     }
 
     /// Only a hash reaches git as a revision, so a value from the socket cannot become an option.
-    private func commitDiff(of path: String, in hash: String, head: String, root: String) async throws(ChangeError) -> FileDiff {
+    private func commitDiff(of path: String, in hash: String, head: String, root: String, options: DiffOptions) async throws(ChangeError) -> FileDiff {
         guard hash.count >= 7, hash.count <= 64, hash.allSatisfy(\.isHexDigit),
               try await isAncestor(hash, of: head, in: root)
         else { throw .notOnBranch }
@@ -35,19 +35,27 @@ extension GitChanges {
         guard let change = changes.first(where: { $0.path == path }) else { return Self.unchanged(path) }
         return try await fileDiff(
             change,
-            patch: tree + Self.patchFlags + [hash, "--"] + Self.paths(of: change),
+            patch: tree + Self.patchFlags + options.flags + [hash, "--"] + Self.paths(of: change),
+            whole: options.ignoresWhitespace ? tree + Self.patchFlags + options.wholeFlags + [hash, "--"] + Self.paths(of: change) : nil,
             old: change.status == .added ? nil : .revision("\(hash)^", path: change.previousPath ?? path),
             new: change.status == .deleted ? nil : .revision(hash, path: path),
             root: root,
         )
     }
 
-    private func worktreeDiff(of path: String, against old: String, root: String, index: String?) async throws(ChangeError) -> FileDiff {
+    private func worktreeDiff(
+        of path: String,
+        against old: String,
+        root: String,
+        index: String?,
+        options: DiffOptions,
+    ) async throws(ChangeError) -> FileDiff {
         let changes = try await GitChangeOutput.diff(output(root, ["diff"] + Self.listFlags + [old, "--"], index: index))
         if let change = changes.first(where: { $0.path == path }) {
             return try await fileDiff(
                 change,
-                patch: ["diff"] + Self.patchFlags + [old, "--"] + Self.paths(of: change),
+                patch: ["diff"] + Self.patchFlags + options.flags + [old, "--"] + Self.paths(of: change),
+                whole: options.ignoresWhitespace ? ["diff"] + Self.patchFlags + options.wholeFlags + [old, "--"] + Self.paths(of: change) : nil,
                 old: change.status == .added ? nil : .revision(old, path: change.previousPath ?? path),
                 new: change.status == .deleted ? nil : .file(path),
                 root: root,
@@ -59,7 +67,7 @@ extension GitChanges {
         let lines = Self.lineCount(of: "\(root)/\(path)")
         return try await fileDiff(
             FileChange(path: path, previousPath: nil, status: .untracked, additions: lines, deletions: lines.map { _ in 0 }),
-            patch: ["diff", "--no-index", "--no-ext-diff", "--no-color", "--no-textconv", "--", "/dev/null", path],
+            patch: ["diff", "--no-index", "--no-ext-diff", "--no-color", "--no-textconv"] + options.wholeFlags + ["--", "/dev/null", path],
             old: nil,
             new: .file(path),
             root: root,
@@ -71,6 +79,7 @@ extension GitChanges {
     private func fileDiff(
         _ change: FileChange,
         patch: [String],
+        whole: [String]? = nil,
         old: Side?,
         new: Side?,
         root: String,
@@ -87,17 +96,25 @@ extension GitChanges {
         guard let patchText = String(bytes: result.data, encoding: .utf8) else {
             return FileDiff(change: change, body: .notUTF8, oldText: nil, newText: nil)
         }
-        let body: DiffBody
-        do {
-            body = try PatchParser.body(ofGitDiff: patchText)
-        } catch {
-            Log.git.error("git \(patch[0], privacy: .public) printed a patch that does not parse: \(String(describing: error), privacy: .private)")
-            throw .failed
+        let full = try await whole.asyncMap { command throws(ChangeError) in
+            let result = try await git(["-C", root] + command, index: index)
+            guard result.status == 0, let text = String(bytes: result.data, encoding: .utf8) else { throw .failed }
+            return try parsed(text, from: command)
         }
-        guard case .hunks = body else { return FileDiff(change: change, body: body, oldText: nil, newText: nil) }
+        let (body, patchHunks) = try Self.ignoringWhitespace(parsed(patchText, from: patch), whole: full)
+        guard case .hunks = body else { return FileDiff(change: change, body: body, oldText: nil, newText: nil, patchHunks: patchHunks) }
         let oldText = try await old.asyncMap { side throws(ChangeError) in try await contents(of: side, in: root) }
         let newText = try await new.asyncMap { side throws(ChangeError) in try await contents(of: side, in: root) }
-        return FileDiff(change: change, body: body, oldText: oldText ?? nil, newText: newText ?? nil)
+        return FileDiff(change: change, body: body, oldText: oldText ?? nil, newText: newText ?? nil, patchHunks: patchHunks)
+    }
+
+    private func parsed(_ text: String, from command: [String]) throws(ChangeError) -> DiffBody {
+        do {
+            return try PatchParser.body(ofGitDiff: text)
+        } catch {
+            Log.git.error("git \(command[0], privacy: .public) printed a patch that does not parse: \(String(describing: error), privacy: .private)")
+            throw .failed
+        }
     }
 
     private func size(of side: Side, in root: String) async throws(ChangeError) -> Int {
@@ -144,5 +161,17 @@ private extension Optional {
     func asyncMap<Result>(_ transform: (Wrapped) async throws(ChangeError) -> Result) async throws(ChangeError) -> Result? {
         guard let self else { return nil }
         return try await transform(self)
+    }
+}
+
+extension DiffOptions {
+    /// The patch on screen. `-U0` would give a patch that git apply refuses, and the settings start at 1.
+    var flags: [String] {
+        wholeFlags + (ignoresWhitespace ? ["-w"] : [])
+    }
+
+    /// The patch with whitespace, for the review text.
+    var wholeFlags: [String] {
+        ["-U\(contextLines)"]
     }
 }

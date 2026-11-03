@@ -1,9 +1,9 @@
 public protocol ChangeReading: Sendable {
     func changes(in folder: String) async throws(ChangeError) -> SpaceChanges
     /// Every file of the target's scope, with a fixed number of git processes whatever the file count.
-    func review(of target: DiffTarget) async throws(ChangeError) -> ScopeReview
+    func review(of target: DiffTarget, options: DiffOptions) async throws(ChangeError) -> ScopeReview
     /// `file` is relative to the review's root.
-    func diff(of file: String, in target: DiffTarget) async throws(ChangeError) -> FileDiff
+    func diff(of file: String, in target: DiffTarget, options: DiffOptions) async throws(ChangeError) -> FileDiff
     func folders(of folder: String) async throws(ChangeError) -> RepositoryFolders
     /// The paths that git ignores. A path git cannot judge counts as not ignored, so a change is never missed.
     func ignored(_ paths: [String], in root: String) async -> Set<String>

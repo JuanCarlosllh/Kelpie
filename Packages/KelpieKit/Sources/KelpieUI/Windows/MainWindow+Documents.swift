@@ -27,6 +27,7 @@ extension MainWindow {
             tabs.add(content, as: document.id)
             content.attach(as: document.id) { [weak self] descriptor, arguments in self?.run(descriptor, arguments) }
             if let review = content as? DiffContent {
+                review.apply(model.diffOptions)
                 review.show(model.diffLayout)
                 if let file { review.scroll(to: file) }
             }

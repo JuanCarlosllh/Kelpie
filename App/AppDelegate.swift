@@ -64,6 +64,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         AppCommands.register(in: registry, window: window, settings: settings)
         window.apply(FileVisibility(values: savedSettings))
         window.apply(DiffLayout(values: savedSettings))
+        window.apply(DiffOptions(values: savedSettings))
         window.apply(EditorSettings(values: savedSettings))
         window.show()
         #if DEBUG

@@ -44,6 +44,7 @@ public final class WorkspaceModel {
     var files = FileTree()
     var fileVisibility = FileVisibility()
     var diffLayout = DiffLayout.unified
+    @ObservationIgnored var diffOptions = DiffOptions()
     @ObservationIgnored var editorStyle = EditorStyle()
     var fileFilter = FileFilterState()
     var editors = InstalledEditors.current()

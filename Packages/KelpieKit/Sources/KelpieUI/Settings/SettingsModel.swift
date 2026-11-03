@@ -85,6 +85,7 @@ public final class SettingsModel {
             values = changed
             files.apply(FileVisibility(values: changed))
             reviews.apply(DiffLayout(values: changed))
+            reviews.apply(DiffOptions(values: changed))
             editors.apply(EditorSettings(values: changed))
             if BuiltInSettings.descriptor(key)?.section == .terminal { try terminal.apply(changed) }
             failures[key] = nil

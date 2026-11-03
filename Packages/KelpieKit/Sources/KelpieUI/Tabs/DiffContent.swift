@@ -40,6 +40,9 @@ final class DiffContent: TabContent {
     private(set) var surface: (any ReviewSurface)?
     private(set) var layout = DiffLayout.unified
     private(set) var style = EditorStyle()
+    private(set) var options = DiffOptions()
+    /// Whether the read in flight has taken its options, so options set before it starts need no second read.
+    private var hasTakenOptions = false
     private var documents: DiffDocuments?
     private var loading: Task<Void, Never>?
     private var generation = 0
@@ -173,8 +176,11 @@ final class DiffContent: TabContent {
         let target = target
         let shown = shown
         let changes = changes
+        hasTakenOptions = false
         loading = Task { [weak self] in
-            let loaded = await Self.read(target, shown: shown, changes: changes)
+            guard let options = self?.options else { return }
+            self?.hasTakenOptions = true
+            let loaded = await Self.read(target, shown: shown, changes: changes, options: options)
             guard let self, self.generation == generation else { return }
             loading = nil
             apply(loaded)
@@ -187,12 +193,12 @@ final class DiffContent: TabContent {
 
     /// Off the main thread: the review, any file the user asked to see, and the document built from them.
     @concurrent
-    private nonisolated static func read(_ target: DiffTarget, shown: Set<String>, changes: any ChangeReading) async -> Loaded {
+    private nonisolated static func read(_ target: DiffTarget, shown: Set<String>, changes: any ChangeReading, options: DiffOptions) async -> Loaded {
         do throws(ChangeError) {
-            let review = try await changes.review(of: target)
+            let review = try await changes.review(of: target, options: options)
             var files = review.files
             for (index, file) in files.enumerated() where file.body == .leftOut && shown.contains(file.change.path) {
-                if let alone = try? await changes.diff(of: file.change.path, in: target) { files[index] = alone }
+                if let alone = try? await changes.diff(of: file.change.path, in: target, options: options) { files[index] = alone }
             }
             return .success((ScopeReview(files: files, more: review.more), DiffDocuments(files: files, more: review.more)))
         } catch {
@@ -227,11 +233,6 @@ final class DiffContent: TabContent {
         }
         refreshPage()
         lookChanged()
-    }
-
-    func apply(_ style: EditorStyle) {
-        self.style = style
-        surface?.apply(style)
     }
 
     private func makeSurface() -> any ReviewSurface {
@@ -312,10 +313,23 @@ final class DiffContent: TabContent {
 }
 
 extension DiffContent {
+    func apply(_ style: EditorStyle) {
+        self.style = style
+        surface?.apply(style)
+    }
+
+    /// The window sets options right after a review opens, before its first read starts, which then takes them.
+    func apply(_ options: DiffOptions) {
+        guard options != self.options else { return }
+        self.options = options
+        if loading == nil || hasTakenOptions { load() }
+    }
+
     /// A patch of every file with hunks, which `git apply` takes.
     func text() throws(TerminalError) -> String {
         (review?.files ?? []).compactMap { file -> String? in
-            guard case let .hunks(hunks) = file.body else { return nil }
+            let shown: [Hunk]? = if case let .hunks(hunks) = file.body { hunks } else { nil }
+            guard let hunks = file.patchHunks ?? shown else { return nil }
             let change = file.change
             let old = change.status == .added || change.status == .untracked ? "/dev/null" : "a/\(change.previousPath ?? change.path)"
             let new = change.status == .deleted ? "/dev/null" : "b/\(change.path)"

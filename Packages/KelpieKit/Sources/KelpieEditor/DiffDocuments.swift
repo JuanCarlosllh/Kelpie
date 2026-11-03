@@ -42,6 +42,7 @@ public struct DiffDocuments: Equatable, Sendable {
         case .tooLarge: "Larger than 8 MiB, not shown."
         case .notUTF8: "Not UTF-8 text, not shown."
         case .noTextChanges, .hunks: "No text changes."
+        case .whitespaceOnly: "Only whitespace changed."
         case .leftOut: "Not loaded, the review is full. \(DiffDocument.showFile)"
         }
     }
