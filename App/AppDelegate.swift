@@ -28,6 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     )
     private var sessions: SessionHosts?
     private lazy var changes = GitChanges { [terminals] in await terminals.shellEnvironment() }
+    private let watcher = FolderEvents()
     lazy var window = MainWindow(
         version: Self.version,
         home: NSHomeDirectory(),
@@ -40,10 +41,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         pullRequests: GitHubPullRequests { [terminals] in await terminals.shellEnvironment() },
         workspacesRoot: GitWorktrees.root(environment: Self.environment, home: NSHomeDirectory()),
         agentIntegrations: AgentIntegrations.all,
-        documentKinds: DocumentKinds.all(changes: changes),
+        documentKinds: DocumentKinds.all(changes: changes, watcher: watcher),
         folders: GitFolders { [terminals] in await terminals.shellEnvironment() },
         changes: changes,
-        watcher: FolderEvents(),
+        watcher: watcher,
         model: model,
     )
     private var server: ControlServer?
