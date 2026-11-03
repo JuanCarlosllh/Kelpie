@@ -85,6 +85,7 @@ public final class EditorView: NSScrollView, DragHosting {
 
     /// Attributes go straight to the storage, so a change of style is neither an edit nor an undo step.
     private func restyle(relayout: Bool) {
+        wrap(textView, style.settings.wrapsLines || isPlain)
         let colours = style.colours
         var attributes = style.attributes
         attributes[.foregroundColor] = colours.foreground
@@ -133,8 +134,10 @@ public final class EditorView: NSScrollView, DragHosting {
         textChanged()
     }
 
+    /// Without wrapping, a text narrower than the tab still fills it, so the current line and the background reach the edge.
     override public func tile() {
         super.tile()
+        textView.minSize = NSSize(width: contentSize.width, height: textView.minSize.height)
         requestColours()
     }
 
@@ -175,6 +178,7 @@ public final class EditorView: NSScrollView, DragHosting {
         needsPlain = false
         guard !isPlain else { return }
         isPlain = true
+        wrap(textView, true)
         let all = NSRange(location: 0, length: (textView.string as NSString).length)
         textView.layoutManager?.removeTemporaryAttribute(.foregroundColor, forCharacterRange: all)
     }

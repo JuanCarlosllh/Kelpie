@@ -54,6 +54,7 @@ public final class DiffView: NSScrollView, DragHosting, NSTextViewDelegate {
         self.document = document
         self.files = files
         textView.string = document.text
+        wrapRows()
         styleRows()
         rowsView.document = document
         (verticalRulerView as? DiffRuler)?.document = document
@@ -75,6 +76,7 @@ public final class DiffView: NSScrollView, DragHosting, NSTextViewDelegate {
     /// Takes the style without laying out or moving, for a split review that does both once its sides agree.
     func restyle(_ style: EditorStyle) {
         self.style = style
+        wrapRows()
         rowsView.style = style
         (verticalRulerView as? DiffRuler)?.style = style
         textView.backgroundColor = style.colours.background
@@ -154,6 +156,12 @@ public final class DiffView: NSScrollView, DragHosting, NSTextViewDelegate {
         let top = min(row.minY + origin, max(0, bottom - contentView.bounds.height))
         contentView.scroll(to: NSPoint(x: contentView.bounds.minX, y: top))
         reflectScrolledClipView(contentView)
+    }
+
+    /// Without wrapping, rows narrower than the screen still need their background to its edge.
+    override public func tile() {
+        super.tile()
+        textView.minSize = NSSize(width: contentSize.width, height: textView.minSize.height)
     }
 
     /// Code takes the style, file rows are headers and notes quiet. The link of a left-out file holds its index, never a URL.

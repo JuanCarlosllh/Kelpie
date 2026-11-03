@@ -49,6 +49,11 @@ extension DiffView: ReviewSurface {
         layout.allowsNonContiguousLayout = true
     }
 
+    /// Laying out a line of megabytes unwrapped froze the editor, so a review holding one wraps whatever the setting says.
+    func wrapRows() {
+        wrap(textView, style.settings.wrapsLines || document.rows.contains { $0.text.utf16.count > EditorView.longLine })
+    }
+
     /// The row at the top of the screen, and how far the screen sits below that row's top.
     var topRow: (row: Int, offset: CGFloat)? {
         guard let index = firstVisibleIndex else { return nil }

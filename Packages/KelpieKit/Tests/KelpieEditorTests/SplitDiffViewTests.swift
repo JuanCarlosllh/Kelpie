@@ -159,4 +159,18 @@ struct SplitDiffViewTests {
         #expect(top(view.old) == top(view.new))
         #expect(view.old.textView.font?.pointSize == 20)
     }
+
+    @Test func withoutWrapBothSidesStayRowForRowAndTheLongSideScrollsSideways() throws {
+        let long = String(repeating: "word ", count: 40)
+        let view = try split([file("a.txt", "@@ -1,2 +1,2 @@\n-\(long)\n+short\n end\n", old: nil, new: nil)])
+        var settings = EditorSettings()
+        settings.wrapsLines = false
+
+        view.apply(EditorStyle(settings: settings))
+
+        let top = { (side: DiffView, row: Int) in side.textView.layoutManager?.fragments(of: side.document.range(ofRow: row), used: false) }
+        #expect(top(view.old, 3)?.minY == top(view.new, 3)?.minY)
+        #expect(top(view.old, 2)?.height == top(view.old, 3)?.height)
+        #expect(view.old.textView.frame.width > view.old.contentView.bounds.width)
+    }
 }

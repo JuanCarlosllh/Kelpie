@@ -40,7 +40,7 @@ public struct EditorStyle {
     func relayouts(from other: EditorStyle) -> Bool {
         let (new, old) = (settings, other.settings)
         return new.fontFamily != old.fontFamily || new.fontSize != old.fontSize || new.lineHeight != old.lineHeight
-            || new.usesLigatures != old.usesLigatures || new.tabWidth != old.tabWidth
+            || new.usesLigatures != old.usesLigatures || new.tabWidth != old.tabWidth || new.wrapsLines != old.wrapsLines
     }
 
     var attributes: [NSAttributedString.Key: Any] {
