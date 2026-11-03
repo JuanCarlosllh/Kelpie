@@ -27,6 +27,15 @@ extension WorkspaceModel {
         }
     }
 
+    var sidebarGroups: [SidebarGroupSnapshot] {
+        guard groupBy == .project else {
+            return shownGroups.map { SidebarGroupSnapshot(id: $0.group.id, spaces: $0.spaces.map(\.argument)) }
+        }
+        return shownProjects.map { shown in
+            SidebarGroupSnapshot(id: "project-\(shown.project.id.rawValue)", spaces: (shown.spaces ?? spaces(of: shown.project.id)).map(\.argument))
+        }
+    }
+
     /// A drag or a move changes the manual order, which only the project tree with Manual sort shows.
     var canReorder: Bool {
         groupBy == .project && projectOrder == .manual
