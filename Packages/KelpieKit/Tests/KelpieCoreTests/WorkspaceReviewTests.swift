@@ -86,4 +86,33 @@ struct WorkspaceReviewTests {
         let old = #"{"id":4,"kind":"file","location":"/w/a.swift"}"#
         #expect(try JSONDecoder().decode(SavedDocument.self, from: Data(old.utf8)).isPreview == nil)
     }
+
+    /// Layouts saved before reviews named one file per diff tab, so each restores as its scope's review at that file.
+    @Test func anOldDiffTabBecomesItsScopesReviewAndRemembersItsFile() throws {
+        var workspace = Workspace()
+        let old = workspace.newDocument(.diff, at: "diff:/w?file=a.txt&scope=branch", isPreview: true)
+        let review = workspace.newDocument(.diff, at: "diff:/w?scope=uncommitted")
+        try workspace.openForReview(old, in: .scratchpad)
+        try workspace.openForReview(review, in: .scratchpad)
+
+        let files = workspace.migrateReviews()
+
+        #expect(workspace.document(old)?.location == "diff:/w?scope=branch")
+        #expect(workspace.document(review)?.location == "diff:/w?scope=uncommitted")
+        #expect(files == [old: "a.txt"])
+    }
+
+    @Test func copiesOfOneReviewCollapseIntoTheFirstWhichStaysKeptIfAnyWas() throws {
+        var workspace = Workspace()
+        let first = workspace.newDocument(.diff, at: "diff:/w?file=a.txt&scope=branch", isPreview: true)
+        let copy = workspace.newDocument(.diff, at: "diff:/w?file=b.txt&scope=branch")
+        try workspace.openForReview(first, in: .scratchpad)
+        try workspace.openForReview(copy, in: .scratchpad)
+
+        _ = workspace.migrateReviews()
+
+        #expect(workspace.layout(of: .scratchpad).terminals == [first])
+        #expect(workspace.document(copy) == nil)
+        #expect(workspace.document(first)?.isPreview == nil)
+    }
 }

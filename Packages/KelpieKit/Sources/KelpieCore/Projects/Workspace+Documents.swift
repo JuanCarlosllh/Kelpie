@@ -51,6 +51,26 @@ public extension Workspace {
         }
     }
 
+    /// Layouts saved before reviews named one file per diff tab. Each becomes its scope's review, and the file it named
+    /// is where it scrolls. Copies of one review collapse into the oldest tab, which stays kept if any copy was.
+    mutating func migrateReviews() -> [TabID: String] {
+        var first: [String: TabID] = [:]
+        var files: [TabID: String] = [:]
+        for id in documents.keys.sorted(by: { $0.rawValue < $1.rawValue }) {
+            guard let document = documents[id], document.kind == .diff, let (target, file) = DiffTarget.parse(document.location) else { continue }
+            if let kept = first[target.location] {
+                if document.isPreview != true { keep(kept) }
+                detach(id)
+                continue
+            }
+            first[target.location] = id
+            guard target.location != document.location else { continue }
+            retarget(id, to: target.location)
+            files[id] = file
+        }
+        return files
+    }
+
     /// The longest worktree that holds the path, then the deepest project folder, then the Scratchpad.
     func space(containing path: String) -> Space {
         let holds = { (folder: String) in path == folder || path.hasPrefix(folder + "/") }

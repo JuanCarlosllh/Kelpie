@@ -90,6 +90,10 @@ public final class WorkspaceModel {
         window?.openDiff(file, preview: preview)
     }
 
+    func openReview(_ scope: DiffScope) {
+        window?.openReview(scope)
+    }
+
     func openChangedFile(_ file: SourceControlContent.File) {
         window?.openChangedFile(file)
     }

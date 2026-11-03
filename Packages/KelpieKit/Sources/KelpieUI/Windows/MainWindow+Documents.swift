@@ -18,13 +18,14 @@ extension MainWindow {
         )
     }
 
-    func restore(_ document: SavedDocument) {
+    func restore(_ document: SavedDocument, scrollingTo file: String?) {
         guard let kind = documentKinds.first(where: { $0.kind == document.kind }) else { return workspace.detach(document.id) }
         do {
             let content = try kind.open(document.location) { [weak self] in self?.sync() }
             stack.add(content.view)
             tabs.add(content, as: document.id)
             content.attach(as: document.id) { [weak self] descriptor, arguments in self?.run(descriptor, arguments) }
+            if let file { (content as? DiffContent)?.scroll(to: file) }
         } catch {
             let kind = document.kind.rawValue
             let id = document.id.rawValue
@@ -73,6 +74,7 @@ extension MainWindow {
         let layout = workspace.layout(of: space)
         return layout.terminals.compactMap { id -> DocumentSnapshot? in
             guard let document = workspace.document(id), let look = tabs.look(of: id) else { return nil }
+            let review = tabs.content(of: id) as? DiffContent
             return DocumentSnapshot(
                 id: id,
                 kind: document.kind,
@@ -84,6 +86,9 @@ extension MainWindow {
                 project: workspace.project(of: space),
                 worktree: space.worktreePath,
                 isPreview: document.isPreview,
+                scope: review?.target.scope.name,
+                files: review?.paths,
+                topFile: review?.topFile,
             )
         }
     }

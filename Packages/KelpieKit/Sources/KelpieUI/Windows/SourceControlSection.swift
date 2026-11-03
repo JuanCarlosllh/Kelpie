@@ -52,6 +52,7 @@ private struct SourceControlList: View {
                     key: "uncommitted",
                     count: content.uncommitted.files.count + content.uncommitted.more,
                     group: content.uncommitted,
+                    review: (.uncommitted, "Review Uncommitted Changes"),
                 ) {
                     files(content.uncommitted)
                 }
@@ -59,7 +60,13 @@ private struct SourceControlList: View {
                     group("Commits", key: "commits", count: content.commits.count + content.moreCommits, group: nil) {
                         commits
                     }
-                    group("Whole branch", key: "branch", count: content.branch.files.count + content.branch.more, group: content.branch) {
+                    group(
+                        "Whole branch",
+                        key: "branch",
+                        count: content.branch.files.count + content.branch.more,
+                        group: content.branch,
+                        review: (.branch, "Review Branch"),
+                    ) {
                         files(content.branch)
                     }
                 }
@@ -92,6 +99,7 @@ private struct SourceControlList: View {
         key: String,
         count: Int,
         group: SourceControlContent.Group?,
+        review: (scope: DiffScope, title: String)? = nil,
         @ViewBuilder rows: () -> some View,
     ) -> some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -110,6 +118,11 @@ private struct SourceControlList: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
+            .contextMenu {
+                if let review {
+                    Button(review.title) { model.openReview(review.scope) }
+                }
+            }
             if open.contains(key) {
                 rows().padding(.leading, 18)
             }
@@ -132,6 +145,8 @@ private struct SourceControlList: View {
             ForEach(content.commits) { commit in
                 CommitRow(commit: commit, isOpen: openCommits.contains(commit.hash)) {
                     if openCommits.contains(commit.hash) { openCommits.remove(commit.hash) } else { openCommits.insert(commit.hash) }
+                } review: {
+                    model.openReview(.commit(commit.hash))
                 }
                 if openCommits.contains(commit.hash) {
                     VStack(alignment: .leading, spacing: 4) {
@@ -205,6 +220,7 @@ private struct CommitRow: View {
     let commit: SourceControlContent.Commit
     let isOpen: Bool
     let toggle: () -> Void
+    let review: () -> Void
 
     var body: some View {
         Button(action: toggle) {
@@ -230,6 +246,11 @@ private struct CommitRow: View {
         }
         .buttonStyle(.plain)
         .disabled(commit.isMerge)
+        .contextMenu {
+            if !commit.isMerge {
+                Button("Review Commit", action: review)
+            }
+        }
         .help(commit.subject)
     }
 }

@@ -31,6 +31,14 @@ extension MainWindow {
         run(.openDiff, arguments)
     }
 
+    /// Opens a whole scope's review to stay, at its top, through `diff.open` with the root as the path.
+    func openReview(_ scope: DiffScope) {
+        guard let root = workspace.reviewRoot(of: workspace.selected) else { return }
+        var arguments = ["path": root, "scope": scope.name, "preview": "false"]
+        if case let .commit(hash) = scope { arguments["commit"] = hash }
+        run(.openDiff, arguments)
+    }
+
     func openChangedFile(_ file: SourceControlContent.File) {
         guard let root = workspace.reviewRoot(of: workspace.selected) else { return }
         run(.openFile, ["path": (root as NSString).appendingPathComponent(file.change.path)])
