@@ -69,6 +69,11 @@ public struct DiffDocument: Equatable, Sendable {
         return max(0, low - 1)
     }
 
+    /// A row's text and its line feed.
+    func range(ofRow index: Int) -> NSRange {
+        NSRange(location: starts[index], length: rows[index].text.utf16.count + 1)
+    }
+
     /// The file whose rows hold a UTF-16 offset.
     public func file(at offset: Int) -> Int {
         rows.isEmpty ? 0 : rows[row(at: offset)].file

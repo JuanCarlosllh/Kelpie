@@ -79,12 +79,6 @@ public final class DiffView: NSScrollView, DragHosting, NSTextViewDelegate {
         colouring?.cancel()
     }
 
-    /// Lines past a short line still need its row's background, so the text is never narrower than the screen.
-    override public func tile() {
-        super.tile()
-        textView.minSize = NSSize(width: contentSize.width, height: contentSize.height)
-    }
-
     public func textView(_: NSTextView, clickedOnLink link: Any, at _: Int) -> Bool {
         guard let index = link as? Int else { return false }
         onShowFile?(index)
@@ -159,7 +153,7 @@ public final class DiffView: NSScrollView, DragHosting, NSTextViewDelegate {
         layout.ensureLayout(forCharacterRange: NSRange(location: 0, length: (textView.string as NSString).length))
         let origin = textView.textContainerOrigin.y
         let row = layout.lineFragmentRect(forGlyphAt: layout.glyphIndexForCharacter(at: document.starts[index]), effectiveRange: nil)
-        let last = layout.lineFragmentRect(forGlyphAt: layout.glyphIndexForCharacter(at: document.starts[document.starts.count - 1]), effectiveRange: nil)
+        let last = layout.fragments(of: document.range(ofRow: document.rows.count - 1))
         let bottom = max(last.maxY, layout.extraLineFragmentRect.maxY) + origin + textView.textContainerInset.height
         let top = min(row.minY + origin, max(0, bottom - contentView.bounds.height))
         contentView.scroll(to: NSPoint(x: contentView.bounds.minX, y: top))
@@ -273,17 +267,16 @@ public final class DiffView: NSScrollView, DragHosting, NSTextViewDelegate {
         textView.textColor = .textColor
         textView.backgroundColor = .textBackgroundColor
         textView.textContainerInset = NSSize(width: 4, height: 4)
-        textView.isHorizontallyResizable = true
+        textView.isHorizontallyResizable = false
         textView.isVerticallyResizable = true
         textView.maxSize = NSSize(width: Self.unbounded, height: Self.unbounded)
         textView.autoresizingMask = [.width, .height]
         textView.textContainer?.containerSize = NSSize(width: Self.unbounded, height: Self.unbounded)
-        textView.textContainer?.widthTracksTextView = false
+        textView.textContainer?.widthTracksTextView = true
         textView.layoutManager?.allowsNonContiguousLayout = true
         textView.delegate = self
         documentView = textView
         hasVerticalScroller = true
-        hasHorizontalScroller = true
         autohidesScrollers = true
         borderType = .noBorder
     }
@@ -303,13 +296,13 @@ final class DiffTextView: EditorTextView {
         var index = document.row(at: characters.location)
         while index < document.rows.count, document.starts[index] <= NSMaxRange(characters) {
             if document.rows[index].kind == .file {
-                let used = layout.lineFragmentUsedRect(forGlyphAt: layout.glyphIndexForCharacter(at: document.starts[index]), effectiveRange: nil)
+                let used = layout.fragments(of: document.range(ofRow: index), used: true)
                 DiffPalette.drawHeader(
                     in: NSRect(x: bounds.minX, y: used.minY + textContainerOrigin.y, width: bounds.width, height: used.height),
                     clippedTo: rect,
                 )
             } else if let colour = DiffPalette.background(document.rows[index].kind) {
-                let fragment = layout.lineFragmentRect(forGlyphAt: layout.glyphIndexForCharacter(at: document.starts[index]), effectiveRange: nil)
+                let fragment = layout.fragments(of: document.range(ofRow: index))
                 colour.setFill()
                 NSRect(x: bounds.minX, y: fragment.minY + textContainerOrigin.y, width: bounds.width, height: fragment.height)
                     .intersection(rect)

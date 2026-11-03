@@ -50,8 +50,8 @@ final class DiffRuler: NSRulerView {
         guard let document, let layout = textView.layoutManager, let container = textView.textContainer else { return [] }
         let glyphs = layout.glyphRange(forBoundingRect: textView.visibleRect, in: container)
         let visible = layout.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
-        return document.fileRows.filter { document.starts[$0] >= visible.location && document.starts[$0] <= NSMaxRange(visible) }.map { row in
-            let used = layout.lineFragmentUsedRect(forGlyphAt: layout.glyphIndexForCharacter(at: document.starts[row]), effectiveRange: nil)
+        return document.fileRows.filter { NSMaxRange(document.range(ofRow: $0)) > visible.location && document.starts[$0] <= NSMaxRange(visible) }.map { row in
+            let used = layout.fragments(of: document.range(ofRow: row), used: true)
             let top = convert(NSPoint(x: 0, y: used.minY + textView.textContainerOrigin.y), from: textView).y
             return NSRect(x: 0, y: top, width: ruleThickness, height: used.height)
         }

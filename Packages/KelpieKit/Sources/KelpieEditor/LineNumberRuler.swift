@@ -94,12 +94,13 @@ final class LineNumberRuler: NSRulerView {
     }
 
     /// A removal is a short bar on the boundary below its line.
-    private func markRects() -> [(LineMark, NSRect)] {
+    func markRects() -> [(LineMark, NSRect)] {
         guard let lines, !marks.isEmpty, let layout = textView.layoutManager else { return [] }
         let length = (textView.string as NSString).length
         func fragment(_ line: Int) -> NSRect {
             guard lines.starts.indices.contains(line - 1), lines.starts[line - 1] < length else { return layout.extraLineFragmentRect }
-            return layout.lineFragmentRect(forGlyphAt: layout.glyphIndexForCharacter(at: lines.starts[line - 1]), effectiveRange: nil)
+            let end = lines.starts.indices.contains(line) ? lines.starts[line] : length
+            return layout.fragments(of: NSRange(location: lines.starts[line - 1], length: end - lines.starts[line - 1]))
         }
         func ruler(_ rect: NSRect) -> NSRect {
             let top = convert(NSPoint(x: 0, y: rect.minY + textView.textContainerOrigin.y), from: textView).y
