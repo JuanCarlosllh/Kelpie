@@ -297,7 +297,7 @@ final class DiffTextView: EditorTextView {
         var index = document.row(at: characters.location)
         while index < document.rows.count, document.starts[index] <= NSMaxRange(characters) {
             if document.rows[index].kind == .file {
-                let used = layout.fragments(of: document.range(ofRow: index), used: true)
+                let used = layout.band(of: document.range(ofRow: index))
                 DiffPalette.drawHeader(
                     in: NSRect(x: bounds.minX, y: used.minY + textContainerOrigin.y, width: bounds.width, height: used.height),
                     clippedTo: rect,

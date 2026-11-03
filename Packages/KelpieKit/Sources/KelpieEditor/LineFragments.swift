@@ -9,4 +9,10 @@ extension NSLayoutManager {
         }
         return ends[0].union(ends[1])
     }
+
+    /// From the top of the text, below any gap, to the bottom of the last fragment, so padding below a header stays in its band.
+    func band(of characters: NSRange) -> NSRect {
+        let used = fragments(of: characters, used: true)
+        return NSRect(x: used.minX, y: used.minY, width: used.width, height: fragments(of: characters).maxY - used.minY)
+    }
 }
