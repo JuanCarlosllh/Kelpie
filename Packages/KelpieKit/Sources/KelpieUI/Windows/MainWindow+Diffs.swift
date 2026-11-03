@@ -1,5 +1,11 @@
 import KelpieCore
 
+extension MainWindow: ReviewConfiguring {
+    public func apply(_ layout: DiffLayout) {
+        model.diffLayout = layout
+    }
+}
+
 extension MainWindow {
     /// An open review of the target is selected and shows the file. A preview is retargeted.
     /// Otherwise a tab opens in the review pane. The keys stay where they are.

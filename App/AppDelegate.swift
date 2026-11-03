@@ -23,7 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private lazy var settings = SettingsWindow(
-        model: SettingsModel(values: savedSettings, store: settingsFile, terminal: terminals, files: window),
+        model: SettingsModel(values: savedSettings, store: settingsFile, terminal: terminals, files: window, reviews: window),
         registry: registry,
     )
     private var sessions: SessionHosts?

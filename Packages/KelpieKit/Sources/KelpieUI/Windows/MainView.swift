@@ -40,6 +40,7 @@ public final class WorkspaceModel {
     var sourceControlPanel = SourceControlPanel.absent(.scratchpad)
     var files = FileTree()
     var fileVisibility = FileVisibility()
+    var diffLayout = DiffLayout.unified
     var fileFilter = FileFilterState()
     var editors = InstalledEditors.current()
     @ObservationIgnored var sidebarWidth: Double?
