@@ -224,6 +224,58 @@ struct EditorStyleChangeTests {
         #expect(zip(tops, tops.dropFirst()).allSatisfy { $1 > $0 })
     }
 
+    @Test(arguments: [(1, "a   b\n"), (0, "    ab\n"), (2, "ab  \n")])
+    func tabInsertsSpacesToTheNextStop(cursor: Int, result: String) throws {
+        let view = try editor("ab\n")
+        view.apply(style { $0.insertsSpaces = true })
+        view.textView.setSelectedRange(NSRange(location: cursor, length: 0))
+
+        view.textView.insertTab(nil)
+
+        #expect(view.text == result)
+    }
+
+    @Test func tabInsertsATabWhenSpacesAreOff() throws {
+        let view = try editor("ab\n")
+        view.textView.setSelectedRange(NSRange(location: 1, length: 0))
+
+        view.textView.insertTab(nil)
+
+        #expect(view.text == "a\tb\n")
+    }
+
+    @Test func saveCleansUpAndOneUndoBringsBackTheTextBefore() throws {
+        let path = NSTemporaryDirectory() + "clean-\(UUID().uuidString).txt"
+        try Data("a  \nb".utf8).write(to: URL(filePath: path))
+        let view = try EditorView(file: TextFile.read(path))
+        view.apply(style { $0.trimsWhitespace = true; $0.addsFinalNewline = true })
+        let undo = try #require(view.textView.undoManager)
+        undo.groupsByEvent = false
+        undo.beginUndoGrouping()
+        view.textView.insertText("x", replacementRange: NSRange(location: 5, length: 0))
+        undo.endUndoGrouping()
+
+        try view.save()
+
+        #expect(try String(contentsOfFile: path, encoding: .utf8) == "a\nbx\n")
+        #expect(view.text == "a\nbx\n")
+        #expect(!view.isEdited)
+        undo.undo()
+        #expect(view.text == "a  \nbx")
+        #expect(view.lines.count == 2)
+    }
+
+    @Test func saveWithoutCleanupWritesTheTextAsItIs() throws {
+        let path = NSTemporaryDirectory() + "plain-\(UUID().uuidString).txt"
+        try Data("a  \nb".utf8).write(to: URL(filePath: path))
+        let view = try EditorView(file: TextFile.read(path))
+        view.textView.insertText("x", replacementRange: NSRange(location: 5, length: 0))
+
+        try view.save()
+
+        #expect(try String(contentsOfFile: path, encoding: .utf8) == "a  \nbx")
+    }
+
     @Test func invisiblesAreDrawnButNeverPutInTheText() throws {
         let view = try editor("a b\t\n")
 

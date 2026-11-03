@@ -17,6 +17,19 @@ class EditorTextView: NSTextView {
         return NSRect(x: bounds.minX, y: fragment.minY + textContainerOrigin.y, width: bounds.width, height: fragment.height)
     }
 
+    /// Spaces reach the next tab stop, counting a tab already on the line as reaching its own stop.
+    override func insertTab(_ sender: Any?) {
+        guard isEditable, style.settings.insertsSpaces else { return super.insertTab(sender) }
+        let width = style.settings.tabWidth
+        let text = string as NSString
+        let location = selectedRange().location
+        var column = 0
+        for offset in text.lineRange(for: NSRange(location: location, length: 0)).location ..< location {
+            column = text.character(at: offset) == 0x09 ? (column / width + 1) * width : column + 1
+        }
+        insertText(String(repeating: " ", count: width - column % width), replacementRange: selectedRange())
+    }
+
     override func setSelectedRanges(_ ranges: [NSValue], affinity: NSSelectionAffinity, stillSelecting: Bool) {
         let before = currentLineBand
         super.setSelectedRanges(ranges, affinity: affinity, stillSelecting: stillSelecting)

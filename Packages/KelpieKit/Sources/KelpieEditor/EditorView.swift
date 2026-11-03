@@ -58,6 +58,24 @@ public final class EditorView: NSScrollView, DragHosting {
         textView.string
     }
 
+    /// Through the text view, so the line starts, the colours and one undo step see the cleanup.
+    private func cleanUp() {
+        let edits = TextCleanup.edits(
+            in: textView.string as NSString, trimming: style.settings.trimsWhitespace, finalNewline: style.settings.addsFinalNewline,
+        )
+        let ascending = edits.reversed()
+        guard let storage = textView.textStorage, !edits.isEmpty else { return }
+        undo.beginUndoGrouping()
+        defer { undo.endUndoGrouping() }
+        guard textView.shouldChangeText(inRanges: ascending.map { NSValue(range: $0.range) }, replacementStrings: ascending.map(\.inserted)) else { return }
+        storage.beginEditing()
+        for edit in edits {
+            storage.replaceCharacters(in: edit.range, with: edit.inserted)
+        }
+        storage.endEditing()
+        textView.didChangeText()
+    }
+
     /// A change of metrics lays the text out again from the line at the top. Colours alone only repaint.
     public func apply(_ style: EditorStyle) {
         let top = topCharacter
@@ -111,6 +129,7 @@ public final class EditorView: NSScrollView, DragHosting {
     }
 
     public func save() throws(TextFileError) {
+        cleanUp()
         let text = textView.string
         try TextFile.write(text, to: path)
         saved = NSString(string: text)
