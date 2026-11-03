@@ -146,13 +146,20 @@ public final class DiffView: NSScrollView, DragHosting, NSTextViewDelegate {
         document.starts[document.fileRows[file]]
     }
 
+    /// Non-contiguous layout knows a line's place only once the text above it is laid out, so a scroll past the first
+    /// row lays out the whole review. A file too short to reach the top then stops where the review ends.
     private func scroll(toRow index: Int) {
-        guard let layout = textView.layoutManager else { return }
-        var top = 0.0
-        if document.starts.indices.contains(index) {
-            let glyph = layout.glyphIndexForCharacter(at: document.starts[index])
-            top = layout.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil).minY + textView.textContainerOrigin.y
+        guard let layout = textView.layoutManager, index > 0, document.starts.indices.contains(index) else {
+            contentView.scroll(to: NSPoint(x: contentView.bounds.minX, y: 0))
+            reflectScrolledClipView(contentView)
+            return
         }
+        layout.ensureLayout(forCharacterRange: NSRange(location: 0, length: (textView.string as NSString).length))
+        let origin = textView.textContainerOrigin.y
+        let row = layout.lineFragmentRect(forGlyphAt: layout.glyphIndexForCharacter(at: document.starts[index]), effectiveRange: nil)
+        let last = layout.lineFragmentRect(forGlyphAt: layout.glyphIndexForCharacter(at: document.starts[document.starts.count - 1]), effectiveRange: nil)
+        let bottom = max(last.maxY, layout.extraLineFragmentRect.maxY) + origin + textView.textContainerInset.height
+        let top = min(row.minY + origin, max(0, bottom - contentView.bounds.height))
         contentView.scroll(to: NSPoint(x: contentView.bounds.minX, y: top))
         reflectScrolledClipView(contentView)
     }

@@ -62,31 +62,146 @@ struct DiffContentTests {
         try git("commit", "-q", "-m", "write \(name)")
     }
 
-    private func open(_ path: String, _ scope: DiffScope) async throws -> DiffContent {
+    private func open(_ scope: DiffScope, at file: String? = nil) async throws -> DiffContent {
         let content = try #require(kind.open(DiffTarget(root: repo, scope: scope).location) {} as? DiffContent)
-        content.show(file: path)
+        content.view.frame = NSRect(x: 0, y: 0, width: 600, height: 300)
+        content.scroll(to: file)
         await content.loaded()
         return content
     }
 
-    @Test func aDiffTabLoadsAndShowsItsHunksUnderItsFileAndScope() async throws {
-        try write(Data("one\nTWO\n".utf8), to: "a.txt")
-
-        let content = try await open("a.txt", .uncommitted)
-
-        #expect(content.look.title == "a.txt · uncommitted")
-        #expect(content.message == nil)
-        #expect(content.diffView?.textView.string == "M  a.txt  +1 −1\n@@ -1,2 +1,2 @@\none\ntwo\nTWO\n")
-        #expect(try content.text() == "@@ -1,2 +1,2 @@\n one\n-two\n+TWO\n")
+    /// Eighty lines each, so every file can reach the top of the tab.
+    private func writeLongFiles(_ names: [String]) throws {
+        for name in names {
+            try write(Data((1 ... 80).map { "\(name) \($0)\n" }.joined().utf8), to: name)
+        }
     }
 
-    @Test func aBinaryFileSaysWhyItIsNotShown() async throws {
-        try write(Data([0x00, 0x01, 0x0A]), to: "blob.bin")
+    @Test func aReviewShowsEveryFileOfItsScope() async throws {
+        try write(Data("one\nTWO\n".utf8), to: "a.txt")
+        try write(Data("new\n".utf8), to: "n.txt")
 
-        let content = try await open("blob.bin", .uncommitted)
+        let content = try await open(.uncommitted)
 
-        #expect(content.message == "Binary file, not shown.")
+        #expect(content.paths == ["a.txt", "n.txt"])
+        #expect(content.look.title == "uncommitted · 2 files")
+        #expect(content.message == nil)
+        #expect(content.diffView?.textView.string == "M  a.txt  +1 −1\n@@ -1,2 +1,2 @@\none\ntwo\nTWO\n?  n.txt  +1 −0\n@@ -0,0 +1,1 @@\nnew\n")
+        #expect(content.topFile == "a.txt")
+    }
+
+    @Test func aReviewOpensAtTheFileItWasAskedFor() async throws {
+        try writeLongFiles(["a.txt", "b.txt", "c.txt"])
+
+        let content = try await open(.uncommitted, at: "b.txt")
+
+        #expect(content.topFile == "b.txt")
+    }
+
+    @Test func aFileThatIsNotInTheReviewOpensItAtTheTop() async throws {
+        try writeLongFiles(["a.txt", "b.txt"])
+
+        let content = try await open(.uncommitted, at: "gone.txt")
+
+        #expect(content.topFile == "a.txt")
+    }
+
+    /// The last file is too short to reach the top, and Next must not loop back to the file the screen shows instead.
+    @Test func previousAndNextStepFromTheFileTheyLastScrolledTo() async throws {
+        try writeLongFiles(["a.txt", "b.txt"])
+        try write(Data("short\n".utf8), to: "c.txt")
+        let content = try await open(.uncommitted)
+
+        content.step(by: 1)
+        #expect(content.topFile == "b.txt")
+        content.step(by: 1)
+        #expect(content.topFile == "b.txt", "c.txt is too short to reach the top")
+        content.step(by: 1)
+        content.step(by: -1)
+
+        #expect(content.topFile == "b.txt")
+        content.step(by: -1)
+        content.step(by: -1)
+        #expect(content.topFile == "a.txt")
+    }
+
+    @Test func anEmptyReviewSaysSoAndIgnoresSteps() async throws {
+        let content = try await open(.uncommitted)
+
+        content.step(by: 1)
+
+        #expect(content.message == "No changes in this scope.")
         #expect(content.diffView == nil)
+        #expect(content.topFile == nil)
+        #expect(try content.text() == "")
+    }
+
+    /// While an agent writes, reloads arrive faster than reads finish. The last one must still land.
+    @Test func reloadsInARowEndWithTheLatestWrite() async throws {
+        try write(Data("one\nTWO\n".utf8), to: "a.txt")
+        let content = try await open(.uncommitted)
+
+        try write(Data("one\nTWO\nthree\n".utf8), to: "a.txt")
+        content.reload()
+        content.reload()
+        try write(Data("one\nTWO\nthree\nfour\n".utf8), to: "a.txt")
+        content.reload()
+        await content.loaded()
+
+        #expect(content.diffView?.textView.string.hasSuffix("three\nfour\n") == true)
+    }
+
+    @Test func aFailedReloadKeepsTheReviewAndSaysWhy() async throws {
+        try write(Data("one\nTWO\n".utf8), to: "a.txt")
+        let content = try await open(.uncommitted)
+        try FileManager.default.removeItem(atPath: "\(repo)/.git")
+
+        content.reload()
+        await content.loaded()
+
+        #expect(content.paths == ["a.txt"])
+        #expect(content.diffView != nil)
+        #expect(content.problem == "Not current: the folder is not in a git repository")
+    }
+
+    @Test func aFileTheReviewLeftOutLoadsWhenAskedAndStaysLoaded() async throws {
+        let line = String(repeating: "x", count: 1023) + "\n"
+        try write(Data(String(repeating: line, count: 5 * 1024).utf8), to: "a-big.txt")
+        try write(Data(String(repeating: line, count: 4 * 1024).utf8), to: "b-big.txt")
+        let content = try await open(.uncommitted)
+        #expect(content.review?.files.last?.body == .leftOut)
+
+        content.diffView?.onShowFile?(1)
+        await content.loaded()
+        content.reload()
+        await content.loaded()
+
+        guard case .hunks? = content.review?.files.last?.body else {
+            Issue.record("the file the user asked for went back to left out")
+            return
+        }
+    }
+
+    /// The text the socket returns is a real patch: reversed, it applies to the worktree it came from.
+    @Test func theTextIsAPatchGitTakes() async throws {
+        try write(Data("one\nTWO\n".utf8), to: "a.txt")
+        try write(Data("new\n".utf8), to: "n.txt")
+        try commit("b\n", to: "b.txt")
+        try git("rm", "-q", "b.txt")
+        let content = try await open(.uncommitted)
+        let patch = URL(fileURLWithPath: "\(repo)/../review.patch")
+        try content.text().write(to: patch, atomically: true, encoding: .utf8)
+
+        try git("apply", "-R", "--check", patch.path)
+    }
+
+    @Test func aCommitsReviewIsTitledByItsShortHash() async throws {
+        try commit("b\n", to: "b.txt")
+        let hash = try git("rev-parse", "HEAD")
+
+        let content = try await open(.commit(hash))
+
+        #expect(content.look.title == "\(hash.prefix(7)) · 1 file")
     }
 
     @Test func aCommitAnAmendRemovedSaysItLeftTheBranch() async throws {
@@ -94,7 +209,7 @@ struct DiffContentTests {
         let amended = try git("rev-parse", "HEAD")
         try git("commit", "-q", "--amend", "-m", "reworded")
 
-        let content = try await open("b.txt", .commit(amended))
+        let content = try await open(.commit(amended))
 
         #expect(content.message == "This commit is no longer on the branch.")
     }
@@ -105,46 +220,33 @@ struct DiffContentTests {
 
         #expect(!kind.exists(location))
         let content = try #require(kind.open(location) {} as? DiffContent)
-        content.show(file: "a.txt")
         await content.loaded()
         #expect(content.message == "The folder is gone or is not a git repository.")
     }
 
-    @Test func aReloadShowsTheNewWrite() async throws {
+    @Test func aRetargetedTabShowsTheOtherReviewAndAsksForANewTitle() async throws {
+        try commit("b\n", to: "b.txt")
         try write(Data("one\nTWO\n".utf8), to: "a.txt")
-        let content = try await open("a.txt", .uncommitted)
-        try write(Data("one\nTWO\nthree\n".utf8), to: "a.txt")
-
-        content.reload()
-        await content.loaded()
-
-        #expect(content.diffView?.textView.string.hasSuffix("TWO\nthree\n") == true)
-    }
-
-    @Test func aRetargetedTabShowsTheOtherFileAndAsksForANewTitle() async throws {
-        try write(Data("one\nTWO\n".utf8), to: "a.txt")
-        try write(Data("new\n".utf8), to: "n.txt")
         var titles = 0
         let content = try #require(kind.open(DiffTarget(root: repo, scope: .uncommitted).location) { titles += 1 } as? DiffContent)
-        content.show(file: "a.txt")
         await content.loaded()
 
-        content.retarget(DiffTarget(root: repo, scope: .uncommitted), file: "n.txt")
+        content.retarget(DiffTarget(root: repo, scope: .branch), file: "b.txt")
         await content.loaded()
 
-        #expect(content.look.title == "n.txt · uncommitted")
-        #expect(content.diffView?.textView.string == "?  n.txt  +1 −0\n@@ -0,0 +1,1 @@\nnew\n")
+        #expect(content.look.title == "branch · 2 files")
+        #expect(content.paths == ["a.txt", "b.txt"])
         #expect(titles > 0)
     }
 
-    /// A layout saved before reviews named one file, and the tab restores showing it.
-    @Test func aLocationSavedWithAFileOpensShowingThatFile() async throws {
-        try write(Data("one\nTWO\n".utf8), to: "a.txt")
-        let content = try #require(kind.open("diff:\(repo)?file=a.txt&scope=uncommitted") {} as? DiffContent)
+    /// A layout saved before reviews named one file, and the tab restores as that file's review.
+    @Test func aLocationSavedWithAFileOpensItsReview() async throws {
+        try writeLongFiles(["a.txt", "b.txt"])
+        let content = try #require(kind.open("diff:\(repo)?file=b.txt&scope=uncommitted") {} as? DiffContent)
+        content.view.frame = NSRect(x: 0, y: 0, width: 600, height: 300)
         await content.loaded()
 
         #expect(content.target == DiffTarget(root: repo, scope: .uncommitted))
-        #expect(content.look.title == "a.txt · uncommitted")
-        #expect(content.diffView?.textView.string == "M  a.txt  +1 −1\n@@ -1,2 +1,2 @@\none\ntwo\nTWO\n")
+        #expect(content.topFile == "b.txt")
     }
 }

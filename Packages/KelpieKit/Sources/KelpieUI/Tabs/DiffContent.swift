@@ -22,26 +22,38 @@ enum DiffAction {
     case previous, next, keep, openFile
 }
 
-/// A read-only diff of one file of a review, read again on demand and retargeted when it is the preview.
+/// Every file of one scope, one after another. Reads coalesce: one in flight and at most one more queued.
 @MainActor
 final class DiffContent: TabContent {
+    private typealias Loaded = Result<(review: ScopeReview, document: DiffDocument), ChangeError>
+
     private let changes: any ChangeReading
     private let lookChanged: () -> Void
     private let page = DiffPage()
     private(set) var target: DiffTarget
-    private(set) var file: String?
-    private(set) var diff: FileDiff?
+    private(set) var review: ScopeReview?
+    /// Why there is no review to show.
     private(set) var message: String?
+    /// Why the review on screen is not the latest.
+    private(set) var problem: String?
     private(set) var diffView: DiffView?
     private var loading: Task<Void, Never>?
+    private var generation = 0
+    private var queued = false
+    private var pendingScroll: String??
+    /// Previous and Next count from the file they last scrolled to, while the screen has not moved since.
+    private var commanded: (file: Int, top: Int?)?
+    /// Files the user asked to see although the review left them out.
+    private var shown: Set<String> = []
     private var tab: TabID?
     private var run: ((CommandDescriptor, [String: String]) -> Void)?
 
     init(target: DiffTarget, file: String?, changes: any ChangeReading, lookChanged: @escaping () -> Void) {
         self.target = target
-        self.file = file
         self.changes = changes
         self.lookChanged = lookChanged
+        pendingScroll = .some(file)
+        refreshPage()
         load()
     }
 
@@ -54,12 +66,27 @@ final class DiffContent: TabContent {
     }
 
     var look: TabLook {
-        TabLook(title: file.map { "\(($0 as NSString).lastPathComponent) · \(scopeLabel)" } ?? scopeLabel)
+        guard let review else { return TabLook(title: scopeLabel) }
+        return TabLook(title: "\(scopeLabel) · \(Self.count(review.files.count + review.more))")
     }
 
+    var paths: [String] {
+        review?.files.map(\.change.path) ?? []
+    }
+
+    var topFile: String? {
+        diffView?.topFile.flatMap { paths.indices.contains($0) ? paths[$0] : nil }
+    }
+
+    /// A patch of every file with hunks, which `git apply` takes.
     func text() throws(TerminalError) -> String {
-        guard case let .hunks(hunks)? = diff?.body else { return message ?? "" }
-        return hunks.map(Self.patch).joined()
+        (review?.files ?? []).compactMap { file -> String? in
+            guard case let .hunks(hunks) = file.body else { return nil }
+            let change = file.change
+            let old = change.status == .added || change.status == .untracked ? "/dev/null" : "a/\(change.previousPath ?? change.path)"
+            let new = change.status == .deleted ? "/dev/null" : "b/\(change.path)"
+            return "--- \(old)\n+++ \(new)\n" + hunks.map(Self.patch).joined()
+        }.joined()
     }
 
     func end() {
@@ -72,73 +99,150 @@ final class DiffContent: TabContent {
         self.run = run
     }
 
-    /// Another file of the same review, or nothing for no file.
-    func show(file: String?) {
-        guard let file, file != self.file else { return }
-        retarget(target, file: file)
-    }
-
-    /// The preview shows another file from the top.
+    /// The preview shows another review from the top.
     func retarget(_ target: DiffTarget, file: String?) {
         self.target = target
-        self.file = file
-        diff = nil
+        loading?.cancel()
+        loading = nil
+        queued = false
+        review = nil
+        message = nil
+        problem = nil
+        shown = []
+        commanded = nil
         diffView?.end()
         diffView = nil
+        pendingScroll = .some(file)
+        refreshPage()
         load()
         lookChanged()
+    }
+
+    /// A missing file opens the review at its top. A rename is found by either path.
+    func scroll(to file: String?) {
+        guard let review, let view = diffView else {
+            pendingScroll = .some(file)
+            return
+        }
+        let index = file.flatMap { file in review.files.firstIndex { $0.change.path == file || $0.change.previousPath == file } } ?? 0
+        commanded = nil
+        if view.topFile != index { view.scroll(toFile: index) }
+    }
+
+    /// From the file last commanded while the screen stayed there, so a short last file cannot trap Next.
+    func step(by offset: Int) {
+        guard let view = diffView, let count = review?.files.count, count > 0 else { return }
+        let base = commanded.flatMap { $0.top == view.topFile ? $0.file : nil } ?? view.topFile ?? 0
+        guard (0 ..< count).contains(base + offset) else { return }
+        view.scroll(toFile: base + offset)
+        commanded = (base + offset, view.topFile)
     }
 
     func reload() {
         load()
     }
 
-    /// Tests wait here until the current target is read.
+    /// Tests wait here until no read is in flight or queued.
     func loaded() async {
-        await loading?.value
+        while let task = loading {
+            await task.value
+            if loading == task { return }
+        }
     }
 
-    /// A newer read replaces an older one, whose answer is dropped.
     private func load() {
-        loading?.cancel()
+        guard loading == nil else {
+            queued = true
+            return
+        }
+        generation += 1
+        let generation = generation
         let target = target
+        let shown = shown
         let changes = changes
-        message = file == nil ? Self.message(for: .noTextChanges) : nil
-        show(nil)
-        guard let file else { return }
         loading = Task { [weak self] in
-            let result: Result<FileDiff, ChangeError>
-            do throws(ChangeError) {
-                result = try await .success(changes.diff(of: file, in: target))
-            } catch {
-                result = .failure(error)
+            let loaded = await Self.read(target, shown: shown, changes: changes)
+            guard let self, self.generation == generation else { return }
+            loading = nil
+            apply(loaded)
+            if queued {
+                queued = false
+                load()
             }
-            guard let self, !Task.isCancelled, self.target == target, self.file == file else { return }
-            show(result)
         }
     }
 
-    private func show(_ result: Result<FileDiff, ChangeError>?) {
-        switch result {
-        case let .success(diff) where diff.body.isHunks:
-            self.diff = diff
-            message = nil
-            let view = diffView ?? DiffView()
-            diffView = view
-            view.show(DiffDocument(files: [diff], more: 0), files: [diff])
-        case let .success(diff):
-            self.diff = diff
-            message = Self.message(for: diff.body)
-            diffView = nil
-        case let .failure(error):
-            diff = nil
-            message = Self.message(for: error)
-            diffView = nil
-        case nil:
-            break
+    /// Off the main thread: the review, any file the user asked to see, and the document built from them.
+    @concurrent
+    private nonisolated static func read(_ target: DiffTarget, shown: Set<String>, changes: any ChangeReading) async -> Loaded {
+        do throws(ChangeError) {
+            let review = try await changes.review(of: target)
+            var files = review.files
+            for (index, file) in files.enumerated() where file.body == .leftOut && shown.contains(file.change.path) {
+                if let alone = try? await changes.diff(of: file.change.path, in: target) { files[index] = alone }
+            }
+            return .success((ScopeReview(files: files, more: review.more), DiffDocument(files: files, more: review.more)))
+        } catch {
+            return .failure(error)
         }
-        let header = DiffHeader(path: file ?? "", scope: scopeLabel, isDeleted: file == nil || diff?.change.status == .deleted) { [weak self] in self?.act($0) }
-        page.show(header: header, body: diffView, message: message)
+    }
+
+    private func apply(_ loaded: Loaded) {
+        switch loaded {
+        case let .success((review, document)):
+            self.review = review
+            problem = nil
+            if review.files.isEmpty {
+                message = "No changes in this scope."
+                diffView?.end()
+                diffView = nil
+            } else {
+                message = nil
+                let view = diffView ?? makeView()
+                diffView = view
+                refreshPage()
+                page.layoutSubtreeIfNeeded()
+                view.show(document, files: review.files)
+                if let file = pendingScroll {
+                    pendingScroll = nil
+                    scroll(to: file)
+                }
+            }
+        case let .failure(error):
+            if review == nil { message = Self.message(for: error) } else { problem = "Not current: \(error)" }
+        }
+        refreshPage()
+        lookChanged()
+    }
+
+    private func makeView() -> DiffView {
+        let view = DiffView()
+        view.onTopFileChange = { [weak self] _ in self?.refreshPage() }
+        view.onShowFile = { [weak self] index in self?.showFile(at: index) }
+        return view
+    }
+
+    private func showFile(at index: Int) {
+        guard paths.indices.contains(index) else { return }
+        shown.insert(paths[index])
+        load()
+    }
+
+    private func refreshPage() {
+        let files = review?.files ?? []
+        let header = DiffHeader(
+            scope: scopeLabel,
+            summary: review.map { review in
+                "\(Self.count(review.files.count + review.more))  +\(Self.total(\.additions, of: files)) −\(Self.total(\.deletions, of: files))"
+            },
+            problem: problem,
+            canStep: !files.isEmpty,
+        ) { [weak self] in self?.act($0) }
+        let top = diffView?.topFile.flatMap { files.indices.contains($0) ? files[$0] : nil }
+        let bar = top.map { file in
+            FileBar(path: file.change.path, canOpen: file.change.status != .deleted) { [weak self] in self?.act(.openFile) }
+        }
+        page.show(header: header, bar: bar, body: diffView, message: message)
     }
 
     private func act(_ action: DiffAction) {
@@ -149,7 +253,7 @@ final class DiffContent: TabContent {
         case .next: run(.nextDiff, arguments)
         case .keep: run(.keepDiff, arguments)
         case .openFile:
-            guard let file else { return }
+            guard let file = topFile else { return }
             run(.openFile, ["path": (target.root as NSString).appendingPathComponent(file)])
         }
     }
@@ -162,14 +266,12 @@ final class DiffContent: TabContent {
         }
     }
 
-    private static func message(for body: DiffBody) -> String {
-        switch body {
-        case .binary: "Binary file, not shown."
-        case .tooLarge: "Larger than 8 MiB, not shown."
-        case .notUTF8: "Not UTF-8 text, not shown."
-        case .noTextChanges, .hunks: "No changes in this scope."
-        case .leftOut: "Not loaded: the review is full."
-        }
+    private static func count(_ files: Int) -> String {
+        files == 1 ? "1 file" : "\(files) files"
+    }
+
+    private static func total(_ count: KeyPath<FileChange, Int?>, of files: [FileDiff]) -> Int {
+        files.reduce(0) { $0 + ($1.change[keyPath: count] ?? 0) }
     }
 
     private static func message(for error: ChangeError) -> String {
@@ -177,7 +279,7 @@ final class DiffContent: TabContent {
         case .notOnBranch: "This commit is no longer on the branch."
         case .notRepository: "The folder is gone or is not a git repository."
         case .noCommits: "The repository has no commits yet."
-        case .timedOut, .failed: "The diff could not be read: \(error)."
+        case .timedOut, .failed: "The review could not be read: \(error)."
         }
     }
 
@@ -192,95 +294,5 @@ final class DiffContent: TabContent {
             }
         }
         return ([header] + lines).map { $0 + "\n" }.joined()
-    }
-}
-
-private extension DiffBody {
-    var isHunks: Bool {
-        if case .hunks = self { return true }
-        return false
-    }
-}
-
-/// The header bar over the diff, a message, or a spinner while git reads.
-private final class DiffPage: NSView {
-    private static let headerHeight = 30.0
-    private let header = NSHostingView(rootView: AnyView(EmptyView()))
-    private var body: NSView?
-
-    init() {
-        super.init(frame: .zero)
-        header.safeAreaRegions = []
-        addSubview(header)
-    }
-
-    @available(*, unavailable)
-    required init?(coder _: NSCoder) {
-        nil
-    }
-
-    override var isFlipped: Bool {
-        true
-    }
-
-    func show(header view: DiffHeader, body diff: NSView?, message: String?) {
-        header.rootView = AnyView(view)
-        let next = diff ?? Self.placeholder(message)
-        if next !== body {
-            body?.removeFromSuperview()
-            body = next
-            addSubview(next)
-        }
-        needsLayout = true
-    }
-
-    override func layout() {
-        super.layout()
-        header.frame = NSRect(x: 0, y: 0, width: bounds.width, height: Self.headerHeight)
-        body?.frame = NSRect(x: 0, y: Self.headerHeight, width: bounds.width, height: max(0, bounds.height - Self.headerHeight))
-    }
-
-    private static func placeholder(_ message: String?) -> NSView {
-        let view = NSHostingView(rootView: Group {
-            if let message {
-                ContentUnavailableView(message, systemImage: "plusminus")
-            } else {
-                ProgressView()
-            }
-        })
-        view.safeAreaRegions = []
-        return view
-    }
-}
-
-private struct DiffHeader: View {
-    let path: String
-    let scope: String
-    let isDeleted: Bool
-    let act: (DiffAction) -> Void
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Text(verbatim: path)
-                .lineLimit(1)
-                .truncationMode(.head)
-            Text(verbatim: scope)
-                .foregroundStyle(.secondary)
-            Spacer(minLength: 8)
-            Button(CommandDescriptor.previousDiff.title, systemImage: "chevron.up") { act(.previous) }
-                .help(CommandDescriptor.previousDiff.title)
-            Button(CommandDescriptor.nextDiff.title, systemImage: "chevron.down") { act(.next) }
-                .help(CommandDescriptor.nextDiff.title)
-            Button(CommandDescriptor.keepDiff.title, systemImage: "pin") { act(.keep) }
-                .help(CommandDescriptor.keepDiff.title)
-            Button(CommandDescriptor.openFile.title, systemImage: "doc.text") { act(.openFile) }
-                .help(CommandDescriptor.openFile.title)
-                .disabled(isDeleted)
-        }
-        .labelStyle(.iconOnly)
-        .buttonStyle(.borderless)
-        .font(.callout)
-        .padding(.horizontal, 10)
-        .frame(maxHeight: .infinity)
     }
 }

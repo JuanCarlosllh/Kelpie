@@ -12,13 +12,13 @@ extension MainWindow {
         if let open = workspace.tab(.diff, at: location) {
             if !request.isPreview { workspace.keep(open) }
             try workspace.reveal(open)
-            (tabs.content(of: open) as? DiffContent)?.show(file: file)
+            (tabs.content(of: open) as? DiffContent)?.scroll(to: file)
         } else if request.isPreview, let preview = workspace.preview(of: .diff, in: space), let content = tabs.content(of: preview) as? DiffContent {
             workspace.retarget(preview, to: location)
             content.retarget(target, file: file)
             try workspace.reveal(preview)
         } else {
-            try openDiffTab(at: location, in: space, preview: request.isPreview).show(file: file)
+            try openDiffTab(at: location, in: space, preview: request.isPreview).scroll(to: file)
         }
         sync()
     }
@@ -30,15 +30,11 @@ extension MainWindow {
         sync()
     }
 
-    /// Walks the files of the tab's scope as the section last read them, in the same tab, and stops at either end.
+    /// Scrolls the review to the next or the previous file, and stops at either end.
     func stepDiff(_ id: TabID?, by offset: Int) throws {
         let id = try resolve(id)
-        guard let content = tabs.content(of: id) as? DiffContent, let space = workspace.space(of: id) else {
-            throw CommandError.invalidArguments("tab \(id.rawValue) is not a diff")
-        }
-        let files = diffFiles(of: content.target.scope, in: space)
-        guard let file = content.file, let index = files.firstIndex(of: file), files.indices.contains(index + offset) else { return }
-        content.show(file: files[index + offset])
+        guard let content = tabs.content(of: id) as? DiffContent else { throw CommandError.invalidArguments("tab \(id.rawValue) is not a diff") }
+        content.step(by: offset)
         sync()
     }
 
@@ -70,15 +66,6 @@ extension MainWindow {
         tabs.add(content, as: id)
         content.attach(as: id) { [weak self] descriptor, arguments in self?.run(descriptor, arguments) }
         return content
-    }
-
-    private func diffFiles(of scope: DiffScope, in space: Space) -> [String] {
-        guard let changes = sourceControlTasks.refresh.changes[space] else { return [] }
-        switch scope {
-        case .uncommitted: return changes.uncommitted.map(\.path)
-        case .branch: return changes.branchFiles.map(\.path)
-        case let .commit(hash): return changes.commits.first { $0.hash.hasPrefix(hash) }?.files.map(\.path) ?? []
-        }
     }
 }
 
