@@ -8,8 +8,7 @@ struct Sidebar: View {
 
     let model: WorkspaceModel
     @State private var frames: [String: CGRect] = [:]
-    @State private var marker: Int?
-    @State private var hasDropped = false
+    @State private var marker = DropMarker()
     @FocusState private var isFocused: Bool
     @Environment(\.appearsActive) private var appearsActive
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -71,14 +70,14 @@ struct Sidebar: View {
                 .padding(.horizontal, 8)
                 .coordinateSpace(.named(Self.coordinates))
                 .overlay(alignment: .topLeading) {
-                    if let marker, let line = ProjectDrag.markerY(slot: marker, in: groups) {
+                    if let slot = marker.slot, let line = ProjectDrag.markerY(slot: slot, in: groups) {
                         ProjectInsertionMarker()
                             .padding(.horizontal, 8)
                             .offset(y: line - 1)
                             .allowsHitTesting(false)
                     }
                 }
-                .onDrop(of: [ProjectDrag.type], delegate: ProjectDrop(model: model, groups: groups, marker: $marker, hasDropped: $hasDropped))
+                .onDrop(of: [ProjectDrag.type], delegate: ProjectDrop(model: model, groups: groups, marker: $marker))
                 .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: rows.map(\.id))
             }
             .focusable(interactions: .edit)
@@ -121,7 +120,7 @@ struct Sidebar: View {
                 if let highlighted { proxy.scrollTo(highlighted) }
             }
             .onChange(of: [model.projectOrder.rawValue, model.groupBy.rawValue]) {
-                marker = nil
+                marker.exit()
                 if let highlighted { proxy.scrollTo(highlighted) }
             }
         }
