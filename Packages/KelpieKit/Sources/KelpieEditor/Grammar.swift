@@ -56,6 +56,15 @@ public struct Grammar: Sendable {
         return named ?? wrapped ?? extensions[outer] ?? shebang(text)
     }
 
+    /// A markdown fence names its language as `swift`, `js {1,3}` or `Shell`: a grammar, an extension, an interpreter or an alias.
+    static func id(forFence info: String) -> String? {
+        guard let word = info.split(whereSeparator: { $0.isWhitespace || $0 == "{" }).first?.lowercased() else { return nil }
+        if languages[word] != nil { return word }
+        return fenceAliases[word] ?? extensions[word] ?? interpreters[word]
+    }
+
+    private static let fenceAliases = ["shell": "bash", "console": "bash", "shellsession": "bash", "golang": "go", "docker": "dockerfile", "jsonc": "json"]
+
     /// `#!/usr/bin/env -S python3 -u` names python3: the program, or the first word after `env` and its options.
     private static func shebang(_ text: String) -> String? {
         guard text.hasPrefix("#!") else { return nil }

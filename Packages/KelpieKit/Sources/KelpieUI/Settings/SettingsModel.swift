@@ -14,6 +14,7 @@ public final class SettingsModel {
     @ObservationIgnored private let files: any FileListConfiguring
     @ObservationIgnored private let reviews: any ReviewConfiguring
     @ObservationIgnored private let editors: any EditorConfiguring
+    @ObservationIgnored private let readers: any MarkdownConfiguring
 
     public init(
         values: SettingValues,
@@ -22,6 +23,7 @@ public final class SettingsModel {
         files: any FileListConfiguring,
         reviews: any ReviewConfiguring,
         editors: any EditorConfiguring,
+        readers: any MarkdownConfiguring,
     ) {
         self.values = values
         self.store = store
@@ -29,6 +31,7 @@ public final class SettingsModel {
         self.files = files
         self.reviews = reviews
         self.editors = editors
+        self.readers = readers
     }
 
     /// Nil while the search field is empty, so the window shows the selected section.
@@ -87,6 +90,7 @@ public final class SettingsModel {
             reviews.apply(DiffLayout(values: changed))
             reviews.apply(DiffOptions(values: changed))
             editors.apply(EditorSettings(values: changed))
+            readers.apply(MarkdownWidth(values: changed))
             if BuiltInSettings.descriptor(key)?.section == .terminal { try terminal.apply(changed) }
             failures[key] = nil
         } catch {

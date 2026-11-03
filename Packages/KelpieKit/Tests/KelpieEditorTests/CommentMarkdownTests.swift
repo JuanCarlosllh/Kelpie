@@ -1,5 +1,5 @@
 import Foundation
-@testable import KelpieUI
+@testable import KelpieEditor
 import Testing
 
 private let base = URL(string: "https://github.com/acme/app/pull/50")
@@ -206,5 +206,36 @@ struct CommentMarkdownTests {
         let markdown = "<details>\n<summary>:white_check_mark: Cluster</summary>\n\nok\n\n</details>\n\n<p>:white_check_mark: done</p>"
 
         #expect(outline(markdown, emoji: emoji) == ["details closed ✅ Cluster", "  p ok", "p ✅ done"])
+    }
+
+    /// The reader follows links to files beside the document and draws its local images in place.
+    @Test func theReaderKeepsFileLinksAndImageAddresses() throws {
+        let document = URL(filePath: "/tmp/docs/guide.md")
+        let blocks = CommentMarkdown.blocks(of: "[other](other.md#usage) ![cat](img/cat.png)", base: document, links: .reader)
+
+        guard case let .paragraph(text) = try #require(blocks.first) else {
+            Issue.record("not a paragraph")
+            return
+        }
+        #expect(text.runs.compactMap(\.link).map(\.absoluteString) == ["file:///tmp/docs/other.md#usage"])
+        #expect(text.runs.compactMap(\.imageURL).map(\.absoluteString) == ["file:///tmp/docs/img/cat.png"])
+    }
+
+    @Test func aCommentDropsFileLinksAndImageAddresses() throws {
+        let blocks = CommentMarkdown.blocks(of: "[other](other.md) ![cat](cat.png)", base: URL(filePath: "/tmp/docs/guide.md"))
+
+        guard case let .paragraph(text) = try #require(blocks.first) else {
+            Issue.record("not a paragraph")
+            return
+        }
+        #expect(text.runs.allSatisfy { $0.link == nil && $0.imageURL == nil })
+    }
+
+    /// Hostile input can nest quotes far deeper than anyone writes, so levels past the limit flatten into their text.
+    @Test func deepNestingStopsAtTheLimitAndKeepsTheText() {
+        let lines = outline(String(repeating: ">", count: 200) + " deep")
+
+        #expect(lines.count(where: { $0.hasSuffix("quote") }) == CommentMarkdown.depthLimit)
+        #expect(lines.last?.hasSuffix("p deep") == true)
     }
 }

@@ -81,6 +81,12 @@ public enum AppCommands {
         registry.register(.saveFile) { arguments in
             try window.saveFile(TerminalID.target(in: arguments))
         }
+        registry.register(.openMarkdown) { arguments in
+            try window.openMarkdown(MarkdownOpenRequest(arguments: arguments, home: NSHomeDirectory()))
+        }
+        registry.register(.followMarkdownLink) { arguments in
+            try window.followMarkdownLink(MarkdownFollowRequest(arguments: arguments))
+        }
         registry.register(.filterFiles) { arguments in
             try window.filterFiles(FilesFilterRequest(arguments: arguments).query)
         }

@@ -55,6 +55,15 @@ private final class CountedTerminal: TerminalConfiguring {
 }
 
 @MainActor
+private final class ShownReaders: MarkdownConfiguring {
+    private(set) var widths: [MarkdownWidth] = []
+
+    func apply(_ width: MarkdownWidth) {
+        widths.append(width)
+    }
+}
+
+@MainActor
 struct SettingsModelTests {
     private let folder: URL
     private let file: SettingsFile
@@ -62,6 +71,7 @@ struct SettingsModelTests {
     private let fileList = ShownFileList()
     private let reviews = ShownReviews()
     private let editors = ShownEditors()
+    private let readers = ShownReaders()
 
     init() throws {
         folder = try FileManager.default.url(
@@ -72,7 +82,10 @@ struct SettingsModelTests {
     }
 
     private func model(store: (any SettingsStoring)? = nil, terminal: (any TerminalConfiguring)? = nil) -> SettingsModel {
-        SettingsModel(values: file.load(), store: store ?? file, terminal: terminal ?? terminals, files: fileList, reviews: reviews, editors: editors)
+        SettingsModel(
+            values: file.load(), store: store ?? file, terminal: terminal ?? terminals, files: fileList, reviews: reviews, editors: editors,
+            readers: readers,
+        )
     }
 
     @Test func anEditorValueReachesTheEditors() throws {
@@ -96,6 +109,7 @@ struct SettingsModelTests {
         try settings.set("editor.font-size", to: "20")
         try settings.set("diff.layout", to: "split")
         try settings.set("files.show-hidden", to: "false")
+        try settings.set("markdown.width", to: "wide")
         #expect(terminal.applies == 0)
 
         try settings.set("terminal.font-size", to: "15")
@@ -154,6 +168,18 @@ struct SettingsModelTests {
         } throws: { error in
             String(describing: error).contains("one of unified or split")
         }
+    }
+
+    @Test func aReaderWidthReachesTheReadersAndSurvivesARelaunch() throws {
+        try model().set("markdown.width", to: "wide")
+
+        #expect(readers.widths.last == .wide)
+        #expect(model().values.effective("markdown.width") == .string("wide"))
+        #expect(model().shown("markdown.width") == .string("wide"))
+
+        try model().reset("markdown.width")
+        #expect(readers.widths.last == .medium)
+        #expect(model().shown("markdown.width") == .string("medium"))
     }
 
     @Test func aChangedValueIsThereAfterARelaunch() throws {
