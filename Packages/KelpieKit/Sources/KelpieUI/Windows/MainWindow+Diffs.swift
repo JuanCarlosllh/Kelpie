@@ -1,8 +1,12 @@
 import KelpieCore
 
 extension MainWindow: ReviewConfiguring {
+    /// Every open review follows, in every space.
     public func apply(_ layout: DiffLayout) {
         model.diffLayout = layout
+        for review in tabs.all(DiffContent.self) {
+            review.show(layout)
+        }
     }
 }
 
@@ -61,6 +65,7 @@ extension MainWindow {
         guard let content = try kind.open(location, lookChanged: { [weak self] in self?.sync() }) as? DiffContent else {
             throw CommandError.invalidArguments("\(location) is not a diff")
         }
+        content.show(model.diffLayout)
         let id = workspace.newDocument(.diff, at: location, isPreview: preview)
         do {
             try workspace.openForReview(id, in: space)

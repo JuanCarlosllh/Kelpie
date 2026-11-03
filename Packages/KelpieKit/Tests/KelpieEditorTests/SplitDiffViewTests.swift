@@ -104,32 +104,37 @@ struct SplitDiffViewTests {
     }
 
     /// Lines longer than a column on both sides make every row measured, the worst case for alignment.
+    /// Each layout runs three times on fresh views, alternating, and the fastest runs compare, so a busy machine cannot fail it.
     @Test func aLargeSplitReviewScrollsToItsLastFileWithinThreeTimesTheUnifiedTime() throws {
         let long = String(repeating: "argument, ", count: 8)
         let body = (1 ... 500).map { "-let old\($0) = call(\(long))\n" }.joined() + (1 ... 500).map { "+let new\($0) = call(\(long))\n" }.joined()
         let files = try (1 ... 20).map { try file("f\($0).swift", "@@ -1,500 +1,500 @@\n" + body, old: nil, new: nil) }
         let documents = DiffDocuments(files: files, more: 0)
-        let clock = ContinuousClock()
-        let unified = DiffView()
-        unified.frame = NSRect(x: 0, y: 0, width: 800, height: 300)
-        window.contentView = unified
-        unified.layoutSubtreeIfNeeded()
-
-        let unifiedTime = clock.measure {
-            unified.show(documents, files: files)
-            unified.scroll(toFile: 19)
+        func time(_ make: () -> any ReviewSurface) -> Duration {
+            let view = make()
+            view.frame = NSRect(x: 0, y: 0, width: 800, height: 300)
+            window.contentView = view
+            view.layoutSubtreeIfNeeded()
+            return ContinuousClock().measure {
+                view.show(documents, files: files)
+                view.scroll(toFile: 19)
+            }
         }
-        let view = SplitDiffView()
-        view.frame = NSRect(x: 0, y: 0, width: 800, height: 300)
-        window.contentView = view
-        view.layoutSubtreeIfNeeded()
-        let splitTime = clock.measure {
-            view.show(documents, files: files)
-            view.scroll(toFile: 19)
+        var unified: [Duration] = []
+        var split: [Duration] = []
+        var shown: SplitDiffView?
+
+        for _ in 1 ... 3 {
+            unified.append(time { DiffView() })
+            split.append(time {
+                let view = SplitDiffView()
+                shown = view
+                return view
+            })
         }
 
         #expect(documents.unified.rows.count >= 20000)
-        #expect(view.topFile == 19)
-        #expect(splitTime <= unifiedTime * 3)
+        #expect(shown?.topFile == 19)
+        #expect(try #require(split.min()) <= #require(unified.min()) * 3)
     }
 }

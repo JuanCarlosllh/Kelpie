@@ -79,9 +79,9 @@ struct DiffHeader: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Text(verbatim: scope).fontWeight(.semibold)
+            Text(verbatim: scope).fontWeight(.semibold).lineLimit(1)
             if let summary {
-                Text(verbatim: summary).foregroundStyle(.secondary).monospacedDigit()
+                Text(verbatim: summary).foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
             }
             if let problem {
                 Label {

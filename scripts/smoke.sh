@@ -395,6 +395,17 @@ must_fail diff.open path=notes.txt scope=branch
 must_fail diff.open path=/elsewhere/notes.txt scope=branch
 bin/kelpie invoke diff.keep "terminal=$diff_tab" >/dev/null || fail "diff.keep failed"
 [[ "$(state ".documents[] | select(.id == $diff_tab) | .isPreview // false")" == false ]] || fail "diff.keep did not keep the tab"
+# Side by side shows the same review at the same file, keeps its patch, and steps file to file. Every review follows the setting.
+[[ "$(state ".documents[] | select(.id == $diff_tab) | .layout")" == unified ]] || fail "a review does not start unified"
+patch="$(bin/kelpie text --terminal "$diff_tab")"
+bin/kelpie invoke settings.set key=diff.layout value=split >/dev/null || fail "settings.set of diff.layout failed"
+wait_state ".documents[] | select(.id == $diff_tab) | .layout" split "the review did not switch to side by side"
+[[ "$(state ".documents[] | select(.id == $diff_tab) | .topFile")" == other.txt ]] || fail "side by side lost the file at the top"
+[[ "$(bin/kelpie text --terminal "$diff_tab")" == "$patch" ]] || fail "side by side changed the patch of the review"
+bin/kelpie invoke diff.previous "terminal=$diff_tab" >/dev/null || fail "diff.previous failed side by side"
+wait_state ".documents[] | select(.id == $diff_tab) | .topFile" notes.txt "diff.previous did not scroll side by side"
+bin/kelpie invoke settings.reset key=diff.layout >/dev/null || fail "settings.reset of diff.layout failed"
+wait_state ".documents[] | select(.id == $diff_tab) | .layout" unified "the review did not return to unified"
 # The root opens a commit's review at its top, in a new preview beside the kept review, and another scope retargets that preview.
 bin/kelpie invoke diff.open "path=$created" scope=commit "commit=$commit" >/dev/null || fail "diff.open of a commit's review failed"
 wait_state '[.documents[] | select(.kind == "diff" and .isPreview == true)][0].files | join(" ")' "notes.txt other.txt" "the commit's review did not hold its files"
@@ -479,11 +490,14 @@ repo_git config --unset core.fsmonitor
 [[ "$(state "[.worktrees[] | select(.path == \"$fading\")] | length")" == 0 ]] || fail "worktree.delete kept the row of a fading worktree"
 
 bin/kelpie invoke space.select "space=$created" >/dev/null || fail "space.select of the new worktree failed"
+bin/kelpie invoke settings.set key=diff.layout value=split >/dev/null || fail "settings.set of diff.layout before the relaunch failed"
 launch
 wait_state .selectedWorktree "$created" "the selected worktree did not survive a relaunch"
 [[ "$(state "[.documents[] | select(.id == $diff_tab and .kind == \"diff\")] | length")" == 1 ]] || fail "the review did not survive a relaunch"
 wait_state ".documents[] | select(.id == $diff_tab) | .files | join(\" \")" "notes.txt other.txt" "the restored review did not read its files"
 wait_text "$diff_tab" "+b 80"
+wait_state ".documents[] | select(.id == $diff_tab) | .layout" split "side by side did not survive a relaunch"
+bin/kelpie invoke settings.reset key=diff.layout >/dev/null || fail "settings.reset of diff.layout after the relaunch failed"
 worktree_terminal="$(open_terminal command='exec sleep 300')"
 bin/kelpie invoke project.remove "project=$repo_project" force=true >/dev/null || fail "project.remove of the repository failed"
 ! has_terminal "$worktree_terminal" || fail "project.remove left a worktree terminal running"
