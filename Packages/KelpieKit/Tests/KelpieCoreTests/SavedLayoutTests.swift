@@ -292,3 +292,48 @@ struct SavedLayoutTests {
         #expect(try encoded(workspace.layout(details: details)) == encoded(workspace.layout(details: details)))
     }
 }
+
+/// The sidebar's view choices, kept apart so the suite stays within the type length limit.
+extension SavedLayoutTests {
+    @Test func theSortAndTheGroupingSurviveARelaunchAndAnOlderFileLoadsTheDefaults() throws {
+        let layout = SavedLayout(
+            lastTerminalID: 1,
+            lastPaneID: 1,
+            spaces: [space(.scratchpad, leaf(1, [1]))],
+            terminals: [entry(1)],
+            projectOrder: .name,
+            groupBy: .status,
+        )
+        let reloaded = try JSONDecoder().decode(SavedLayout.self, from: encoded(layout))
+
+        let restored = reloaded.restoring(running: [], projects: [], home: "/h", documentExists: { _ in false }, folderExists: { _ in true })
+        #expect(restored.layout.projectOrder == .name)
+        #expect(restored.layout.groupBy == .status)
+        let older = try decoded(#"{"version":1,"lastTerminalID":0,"lastPaneID":0,"spaces":[],"terminals":[]}"#)
+        #expect(older.projectOrder == .manual)
+        #expect(older.groupBy == .project)
+    }
+
+    /// A strict decode would throw, and the layout file would move aside with every tab in it.
+    @Test(arguments: [#""tree""#, "3", "null"])
+    func aSortOrGroupingFromANewerBuildLoadsTheDefaultAndKeepsTheTabs(value: String) throws {
+        let saved = SavedLayout(
+            lastTerminalID: 1,
+            lastPaneID: 1,
+            spaces: [space(.scratchpad, leaf(1, [1]))],
+            terminals: [entry(1)],
+            projectOrder: .name,
+            groupBy: .none,
+        )
+        let json = try #require(String(bytes: encoded(saved), encoding: .utf8))
+        #expect(json.contains(#""projectOrder":"name""#) && json.contains(#""groupBy":"none""#))
+
+        let layout = try decoded(json.replacing(#""projectOrder":"name""#, with: #""projectOrder":"# + value).replacing(
+            #""groupBy":"none""#,
+            with: #""groupBy":"# + value,
+        ))
+        #expect(layout.projectOrder == .manual)
+        #expect(layout.groupBy == .project)
+        #expect(layout.terminals == saved.terminals)
+    }
+}

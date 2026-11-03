@@ -12,6 +12,7 @@ public final class SettingsModel {
     @ObservationIgnored private let store: any SettingsStoring
     @ObservationIgnored private let terminal: any TerminalConfiguring
     @ObservationIgnored private let files: any FileListConfiguring
+    @ObservationIgnored private let reviews: any ReviewConfiguring
     @ObservationIgnored private let readers: any MarkdownConfiguring
 
     public init(
@@ -19,12 +20,14 @@ public final class SettingsModel {
         store: any SettingsStoring,
         terminal: any TerminalConfiguring,
         files: any FileListConfiguring,
+        reviews: any ReviewConfiguring,
         readers: any MarkdownConfiguring,
     ) {
         self.values = values
         self.store = store
         self.terminal = terminal
         self.files = files
+        self.reviews = reviews
         self.readers = readers
     }
 
@@ -78,6 +81,7 @@ public final class SettingsModel {
             try store.save(changed)
             values = changed
             files.apply(FileVisibility(values: changed))
+            reviews.apply(DiffLayout(values: changed))
             readers.apply(MarkdownWidth(values: changed))
             try terminal.apply(changed)
             failures[key] = nil

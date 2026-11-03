@@ -10,10 +10,11 @@ public struct DocumentSnapshot: Codable, Sendable, Equatable {
     public let worktree: String?
     /// Set on a preview tab, which the next file opened the same way replaces.
     public let isPreview: Bool?
-    /// Set on a review: its scope, every file it shows, and the file at the top of the screen.
+    /// Set on a review: its scope, every file it shows, the file at the top of the screen, and unified or split.
     public let scope: String?
     public let files: [String]?
     public let topFile: String?
+    public let layout: String?
     /// Set on a reader: the anchor of the heading at the top of the screen.
     public let topHeading: String?
 
@@ -31,6 +32,7 @@ public struct DocumentSnapshot: Codable, Sendable, Equatable {
         scope: String? = nil,
         files: [String]? = nil,
         topFile: String? = nil,
+        layout: String? = nil,
         topHeading: String? = nil,
     ) {
         self.id = id
@@ -46,6 +48,7 @@ public struct DocumentSnapshot: Codable, Sendable, Equatable {
         self.scope = scope
         self.files = files
         self.topFile = topFile
+        self.layout = layout
         self.topHeading = topHeading
     }
 }

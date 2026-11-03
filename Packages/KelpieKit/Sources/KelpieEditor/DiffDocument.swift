@@ -3,7 +3,8 @@ import KelpieCore
 
 struct DiffRow: Equatable, Sendable {
     enum Kind: Equatable, Sendable {
-        case file, note, header, context, added, removed
+        /// The empty row a side shows beside a line that only the other side has.
+        case file, note, header, context, added, removed, filler
     }
 
     let kind: Kind
@@ -12,6 +13,21 @@ struct DiffRow: Equatable, Sendable {
     let oldNumber: Int?
     let newNumber: Int?
     let text: String
+    /// The changed words of a paired line, in UTF-16 offsets from the row's start.
+    let words: [NSRange]
+
+    init(kind: Kind, file: Int, oldNumber: Int?, newNumber: Int?, text: String, words: [NSRange] = []) {
+        self.kind = kind
+        self.file = file
+        self.oldNumber = oldNumber
+        self.newNumber = newNumber
+        self.text = text
+        self.words = words
+    }
+}
+
+public enum DiffSide: Equatable, Sendable {
+    case old, new
 }
 
 /// The text a review shows: per file, a row with its path, then a header row per hunk and its lines, or a note on why there are none.
@@ -25,29 +41,18 @@ public struct DiffDocument: Equatable, Sendable {
     /// The row where each file starts.
     public let fileRows: [Int]
     public let paths: [String]
+    /// Nil for a unified review.
+    public let side: DiffSide?
 
     public init(files: [FileDiff], more: Int) {
-        var rows: [DiffRow] = []
-        var fileRows: [Int] = []
-        for (index, file) in files.enumerated() {
-            fileRows.append(rows.count)
-            rows.append(DiffRow(kind: .file, file: index, oldNumber: nil, newNumber: nil, text: Self.title(file.change)))
-            if case let .hunks(hunks) = file.body {
-                rows += Self.rows(hunks, file: index)
-            } else {
-                rows.append(DiffRow(kind: .note, file: index, oldNumber: nil, newNumber: nil, text: Self.note(file.body)))
-            }
-        }
-        if more > 0 {
-            rows.append(DiffRow(kind: .note, file: max(0, files.count - 1), oldNumber: nil, newNumber: nil, text: "\(more) more files not shown."))
-        }
-        self.init(rows: rows, fileRows: fileRows, paths: files.map(\.change.path))
+        self = DiffDocuments(files: files, more: more).unified
     }
 
-    private init(rows: [DiffRow], fileRows: [Int], paths: [String]) {
+    init(rows: [DiffRow], fileRows: [Int], paths: [String], side: DiffSide?) {
         self.rows = rows
         self.fileRows = fileRows
         self.paths = paths
+        self.side = side
         var starts: [Int] = []
         var offset = 0
         for row in rows {
@@ -77,42 +82,5 @@ public struct DiffDocument: Equatable, Sendable {
     /// The file whose rows hold a UTF-16 offset.
     public func file(at offset: Int) -> Int {
         rows.isEmpty ? 0 : rows[row(at: offset)].file
-    }
-
-    private static func rows(_ hunks: [Hunk], file: Int) -> [DiffRow] {
-        hunks.flatMap { hunk in
-            [DiffRow(kind: .header, file: file, oldNumber: nil, newNumber: nil, text: header(hunk))] + hunk.lines.map { line in
-                DiffRow(kind: kind(line.kind), file: file, oldNumber: line.oldNumber, newNumber: line.newNumber, text: line.text)
-            }
-        }
-    }
-
-    private static func title(_ change: FileChange) -> String {
-        let path = change.previousPath.map { "\($0) to \(change.path)" } ?? change.path
-        guard let additions = change.additions, let deletions = change.deletions else { return "\(change.status.letter)  \(path)" }
-        return "\(change.status.letter)  \(path)  +\(additions) −\(deletions)"
-    }
-
-    private static func note(_ body: DiffBody) -> String {
-        switch body {
-        case .binary: "Binary file, not shown."
-        case .tooLarge: "Larger than 8 MiB, not shown."
-        case .notUTF8: "Not UTF-8 text, not shown."
-        case .noTextChanges, .hunks: "No text changes."
-        case .leftOut: "Not loaded, the review is full. \(showFile)"
-        }
-    }
-
-    private static func header(_ hunk: Hunk) -> String {
-        let header = "@@ -\(hunk.oldStart),\(hunk.oldCount) +\(hunk.newStart),\(hunk.newCount) @@"
-        return hunk.context.isEmpty ? header : "\(header) \(hunk.context)"
-    }
-
-    private static func kind(_ kind: DiffLine.Kind) -> DiffRow.Kind {
-        switch kind {
-        case .context: .context
-        case .added: .added
-        case .removed: .removed
-        }
     }
 }

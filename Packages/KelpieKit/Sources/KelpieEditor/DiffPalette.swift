@@ -8,7 +8,17 @@ enum DiffPalette {
         case .added: NSColor.systemGreen.withAlphaComponent(0.15)
         case .removed: NSColor.systemRed.withAlphaComponent(0.15)
         case .header: NSColor.systemBlue.withAlphaComponent(0.08)
+        case .filler: NSColor.labelColor.withAlphaComponent(0.04)
         case .context, .note, .file: nil
+        }
+    }
+
+    /// The changed words of a paired line, stronger than the wash of their row.
+    static func word(_ kind: DiffRow.Kind) -> NSColor? {
+        switch kind {
+        case .added: NSColor.systemGreen.withAlphaComponent(0.35)
+        case .removed: NSColor.systemRed.withAlphaComponent(0.35)
+        case .header, .context, .note, .file, .filler: nil
         }
     }
 

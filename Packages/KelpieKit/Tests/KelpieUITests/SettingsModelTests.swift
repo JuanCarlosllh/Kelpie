@@ -15,6 +15,15 @@ private final class ShownFileList: FileListConfiguring {
 }
 
 @MainActor
+private final class ShownReviews: ReviewConfiguring {
+    private(set) var layouts: [DiffLayout] = []
+
+    func apply(_ layout: DiffLayout) {
+        layouts.append(layout)
+    }
+}
+
+@MainActor
 private final class ShownReaders: MarkdownConfiguring {
     private(set) var widths: [MarkdownWidth] = []
 
@@ -29,6 +38,7 @@ struct SettingsModelTests {
     private let file: SettingsFile
     private let terminals: GhosttyTerminals
     private let fileList = ShownFileList()
+    private let reviews = ShownReviews()
     private let readers = ShownReaders()
 
     init() throws {
@@ -40,7 +50,7 @@ struct SettingsModelTests {
     }
 
     private func model(store: (any SettingsStoring)? = nil) -> SettingsModel {
-        SettingsModel(values: file.load(), store: store ?? file, terminal: terminals, files: fileList, readers: readers)
+        SettingsModel(values: file.load(), store: store ?? file, terminal: terminals, files: fileList, reviews: reviews, readers: readers)
     }
 
     @Test func theFileListTogglesShowTheirOwnDefaultsAndNotGhosttys() {
@@ -60,6 +70,26 @@ struct SettingsModelTests {
 
         try model().reset("files.show-ignored")
         #expect(fileList.visibilities.last == FileVisibility())
+    }
+
+    /// The toggle in each review header and the Settings window both write the layout, so every review must follow it.
+    @Test func theDiffLayoutReachesTheReviewsAndResetsToUnified() throws {
+        #expect(model().shown("diff.layout") == .string("unified"))
+
+        try model().set("diff.layout", to: "split")
+        #expect(reviews.layouts.last == .split)
+        #expect(DiffLayout(values: model().values) == .split)
+
+        try model().reset("diff.layout")
+        #expect(reviews.layouts.last == .unified)
+    }
+
+    @Test func aDiffLayoutOutsideItsChoicesFailsAndNamesThem() {
+        #expect {
+            try model().set("diff.layout", to: "sideways")
+        } throws: { error in
+            String(describing: error).contains("one of unified or split")
+        }
     }
 
     @Test func aReaderWidthReachesTheReadersAndSurvivesARelaunch() throws {

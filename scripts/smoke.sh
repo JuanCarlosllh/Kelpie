@@ -228,8 +228,21 @@ bin/kelpie invoke project.add "path=$second" >/dev/null || fail "project.add of 
 bin/kelpie invoke project.move project=4 index=0 >/dev/null || fail "project.move failed"
 if bin/kelpie invoke project.move project=4 index=-1 2>/dev/null; then fail "project.move took a negative index"; fi
 bin/kelpie invoke space.select space=3 >/dev/null || fail "space.select before the relaunch failed"
+bin/kelpie invoke sidebar.sort mode=activity >/dev/null || fail "sidebar.sort failed"
+[[ "$(state '[.windows[0].sidebarGroups[].id] | tostring')" == '["project-3"]' ]] || fail "the activity order showed a project without agents or hid the selection"
+if bin/kelpie invoke sidebar.sort mode=size 2>/dev/null; then fail "sidebar.sort took an unknown mode"; fi
+if bin/kelpie invoke project.move project=3 index=0 2>/dev/null; then fail "project.move worked outside Manual"; fi
+bin/kelpie invoke sidebar.sort mode=added >/dev/null || fail "sidebar.sort mode=added failed"
+bin/kelpie invoke sidebar.group mode=status >/dev/null || fail "sidebar.group failed"
+[[ "$(state '.windows[0].sidebarGroups | tostring')" == '[{"id":"agents-none","spaces":["4","3"]}]' ]] || fail "Status did not group the agentless spaces"
+if bin/kelpie invoke sidebar.group mode=repo 2>/dev/null; then fail "sidebar.group took an unknown mode"; fi
 launch
 [[ "$(state '[.projects[].id] | tostring')" == "[4,3]" && "$(state '.selectedProject')" == 3 ]] || fail "the project order and the selection did not survive a relaunch"
+[[ "$(state '.windows[0].projectOrder')" == added && "$(state '.windows[0].groupBy')" == status ]] || fail "the sort and the grouping did not survive a relaunch"
+bin/kelpie invoke sidebar.sort mode=manual >/dev/null || fail "sidebar.sort mode=manual failed"
+if bin/kelpie invoke project.move project=3 index=0 2>/dev/null; then fail "project.move worked outside Project grouping"; fi
+bin/kelpie invoke sidebar.group mode=project >/dev/null || fail "sidebar.group mode=project failed"
+[[ "$(state '[.windows[0].sidebarGroups[].id] | tostring')" == '["project-4","project-3"]' ]] || fail "Project grouping did not list the projects in the user order"
 [[ "$(state '.settings.values["terminal.font-size"]')" == 26 ]] || fail "the font size did not survive a relaunch"
 [[ "$(state '.settings.values["terminal.theme-dark"]')" == minimal-kiwi ]] || fail "the theme did not survive a relaunch"
 wait_text "$(open_terminal "command=bash $background_script")" "$kiwi"
@@ -395,6 +408,17 @@ must_fail diff.open path=notes.txt scope=branch
 must_fail diff.open path=/elsewhere/notes.txt scope=branch
 bin/kelpie invoke diff.keep "terminal=$diff_tab" >/dev/null || fail "diff.keep failed"
 [[ "$(state ".documents[] | select(.id == $diff_tab) | .isPreview // false")" == false ]] || fail "diff.keep did not keep the tab"
+# Side by side shows the same review at the same file, keeps its patch, and steps file to file. Every review follows the setting.
+[[ "$(state ".documents[] | select(.id == $diff_tab) | .layout")" == unified ]] || fail "a review does not start unified"
+patch="$(bin/kelpie text --terminal "$diff_tab")"
+bin/kelpie invoke settings.set key=diff.layout value=split >/dev/null || fail "settings.set of diff.layout failed"
+wait_state ".documents[] | select(.id == $diff_tab) | .layout" split "the review did not switch to side by side"
+[[ "$(state ".documents[] | select(.id == $diff_tab) | .topFile")" == other.txt ]] || fail "side by side lost the file at the top"
+[[ "$(bin/kelpie text --terminal "$diff_tab")" == "$patch" ]] || fail "side by side changed the patch of the review"
+bin/kelpie invoke diff.previous "terminal=$diff_tab" >/dev/null || fail "diff.previous failed side by side"
+wait_state ".documents[] | select(.id == $diff_tab) | .topFile" notes.txt "diff.previous did not scroll side by side"
+bin/kelpie invoke settings.reset key=diff.layout >/dev/null || fail "settings.reset of diff.layout failed"
+wait_state ".documents[] | select(.id == $diff_tab) | .layout" unified "the review did not return to unified"
 # The root opens a commit's review at its top, in a new preview beside the kept review, and another scope retargets that preview.
 bin/kelpie invoke diff.open "path=$created" scope=commit "commit=$commit" >/dev/null || fail "diff.open of a commit's review failed"
 wait_state '[.documents[] | select(.kind == "diff" and .isPreview == true)][0].files | join(" ")' "notes.txt other.txt" "the commit's review did not hold its files"
@@ -498,6 +522,7 @@ repo_git config --unset core.fsmonitor
 [[ "$(state "[.worktrees[] | select(.path == \"$fading\")] | length")" == 0 ]] || fail "worktree.delete kept the row of a fading worktree"
 
 bin/kelpie invoke space.select "space=$created" >/dev/null || fail "space.select of the new worktree failed"
+bin/kelpie invoke settings.set key=diff.layout value=split >/dev/null || fail "settings.set of diff.layout before the relaunch failed"
 launch
 wait_state .selectedWorktree "$created" "the selected worktree did not survive a relaunch"
 [[ "$(state "[.documents[] | select(.id == $diff_tab and .kind == \"diff\")] | length")" == 1 ]] || fail "the review did not survive a relaunch"
@@ -505,6 +530,8 @@ wait_state ".documents[] | select(.id == $diff_tab) | .files | join(\" \")" "not
 wait_text "$diff_tab" "+b 80"
 [[ "$(state "[.documents[] | select(.id == $reader and .kind == \"markdown\")] | length")" == 1 ]] || fail "the reader did not survive a relaunch"
 wait_text "$reader" "Appended line."
+wait_state ".documents[] | select(.id == $diff_tab) | .layout" split "side by side did not survive a relaunch"
+bin/kelpie invoke settings.reset key=diff.layout >/dev/null || fail "settings.reset of diff.layout after the relaunch failed"
 worktree_terminal="$(open_terminal command='exec sleep 300')"
 bin/kelpie invoke project.remove "project=$repo_project" force=true >/dev/null || fail "project.remove of the repository failed"
 ! has_terminal "$worktree_terminal" || fail "project.remove left a worktree terminal running"
@@ -662,6 +689,8 @@ for _ in $(seq 50); do [[ -e "$resume_record" ]] && break; sleep 0.2; done
 resume_child="$(jq -r .childPID "$resume_record")"
 for _ in $(seq 50); do [[ "$(ps -o args= -p "$resume_child")" == -* ]] && break; sleep 0.2; done
 [[ "$(ps -o args= -p "$resume_child")" == -* ]] || fail "the login shell did not take the tab after the agent exited"
+# The host names the foreground program once a second, so the exited agent can still guard the tab for a moment.
+wait_state "[.terminals[] | select(.id == $resume_terminal)][0].foreground" null "the resumed tab still reported a program at its prompt"
 bin/kelpie invoke terminal.close "terminal=$resume_terminal" >/dev/null || fail "terminal.close of the resumed tab failed"
 
 jq -cn --arg screenshot "$shot" --argjson quit "$quit_seconds" '{smoke: "passed", screenshot: $screenshot, quitSeconds: $quit}'

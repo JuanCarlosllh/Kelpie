@@ -1,0 +1,140 @@
+import AppKit
+import KelpieCore
+@testable import KelpieEditor
+import Testing
+
+/// A split review reads as one review: both sides scroll together, report one top file, and colour from their own file.
+@MainActor
+struct SplitDiffViewTests {
+    private static let lines = (1 ... 120).map { "let a\($0) = \($0)\n" }.joined()
+    private let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 300), styleMask: [.titled], backing: .buffered, defer: false)
+
+    private func file(_ path: String, _ patch: String, old: String?, new: String?) throws -> FileDiff {
+        try FileDiff(
+            change: FileChange(path: path, previousPath: nil, status: .modified, additions: 1, deletions: 1),
+            body: .hunks(PatchParser.hunks(patch)),
+            oldText: old,
+            newText: new,
+        )
+    }
+
+    /// Three long Swift files whose first line changed, so each can reach the top of the screen.
+    private func review() throws -> [FileDiff] {
+        let patch = "@@ -1,120 +1,120 @@\n-let a1 = 1\n+var a1 = 1\n" + (2 ... 120).map { " let a\($0) = \($0)\n" }.joined()
+        let new = "var a1 = 1\n" + (2 ... 120).map { "let a\($0) = \($0)\n" }.joined()
+        return try ["a.swift", "b.swift", "c.swift"].map { try file($0, patch, old: Self.lines, new: new) }
+    }
+
+    private func split(_ files: [FileDiff], width: CGFloat = 800) -> SplitDiffView {
+        let view = SplitDiffView()
+        view.frame = NSRect(x: 0, y: 0, width: width, height: 300)
+        window.contentView = view
+        view.layoutSubtreeIfNeeded()
+        view.show(DiffDocuments(files: files, more: 0), files: files)
+        return view
+    }
+
+    private func colour(at row: Int, in side: DiffView) -> NSColor? {
+        side.textView.layoutManager?.temporaryAttribute(.foregroundColor, atCharacterIndex: side.document.starts[row], effectiveRange: nil) as? NSColor
+    }
+
+    @Test func scrollingToAFileBringsItToTheTopOfBothSidesAndReportsIt() throws {
+        let view = try split(review())
+        var reported: [Int?] = []
+        view.onTopFileChange = { reported.append($0) }
+
+        view.scroll(toFile: 2)
+
+        #expect(view.topFile == 2)
+        #expect(reported.last == 2)
+        #expect(view.old.topRow?.row == view.new.document.fileRows[2])
+        #expect(view.new.topRow?.row == view.new.document.fileRows[2])
+    }
+
+    @Test func scrollingEitherSideMovesTheOtherToTheSameRowAndOffset() throws {
+        let view = try split(review())
+
+        view.old.scroll(toRow: 150, offset: 3)
+        let afterOld = (old: view.old.topRow, new: view.new.topRow)
+        view.new.scroll(toRow: 40, offset: 0)
+
+        #expect(afterOld.old?.row == 150)
+        #expect(afterOld.new?.row == 150)
+        #expect(afterOld.new?.offset == afterOld.old?.offset)
+        #expect(view.old.topRow?.row == 40)
+    }
+
+    @Test func onlyTheNewSideHasAScroller() throws {
+        let view = try split(review())
+
+        #expect(!view.old.hasVerticalScroller)
+        #expect(view.new.hasVerticalScroller)
+    }
+
+    /// The old side numbers a context line by the old file, so its colours must come from the old file.
+    @Test func eachSideColoursFromItsOwnFile() async throws {
+        let patch = "@@ -1,2 +1,3 @@\n+// note\n let a = 1\n-let b = 2\n+var b = 2\n"
+        let view = try split([file("a.swift", patch, old: "let a = 1\nlet b = 2\n", new: "// note\nlet a = 1\nvar b = 2\n")])
+
+        await view.coloursSettled()
+
+        #expect(view.old.document.rows.map(\.kind) == [.file, .header, .filler, .context, .removed])
+        #expect(colour(at: 3, in: view.old) == EditorPalette.color(for: .keyword))
+        #expect(colour(at: 2, in: view.new) == EditorPalette.color(for: .comment))
+        #expect(colour(at: 4, in: view.new) == EditorPalette.color(for: .keyword))
+    }
+
+    @Test func theLinkOfALeftOutFileOnTheOldSideAsksForThatFile() throws {
+        let left = FileDiff(
+            change: FileChange(path: "big.txt", previousPath: nil, status: .added, additions: 9, deletions: 0),
+            body: .leftOut,
+            oldText: nil,
+            newText: nil,
+        )
+        let view = split([left])
+        var asked: [Int] = []
+        view.onShowFile = { asked.append($0) }
+        let note = view.old.document.fileRows[0] + 1
+        let end = view.old.document.starts[note] + view.old.document.rows[note].text.utf16.count
+
+        let link = view.old.textView.textStorage?.attribute(.link, at: end - 1, effectiveRange: nil)
+        _ = try view.old.textView(view.old.textView, clickedOnLink: #require(link), at: end - 1)
+
+        #expect(asked == [0])
+    }
+
+    /// Lines longer than a column on both sides make every row measured, the worst case for alignment.
+    /// Each layout runs three times on fresh views, alternating, and the fastest runs compare, so a busy machine cannot fail it.
+    @Test func aLargeSplitReviewScrollsToItsLastFileWithinThreeTimesTheUnifiedTime() throws {
+        let long = String(repeating: "argument, ", count: 8)
+        let body = (1 ... 500).map { "-let old\($0) = call(\(long))\n" }.joined() + (1 ... 500).map { "+let new\($0) = call(\(long))\n" }.joined()
+        let files = try (1 ... 20).map { try file("f\($0).swift", "@@ -1,500 +1,500 @@\n" + body, old: nil, new: nil) }
+        let documents = DiffDocuments(files: files, more: 0)
+        func time(_ make: () -> any ReviewSurface) -> Duration {
+            let view = make()
+            view.frame = NSRect(x: 0, y: 0, width: 800, height: 300)
+            window.contentView = view
+            view.layoutSubtreeIfNeeded()
+            return ContinuousClock().measure {
+                view.show(documents, files: files)
+                view.scroll(toFile: 19)
+            }
+        }
+        var unified: [Duration] = []
+        var split: [Duration] = []
+        var shown: SplitDiffView?
+
+        for _ in 1 ... 3 {
+            unified.append(time { DiffView() })
+            split.append(time {
+                let view = SplitDiffView()
+                shown = view
+                return view
+            })
+        }
+
+        #expect(documents.unified.rows.count >= 20000)
+        #expect(shown?.topFile == 19)
+        #expect(try #require(split.min()) <= #require(unified.min()) * 3)
+    }
+}

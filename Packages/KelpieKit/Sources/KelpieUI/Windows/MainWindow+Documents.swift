@@ -25,7 +25,10 @@ extension MainWindow {
             stack.add(content.view)
             tabs.add(content, as: document.id)
             content.attach(as: document.id) { [weak self] descriptor, arguments in self?.run(descriptor, arguments) }
-            if let file { (content as? DiffContent)?.scroll(to: file) }
+            if let review = content as? DiffContent {
+                review.show(model.diffLayout)
+                if let file { review.scroll(to: file) }
+            }
         } catch {
             let kind = document.kind.rawValue
             let id = document.id.rawValue
@@ -101,6 +104,7 @@ extension MainWindow {
                 scope: review?.target.scope.name,
                 files: review?.paths,
                 topFile: review?.topFile,
+                layout: review?.layout.rawValue,
                 topHeading: (tabs.content(of: id) as? MarkdownContent)?.topHeading,
             )
         }

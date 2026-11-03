@@ -28,6 +28,20 @@ struct DiffColoursTests {
         #expect(document.starts == [0, 18, 34, 44, 54])
     }
 
+    /// The old side of a split review numbers its context lines by the old file, so they take the old file's colours.
+    @Test func aContextRowOfTheOldSideTakesTheOldColours() throws {
+        let change = FileChange(path: "a.swift", previousPath: nil, status: .modified, additions: 1, deletions: 0)
+        let file = try FileDiff(change: change, body: .hunks(PatchParser.hunks("@@ -1 +1,2 @@\n+let n = 0\n let b = 2\n")), oldText: nil, newText: nil)
+        let old = DiffDocuments(files: [file], more: 0).old
+        let keyword = [Highlight(range: NSRange(location: 0, length: 3), kind: .keyword)]
+        let number = [Highlight(range: NSRange(location: 18, length: 1), kind: .number)]
+
+        let colours = colours(old, old: keyword, oldText: "let b = 2\n", new: number, newText: "let n = 0\nlet b = 2\n")
+
+        #expect(old.rows.map(\.kind) == [.file, .header, .filler, .context])
+        #expect(colours == [Highlight(range: NSRange(location: old.starts[3], length: 3), kind: .keyword)])
+    }
+
     /// A removed line only exists in the old file and an added one in the new, so each takes its colours from its own side.
     @Test func eachRowTakesTheColoursOfItsLineInItsFile() throws {
         let document = try document(patch)

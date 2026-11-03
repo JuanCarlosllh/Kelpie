@@ -74,13 +74,14 @@ struct DiffHeader: View {
     let summary: String?
     let problem: String?
     let canStep: Bool
+    let isSplit: Bool
     let act: (DiffAction) -> Void
 
     var body: some View {
         HStack(spacing: 8) {
-            Text(verbatim: scope).fontWeight(.semibold)
+            Text(verbatim: scope).fontWeight(.semibold).lineLimit(1)
             if let summary {
-                Text(verbatim: summary).foregroundStyle(.secondary).monospacedDigit()
+                Text(verbatim: summary).foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
             }
             if let problem {
                 Label {
@@ -97,6 +98,11 @@ struct DiffHeader: View {
             Button(CommandDescriptor.nextDiff.title, systemImage: "chevron.down") { act(.next) }
                 .help(CommandDescriptor.nextDiff.title)
                 .disabled(!canStep)
+            Toggle(isOn: Binding(get: { isSplit }, set: { act(.layout($0 ? .split : .unified)) })) {
+                Label("Side by Side", systemImage: "rectangle.split.2x1")
+            }
+            .toggleStyle(.button)
+            .help("Side by Side")
             Button(CommandDescriptor.keepDiff.title, systemImage: "pin") { act(.keep) }
                 .help(CommandDescriptor.keepDiff.title)
         }
