@@ -60,10 +60,11 @@ public struct SavedLayout: Codable, Equatable, Sendable {
     public var spaces: [SavedSpace]
     public var terminals: [SavedTerminal]
     public var sidebarWidth: Double?
+    public var projectOrder: ProjectOrder
     public var documents: [SavedDocument]
 
     private enum CodingKeys: String, CodingKey {
-        case version, lastTerminalID, lastPaneID, spaces, terminals, sidebarWidth, documents
+        case version, lastTerminalID, lastPaneID, spaces, terminals, sidebarWidth, projectOrder, documents
     }
 
     private struct Skipped: Decodable {
@@ -77,6 +78,7 @@ public struct SavedLayout: Codable, Equatable, Sendable {
         spaces: [SavedSpace] = [],
         terminals: [SavedTerminal] = [],
         sidebarWidth: Double? = nil,
+        projectOrder: ProjectOrder = .manual,
         documents: [SavedDocument] = [],
     ) {
         self.version = version
@@ -85,6 +87,7 @@ public struct SavedLayout: Codable, Equatable, Sendable {
         self.spaces = spaces
         self.terminals = terminals
         self.sidebarWidth = sidebarWidth
+        self.projectOrder = projectOrder
         self.documents = documents
     }
 
@@ -98,6 +101,7 @@ public struct SavedLayout: Codable, Equatable, Sendable {
             spaces: Self.lenient(container, .spaces),
             terminals: Self.lenient(container, .terminals),
             sidebarWidth: container.decodeIfPresent(Double.self, forKey: .sidebarWidth),
+            projectOrder: (try? container.decodeIfPresent(String.self, forKey: .projectOrder)).flatMap(ProjectOrder.init(rawValue:)) ?? .manual,
             documents: container.contains(.documents) ? Self.lenient(container, .documents) : [],
         )
     }
