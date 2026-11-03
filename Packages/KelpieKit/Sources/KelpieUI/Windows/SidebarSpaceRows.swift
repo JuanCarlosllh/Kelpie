@@ -1,0 +1,104 @@
+import KelpieCore
+import SwiftUI
+
+/// The folder name, and below it the branch with the status of its pull request, as Orca shows them.
+struct WorktreeRowView: View {
+    let row: WorktreeRow
+    let model: WorkspaceModel
+    /// Set outside the project tree, where rows from different projects mix.
+    let project: String?
+
+    var body: some View {
+        Label {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(row.name)
+                    .foregroundStyle(isDimmed ? .secondary : .primary)
+                HStack(spacing: 6) {
+                    Text(row.isDeleting ? "Deleting…" : detail)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 0)
+                    if row.isDeleting {
+                        ProgressView()
+                            .controlSize(.mini)
+                    } else if let pullRequest = row.pullRequest {
+                        PullRequestBadge(pullRequest: pullRequest, space: .worktree(row.path), model: model)
+                    }
+                }
+            }
+        } icon: {
+            Image(systemName: row.isMissing ? "exclamationmark.triangle" : "arrow.triangle.branch")
+                .foregroundStyle(isDimmed ? .secondary : .primary)
+        }
+        .padding(.vertical, 6)
+        .help(help)
+    }
+
+    private var detail: String {
+        project.map { "\($0) · \(row.detail)" } ?? row.detail
+    }
+
+    private var isDimmed: Bool {
+        row.isMissing || row.isDeleting
+    }
+
+    private var help: String {
+        if row.isDeleting { return "Kelpie is deleting this worktree." }
+        return row.isMissing ? "The folder of this worktree is missing." : "\(detail)\n\(row.path)"
+    }
+}
+
+/// Outside the project tree a base row stands for its project, so it leads with the project name.
+struct BaseRowView: View {
+    let project: Project
+    let branch: String
+    let pullRequest: PullRequest?
+    let isBusy: Bool
+    let model: WorkspaceModel
+
+    var body: some View {
+        Label {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(project.name)
+                HStack(spacing: 6) {
+                    Text(branch)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 0)
+                    if isBusy {
+                        ProgressView()
+                            .controlSize(.mini)
+                    } else if let pullRequest {
+                        PullRequestBadge(pullRequest: pullRequest, space: .project(project.id), model: model)
+                    }
+                }
+            }
+        } icon: {
+            Image(systemName: "folder")
+        }
+        .padding(.vertical, 6)
+        .help("\(branch)\n\(project.folder)")
+    }
+}
+
+/// A group title with its count. It takes no clicks or keys, so it sits outside `SidebarItem`.
+struct SidebarGroupHeader: View {
+    let group: SpaceGroup
+    let count: Int
+
+    var body: some View {
+        HStack {
+            Text(group.title)
+            Spacer()
+            Text(count, format: .number)
+                .monospacedDigit()
+        }
+        .font(.subheadline.weight(.semibold))
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 8)
+        .frame(height: 24)
+        .padding(.top, 6)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+}

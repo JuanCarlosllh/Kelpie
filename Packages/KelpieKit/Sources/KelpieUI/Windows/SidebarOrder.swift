@@ -36,6 +36,10 @@ extension WorkspaceModel {
         }
     }
 
+    func projectName(of space: Space) -> String? {
+        SidebarRow.owner(of: space, in: self).flatMap { id in projects.first { $0.id == id }?.name }
+    }
+
     /// A drag or a move changes the manual order, which only the project tree with Manual sort shows.
     var canReorder: Bool {
         groupBy == .project && projectOrder == .manual
@@ -50,6 +54,17 @@ extension WorkspaceModel {
 extension AgentLine {
     static func activity(of lines: [AgentLine]) -> SpaceActivity {
         SpaceActivity(state: lines.map(\.state).max() ?? .idle, latest: lines.map(\.since).max() ?? .distantPast)
+    }
+}
+
+/// The header button and the View menu both run `sidebar.group`, so the socket sees the same change.
+struct SidebarGroupingPicker: View {
+    let model: WorkspaceModel
+
+    var body: some View {
+        Picker(CommandDescriptor.groupSidebar.title, selection: Binding(get: { model.groupBy }, set: { model.run(.groupSidebar, ["mode": $0.rawValue]) })) {
+            ForEach(SidebarGrouping.allCases, id: \.self) { Text($0.title) }
+        }
     }
 }
 
@@ -73,18 +88,25 @@ struct ProjectsHeader: View {
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.secondary)
             Spacer()
-            Menu(CommandDescriptor.sortSidebar.title, systemImage: "arrow.up.arrow.down") {
-                ProjectOrderPicker(model: model)
-                    .pickerStyle(.inline)
-                    .labelsHidden()
+            Menu("Group and Sort", systemImage: "arrow.up.arrow.down") {
+                Section(CommandDescriptor.groupSidebar.title) {
+                    SidebarGroupingPicker(model: model)
+                        .pickerStyle(.inline)
+                        .labelsHidden()
+                }
+                Section(CommandDescriptor.sortSidebar.title) {
+                    ProjectOrderPicker(model: model)
+                        .pickerStyle(.inline)
+                        .labelsHidden()
+                }
             }
             .labelStyle(.iconOnly)
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
             .hoverHighlight()
-            .help(CommandDescriptor.sortSidebar.title)
-            .accessibilityValue(model.projectOrder.title)
+            .help("Group and Sort")
+            .accessibilityValue("\(model.groupBy.title), \(model.projectOrder.title)")
             Button(CommandDescriptor.addProject.title, systemImage: "plus", action: model.addProject)
                 .labelStyle(.iconOnly)
                 .buttonStyle(.borderless)

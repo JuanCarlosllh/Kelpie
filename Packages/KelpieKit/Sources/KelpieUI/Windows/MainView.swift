@@ -165,7 +165,7 @@ public final class WorkspaceModel {
     }
 
     func moveProject(_ project: ProjectID, by offset: Int) {
-        guard projectOrder == .manual, let index = projectIndex(moving: project, by: offset) else { return }
+        guard canReorder, let index = projectIndex(moving: project, by: offset) else { return }
         run(.moveProject, ["project": String(project.rawValue), "index": String(index)])
     }
 

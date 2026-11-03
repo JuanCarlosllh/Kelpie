@@ -39,24 +39,33 @@ struct Sidebar: View {
                             .padding(.top, 6)
                     }
                     ForEach(rows) { row in
-                        SidebarItem(isSelected: highlighted == row.id, isEmphasized: isEmphasized) {
-                            SpaceAgents(model: model, space: row.space, state: model.rowState(of: row), indent: row.isChild ? Self.childIndent : 0) {
-                                content(of: row)
+                        if case let .group(group, count) = row {
+                            SidebarGroupHeader(group: group, count: count)
+                                .padding(.top, spaced.contains(row.id) ? Self.projectGap : 0)
+                                .id(row.id)
+                                .transition(.opacity)
+                                .zIndex(1)
+                        } else {
+                            SidebarItem(isSelected: highlighted == row.id, isEmphasized: isEmphasized) {
+                                SpaceAgents(model: model, space: row.space, state: model.rowState(of: row), indent: indent(of: row)) {
+                                    content(of: row)
+                                        .padding(.leading, indent(of: row))
+                                }
                             }
+                            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.coordinates)) } action: { frames[row.id] = $0 }
+                            .modifier(ProjectDragSource(project: movable(row)?.id))
+                            .padding(.top, spaced.contains(row.id) ? Self.projectGap : 0)
+                            .disabled(row.isDeleting)
+                            .onTapGesture { tap(row) }
+                            .accessibilityAction { tap(row) }
+                            .accessibilityValue(row.accessibilityValue)
+                            .accessibilityActions { if !row.isDeleting { actions(for: row) } }
+                            .contextMenu { if !row.isDeleting { menu(for: row) } }
+                            .id(row.id)
+                            .transition(.opacity.combined(with: .move(edge: .top)))
+                            // Rows slide in from under their header, so the header keeps the hover.
+                            .zIndex(row.isHeader ? 1 : 0)
                         }
-                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.coordinates)) } action: { frames[row.id] = $0 }
-                        .modifier(ProjectDragSource(project: movable(row)?.id))
-                        .padding(.top, spaced.contains(row.id) ? Self.projectGap : 0)
-                        .disabled(row.isDeleting)
-                        .onTapGesture { tap(row) }
-                        .accessibilityAction { tap(row) }
-                        .accessibilityValue(row.accessibilityValue)
-                        .accessibilityActions { if !row.isDeleting { actions(for: row) } }
-                        .contextMenu { if !row.isDeleting { menu(for: row) } }
-                        .id(row.id)
-                        .transition(.opacity.combined(with: .move(edge: .top)))
-                        // Rows slide in from under their header, so the header keeps the hover.
-                        .zIndex(row.isHeader ? 1 : 0)
                     }
                 }
                 .padding(.horizontal, 8)
@@ -111,7 +120,7 @@ struct Sidebar: View {
             .onChange(of: model.projects.map(\.id)) {
                 if let highlighted { proxy.scrollTo(highlighted) }
             }
-            .onChange(of: model.projectOrder) {
+            .onChange(of: [model.projectOrder.rawValue, model.groupBy.rawValue]) {
                 marker = nil
                 if let highlighted { proxy.scrollTo(highlighted) }
             }
@@ -134,29 +143,22 @@ struct Sidebar: View {
     private func content(of row: SidebarRow) -> some View {
         switch row {
         case let .project(project, isMissing):
-            ProjectRow(project: project, isMissing: isMissing)
+            ProjectRow(project: project, isMissing: isMissing, isBold: model.groupBy == .project)
         case let .header(project, isExpanded, isBusy):
             ProjectHeader(project: project, isExpanded: isExpanded, isBusy: isBusy, model: model) { toggle(project.id) }
-        case let .base(project, label, pullRequest):
+        case let .base(project, label, pullRequest) where model.groupBy == .project:
             HStack(spacing: 6) {
                 Label(label, systemImage: "house")
                     .help(project.folder)
                 Spacer(minLength: 0)
                 if let pullRequest { PullRequestBadge(pullRequest: pullRequest, space: .project(project.id), model: model) }
             }
-            .padding(.leading, Self.childIndent)
+        case let .base(project, label, pullRequest):
+            BaseRowView(project: project, branch: label, pullRequest: pullRequest, isBusy: model.busy.contains(project.id), model: model)
         case let .worktree(worktree):
-            WorktreeRowView(row: worktree, model: model)
-                .padding(.leading, Self.childIndent)
-        case let .group(group, count):
-            HStack {
-                Text(group.title)
-                Spacer()
-                Text(count, format: .number).monospacedDigit()
-            }
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(.secondary)
-            .accessibilityAddTraits(.isHeader)
+            WorktreeRowView(row: worktree, model: model, project: model.groupBy == .project ? nil : model.projectName(of: .worktree(worktree.path)))
+        case .group:
+            EmptyView()
         }
     }
 
@@ -169,7 +171,9 @@ struct Sidebar: View {
                 Divider()
             }
             RemoveProjectButton(project: project, model: model)
-        case .base: OpenPullRequestButton(row: row, model: model)
+        case let .base(project, _, _):
+            OpenPullRequestButton(row: row, model: model)
+            if model.groupBy != .project { ProjectButtons(project: project, model: model) }
         case let .worktree(worktree):
             OpenPullRequestButton(row: row, model: model)
             DeleteWorktreeButton(path: worktree.path, model: model)
@@ -182,8 +186,10 @@ struct Sidebar: View {
     @ViewBuilder
     private func actions(for row: SidebarRow) -> some View {
         if case let .header(project, _, _) = row {
-            Button(CommandDescriptor.createWorktree.title) { model.createWorktree(in: project.id) }
-            RemoveProjectButton(project: project, model: model)
+            ProjectButtons(project: project, model: model)
+        }
+        if case let .base(project, _, _) = row, model.groupBy != .project {
+            ProjectButtons(project: project, model: model)
         }
         if let project = movable(row) {
             MoveProjectButtons(project: project.id, model: model, showsEnds: false)
@@ -198,9 +204,18 @@ struct Sidebar: View {
         }
     }
 
-    /// A move outside Manual would change only the hidden manual order.
+    /// A move outside the project tree with Manual sort would change only the hidden manual order.
     private func movable(_ row: SidebarRow) -> Project? {
-        model.projectOrder == .manual ? row.movable : nil
+        model.canReorder ? row.movable : nil
+    }
+
+    /// The tree indents a project's rows, and a grouped list indents every row under its header.
+    private func indent(of row: SidebarRow) -> Double {
+        switch model.groupBy {
+        case .project: row.isChild ? Self.childIndent : 0
+        case .none: 0
+        case .status, .pullRequest: Self.childIndent
+        }
     }
 
     private func tap(_ row: SidebarRow) {
@@ -243,10 +258,11 @@ struct Sidebar: View {
 private struct ProjectRow: View {
     let project: Project
     let isMissing: Bool
+    let isBold: Bool
 
     var body: some View {
         Label(project.name, systemImage: isMissing ? "exclamationmark.triangle" : "folder")
-            .bold()
+            .bold(isBold)
             .foregroundStyle(isMissing ? .secondary : .primary)
             .help(isMissing ? "The folder of this project is missing." : project.folder)
     }
@@ -303,47 +319,6 @@ private struct ProjectHeader: View {
     }
 }
 
-/// The folder name, and below it the branch with the status of its pull request, as Orca shows them.
-private struct WorktreeRowView: View {
-    let row: WorktreeRow
-    let model: WorkspaceModel
-
-    var body: some View {
-        Label {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(row.name)
-                    .foregroundStyle(isDimmed ? .secondary : .primary)
-                HStack(spacing: 6) {
-                    Text(row.isDeleting ? "Deleting…" : row.detail)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                    Spacer(minLength: 0)
-                    if row.isDeleting {
-                        ProgressView()
-                            .controlSize(.mini)
-                    } else if let pullRequest = row.pullRequest {
-                        PullRequestBadge(pullRequest: pullRequest, space: .worktree(row.path), model: model)
-                    }
-                }
-            }
-        } icon: {
-            Image(systemName: row.isMissing ? "exclamationmark.triangle" : "arrow.triangle.branch")
-                .foregroundStyle(isDimmed ? .secondary : .primary)
-        }
-        .padding(.vertical, 6)
-        .help(help)
-    }
-
-    private var isDimmed: Bool {
-        row.isMissing || row.isDeleting
-    }
-
-    private var help: String {
-        if row.isDeleting { return "Kelpie is deleting this worktree." }
-        return row.isMissing ? "The folder of this worktree is missing." : "\(row.detail)\n\(row.path)"
-    }
-}
-
 private struct OpenPullRequestButton: View {
     let row: SidebarRow
     let model: WorkspaceModel
@@ -376,5 +351,16 @@ private struct DeleteWorktreeButton: View {
         Button(CommandDescriptor.deleteWorktree.title, role: .destructive) {
             model.deleteWorktree(path)
         }
+    }
+}
+
+/// Outside the project tree no header shows, so the base row offers what the header does.
+private struct ProjectButtons: View {
+    let project: Project
+    let model: WorkspaceModel
+
+    var body: some View {
+        Button(CommandDescriptor.createWorktree.title) { model.createWorktree(in: project.id) }
+        RemoveProjectButton(project: project, model: model)
     }
 }
