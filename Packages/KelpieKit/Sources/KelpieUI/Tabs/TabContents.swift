@@ -13,6 +13,10 @@ final class TabContents {
         contents[id]
     }
 
+    func all<Content: TabContent>(_: Content.Type) -> [Content] {
+        contents.values.compactMap { $0 as? Content }
+    }
+
     func views(of ids: [TabID]) -> [TabID: NSView] {
         ids.reduce(into: [:]) { views, id in views[id] = contents[id]?.view }
     }

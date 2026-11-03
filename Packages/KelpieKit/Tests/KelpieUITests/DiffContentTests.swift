@@ -1,7 +1,7 @@
 import AppKit
 import Foundation
 import KelpieCore
-import KelpieEditor
+@testable import KelpieEditor
 import KelpieGit
 @testable import KelpieUI
 import Testing
@@ -86,7 +86,7 @@ struct DiffContentTests {
         #expect(content.paths == ["a.txt", "n.txt"])
         #expect(content.look.title == "uncommitted · 2 files")
         #expect(content.message == nil)
-        #expect(content.diffView?.textView.string == "M  a.txt  +1 −1\n@@ -1,2 +1,2 @@\none\ntwo\nTWO\n?  n.txt  +1 −0\n@@ -0,0 +1,1 @@\nnew\n")
+        #expect(content.surface?.textView.string == "M  a.txt  +1 −1\n@@ -1,2 +1,2 @@\none\ntwo\nTWO\n?  n.txt  +1 −0\n@@ -0,0 +1,1 @@\nnew\n")
         #expect(content.topFile == "a.txt")
     }
 
@@ -131,7 +131,7 @@ struct DiffContentTests {
         content.step(by: 1)
 
         #expect(content.message == "No changes in this scope.")
-        #expect(content.diffView == nil)
+        #expect(content.surface == nil)
         #expect(content.topFile == nil)
         #expect(try content.text() == "")
     }
@@ -148,7 +148,7 @@ struct DiffContentTests {
         content.reload()
         await content.loaded()
 
-        #expect(content.diffView?.textView.string.hasSuffix("three\nfour\n") == true)
+        #expect(content.surface?.textView.string.hasSuffix("three\nfour\n") == true)
     }
 
     @Test func aFailedReloadKeepsTheReviewAndSaysWhy() async throws {
@@ -160,7 +160,7 @@ struct DiffContentTests {
         await content.loaded()
 
         #expect(content.paths == ["a.txt"])
-        #expect(content.diffView != nil)
+        #expect(content.surface != nil)
         #expect(content.problem == "Not current: the folder is not in a git repository")
     }
 
@@ -171,7 +171,7 @@ struct DiffContentTests {
         let content = try await open(.uncommitted)
         #expect(content.review?.files.last?.body == .leftOut)
 
-        content.diffView?.onShowFile?(1)
+        content.surface?.onShowFile?(1)
         await content.loaded()
         content.reload()
         await content.loaded()
@@ -183,6 +183,80 @@ struct DiffContentTests {
     }
 
     /// The text the socket returns is a real patch: reversed, it applies to the worktree it came from.
+    /// Switching layout must keep the reader's place and the keys.
+    @Test func switchingLayoutKeepsTheTopLineAndTheKeys() async throws {
+        try writeLongFiles(["a.txt", "b.txt"])
+        let content = try await open(.uncommitted)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 300), styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = content.view
+        let unified = try #require(content.surface as? DiffView)
+        unified.scroll(toRow: unified.document.fileRows[1] + 30, offset: 0)
+        let line = try #require(content.surface?.anchor?.newNumber)
+        window.makeFirstResponder(content.focusTarget)
+
+        content.show(.split)
+
+        let split = try #require(content.surface as? SplitDiffView)
+        #expect(content.topFile == "b.txt")
+        #expect(split.anchor?.newNumber == line)
+        #expect(content.focusTarget === split.new.textView)
+        #expect(window.firstResponder === split.new.textView)
+
+        content.show(.unified)
+
+        #expect(content.surface is DiffView)
+        #expect(content.surface?.anchor?.newNumber == line)
+        #expect(window.firstResponder === content.focusTarget)
+    }
+
+    @Test func bothLayoutsGiveTheSamePatch() async throws {
+        try write(Data("one\nTWO\n".utf8), to: "a.txt")
+        let content = try await open(.uncommitted)
+        let unified = try content.text()
+
+        content.show(.split)
+
+        #expect(try content.text() == unified)
+    }
+
+    @Test func aLayoutSetWhileTheReviewLoadsAppliesWhenItArrives() async throws {
+        try write(Data("one\nTWO\n".utf8), to: "a.txt")
+        let content = try #require(kind.open(DiffTarget(root: repo, scope: .uncommitted).location) {} as? DiffContent)
+
+        content.show(.split)
+        await content.loaded()
+
+        #expect(content.surface is SplitDiffView)
+        #expect(content.header.isSplit)
+    }
+
+    @Test func aRetargetedPreviewKeepsItsLayout() async throws {
+        try commit("b\n", to: "b.txt")
+        try write(Data("one\nTWO\n".utf8), to: "a.txt")
+        let content = try await open(.uncommitted)
+        content.show(.split)
+
+        content.retarget(DiffTarget(root: repo, scope: .branch), file: nil)
+        await content.loaded()
+
+        #expect(content.surface is SplitDiffView)
+    }
+
+    /// The toggle writes the app-wide setting, so every review follows, and never switches its own tab alone.
+    @Test func theHeaderToggleWritesTheSetting() async throws {
+        try write(Data("one\nTWO\n".utf8), to: "a.txt")
+        let content = try await open(.uncommitted)
+        var ran: [(CommandDescriptor, [String: String])] = []
+        content.attach(as: TabID(rawValue: 7)) { ran.append(($0, $1)) }
+
+        content.act(.layout(.split))
+
+        #expect(ran.map(\.0) == [.setSetting])
+        #expect(ran.first?.1 == ["key": "diff.layout", "value": "split"])
+        #expect(content.surface is DiffView)
+        #expect(!content.header.isSplit)
+    }
+
     @Test func theTextIsAPatchGitTakes() async throws {
         try write(Data("one\nTWO\n".utf8), to: "a.txt")
         try write(Data("new\n".utf8), to: "n.txt")

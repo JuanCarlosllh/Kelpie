@@ -23,7 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private lazy var settings = SettingsWindow(
-        model: SettingsModel(values: savedSettings, store: settingsFile, terminal: terminals, files: window),
+        model: SettingsModel(values: savedSettings, store: settingsFile, terminal: terminals, files: window, reviews: window),
         registry: registry,
     )
     private var sessions: SessionHosts?
@@ -63,6 +63,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         AppCommands.register(in: registry, window: window, settings: settings)
         window.apply(FileVisibility(values: savedSettings))
+        window.apply(DiffLayout(values: savedSettings))
         window.show()
         #if DEBUG
             activity = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "Kelpie control channel")

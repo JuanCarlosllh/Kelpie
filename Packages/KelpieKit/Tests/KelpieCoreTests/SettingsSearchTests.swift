@@ -24,6 +24,11 @@ struct SettingsSearchTests {
         #expect(found(query) == [["terminal.theme-light", "terminal.theme-dark"]])
     }
 
+    @Test(arguments: ["side by side", "split", "unified"])
+    func layoutWordsFindTheDiffLayout(query: String) {
+        #expect(found(query) == [["diff.layout"]])
+    }
+
     @Test func theFullKeyFromTheSocketFindsItsSetting() {
         #expect(found("terminal.font-size") == [["terminal.font-size"]])
     }

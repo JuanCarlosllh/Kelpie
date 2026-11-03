@@ -154,6 +154,22 @@ struct DiffViewTests {
         #expect(ruler.labels().map(\.number) == [1, 1])
     }
 
+    /// A side shows only its own numbers, so its gutter holds one column.
+    @Test func aSidesRulerHasOneColumnOfItsOwnNumbers() throws {
+        let files = try [file("a.swift", "@@ -1,2 +1,2 @@\n-a\n+b\n c\n", old: "a\nc\n", new: "b\nc\n")]
+        let unified = view(files)
+        let side = DiffView()
+        side.frame = NSRect(x: 0, y: 0, width: 600, height: 200)
+        side.layoutSubtreeIfNeeded()
+        side.show(DiffDocuments(files: files, more: 0).new, files: files)
+        let ruler = try #require(side.verticalRulerView as? DiffRuler)
+        let both = try #require(unified.verticalRulerView as? DiffRuler)
+
+        #expect(ruler.labels().map(\.number) == [1, 2])
+        #expect(Set(ruler.labels().map(\.right)).count == 1)
+        #expect(ruler.ruleThickness < both.ruleThickness)
+    }
+
     @Test func endingTheViewStopsItsColouring() async throws {
         let view = try view(review())
 
@@ -257,5 +273,67 @@ struct DiffRenderTests {
         #expect(brightness(x: 590, y: header.midY) > background + 0.03)
         #expect(brightness(x: 2, y: header.midY) > background + 0.03)
         #expect(abs(brightness(x: 590, y: (fragment.minY + header.minY) / 2) - background) < 0.02)
+    }
+}
+
+/// A changed word must stand out from the rest of its changed line, also where the line wraps.
+@MainActor
+struct DiffWordMarkTests {
+    private let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 300), styleMask: [.titled], backing: .buffered, defer: false)
+
+    private func review(old: String, new: String) throws -> DiffView {
+        let diff = try FileDiff(
+            change: FileChange(path: "a.txt", previousPath: nil, status: .modified, additions: 1, deletions: 1),
+            body: .hunks(PatchParser.hunks("@@ -1 +1 @@\n-\(old)\n+\(new)\n")),
+            oldText: "\(old)\n",
+            newText: "\(new)\n",
+        )
+        let view = DiffView()
+        window.appearance = NSAppearance(named: .darkAqua)
+        view.frame = NSRect(x: 0, y: 0, width: 600, height: 300)
+        window.contentView = view
+        view.show(DiffDocument(files: [diff], more: 0), files: [diff])
+        view.layoutSubtreeIfNeeded()
+        let layout = try #require(view.textView.layoutManager)
+        try layout.ensureLayout(for: #require(view.textView.textContainer))
+        return view
+    }
+
+    private func glyphRect(ofCharacter offset: Int, inRow row: Int, of view: DiffView) throws -> NSRect {
+        let layout = try #require(view.textView.layoutManager)
+        let glyphs = layout.glyphRange(forCharacterRange: NSRange(location: view.document.starts[row] + offset, length: 1), actualCharacterRange: nil)
+        return try layout.boundingRect(forGlyphRange: glyphs, in: #require(view.textView.textContainer))
+    }
+
+    /// How much greener than red the screen is just inside the top of a character, above its ink.
+    private func greenness(ofCharacter offset: Int, inRow row: Int, of view: DiffView) throws -> Double {
+        let rect = try glyphRect(ofCharacter: offset, inRow: row, of: view)
+        let image = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: image)
+        let scale = Double(image.pixelsHigh) / view.bounds.height
+        let origin = view.textView.textContainerOrigin
+        let point = view.convert(NSPoint(x: rect.midX + origin.x, y: rect.minY + 1 + origin.y), from: view.textView)
+        let row = Int((view.isFlipped ? point.y : view.bounds.height - point.y) * scale)
+        let colour = try #require(image.colorAt(x: Int(point.x * scale), y: row)?.usingColorSpace(.sRGB))
+        return colour.greenComponent - colour.redComponent
+    }
+
+    @Test func aChangedWordIsGreenerThanTheRestOfItsAddedRow() throws {
+        let view = try review(old: "let a = 1", new: "var a = 1")
+
+        #expect(try greenness(ofCharacter: 0, inRow: 3, of: view) > greenness(ofCharacter: 4, inRow: 3, of: view) + 0.05)
+    }
+
+    @Test func aChangedSpanThatWrapsIsMarkedOnEveryRowItTakes() throws {
+        let kept = String(repeating: "same ", count: 40)
+        let changed = (1 ... 25).map { "w\($0)" }.joined(separator: " ")
+        let view = try review(old: kept + "x", new: kept + changed)
+        let first = kept.utf16.count
+        let last = first + changed.utf16.count - 1
+        let unchanged = try greenness(ofCharacter: 0, inRow: 3, of: view)
+
+        #expect(try glyphRect(ofCharacter: last, inRow: 3, of: view).minY > glyphRect(ofCharacter: first, inRow: 3, of: view).minY)
+        #expect(try greenness(ofCharacter: first, inRow: 3, of: view) > unchanged + 0.05)
+        #expect(try greenness(ofCharacter: last, inRow: 3, of: view) > unchanged + 0.05)
     }
 }
