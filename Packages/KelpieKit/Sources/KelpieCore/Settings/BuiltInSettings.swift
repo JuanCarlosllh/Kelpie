@@ -84,8 +84,13 @@ public enum BuiltInSettings {
         .paddingX, .paddingY,
         .optionAsAlt, .copyOnSelect, .hideMouseWhileTyping,
         .scrollbackSize,
+        .editorFontFamily, .editorFontSize, .editorLineHeight, .editorLigatures,
+        .editorThemeLight, .editorThemeDark,
+        .editorWrapLines, .editorLineNumbers, .editorHighlightLine, .editorInvisibles, .editorPageGuide,
+        .editorTabWidth, .editorInsertSpaces,
+        .editorTrimWhitespace, .editorFinalNewline,
         .showHiddenFiles, .showIgnoredFiles,
-        .diffLayout,
+        .diffLayout, .diffIgnoreWhitespace, .diffContextLines,
     ]
 
     public static func descriptor(_ key: SettingKey) -> SettingDescriptor? {

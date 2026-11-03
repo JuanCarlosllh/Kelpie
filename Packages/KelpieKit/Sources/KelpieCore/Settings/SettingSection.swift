@@ -1,11 +1,13 @@
 public enum SettingSection: String, CaseIterable, Codable, Sendable {
     case terminal
+    case editor
     case files
     case diff
 
     public var title: String {
         switch self {
         case .terminal: "Terminal"
+        case .editor: "Editor"
         case .files: "Files"
         case .diff: "Diffs"
         }
@@ -14,6 +16,7 @@ public enum SettingSection: String, CaseIterable, Codable, Sendable {
     public var symbol: String {
         switch self {
         case .terminal: "terminal"
+        case .editor: "curlybraces"
         case .files: "folder"
         case .diff: "plusminus"
         }

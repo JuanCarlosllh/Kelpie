@@ -7,7 +7,10 @@ struct SettingsSearchTests {
     }
 
     @Test func aWordFindsEverySettingWithAWordStartingWithItInCatalogOrder() {
-        #expect(found("font") == [["terminal.font-family", "terminal.font-size", "terminal.font-thicken"]])
+        #expect(found("font") == [
+            ["terminal.font-family", "terminal.font-size", "terminal.font-thicken"],
+            ["editor.font-family", "editor.font-size", "editor.ligatures"],
+        ])
         #expect(found("FONT") == found("font"))
     }
 
@@ -16,12 +19,19 @@ struct SettingsSearchTests {
     }
 
     @Test func keywordsFindASettingWhoseTitleUsesOtherWords() {
-        #expect(found("typeface") == [["terminal.font-family"]])
+        #expect(found("typeface") == [["terminal.font-family"], ["editor.font-family"]])
     }
 
     @Test(arguments: ["theme", "colour", "scheme"])
-    func colourWordsFindBothThemeRows(query: String) {
-        #expect(found(query) == [["terminal.theme-light", "terminal.theme-dark"]])
+    func colourWordsFindBothThemeRowsOfTheTerminalAndTheEditor(query: String) {
+        #expect(found(query) == [["terminal.theme-light", "terminal.theme-dark"], ["editor.theme-light", "editor.theme-dark"]])
+    }
+
+    @Test func editorWordsFindTheirRows() {
+        #expect(found("ligatures") == [["editor.ligatures"]])
+        #expect(found("ruler") == [["editor.page-guide"]])
+        #expect(found("whitespace") == [["editor.invisibles", "editor.trim-whitespace"], ["diff.ignore-whitespace"]])
+        #expect(found("context") == [["diff.context-lines"]])
     }
 
     @Test(arguments: ["side by side", "split", "unified"])
