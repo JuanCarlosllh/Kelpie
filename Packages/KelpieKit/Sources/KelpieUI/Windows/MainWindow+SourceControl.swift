@@ -31,10 +31,10 @@ extension MainWindow {
         run(.openDiff, arguments)
     }
 
-    /// Opens a whole scope's review to stay, at its top, through `diff.open` with the root as the path.
-    func openReview(_ scope: DiffScope) {
+    /// Opens a whole scope's review at its top, through `diff.open` with the root as the path.
+    func openReview(_ scope: DiffScope, preview: Bool = false) {
         guard let root = workspace.reviewRoot(of: workspace.selected) else { return }
-        var arguments = ["path": root, "scope": scope.name, "preview": "false"]
+        var arguments = ["path": root, "scope": scope.name, "preview": String(preview)]
         if case let .commit(hash) = scope { arguments["commit"] = hash }
         run(.openDiff, arguments)
     }
