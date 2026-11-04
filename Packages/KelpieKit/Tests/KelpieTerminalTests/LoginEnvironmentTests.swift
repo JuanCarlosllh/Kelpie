@@ -38,7 +38,11 @@ struct LoginEnvironmentTests {
 
         let child = LoginEnvironment.childEnvironment(login: login, launch: ["FOO": "launch"])
 
-        let blanked = ["KELPIE_SOCKET", "KELPIE_PROJECTS", "KELPIE_WORKSPACES", "KELPIE_SESSIONS", "KELPIE_LAYOUT", "KELPIE_SETTINGS"].map { ($0, "") }
+        let blanked = ["KELPIE_SOCKET", "KELPIE_PROJECTS", "KELPIE_WORKSPACES", "KELPIE_SESSIONS", "KELPIE_LAYOUT", "KELPIE_SETTINGS", "KELPIE_BROWSER_STORE"]
+            .map { (
+                $0,
+                "",
+            ) }
         #expect(child == ["PATH": "/login", "FOO": "launch"].merging(blanked) { first, _ in first })
     }
 
@@ -52,6 +56,12 @@ struct LoginEnvironmentTests {
         let child = LoginEnvironment.childEnvironment(login: ["KELPIE_PROJECTS": "/tmp/host.json"], launch: [:])
 
         #expect(child["KELPIE_PROJECTS"] == "")
+    }
+
+    @Test func childrenNeverInheritTheHostBrowserStoreSoANestedRunCannotShareItsCookies() {
+        let child = LoginEnvironment.childEnvironment(login: ["KELPIE_BROWSER_STORE": "6B656C70-6965-4000-8000-736D6F6B6501"], launch: [:])
+
+        #expect(child["KELPIE_BROWSER_STORE"] == "")
     }
 
     @Test func childrenNeverInheritTheHostSettingsSoANestedRunCannotRewriteThem() {

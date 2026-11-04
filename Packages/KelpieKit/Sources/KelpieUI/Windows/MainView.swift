@@ -13,6 +13,7 @@ struct TerminalTab: Identifiable, Equatable {
     var isEdited = false
     var isPreview = false
     var foreground: String?
+    var symbol: String?
 }
 
 struct PaneStrip: Equatable {

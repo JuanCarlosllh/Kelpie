@@ -16,6 +16,7 @@ public enum AppCommands {
         registerPanes(in: registry, window: window)
         registerProjects(in: registry, window: window)
         registerInspector(in: registry, window: window)
+        registerBrowser(in: registry, window: window)
         registerSettings(in: registry, settings: settings)
         registry.register(.quit) { _ in
             // Deferred so the control reply for app.quit is written before the quit drain starts.
@@ -173,6 +174,29 @@ public enum AppCommands {
         }
         registry.register(.previewPullRequest) { arguments in
             try window.togglePullRequestCard(of: arguments.isEmpty ? nil : Space.target(in: arguments))
+        }
+    }
+
+    private static func registerBrowser(in registry: CommandRegistry, window: MainWindow) {
+        registry.register(.openBrowser) { arguments in
+            try window.openBrowser(BrowserOpenRequest(arguments: arguments))
+        }
+        registry.register(.loadBrowser) { arguments in
+            let request = try BrowserLoadRequest(arguments: arguments)
+            try window.browser(request.tab).load(request.url)
+        }
+        let actions: [(CommandDescriptor, (BrowserContent) -> Void)] = [
+            (.browserBack, { $0.back() }), (.browserForward, { $0.forward() }), (.reloadBrowser, { $0.reload() }),
+            (.stopBrowser, { $0.stop() }), (.focusBrowserURL, { $0.focusURL() }),
+        ]
+        for (descriptor, action) in actions {
+            registry.register(descriptor) { arguments in try action(window.browser(TerminalID.target(in: arguments))) }
+        }
+        registry.register(.clearBrowserData) { arguments in
+            try await window.browser(TerminalID.target(in: arguments)).clearData()
+        }
+        registry.register(.inspectBrowser) { arguments in
+            try await window.browser(TerminalID.target(in: arguments)).toggleInspector()
         }
     }
 

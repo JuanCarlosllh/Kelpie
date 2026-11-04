@@ -284,6 +284,20 @@ struct BrowserContentTests {
         #expect(await eventually { flag.answered })
         #expect(await eventually { window.attachedSheet == nil })
     }
+
+    @Test("Catches: a navigation or a pushState leaves the saved tab location on the old page")
+    func theWindowHearsEveryNewLocationOnce() async throws {
+        let content = try open(server.url("/").absoluteString)
+        defer { content.end() }
+        var reported: [String] = []
+        content.onLocation = { reported.append($0) }
+
+        content.load(server.url("/next"))
+        #expect(await eventually { reported.last == server.url("/next").absoluteString })
+        content.load(server.url("/route"))
+        #expect(await eventually { reported.last == server.url("/route/deep").absoluteString })
+        #expect(Set(reported).count == reported.count)
+    }
 }
 
 /// A navigation action as WebKit hands it to the policy method, for clicks that tests cannot send to a web view.

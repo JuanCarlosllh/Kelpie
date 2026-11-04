@@ -45,7 +45,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         pullRequests: GitHubPullRequests { [terminals] in await terminals.shellEnvironment() },
         workspacesRoot: GitWorktrees.root(environment: Self.environment, home: NSHomeDirectory()),
         agentIntegrations: AgentIntegrations.all,
-        documentKinds: DocumentKinds.all(changes: changes, watcher: watcher, widths: markdownWidths),
+        documentKinds: DocumentKinds.all(
+            changes: changes, watcher: watcher, widths: markdownWidths,
+            browserStore: BrowserStoreID.resolve(environment: Self.environment, variant: Self.variant.rawValue),
+        ),
         folders: GitFolders { [terminals] in await terminals.shellEnvironment() },
         changes: changes,
         watcher: watcher,

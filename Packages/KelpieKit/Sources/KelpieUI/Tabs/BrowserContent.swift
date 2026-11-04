@@ -12,6 +12,10 @@ struct BrowserKind: DocumentKind {
     }
 
     func open(_ location: String, lookChanged: @escaping () -> Void) throws -> any TabContent {
+        content(at: location, lookChanged: lookChanged)
+    }
+
+    func content(at location: String, lookChanged: @escaping () -> Void) -> BrowserContent {
         BrowserContent(location: location, configuration: BrowserContent.configuration(store: store), lookChanged: lookChanged)
     }
 }
@@ -35,6 +39,8 @@ final class BrowserContent: TabContent {
     var onPopup: ((WKWebViewConfiguration) -> WKWebView?)?
     var onClose: (() -> Void)?
     var onOpen: ((URL) -> Void)?
+    var onLocation: ((String) -> Void)?
+    private var reportedLocation: String?
     private var observations: [NSKeyValueObservation] = []
     private var pending: URL?
     private(set) var problem: String?
@@ -217,6 +223,10 @@ final class BrowserContent: TabContent {
     }
 
     private func changed() {
+        if location != reportedLocation {
+            reportedLocation = location
+            onLocation?(location)
+        }
         refreshHeader()
         lookChanged()
     }

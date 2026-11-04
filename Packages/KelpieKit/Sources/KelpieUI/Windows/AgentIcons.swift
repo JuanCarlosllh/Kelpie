@@ -7,6 +7,7 @@ enum TabIndicator: Equatable {
     case running(String)
     case edited
     case activity
+    case symbol(String)
 
     /// A program that exited has no agent any more, and an agent state says more than an unseen bell.
     init?(_ tab: TerminalTab) {
@@ -20,6 +21,8 @@ enum TabIndicator: Equatable {
             self = .edited
         } else if tab.hasActivity {
             self = .activity
+        } else if let symbol = tab.symbol {
+            self = .symbol(symbol)
         } else {
             return nil
         }
@@ -47,6 +50,7 @@ struct TabIndicatorView: View {
         case let .exited(success): dot(success ? .secondary : .red)
         case .edited: dot(.primary)
         case .activity: dot(.accentColor)
+        case let .symbol(name): Image(systemName: name).imageScale(.small).foregroundStyle(.secondary)
         }
     }
 

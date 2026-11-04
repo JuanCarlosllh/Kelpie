@@ -90,4 +90,33 @@ struct DocumentWireFormatTests {
         #expect(line?.contains(#""kind":"markdown""#) == true)
         #expect(line?.contains(#""topHeading":"step-3""#) == true)
     }
+
+    /// Smoke and agents wait for a page by its loading state, and see why it failed and where the inspector is.
+    @Test func aBrowserTabReportsItsPageState() throws {
+        let document = DocumentSnapshot(
+            id: TabID(rawValue: 11),
+            kind: .browser,
+            location: "http://localhost:3000/",
+            title: "App",
+            isEdited: false,
+            isFocused: true,
+            pane: PaneID(rawValue: 2),
+            project: nil,
+            worktree: nil,
+            isLoading: false,
+            canGoBack: true,
+            canGoForward: false,
+            inspector: "docked",
+            problem: "Could not connect to the server.",
+        )
+
+        let line = try String(bytes: LineCodec.encode(AppSnapshot(version: "1", windows: [], documents: [document])), encoding: .utf8)
+
+        #expect(line?
+            .contains(
+                #""canGoBack":true,"canGoForward":false,"id":11,"inspector":"docked","isEdited":false,"isFocused":true,"isLoading":false,"kind":"browser""#,
+            ) ==
+            true)
+        #expect(line?.contains(#""problem":"Could not connect to the server.","title":"App""#) == true)
+    }
 }

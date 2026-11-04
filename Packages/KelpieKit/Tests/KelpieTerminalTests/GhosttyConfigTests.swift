@@ -152,6 +152,33 @@ struct GhosttyConfigTests {
         #expect(!consumes(custom, shortcut))
     }
 
+    static let browserShortcuts: [Shortcut] = [
+        Shortcut(name: "new browser tab", keycode: 17, character: "t", modifiers: [.shift]),
+        Shortcut(name: "reload page", keycode: 15, character: "r", modifiers: []),
+        Shortcut(name: "open location", keycode: 37, character: "l", modifiers: []),
+        Shortcut(name: "web inspector", keycode: 34, character: "i", modifiers: [.option]),
+    ]
+
+    @Test(arguments: browserShortcuts)
+    func browserShortcutsReachKelpieMenusEvenWhenTheUserBindsThem(_ shortcut: Shortcut) throws {
+        let user = try Self.fixture(
+            "keybind = super+shift+t=new_tab\nkeybind = super+r=reload_config\nkeybind = super+l=clear_screen\nkeybind = super+alt+i=inspector:toggle\n",
+        )
+        let defaults = try GhosttyConfig(user: .none, kelpie: Self.kelpie())
+        let custom = try GhosttyConfig(user: .file(user), kelpie: Self.kelpie())
+
+        #expect(!consumes(defaults, shortcut))
+        #expect(!consumes(custom, shortcut))
+    }
+
+    /// Ghostty's undo and its own inspector take these two unless Kelpie's config gives them back to the menus.
+    @Test func newBrowserTabAndWebInspectorAreGhosttyBindingsWithoutKelpieConfig() throws {
+        let ghostty = try GhosttyConfig(user: .none, kelpie: URL(fileURLWithPath: Self.fixture("")))
+
+        #expect(consumes(ghostty, Self.browserShortcuts[0]))
+        #expect(consumes(ghostty, Self.browserShortcuts[3]))
+    }
+
     @Test func theseKeysAreGhosttyBindingsWithoutKelpieConfig() throws {
         let ghostty = try GhosttyConfig(user: .none, kelpie: URL(fileURLWithPath: Self.fixture("")))
 
