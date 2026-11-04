@@ -166,6 +166,11 @@ struct SourceControlOutline: NSViewRepresentable {
             return ChangeCells.view(for: node, in: outline, owner: self)
         }
 
+        func outlineView(_ outline: NSOutlineView, heightOfRowByItem item: Any) -> CGFloat {
+            guard let node = item as? ChangeNode else { return outline.rowHeight }
+            return ChangeCells.height(of: node.kind, rowHeight: outline.rowHeight)
+        }
+
         func outlineView(_ outline: NSOutlineView, rowViewForItem item: Any) -> NSTableRowView? {
             guard outlineView(outline, shouldSelectItem: item) else { return nil }
             if let reused = outline.makeView(withIdentifier: Self.row, owner: self) as? FileRowView { return reused }

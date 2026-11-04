@@ -1,7 +1,6 @@
 import AppKit
 import KelpieCore
 import SwiftUI
-import UniformTypeIdentifiers
 
 enum FileActivation: Equatable {
     case open(String)
@@ -141,7 +140,7 @@ struct FileOutline: NSViewRepresentable {
             let cell = outline.makeView(withIdentifier: Self.cell, owner: self) as? NSTableCellView ?? Self.makeCell()
             cell.textField?.stringValue = entry.name
             cell.textField?.textColor = entry.isIgnored ? .secondaryLabelColor : .labelColor
-            cell.imageView?.image = Self.icon(for: entry)
+            cell.imageView?.image = FileIcon.image(named: entry.name, isFolder: entry.isFolder)
             cell.imageView?.alphaValue = entry.isIgnored ? 0.5 : 1
             return cell
         }
@@ -167,13 +166,6 @@ struct FileOutline: NSViewRepresentable {
         private func children(of item: Any?) -> [FolderEntry] {
             guard let folder = (item as? String) ?? tree.root else { return [] }
             return tree.children(of: folder) ?? []
-        }
-
-        private static func icon(for entry: FolderEntry) -> NSImage {
-            let type = entry.isFolder ? UTType.folder : UTType(filenameExtension: (entry.name as NSString).pathExtension) ?? .data
-            let icon = NSWorkspace.shared.icon(for: type)
-            icon.size = NSSize(width: 16, height: 16)
-            return icon
         }
 
         private static func makeCell() -> NSTableCellView {
