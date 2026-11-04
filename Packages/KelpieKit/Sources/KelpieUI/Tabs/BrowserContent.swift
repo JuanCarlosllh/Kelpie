@@ -79,9 +79,16 @@ final class BrowserContent: TabContent {
     static func configuration(store: WKWebsiteDataStore) -> WKWebViewConfiguration {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = store
+        configuration.applicationNameForUserAgent = safariApplicationName
         WebInspector.enableDeveloperExtras(in: configuration.preferences)
         return configuration
     }
+
+    /// Google serves a stub page to WebKit's own user agent, so a tab sends the one the installed Safari sends.
+    private static let safariApplicationName: String = {
+        let version = Bundle(path: "/Applications/Safari.app")?.infoDictionary?["CFBundleShortVersionString"] as? String
+        return "Version/\(version ?? "\(ProcessInfo.processInfo.operatingSystemVersion.majorVersion).0") Safari/605.1.15"
+    }()
 
     var view: NSView {
         page

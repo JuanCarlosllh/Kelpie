@@ -8,6 +8,7 @@ final class LoopbackServer: @unchecked Sendable {
         var headers: [String: String] = ["Content-Type": "text/html; charset=utf-8"]
         var body: String
         var hangs = false
+        var echoesUserAgent = false
     }
 
     private let listener: NWListener
@@ -51,7 +52,8 @@ final class LoopbackServer: @unchecked Sendable {
             let route = path.split(separator: "?").first.map(String.init) ?? path
             let response = routes[route] ?? Response(status: "404 Not Found", body: "<title>Missing</title>")
             guard !response.hangs else { return }
-            let body = Data(response.body.utf8)
+            let agent = request.split(separator: "\r\n").first { $0.lowercased().hasPrefix("user-agent:") }?.dropFirst(11)
+            let body = Data((response.echoesUserAgent ? "<title>Agent</title><p>\(agent ?? "")</p>" : response.body).utf8)
             var head = "HTTP/1.1 \(response.status)\r\nContent-Length: \(body.count)\r\nConnection: close\r\n"
             for (name, value) in response.headers { head += "\(name): \(value)\r\n" }
             connection.send(content: Data((head + "\r\n").utf8) + body, completion: .contentProcessed { _ in connection.cancel() })

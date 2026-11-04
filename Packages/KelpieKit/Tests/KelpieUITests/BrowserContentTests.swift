@@ -20,6 +20,7 @@ struct BrowserContentTests {
             "/cookie": .init(headers: ["Content-Type": "text/html", "Set-Cookie": "session=abc; Path=/"], body: "<title>Cookie</title>"),
             "/popup": .init(body: "<title>Opener</title>"),
             "/slow": .init(body: "", hangs: true),
+            "/agent": .init(body: "", echoesUserAgent: true),
             "/file": .init(headers: ["Content-Type": "text/plain", "Content-Disposition": "attachment; filename=a.txt"], body: "data"),
         ])
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 700), styleMask: [.titled], backing: .buffered, defer: false)
@@ -124,6 +125,18 @@ struct BrowserContentTests {
         #expect(await eventually { (try? content.text())?.contains("Welcome home") == true })
     }
 
+    /// Google serves a stub page to WebKit's own user agent, so a tab must send the one Safari sends.
+    @Test func aPageGetsSafarisUserAgent() async throws {
+        let version = try #require(Bundle(path: "/Applications/Safari.app")?.infoDictionary?["CFBundleShortVersionString"] as? String)
+        let safari = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/\(version) Safari/605.1.15"
+        let content = try open(server.url("/agent").absoluteString)
+        defer { content.end() }
+
+        #expect(await eventually { (try? content.text())?.isEmpty == false })
+        let sent = try content.text().trimmingCharacters(in: .whitespacesAndNewlines)
+        #expect(sent == safari)
+    }
+
     /// Restoring many tabs must not start a web process for each before the user looks at it.
     @Test func aTabLoadsOnlyWhenItFirstShows() async throws {
         let content = try open(server.url("/").absoluteString, shown: false)
@@ -187,6 +200,8 @@ struct BrowserContentTests {
         let child = try #require(popup)
         defer { child.end() }
         #expect(try await child.webView.evaluateJavaScript("window.opener !== null") as? Bool == true)
+        let agent = try await child.webView.evaluateJavaScript("navigator.userAgent") as? String
+        #expect(agent?.hasSuffix(" Safari/605.1.15") == true)
         _ = try await child.webView.evaluateJavaScript("window.close(); 'closing'")
         #expect(await eventually { closed })
     }
