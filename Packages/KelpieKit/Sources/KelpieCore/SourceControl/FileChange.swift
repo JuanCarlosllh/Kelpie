@@ -16,6 +16,18 @@ public extension ChangeStatus {
         case .conflicted: "U"
         }
     }
+
+    /// The word VoiceOver reads for the letter.
+    var title: String {
+        switch self {
+        case .added: "Added"
+        case .modified: "Modified"
+        case .deleted: "Deleted"
+        case .renamed: "Renamed"
+        case .untracked: "Untracked"
+        case .conflicted: "Conflicted"
+        }
+    }
 }
 
 public struct FileChange: Codable, Equatable, Sendable, Identifiable {

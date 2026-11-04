@@ -9,6 +9,52 @@ struct SourceControlContent: Equatable {
         let files: Int
         let additions: Int
         let deletions: Int
+
+        var counts: Counts {
+            Counts(additions: additions, deletions: deletions)
+        }
+
+        var summary: String {
+            let count = files == 1 ? "1 file" : "\(files) files"
+            return base.map { "\(count) against \($0)" } ?? "\(count) uncommitted"
+        }
+    }
+
+    /// Line counts without a zero side, or `binary` for a file git does not count in lines.
+    struct Counts: Equatable {
+        let added: String?
+        let removed: String?
+        let isBinary: Bool
+
+        init(additions: Int?, deletions: Int?) {
+            isBinary = additions == nil || deletions == nil
+            added = (additions ?? 0) > 0 ? "+\(additions ?? 0)" : nil
+            removed = (deletions ?? 0) > 0 ? "−\(deletions ?? 0)" : nil
+        }
+
+        var text: String {
+            isBinary ? "binary" : [added, removed].compactMap(\.self).joined(separator: " ")
+        }
+
+        var spoken: String {
+            guard !isBinary else { return "binary" }
+            let parts = [added.map { "\($0.dropFirst()) added" }, removed.map { "\($0.dropFirst()) removed" }]
+            return parts.compactMap(\.self).joined(separator: ", ")
+        }
+    }
+
+    enum SectionKind: String {
+        case uncommitted, commits, branch
+    }
+
+    struct Section: Equatable, Identifiable {
+        let kind: SectionKind
+        let title: String
+        let count: Int
+
+        var id: SectionKind {
+            kind
+        }
     }
 
     struct File: Equatable, Identifiable {
@@ -30,6 +76,16 @@ struct SourceControlContent: Equatable {
         var letter: String {
             change.status.letter
         }
+
+        var counts: Counts {
+            Counts(additions: change.additions, deletions: change.deletions)
+        }
+
+        var accessibilityLabel: String {
+            [name, change.status.title, folder.isEmpty ? nil : "in \(folder)", counts.spoken.isEmpty ? nil : counts.spoken]
+                .compactMap(\.self)
+                .joined(separator: ", ")
+        }
     }
 
     struct Group: Equatable {
@@ -37,6 +93,10 @@ struct SourceControlContent: Equatable {
         let more: Int
         let additions: Int
         let deletions: Int
+
+        var count: Int {
+            files.count + more
+        }
     }
 
     struct Commit: Equatable, Identifiable {
@@ -55,6 +115,11 @@ struct SourceControlContent: Equatable {
         var shortHash: String {
             String(hash.prefix(7))
         }
+
+        var detail: String {
+            let counts = Counts(additions: additions, deletions: deletions).text
+            return [shortHash, age, isMerge || counts.isEmpty ? nil : counts].compactMap(\.self).joined(separator: " · ")
+        }
     }
 
     let header: Header
@@ -66,6 +131,12 @@ struct SourceControlContent: Equatable {
     let moreCommits: Int
     /// Empty without a base, when it would repeat the uncommitted changes.
     let branch: Group
+    /// Only what adds to the others: no empty list, and no whole branch that would repeat the uncommitted changes.
+    let sections: [Section]
+
+    var isEmpty: Bool {
+        sections.isEmpty
+    }
 
     init(_ changes: SpaceChanges, problem: ChangeError?, now: Date) {
         let whole = changes.base == nil ? changes.uncommitted : changes.branchFiles
@@ -94,6 +165,16 @@ struct SourceControlContent: Equatable {
             )
         }
         moreCommits = max(0, changes.commitCount - changes.commits.count)
+        sections = Self.sections(changes, uncommitted: uncommitted, branch: branch)
+    }
+
+    private static func sections(_ changes: SpaceChanges, uncommitted: Group, branch: Group) -> [Section] {
+        var list: [Section] = []
+        if uncommitted.count > 0 { list.append(Section(kind: .uncommitted, title: "Uncommitted Changes", count: uncommitted.count)) }
+        guard changes.base != nil, changes.commitCount > 0 else { return list }
+        list.append(Section(kind: .commits, title: "Commits", count: changes.commitCount))
+        if branch.count > 0 { list.append(Section(kind: .branch, title: "Whole Branch", count: branch.count)) }
+        return list
     }
 
     private static func group(_ changes: [FileChange], scope: DiffScope) -> Group {
@@ -124,24 +205,5 @@ struct SourceControlContent: Equatable {
         case ..<86400: return "\(Int(seconds / 3600))h"
         default: return "\(Int(seconds / 86400))d"
         }
-    }
-}
-
-/// Five blocks split by the counts, as GitHub draws them.
-struct ChangeBar: Equatable {
-    static let blocks = 5
-
-    let green: Int
-    let red: Int
-
-    init(additions: Int, deletions: Int) {
-        let total = additions + deletions
-        guard total > 0 else {
-            green = 0
-            red = 0
-            return
-        }
-        green = Int((Double(additions) / Double(total) * Double(Self.blocks)).rounded())
-        red = Self.blocks - green
     }
 }

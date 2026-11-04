@@ -185,7 +185,6 @@ private struct FileRow: View {
             Spacer(minLength: 4)
             if let additions = file.change.additions, let deletions = file.change.deletions {
                 Counts(additions: additions, deletions: deletions)
-                Bar(bar: ChangeBar(additions: additions, deletions: deletions))
             } else {
                 Text(verbatim: "binary").foregroundStyle(.secondary)
             }
@@ -265,20 +264,5 @@ private struct Counts: View {
             Text(verbatim: "−\(deletions)").foregroundStyle(.red)
         }
         .monospacedDigit()
-    }
-}
-
-private struct Bar: View {
-    let bar: ChangeBar
-
-    var body: some View {
-        HStack(spacing: 1) {
-            ForEach(0 ..< ChangeBar.blocks, id: \.self) { index in
-                RoundedRectangle(cornerRadius: 1)
-                    .fill(index < bar.green ? Color.green : index < bar.green + bar.red ? Color.red : Color.secondary.opacity(0.3))
-                    .frame(width: 6, height: 6)
-            }
-        }
-        .accessibilityHidden(true)
     }
 }
