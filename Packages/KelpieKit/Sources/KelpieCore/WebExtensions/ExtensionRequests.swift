@@ -1,0 +1,32 @@
+import Foundation
+
+/// `extension.install` grants everything the extension asks for, so the caller must say so with `grant=all`.
+public struct ExtensionInstallRequest: Equatable, Sendable {
+    public enum Source: Equatable, Sendable {
+        case path(String)
+        case store(id: String)
+    }
+
+    public let source: Source
+
+    public init(arguments: [String: String]) throws(CommandError) {
+        try arguments.rejectUnknown(allowing: "path", "store", "grant")
+        guard arguments["grant"] == "all" else {
+            throw .invalidArguments("grant=all is required, because an install grants every permission and site the extension asks for")
+        }
+        switch (arguments["path"], arguments["store"]) {
+        case let (path?, nil):
+            guard path.hasPrefix("/") else { throw .invalidArguments("path must be absolute") }
+            source = .path(path)
+        case let (nil, store?):
+            guard let id = ExtensionID.isValid(store) ? store : URL(string: store).flatMap(ChromeWebStore.extensionID(from:)) else {
+                throw .invalidArguments("store must be an extension id or its Chrome Web Store page")
+            }
+            source = .store(id: id)
+        case (nil, nil):
+            throw .invalidArguments("path or store is required")
+        case (_?, _?):
+            throw .invalidArguments("pass path or store, not both")
+        }
+    }
+}
