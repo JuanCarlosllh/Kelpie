@@ -14,6 +14,8 @@ public enum JiraError: Error, Equatable, Sendable, CustomStringConvertible {
     case timedOut
     case invalidReply
     case failed(status: Int)
+    case foreignHost
+    case invalidSite
 
     public var description: String {
         switch self {
@@ -24,6 +26,8 @@ public enum JiraError: Error, Equatable, Sendable, CustomStringConvertible {
         case .timedOut: "Jira did not answer in time"
         case .invalidReply: "Jira's reply could not be read, see scripts/logs.sh"
         case let .failed(status): "Jira answered with status \(status), see scripts/logs.sh"
+        case .foreignHost: "Kelpie sends Jira credentials only to the site"
+        case .invalidSite: "the Jira site must be a host name such as acme.atlassian.net"
         }
     }
 }
