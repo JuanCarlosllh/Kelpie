@@ -54,6 +54,28 @@ extension DiffView: ReviewSurface {
         wrap(textView, style.settings.wrapsLines || document.rows.contains { $0.text.utf16.count > EditorView.longLine })
     }
 
+    /// Non-contiguous layout knows a line's place only once the text above it is laid out, so a scroll past the first
+    /// row lays out the review through a screen below that row. A file too short to fill that screen stops where the review ends.
+    func scroll(toRow index: Int) {
+        guard let layout = textView.layoutManager, let container = textView.textContainer, index > 0, document.starts.indices.contains(index) else {
+            contentView.scroll(to: NSPoint(x: contentView.bounds.minX, y: 0))
+            reflectScrolledClipView(contentView)
+            return
+        }
+        layout.ensureLayout(forCharacterRange: NSRange(location: 0, length: NSMaxRange(document.range(ofRow: index))))
+        let origin = textView.textContainerOrigin.y
+        let row = layout.lineFragmentRect(forGlyphAt: layout.glyphIndexForCharacter(at: document.starts[index]), effectiveRange: nil)
+        layout.ensureLayout(forBoundingRect: NSRect(x: 0, y: row.minY, width: container.size.width, height: contentView.bounds.height), in: container)
+        var top = row.minY + origin
+        if layout.firstUnlaidCharacterIndex() >= (textView.string as NSString).length {
+            let last = layout.fragments(of: document.range(ofRow: document.rows.count - 1))
+            let bottom = max(last.maxY, layout.extraLineFragmentRect.maxY) + origin + textView.textContainerInset.height
+            top = min(top, max(0, bottom - contentView.bounds.height))
+        }
+        contentView.scroll(to: NSPoint(x: contentView.bounds.minX, y: top))
+        reflectScrolledClipView(contentView)
+    }
+
     /// The row at the top of the screen, and how far the screen sits below that row's top.
     var topRow: (row: Int, offset: CGFloat)? {
         guard let index = firstVisibleIndex else { return nil }
@@ -62,9 +84,10 @@ extension DiffView: ReviewSurface {
 
     /// Lays out only through the row, so a split review can follow its other side on every scroll. The text view's
     /// height is stale until then, so it never clamps: both sides hold rows of equal height, so the leader's place fits.
-    func scroll(toRow index: Int, offset: CGFloat) {
+    func scroll(toRow index: Int, offset: CGFloat, exact: Bool = true) {
         guard let layout = textView.layoutManager, document.starts.indices.contains(index) else { return }
-        layout.ensureLayout(forCharacterRange: NSRange(location: 0, length: NSMaxRange(document.range(ofRow: index))))
+        let row = document.range(ofRow: index)
+        layout.ensureLayout(forCharacterRange: exact ? NSRange(location: 0, length: NSMaxRange(row)) : row)
         contentView.scroll(to: NSPoint(x: contentView.bounds.minX, y: max(0, top(ofRow: index) + offset)))
         reflectScrolledClipView(contentView)
     }

@@ -12,6 +12,7 @@ public final class SplitDiffView: NSView, ReviewSurface {
     private var shown: (documents: DiffDocuments, files: [FileDiff])?
     private var isFollowing = false
     private var sideWidth = 0.0
+    private var settling: Task<Void, Never>?
 
     public var onTopFileChange: ((Int?) -> Void)?
     public var onShowFile: ((Int) -> Void)?
@@ -57,17 +58,21 @@ public final class SplitDiffView: NSView, ReviewSurface {
         guard shown?.documents != documents || shown?.files != files else { return }
         let anchor = anchor
         shown = (documents, files)
+        stopSettling()
         isFollowing = true
-        old.show(documents.old, files: files.map { $0.keeping(.old) })
-        new.show(documents.new, files: files.map { $0.keeping(.new) })
-        alignment.reset()
+        old.load(documents.old, files: files.map { $0.keeping(.old) })
+        new.load(documents.new, files: files.map { $0.keeping(.new) })
+        alignment.reload()
         isFollowing = false
         scroll(to: anchor)
+        for side in [old, new] {
+            side.updateTopFile()
+            side.colour()
+        }
     }
 
     public func scroll(toFile index: Int) {
-        new.scroll(toFile: index)
-        follow(new)
+        lead { new.scroll(toFile: index) }
     }
 
     public func scroll(to anchor: DiffAnchor) {
@@ -82,14 +87,18 @@ public final class SplitDiffView: NSView, ReviewSurface {
     /// Both sides take the style and their new gutter width before either lays out, so the rows level against the new metrics.
     public func apply(_ style: EditorStyle) {
         let anchor = anchor
+        let relayout = style.relayouts(from: new.style)
+        stopSettling()
         isFollowing = true
         old.restyle(style)
         new.restyle(style)
         old.layoutSubtreeIfNeeded()
         new.layoutSubtreeIfNeeded()
-        alignment.reset()
-        old.layOutInOrder()
-        new.layOutInOrder()
+        alignment.reload()
+        if relayout {
+            old.layOutInOrder()
+            new.layOutInOrder()
+        }
         isFollowing = false
         scroll(to: anchor)
     }
@@ -97,18 +106,45 @@ public final class SplitDiffView: NSView, ReviewSurface {
     override public func layout() {
         super.layout()
         let half = ((bounds.width - 1) / 2).rounded(.down)
-        old.frame = NSRect(x: 0, y: 0, width: half, height: bounds.height)
-        separator.frame = NSRect(x: half, y: 0, width: 1, height: bounds.height)
-        new.frame = NSRect(x: half + 1, y: 0, width: bounds.width - half - 1, height: bounds.height)
-        guard half != sideWidth else { return }
-        sideWidth = half
-        let top = new.topRow
-        old.layoutSubtreeIfNeeded()
-        new.layoutSubtreeIfNeeded()
-        alignment.reset()
-        guard let top else { return }
-        new.scroll(toRow: top.row, offset: top.offset)
-        follow(new)
+        let top = half == sideWidth ? nil : new.topRow
+        lead {
+            old.frame = NSRect(x: 0, y: 0, width: half, height: bounds.height)
+            separator.frame = NSRect(x: half, y: 0, width: 1, height: bounds.height)
+            new.frame = NSRect(x: half + 1, y: 0, width: bounds.width - half - 1, height: bounds.height)
+            guard half != sideWidth else { return }
+            sideWidth = half
+            old.layoutSubtreeIfNeeded()
+            new.layoutSubtreeIfNeeded()
+            alignment.reset()
+            guard let top else { return }
+            settleSoon()
+            new.scroll(toRow: top.row, offset: top.offset, exact: false)
+        }
+    }
+
+    /// A drag changes the width many times a second, so each step lays out only the top row, and both sides lay out
+    /// through it once the width rests. Until then TextKit estimates where the rows above sit.
+    private func settleSoon() {
+        settling?.cancel()
+        settling = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(200))
+            guard !Task.isCancelled, let self, let top = new.topRow else { return }
+            settling = nil
+            lead { new.scroll(toRow: top.row, offset: top.offset) }
+        }
+    }
+
+    private func stopSettling() {
+        settling?.cancel()
+        settling = nil
+    }
+
+    /// Tests wait here until both sides are laid out through the top row after a resize.
+    func resizeSettled() async {
+        while let task = settling {
+            await task.value
+            if settling == task { return }
+        }
     }
 
     /// Tests wait here until both sides show their colours.
@@ -120,8 +156,15 @@ public final class SplitDiffView: NSView, ReviewSurface {
     /// An old number finds its row on the old side, any other on the new. Both sides hold the same rows.
     private func scroll(to anchor: DiffAnchor?) {
         let index = anchor.flatMap { ($0.oldNumber == nil ? new : old).index(matching: $0) } ?? 0
-        new.scroll(toRow: index)
+        lead { new.scroll(toRow: index) }
         new.updateTopFile()
+    }
+
+    /// TextKit resizes and scrolls the new side on its own while it lays out, so the old side follows only where it ends.
+    private func lead(_ move: () -> Void) {
+        isFollowing = true
+        move()
+        isFollowing = false
         follow(new)
     }
 
@@ -134,7 +177,7 @@ public final class SplitDiffView: NSView, ReviewSurface {
         let follower = leader === old ? new : old
         guard !isFollowing, leader.document.rows.count == follower.document.rows.count, let top = leader.topRow else { return }
         isFollowing = true
-        follower.scroll(toRow: top.row, offset: top.offset)
+        follower.scroll(toRow: top.row, offset: top.offset, exact: settling == nil)
         isFollowing = false
     }
 }

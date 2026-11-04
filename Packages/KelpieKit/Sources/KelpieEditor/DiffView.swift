@@ -50,6 +50,14 @@ public final class DiffView: NSScrollView, DragHosting, NSTextViewDelegate {
     public func show(_ document: DiffDocument, files: [FileDiff]) {
         guard document != self.document || files != self.files else { return }
         let anchor = anchor
+        load(document, files: files)
+        scroll(toRow: anchor.flatMap(index(matching:)) ?? 0)
+        updateTopFile()
+        colour()
+    }
+
+    /// Takes the review without laying it out or colouring it, for a split review that lays out both sides once.
+    func load(_ document: DiffDocument, files: [FileDiff]) {
         let selection = carriedSelection(to: document, files: files)
         self.document = document
         self.files = files
@@ -58,10 +66,7 @@ public final class DiffView: NSScrollView, DragHosting, NSTextViewDelegate {
         styleRows()
         rowsView.document = document
         (verticalRulerView as? DiffRuler)?.document = document
-        scroll(toRow: anchor.flatMap(index(matching:)) ?? 0)
         if let selection { textView.setSelectedRange(selection) }
-        updateTopFile()
-        colour()
     }
 
     /// A change of metrics lays the review out again at the same line. Colours alone only repaint.
@@ -140,24 +145,6 @@ public final class DiffView: NSScrollView, DragHosting, NSTextViewDelegate {
         document.starts[document.fileRows[file]]
     }
 
-    /// Non-contiguous layout knows a line's place only once the text above it is laid out, so a scroll past the first
-    /// row lays out the whole review. A file too short to reach the top then stops where the review ends.
-    func scroll(toRow index: Int) {
-        guard let layout = textView.layoutManager, index > 0, document.starts.indices.contains(index) else {
-            contentView.scroll(to: NSPoint(x: contentView.bounds.minX, y: 0))
-            reflectScrolledClipView(contentView)
-            return
-        }
-        layout.ensureLayout(forCharacterRange: NSRange(location: 0, length: (textView.string as NSString).length))
-        let origin = textView.textContainerOrigin.y
-        let row = layout.lineFragmentRect(forGlyphAt: layout.glyphIndexForCharacter(at: document.starts[index]), effectiveRange: nil)
-        let last = layout.fragments(of: document.range(ofRow: document.rows.count - 1))
-        let bottom = max(last.maxY, layout.extraLineFragmentRect.maxY) + origin + textView.textContainerInset.height
-        let top = min(row.minY + origin, max(0, bottom - contentView.bounds.height))
-        contentView.scroll(to: NSPoint(x: contentView.bounds.minX, y: top))
-        reflectScrolledClipView(contentView)
-    }
-
     /// Without wrapping, rows narrower than the screen still need their background to its edge.
     override public func tile() {
         super.tile()
@@ -210,7 +197,7 @@ public final class DiffView: NSScrollView, DragHosting, NSTextViewDelegate {
     }
 
     /// Unchanged files paint their kept colours at once. The others colour one by one, from the file on screen down.
-    private func colour() {
+    func colour() {
         colouring?.cancel()
         let document = document
         let files = files
