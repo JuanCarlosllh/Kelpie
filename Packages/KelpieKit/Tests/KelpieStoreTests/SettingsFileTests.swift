@@ -107,4 +107,16 @@ struct SettingsFileTests {
     @Test func theGeneratedGhosttyFileSitsNextToTheSettingsFile() {
         #expect(SettingsFile(url: URL(fileURLWithPath: "/tmp/run/settings-debug.json")).ghosttyURL.path == "/tmp/run/settings-debug.ghostty")
     }
+
+    // Catches: a token typed into the file is written back by the next save, or the save drops the keys of a newer build
+    @Test func aSecretTypedIntoTheFileLeavesItAtTheNextSave() throws {
+        try write(#"{"jira.token":"hand-typed-secret","terminal.ligatures":true,"terminal.font-size":14}"#)
+        let store = SettingsFile(url: url)
+
+        try store.save(store.load().setting("terminal.cursor-style", to: "bar"))
+
+        let text = try String(contentsOf: url, encoding: .utf8)
+        #expect(!text.contains("hand-typed-secret") && !text.contains("jira.token"))
+        #expect(SettingsFile(url: url).load().stored.count == 3)
+    }
 }

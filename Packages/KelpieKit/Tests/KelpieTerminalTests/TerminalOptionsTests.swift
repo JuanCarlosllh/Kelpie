@@ -30,6 +30,7 @@ struct TerminalOptionsTests {
         case let .number(range, _, _): [range.lowerBound, range.upperBound].map { String(Int($0)) }
         case let .choice(choices): choices.map(\.value)
         case .text, .fontFamily: ["Menlo"]
+        case .host, .secret: []
         }
         return texts.map { Sample(key: setting.key, text: $0) }
     }

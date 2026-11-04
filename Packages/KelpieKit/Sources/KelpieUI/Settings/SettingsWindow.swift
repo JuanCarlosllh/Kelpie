@@ -26,6 +26,7 @@ public final class SettingsWindow {
             section: model.section,
             query: model.query,
             values: model.values.stored,
+            jira: model.jiraSnapshot,
         )
     }
 

@@ -25,7 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var settings = SettingsWindow(
         model: SettingsModel(
             values: savedSettings, store: settingsFile, terminal: terminals, files: window, reviews: window, editors: window,
-            readers: markdownWidths,
+            readers: markdownWidths, secrets: KeychainSecrets(), jira: window,
         ),
         registry: registry,
     )

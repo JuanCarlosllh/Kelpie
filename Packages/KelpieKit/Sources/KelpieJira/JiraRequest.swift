@@ -10,7 +10,7 @@ public enum JiraRequest {
     }
 
     public static func bulkFetch(_ keys: [JiraIssueKey], with credentials: JiraCredentials) throws(JiraError) -> URLRequest {
-        guard isBareHost(credentials.site), let url = URL(string: "https://\(credentials.site)/rest/api/3/issue/bulkfetch") else {
+        guard JiraSite.isBareHost(credentials.site), let url = URL(string: "https://\(credentials.site)/rest/api/3/issue/bulkfetch") else {
             throw .invalidSite
         }
         var request = URLRequest(url: url, timeoutInterval: timeout)
@@ -31,10 +31,6 @@ public enum JiraRequest {
         request.setValue("image/*", forHTTPHeaderField: "Accept")
         request.setValue(authorization(credentials), forHTTPHeaderField: "Authorization")
         return request
-    }
-
-    static func isBareHost(_ site: String) -> Bool {
-        site.wholeMatch(of: /[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*/) != nil
     }
 
     private static func authorization(_ credentials: JiraCredentials) -> String {
