@@ -1,0 +1,69 @@
+import Foundation
+
+public struct JiraIssueKey: Hashable, Comparable, Sendable, Codable, CustomStringConvertible {
+    public let rawValue: String
+
+    public var description: String { rawValue }
+
+    public init?(_ text: String) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let match = trimmed.wholeMatch(of: /[A-Z][A-Z0-9_]+-[1-9][0-9]*/) else { return nil }
+        rawValue = String(match.output)
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let text = try decoder.singleValueContainer().decode(String.self)
+        guard let key = JiraIssueKey(text) else {
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "not a Jira issue key"))
+        }
+        self = key
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(rawValue)
+    }
+
+    public static func < (lhs: JiraIssueKey, rhs: JiraIssueKey) -> Bool {
+        lhs.rawValue < rhs.rawValue
+    }
+
+    public static func candidates(in branch: String) -> [JiraIssueKey] {
+        var seen = Set<JiraIssueKey>()
+        return branch.matches(of: /(?:^|[^A-Za-z0-9])([A-Z][A-Z0-9_]+-[1-9][0-9]*)(?![0-9])/).compactMap { match in
+            guard let key = JiraIssueKey(String(match.output.1)), seen.insert(key).inserted else { return nil }
+            return key
+        }
+    }
+
+    public init(link: String, site: String) throws(CommandError) {
+        var text = link.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.hasPrefix("<"), text.hasSuffix(">"), text.count >= 2 {
+            text = String(text.dropFirst().dropLast())
+        }
+        if let key = JiraIssueKey(text) {
+            self = key
+            return
+        }
+        guard let components = URLComponents(string: text),
+              let scheme = components.scheme?.lowercased(), scheme == "http" || scheme == "https",
+              let host = components.host
+        else { throw .invalidArguments("give a Jira issue link or key") }
+        guard Self.bareHost(host) == Self.bareHost(site) else {
+            throw .invalidArguments("the link is not on \(site)")
+        }
+        let selected = components.queryItems?.first { $0.name == "selectedIssue" }?.value
+        let fromPath = components.path.split(separator: "/").reversed().lazy.compactMap { JiraIssueKey($0.uppercased()) }.first
+        guard let key = selected.flatMap({ JiraIssueKey($0.uppercased()) }) ?? fromPath else {
+            throw .invalidArguments("the link names no Jira issue")
+        }
+        self = key
+    }
+
+    private static func bareHost(_ host: String) -> String {
+        var bare = host.lowercased()
+        if let colon = bare.firstIndex(of: ":") { bare = String(bare[..<colon]) }
+        while bare.hasSuffix(".") { bare.removeLast() }
+        return bare
+    }
+}
