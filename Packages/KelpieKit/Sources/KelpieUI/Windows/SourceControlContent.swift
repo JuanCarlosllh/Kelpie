@@ -91,8 +91,6 @@ struct SourceControlContent: Equatable {
     struct Group: Equatable {
         let files: [File]
         let more: Int
-        let additions: Int
-        let deletions: Int
 
         var count: Int {
             files.count + more
@@ -182,8 +180,6 @@ struct SourceControlContent: Equatable {
         return Group(
             files: list.files.map { File(change: $0, scope: scope) },
             more: list.more,
-            additions: changes.reduce(0) { $0 + ($1.additions ?? 0) },
-            deletions: changes.reduce(0) { $0 + ($1.deletions ?? 0) },
         )
     }
 

@@ -5,6 +5,7 @@ import KelpieCore
 @MainActor
 enum ChangeCells {
     private static let detailFont = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
+    private static let sectionGap = 6.0
 
     static func view(for node: ChangeNode, in outline: NSOutlineView, owner: Any?) -> NSView {
         switch node.kind {
@@ -29,8 +30,11 @@ enum ChangeCells {
 
     /// A commit takes a second line for its detail, measured from the fonts, so it follows the sidebar icon size.
     static func height(of kind: ChangeNode.Kind, rowHeight: Double) -> Double {
-        guard case .commit = kind else { return rowHeight }
-        return rowHeight + (detailFont.ascender - detailFont.descender + detailFont.leading).rounded(.up)
+        switch kind {
+        case .commit: rowHeight + (detailFont.ascender - detailFont.descender + detailFont.leading).rounded(.up)
+        case .section: rowHeight + sectionGap
+        case .file, .more: rowHeight
+        }
     }
 
     private static func reuse<Cell: NSTableCellView>(_: Cell.Type, in outline: NSOutlineView, owner: Any?) -> Cell {

@@ -28,7 +28,8 @@ final class ChangeNode: NSObject {
     }
 }
 
-/// An AppKit source list, as the Files section uses, so rows select, take arrow keys and group under native section rows.
+/// An AppKit source list, as the Files section uses, so rows select and take arrow keys.
+/// Sections are plain rows, because AppKit's group rows drew their titles dark on the inspector glass.
 struct SourceControlOutline: NSViewRepresentable {
     let model: WorkspaceModel
     let content: SourceControlContent
@@ -65,6 +66,12 @@ struct SourceControlOutline: NSViewRepresentable {
         outline.dataSource = coordinator
         outline.delegate = coordinator
         outline.keys = coordinator
+        outline.target = coordinator
+        outline.action = #selector(Coordinator.clicked(_:))
+        outline.doubleAction = #selector(Coordinator.doubleClicked(_:))
+        let menu = NSMenu()
+        menu.delegate = coordinator
+        outline.menu = menu
         return outline
     }
 
@@ -72,7 +79,7 @@ struct SourceControlOutline: NSViewRepresentable {
     final class Coordinator: NSObject, NSOutlineViewDataSource, NSOutlineViewDelegate, OutlineKeys {
         private static let row = NSUserInterfaceItemIdentifier("changeRow")
 
-        private let perform: (ChangeAction) -> Void
+        fileprivate let perform: (ChangeAction) -> Void
         private var content: SourceControlContent?
         private var space: Space?
         /// The outline tracks rows by object, so each ID keeps one node across reloads.
@@ -80,13 +87,15 @@ struct SourceControlOutline: NSViewRepresentable {
         private var children: [String: [ChangeNode]] = [:]
         private var closedSections: Set<SourceControlContent.SectionKind> = [.branch]
         private var openCommits: Set<String> = []
-        private var isUpdating = false
+        fileprivate var isUpdating = false
+        fileprivate weak var shownOutline: NSOutlineView?
 
         init(perform: @escaping (ChangeAction) -> Void) {
             self.perform = perform
         }
 
         func update(_ content: SourceControlContent, space: Space, in outline: NSOutlineView) {
+            shownOutline = outline
             guard content != self.content || space != self.space else { return }
             if space != self.space {
                 nodes = [:]
@@ -147,10 +156,6 @@ struct SourceControlOutline: NSViewRepresentable {
             case let .commit(commit)?: !commit.files.isEmpty
             default: false
             }
-        }
-
-        func outlineView(_: NSOutlineView, isGroupItem item: Any) -> Bool {
-            if case .section? = (item as? ChangeNode)?.kind { true } else { false }
         }
 
         func outlineView(_: NSOutlineView, shouldSelectItem item: Any) -> Bool {
@@ -246,6 +251,86 @@ struct SourceControlOutline: NSViewRepresentable {
             nodes[id] = created
             return created
         }
+    }
+}
+
+/// A click previews and a double click keeps, as in Xcode's navigator. Keys that move the selection preview the new row.
+extension SourceControlOutline.Coordinator: NSMenuDelegate {
+    @objc func clicked(_ outline: NSOutlineView) {
+        guard let outline = outline as? InspectorOutlineView, let event = NSApp.currentEvent,
+              let row = outline.activatedRow(clickAt: event.locationInWindow, clickCount: event.clickCount) else { return }
+        click(row: row, count: 1, in: outline)
+    }
+
+    /// The arrow opens and closes its commit by itself, so a double click on it keeps nothing.
+    @objc func doubleClicked(_ outline: NSOutlineView) {
+        let row = outline.clickedRow
+        guard row >= 0, let event = NSApp.currentEvent,
+              !outline.frameOfOutlineCell(atRow: row).contains(outline.convert(event.locationInWindow, from: nil)) else { return }
+        click(row: row, count: 2, in: outline)
+    }
+
+    func click(row: Int, count: Int, in outline: NSOutlineView) {
+        let item = outline.item(atRow: row)
+        if count == 1, case .section? = (item as? ChangeNode)?.kind {
+            if outline.isItemExpanded(item) { outline.collapseItem(item) } else { outline.expandItem(item) }
+            return
+        }
+        (count == 1 ? preview(ofRow: row, in: outline) : keep(ofRow: row, in: outline)).map(perform)
+    }
+
+    func outlineViewSelectionDidChange(_ notification: Notification) {
+        guard let outline = notification.object as? NSOutlineView else { return }
+        selectionChanged(fromKeys: NSApp?.currentEvent?.type == .keyDown, in: outline)
+    }
+
+    func selectionChanged(fromKeys: Bool, in outline: NSOutlineView) {
+        guard fromKeys, !isUpdating, outline.selectedRow >= 0 else { return }
+        preview(ofRow: outline.selectedRow, in: outline).map(perform)
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        guard let outline = shownOutline else { return }
+        menu.items = menuItems(forRow: outline.clickedRow, in: outline)
+    }
+
+    func menuItems(forRow row: Int, in outline: NSOutlineView) -> [NSMenuItem] {
+        guard row >= 0, let node = outline.item(atRow: row) as? ChangeNode else { return [] }
+        switch node.kind {
+        case let .file(file):
+            return [
+                item(CommandDescriptor.openDiff.title, .keep(file)),
+                item(CommandDescriptor.openFile.title, .openFile(file), isEnabled: file.change.status != .deleted),
+            ]
+        case let .commit(commit) where !commit.isMerge:
+            return [item("Review Commit", .review(.commit(commit.hash)))]
+        case let .section(section) where section.kind == .uncommitted:
+            return [item("Review Uncommitted Changes", .review(.uncommitted))]
+        case let .section(section) where section.kind == .branch:
+            return [item("Review Branch", .review(.branch))]
+        default:
+            return []
+        }
+    }
+
+    @objc func choose(_ item: NSMenuItem) {
+        (item.representedObject as? ChosenAction).map { perform($0.action) }
+    }
+
+    private func item(_ title: String, _ action: ChangeAction, isEnabled: Bool = true) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: isEnabled ? #selector(choose(_:)) : nil, keyEquivalent: "")
+        item.target = self
+        item.representedObject = ChosenAction(action: action)
+        item.isEnabled = isEnabled
+        return item
+    }
+}
+
+private final class ChosenAction: NSObject {
+    let action: ChangeAction
+
+    init(action: ChangeAction) {
+        self.action = action
     }
 }
 

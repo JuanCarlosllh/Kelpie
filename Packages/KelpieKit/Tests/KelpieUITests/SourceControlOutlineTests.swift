@@ -76,8 +76,17 @@ struct SourceControlOutlineTests {
         let selectable = (0 ..< outline.numberOfRows).filter { coordinator.outlineView(outline, shouldSelectItem: outline.item(atRow: $0) as Any) }
 
         #expect(selectable.map { rows(in: outline)[$0] } == ["Sources/Section.swift", "add notes"])
-        #expect(coordinator.outlineView(outline, isGroupItem: outline.item(atRow: 0) as Any))
-        #expect(!coordinator.outlineView(outline, isGroupItem: outline.item(atRow: 1) as Any))
+    }
+
+    /// AppKit's group rows drew their titles dark on the inspector glass, so sections are plain rows that a click on the title opens and closes.
+    @Test func aClickOnASectionTitleClosesAndOpensIt() {
+        let (coordinator, outline) = outline(showing: content())
+
+        coordinator.click(row: 0, count: 1, in: outline)
+        #expect(rows(in: outline).prefix(2) == ["§ Uncommitted Changes", "§ Commits"])
+        coordinator.click(row: 0, count: 1, in: outline)
+        #expect(rows(in: outline).prefix(2) == ["§ Uncommitted Changes", "Sources/Section.swift"])
+        #expect(recorder.actions.isEmpty)
     }
 
     @Test func aCommitOpensToItsFilesAndAMergeHasNoneToOpen() throws {
@@ -135,6 +144,73 @@ struct SourceControlOutlineTests {
         #expect(coordinator.keep(ofRow: commitRow, in: outline) == .review(.commit("a1b2c3dbbbb")))
         #expect(coordinator.preview(ofRow: 0, in: outline) == nil)
         #expect(try coordinator.keep(ofRow: row("merge main", in: outline), in: outline) == nil)
+    }
+
+    @Test func aClickPreviewsAndADoubleClickKeeps() throws {
+        let (coordinator, outline) = outline(showing: content())
+        let fileRow = try row("Sources/Section.swift", in: outline)
+        let shown = try #require(content().uncommitted.files.first)
+
+        coordinator.click(row: fileRow, count: 1, in: outline)
+        coordinator.click(row: fileRow, count: 2, in: outline)
+
+        #expect(recorder.actions == [.preview(shown), .keep(shown)])
+    }
+
+    /// Arrow keys walk the list as Xcode's navigator does, while a refresh restoring the selection must open nothing.
+    @Test func onlyASelectionMovedByTheKeysPreviews() throws {
+        let (coordinator, outline) = outline(showing: content())
+        try outline.selectRowIndexes([row("add notes", in: outline)], byExtendingSelection: false)
+
+        coordinator.selectionChanged(fromKeys: false, in: outline)
+        coordinator.update(content(minutesLater: 5), space: space, in: outline)
+        coordinator.selectionChanged(fromKeys: true, in: outline)
+
+        #expect(recorder.actions == [.previewReview(.commit("a1b2c3dbbbb"))])
+    }
+
+    @Test func returnKeepsTheSelectedRowAndEscapeLeaves() throws {
+        let (_, outline) = outline(showing: content())
+        let view = try #require(outline as? InspectorOutlineView)
+        try outline.selectRowIndexes([row("Sources/Section.swift", in: outline)], byExtendingSelection: false)
+        let shown = try #require(content().uncommitted.files.first)
+
+        view.keyDown(with: key(36))
+        view.keyDown(with: key(53))
+
+        #expect(recorder.actions == [.keep(shown), .leave])
+    }
+
+    @Test(arguments: [
+        ("Sources/Section.swift", ["Open Diff", "Open File"]),
+        ("add notes", ["Review Commit"]),
+        ("merge main", []),
+        ("§ Uncommitted Changes", ["Review Uncommitted Changes"]),
+        ("§ Commits", []),
+        ("§ Whole Branch", ["Review Branch"]),
+    ])
+    func eachRowOffersItsActionsInItsMenu(title: String, items: [String]) throws {
+        let (coordinator, outline) = outline(showing: content())
+
+        #expect(try coordinator.menuItems(forRow: row(title, in: outline), in: outline).map(\.title) == items)
+    }
+
+    @Test func aMenuItemRunsItsActionAndADeletedFileCannotOpen() throws {
+        let gone = FileChange(path: "gone.swift", previousPath: nil, status: .deleted, additions: 0, deletions: 4)
+        let (coordinator, outline) = outline(showing: content(uncommitted: [gone]))
+        let items = try coordinator.menuItems(forRow: row("gone.swift", in: outline), in: outline)
+        let shown = try #require(content(uncommitted: [gone]).uncommitted.files.first)
+
+        #expect(items.map(\.isEnabled) == [true, false])
+        coordinator.choose(items[0])
+        #expect(recorder.actions == [.keep(shown)])
+    }
+
+    private func key(_ code: UInt16) -> NSEvent {
+        NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0,
+            context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: code,
+        )!
     }
 }
 
