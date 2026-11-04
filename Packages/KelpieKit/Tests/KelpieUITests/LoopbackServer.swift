@@ -7,6 +7,7 @@ final class LoopbackServer: @unchecked Sendable {
         var status = "200 OK"
         var headers: [String: String] = ["Content-Type": "text/html; charset=utf-8"]
         var body: String
+        var hangs = false
     }
 
     private let listener: NWListener
@@ -49,6 +50,7 @@ final class LoopbackServer: @unchecked Sendable {
             let path = request.split(separator: " ", maxSplits: 2).dropFirst().first.map(String.init) ?? "/"
             let route = path.split(separator: "?").first.map(String.init) ?? path
             let response = routes[route] ?? Response(status: "404 Not Found", body: "<title>Missing</title>")
+            guard !response.hangs else { return }
             let body = Data(response.body.utf8)
             var head = "HTTP/1.1 \(response.status)\r\nContent-Length: \(body.count)\r\nConnection: close\r\n"
             for (name, value) in response.headers { head += "\(name): \(value)\r\n" }

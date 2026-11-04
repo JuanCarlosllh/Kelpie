@@ -42,4 +42,13 @@ public extension CommandDescriptor {
     static let refreshFiles = CommandDescriptor(id: "files.refresh", title: "Refresh Files")
     static let showFilesInFinder = CommandDescriptor(id: "files.showInFinder", title: "Show in Finder")
     static let openFilesWith = CommandDescriptor(id: "files.openWith", title: "Open With")
+    static let openBrowser = CommandDescriptor(id: "browser.open", title: "New Browser Tab")
+    static let loadBrowser = CommandDescriptor(id: "browser.load", title: "Load Page")
+    static let browserBack = CommandDescriptor(id: "browser.back", title: "Page Back")
+    static let browserForward = CommandDescriptor(id: "browser.forward", title: "Page Forward")
+    static let reloadBrowser = CommandDescriptor(id: "browser.reload", title: "Reload Page")
+    static let stopBrowser = CommandDescriptor(id: "browser.stop", title: "Stop Loading")
+    static let focusBrowserURL = CommandDescriptor(id: "browser.focusURL", title: "Open Location")
+    static let clearBrowserData = CommandDescriptor(id: "browser.clearData", title: "Clear Website Data")
+    static let inspectBrowser = CommandDescriptor(id: "browser.inspect", title: "Web Inspector")
 }
