@@ -108,6 +108,68 @@ struct SplitDiffViewTests {
         #expect(asked == [0])
     }
 
+    /// Twenty files of short and wrapped lines, so a row deep in the review sits below thousands of others.
+    private func largeReview() throws -> [FileDiff] {
+        let long = String(repeating: "argument, ", count: 9)
+        let body = (1 ... 120).map { "-let old\($0) = call(\(long))\n+let new\($0) = 1\n let same\($0) = 2\n" }.joined()
+        return try (1 ... 20).map { try file("f\($0).swift", "@@ -1,240 +1,240 @@\n" + body, old: nil, new: nil) }
+    }
+
+    /// The rows on screen and their tops below the top of the screen.
+    private func screen(of side: DiffView) throws -> [(row: Int, top: CGFloat)] {
+        let first = try #require(side.firstVisibleIndex)
+        let layout = try #require(side.textView.layoutManager)
+        return (first ..< min(first + 12, side.document.rows.count)).map { row in
+            let fragment = layout.lineFragmentRect(forGlyphAt: layout.glyphIndexForCharacter(at: side.document.starts[row]), effectiveRange: nil)
+            return (row, fragment.minY + side.textView.textContainerOrigin.y - side.textView.visibleRect.minY)
+        }
+    }
+
+    /// A drag changes the width many times a second, so a step lays out the row at the top and leaves the thousands above it.
+    @Test func aWidthStepKeepsTheTopRowAndLaysOutNothingAboveIt() throws {
+        let view = try split(largeReview())
+        view.scroll(toFile: 15)
+        let top = try #require(view.new.topRow)
+
+        view.setFrameSize(NSSize(width: 700, height: 300))
+        view.layoutSubtreeIfNeeded()
+
+        #expect(view.new.topRow?.row == top.row)
+        #expect(view.old.topRow?.row == top.row)
+        for side in [view.old, view.new] {
+            #expect(try #require(side.textView.layoutManager).firstUnlaidCharacterIndex() < side.document.starts[top.row])
+        }
+    }
+
+    /// TextKit only estimates where rows it has not laid out sit, so once the width rests both sides lay out through
+    /// the top row, and scrolling up then moves both sides by the same rows without a jump.
+    @Test func onceTheWidthRestsScrollingUpKeepsBothSidesLevel() async throws {
+        let view = try split(largeReview())
+        view.scroll(toFile: 15)
+        let top = try #require(view.new.topRow)
+        for width in stride(from: 780.0, through: 600.0, by: -20) {
+            view.setFrameSize(NSSize(width: width, height: 300))
+            view.layoutSubtreeIfNeeded()
+        }
+
+        await view.resizeSettled()
+
+        #expect(view.new.topRow?.row == top.row)
+        for side in [view.old, view.new] {
+            #expect(try #require(side.textView.layoutManager).firstUnlaidCharacterIndex() >= side.document.starts[top.row])
+        }
+        for _ in 1 ... 150 {
+            let before = try screen(of: view.new)
+            view.new.contentView.scroll(to: NSPoint(x: 0, y: view.new.contentView.bounds.minY - 74))
+            view.new.reflectScrolledClipView(view.new.contentView)
+            let after = try screen(of: view.new)
+            let moved = try #require(after.first { row in before.contains { $0.row == row.row } })
+            #expect(moved.top - 74 == before.first { $0.row == moved.row }?.top)
+            #expect(try screen(of: view.old).map(\.row) == after.map(\.row))
+            #expect(try screen(of: view.old).map(\.top) == after.map(\.top))
+        }
+    }
+
     /// Lines longer than a column on both sides make every row measured, the worst case for alignment.
     /// Each layout runs three times on fresh views, alternating, and the fastest runs compare, so a busy machine cannot fail it.
     @Test func aLargeSplitReviewScrollsToItsLastFileWithinThreeTimesTheUnifiedTime() throws {

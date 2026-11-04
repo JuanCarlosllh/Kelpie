@@ -95,6 +95,16 @@ struct RowAlignmentTests {
         #expect(try rect(ofRow: 3, in: sides.old).minY == rect(ofRow: 3, in: sides.new).minY)
     }
 
+    /// A tab reaches at most the next tab stop, so a row counts each tab as a whole stop: eight tabs and ten letters
+    /// fit 300 pt as eighteen characters but wrap as forty-two columns.
+    @Test(arguments: ["\t\tshort", String(repeating: "\t", count: 8) + "0123456789"])
+    func aTabIndentedRowBesideAShortOneKeepsTheRowsLevel(tabbed: String) throws {
+        let sides = try sides([file("@@ -1,2 +1,2 @@\n-\(tabbed)\n+short\n end\n")])
+
+        #expect(try rect(ofRow: 2, in: sides.old).height == rect(ofRow: 2, in: sides.new).height)
+        #expect(try rect(ofRow: 3, in: sides.old).minY == rect(ofRow: 3, in: sides.new).minY)
+    }
+
     @Test func aFillerTakesTheHeightOfTheLineBesideIt() throws {
         let sides = try sides([file("@@ -1,2 +1 @@\n-\(Self.prose)\n end\n")])
 

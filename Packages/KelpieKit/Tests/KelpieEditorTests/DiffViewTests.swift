@@ -68,6 +68,17 @@ struct DiffViewTests {
         #expect(view.textView.layoutManager?.allowsNonContiguousLayout == true)
     }
 
+    /// Only a file too short to reach the top needs the end of the review, so a scroll lays out no further than a screen below its row.
+    @Test func scrollingToAnEarlyFileOfALongReviewLeavesTheRestUnlaid() throws {
+        let files = try (1 ... 20).map { try file("f\($0).swift", "@@ -1,120 +1,120 @@\n" + Self.context, old: nil, new: nil) }
+        let view = view(files)
+
+        view.scroll(toFile: 1)
+
+        #expect(view.firstVisibleRow?.file == 1)
+        #expect(try #require(view.textView.layoutManager).firstUnlaidCharacterIndex() < start(of: view.document.fileRows[3], in: view))
+    }
+
     /// While the agent edits, a file above the screen grows, and the line being read stays at the top.
     @Test func aReloadKeepsTheTopLineByFileAndLine() throws {
         var files = try review()
