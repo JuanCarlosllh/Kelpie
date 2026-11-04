@@ -3,6 +3,12 @@ public extension SettingDescriptor {
     private static let themeKeywords = ["colour", "color", "scheme", "palette", "appearance"]
     private static let themeNote = "Colours set in your Ghostty config override the theme."
 
+    static let appIcon = SettingDescriptor(
+        key: "general.app-icon", title: "App icon", keywords: ["dock", "logo"], section: .general, group: "Appearance",
+        kind: .choice(AppIconStyle.allCases.map { SettingChoice($0.rawValue, $0.title) }),
+        note: "Automatic follows the macOS appearance. A colour shows in the Dock while Kelpie runs.",
+        fallback: .string(AppIconStyle.automatic.rawValue),
+    )
     static let fontFamily = SettingDescriptor(
         key: "terminal.font-family", title: "Font family", keywords: ["typeface"], section: .terminal, group: "Font", kind: .fontFamily,
     )
@@ -82,6 +88,7 @@ public extension SettingDescriptor {
 
 public enum BuiltInSettings {
     public static let all: [SettingDescriptor] = [
+        .appIcon,
         .fontFamily, .fontSize, .fontThicken,
         .themeLight, .themeDark,
         .cursorStyle, .cursorBlink,

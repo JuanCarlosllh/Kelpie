@@ -64,6 +64,15 @@ private final class ShownReaders: MarkdownConfiguring {
 }
 
 @MainActor
+private final class ShownIcons: AppIconConfiguring {
+    private(set) var styles: [AppIconStyle] = []
+
+    func apply(_ style: AppIconStyle) {
+        styles.append(style)
+    }
+}
+
+@MainActor
 struct SettingsModelTests {
     private let folder: URL
     private let file: SettingsFile
@@ -72,6 +81,7 @@ struct SettingsModelTests {
     private let reviews = ShownReviews()
     private let editors = ShownEditors()
     private let readers = ShownReaders()
+    private let icons = ShownIcons()
 
     init() throws {
         folder = try FileManager.default.url(
@@ -84,7 +94,7 @@ struct SettingsModelTests {
     private func model(store: (any SettingsStoring)? = nil, terminal: (any TerminalConfiguring)? = nil) -> SettingsModel {
         SettingsModel(
             values: file.load(), store: store ?? file, terminal: terminal ?? terminals, files: fileList, reviews: reviews, editors: editors,
-            readers: readers,
+            readers: readers, icons: icons,
         )
     }
 
@@ -180,6 +190,16 @@ struct SettingsModelTests {
         try model().reset("markdown.width")
         #expect(readers.widths.last == .medium)
         #expect(model().shown("markdown.width") == .string("medium"))
+    }
+
+    /// The Dock shows the icon of the running app, so a pick must replace it at once and Automatic must give it back.
+    @Test func anIconColourReachesTheDockAndAutomaticGivesItBack() throws {
+        try model().set("general.app-icon", to: "night")
+        #expect(icons.styles.last == .night)
+
+        try model().reset("general.app-icon")
+        #expect(icons.styles.last == .automatic)
+        #expect(model().shown("general.app-icon") == .string("automatic"))
     }
 
     @Test func aChangedValueIsThereAfterARelaunch() throws {

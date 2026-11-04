@@ -64,7 +64,9 @@ let package = Package(
         .target(name: "KelpieAgents", dependencies: ["KelpieCore"]),
         .target(name: "KelpieSessionHost", dependencies: ["KelpieCore", "KelpieSession", "KelpiePTY", "GhosttyVt"]),
         .executableTarget(name: "KelpieSessionCLI", dependencies: ["KelpieCore", "KelpieSession", "KelpieSessionHost", "KelpieAgents"]),
-        .target(name: "KelpieUI", dependencies: ["KelpieCore", "KelpieTerminal", "KelpieEditor"]),
+        .target(
+            name: "KelpieUI", dependencies: ["KelpieCore", "KelpieTerminal", "KelpieEditor"], resources: [.copy("Resources/app-icons")],
+        ),
         .target(
             name: "KelpieEditor",
             dependencies: ["KelpieCore", .product(name: "SwiftTreeSitter", package: "swift-tree-sitter")]

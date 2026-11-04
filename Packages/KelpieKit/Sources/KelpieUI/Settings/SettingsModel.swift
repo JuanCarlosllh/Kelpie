@@ -15,6 +15,7 @@ public final class SettingsModel {
     @ObservationIgnored private let reviews: any ReviewConfiguring
     @ObservationIgnored private let editors: any EditorConfiguring
     @ObservationIgnored private let readers: any MarkdownConfiguring
+    @ObservationIgnored private let icons: any AppIconConfiguring
 
     public init(
         values: SettingValues,
@@ -24,6 +25,7 @@ public final class SettingsModel {
         reviews: any ReviewConfiguring,
         editors: any EditorConfiguring,
         readers: any MarkdownConfiguring,
+        icons: any AppIconConfiguring,
     ) {
         self.values = values
         self.store = store
@@ -32,6 +34,7 @@ public final class SettingsModel {
         self.reviews = reviews
         self.editors = editors
         self.readers = readers
+        self.icons = icons
     }
 
     /// Nil while the search field is empty, so the window shows the selected section.
@@ -91,6 +94,7 @@ public final class SettingsModel {
             reviews.apply(DiffOptions(values: changed))
             editors.apply(EditorSettings(values: changed))
             readers.apply(MarkdownWidth(values: changed))
+            icons.apply(AppIconStyle(values: changed))
             if BuiltInSettings.descriptor(key)?.section == .terminal { try terminal.apply(changed) }
             failures[key] = nil
         } catch {

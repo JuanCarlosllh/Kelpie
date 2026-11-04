@@ -25,7 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var settings = SettingsWindow(
         model: SettingsModel(
             values: savedSettings, store: settingsFile, terminal: terminals, files: window, reviews: window, editors: window,
-            readers: markdownWidths,
+            readers: markdownWidths, icons: dockIcon,
         ),
         registry: registry,
     )
@@ -33,6 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var changes = GitChanges { [terminals] in await terminals.shellEnvironment() }
     private let watcher = FolderEvents()
     private lazy var markdownWidths = MarkdownWidths(MarkdownWidth(values: savedSettings))
+    private let dockIcon = DockIcon()
     lazy var window = MainWindow(
         version: Self.version,
         home: NSHomeDirectory(),
@@ -71,6 +72,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.apply(DiffLayout(values: savedSettings))
         window.apply(DiffOptions(values: savedSettings))
         window.apply(EditorSettings(values: savedSettings))
+        dockIcon.apply(AppIconStyle(values: savedSettings))
         window.show()
         #if DEBUG
             activity = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "Kelpie control channel")
