@@ -72,6 +72,7 @@ extension AttackSinks: EditorConfiguring, MarkdownConfiguring {
 @MainActor
 private final class AttackJira: JiraConfiguring {
     func apply(_: JiraAccount) {}
+    func tokenChanged() {}
 }
 
 @MainActor

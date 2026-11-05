@@ -82,6 +82,7 @@ extension MainWindow {
                 isMissing: isMissing(worktree),
                 isDeleting: workspace.isDeleting(.worktree(worktree.path)),
                 pullRequest: worktree.branch.flatMap { found[$0] },
+                jiraIssue: jiraIssue(of: worktree),
             )
         }
     }

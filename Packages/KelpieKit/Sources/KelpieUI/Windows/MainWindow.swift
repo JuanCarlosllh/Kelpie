@@ -14,6 +14,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
     let store: any ProjectStoring
     let worktreeTasks: WorktreeTasks
     let pullRequestTasks: PullRequestTasks
+    let jiraTasks: JiraTasks
     let sourceControlTasks: SourceControlTasks
     private let workspacesRoot: String
     let model: WorkspaceModel
@@ -45,6 +46,8 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         layoutStore: any LayoutStoring,
         worktrees: any WorktreeManaging,
         pullRequests: any PullRequestFinding,
+        jira: any JiraIssueFinding,
+        secrets: any SecretStoring,
         workspacesRoot: String,
         agentIntegrations: [any AgentIntegration],
         documentKinds: [any DocumentKind],
@@ -62,6 +65,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         self.layoutStore = layoutStore
         worktreeTasks = WorktreeTasks(worktrees: worktrees)
         pullRequestTasks = PullRequestTasks(finder: pullRequests)
+        jiraTasks = JiraTasks(finder: jira, secrets: secrets)
         sourceControlTasks = SourceControlTasks(reader: changes, watcher: watcher)
         self.workspacesRoot = workspacesRoot
         self.agentIntegrations = agentIntegrations
@@ -91,6 +95,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         watchSideButtons()
         worktreeTasks.onChange = { [weak self] in self?.sync() }
         pullRequestTasks.onChange = { [weak self] in self?.sync() }
+        jiraTasks.onChange = { [weak self] in self?.sync() }
         sourceControlTasks.onChange = { [weak self] in self?.sync() }
         sourceControlTasks.onRead = { [weak self] space in self?.refreshTabs(in: space) }
         model.window = self
@@ -300,6 +305,7 @@ public extension MainWindow {
             sync()
         }
         Task { await refreshPullRequests(of: ids) }
+        Task { await refreshJiraIssues() }
     }
 
     func startFolder(for pane: PaneID?) throws(CommandError) -> String {

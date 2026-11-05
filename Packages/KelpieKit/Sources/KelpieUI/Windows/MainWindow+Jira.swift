@@ -1,5 +1,34 @@
+import AppKit
 import KelpieCore
 
 extension MainWindow: JiraConfiguring {
-    public func apply(_: JiraAccount) {}
+    public func apply(_ account: JiraAccount) {
+        guard jiraTasks.configure(account) else { return }
+        Task { await refreshJiraIssues() }
+    }
+
+    public func tokenChanged() {
+        jiraTasks.tokenChanged()
+        Task { await refreshJiraIssues() }
+    }
+
+    /// Receives the description of the last Jira or Keychain failure, and nil once a request succeeds or the account changes.
+    public var onJiraProblem: ((String?) -> Void)? {
+        get { jiraTasks.onProblem }
+        set { jiraTasks.onProblem = newValue }
+    }
+
+    /// A token read may show a Keychain prompt, which must never appear while the user is elsewhere.
+    func refreshJiraIssues() async {
+        guard NSApp.isActive, window.isVisible else { return }
+        let checkouts = workspace.projects.flatMap { project in
+            (workspace.base(of: project.id).map { [$0] } ?? []) + ownedWorktrees(of: project.id)
+        }
+        await jiraTasks.refresh(branches: checkouts.compactMap(\.branch))
+    }
+
+    func jiraIssue(of worktree: Worktree) -> JiraIssueSnapshot? {
+        guard let issue = worktree.branch.flatMap(jiraTasks.issue(forBranch:)) else { return nil }
+        return JiraIssueSnapshot(issue, url: jiraTasks.browseURL(for: issue))
+    }
 }

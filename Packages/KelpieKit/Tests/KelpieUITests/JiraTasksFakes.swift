@@ -1,0 +1,82 @@
+import Foundation
+import KelpieCore
+import Synchronization
+
+/// Records every request, answers from a table, and can hold issue requests until released.
+actor RecordingJira: JiraIssueFinding {
+    static let icon = Data(#"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16"/></svg>"#.utf8)
+
+    private(set) var issueCalls: [(keys: [JiraIssueKey], credentials: JiraCredentials)] = []
+    private(set) var iconCalls: [URL] = []
+    private var known: [JiraIssueKey: JiraIssue] = [:]
+    private var failure: JiraError?
+    private var failingIcons: Set<URL> = []
+    private var isHolding = false
+    private var held: [CheckedContinuation<Void, Never>] = []
+
+    func know(_ issues: [JiraIssue]) {
+        for issue in issues {
+            known[issue.key] = issue
+        }
+    }
+
+    func fail(with error: JiraError?) { failure = error }
+    func failIcon(at url: URL) { failingIcons.insert(url) }
+    func hold() { isHolding = true }
+
+    func release() {
+        isHolding = false
+        held.forEach { $0.resume() }
+        held = []
+    }
+
+    func issues(for keys: [JiraIssueKey], with credentials: JiraCredentials) async throws(JiraError) -> [JiraIssueKey: JiraIssue] {
+        issueCalls.append((keys, credentials))
+        if isHolding { await withCheckedContinuation { held.append($0) } }
+        if let failure { throw failure }
+        return known.filter { keys.contains($0.key) }
+    }
+
+    func icon(at url: URL, with _: JiraCredentials) async throws(JiraError) -> Data {
+        iconCalls.append(url)
+        if failingIcons.contains(url) { throw .failed(status: 404) }
+        return Self.icon
+    }
+}
+
+/// An in-memory Keychain that counts reads, answers them a little later, and can refuse them.
+final class CountedSecrets: SecretStoring {
+    private let state = Mutex((tokens: [String: String](), failure: SecretError?.none, reads: 0))
+    var reads: Int { state.withLock { $0.reads } }
+
+    func keep(_ token: String, for account: String) { state.withLock { $0.tokens[account] = token } }
+    func fail(with error: SecretError?) { state.withLock { $0.failure = error } }
+
+    func read(_ account: String) async throws(SecretError) -> String? {
+        let (token, failure) = state.withLock { state in
+            state.reads += 1
+            return (state.tokens[account], state.failure)
+        }
+        try? await Task.sleep(for: .milliseconds(50))
+        if let failure { throw failure }
+        return token
+    }
+
+    func contains(_ account: String) -> Bool { state.withLock { $0.tokens[account] != nil } }
+    func save(_ secret: String, for account: String) throws(SecretError) { keep(secret, for: account) }
+    func delete(_ account: String) throws(SecretError) { state.withLock { $0.tokens[account] = nil } }
+}
+
+@MainActor
+final class ShownJira: JiraConfiguring {
+    private(set) var accounts: [JiraAccount] = []
+    private(set) var tokenChanges = 0
+
+    func apply(_ account: JiraAccount) {
+        accounts.append(account)
+    }
+
+    func tokenChanged() {
+        tokenChanges += 1
+    }
+}

@@ -18,4 +18,5 @@ public struct JiraAccount: Equatable, Sendable {
 @MainActor
 public protocol JiraConfiguring: AnyObject {
     func apply(_ account: JiraAccount)
+    func tokenChanged()
 }

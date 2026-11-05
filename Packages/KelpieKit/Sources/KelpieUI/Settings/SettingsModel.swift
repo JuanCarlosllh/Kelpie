@@ -75,6 +75,10 @@ public final class SettingsModel {
         await writeToken(nil, for: account).value
     }
 
+    public func showJiraProblem(_ text: String?) {
+        jiraProblem = text
+    }
+
     var jiraSnapshot: JiraSettingsSnapshot {
         JiraSettingsSnapshot(hasToken: hasJiraToken, problem: jiraProblem)
     }
@@ -129,6 +133,7 @@ public final class SettingsModel {
                 jiraProblem = nil
                 hasJiraToken = JiraAccount(values: values).keychainAccount == account ? token != nil : hasToken(for: values)
                 jira.apply(JiraAccount(values: values))
+                jira.tokenChanged()
             case let .failure(error):
                 jiraProblem = error.description
             }

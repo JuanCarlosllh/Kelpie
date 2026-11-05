@@ -88,15 +88,6 @@ private final class KeptSecrets: SecretStoring {
 }
 
 @MainActor
-private final class ShownJira: JiraConfiguring {
-    private(set) var accounts: [JiraAccount] = []
-
-    func apply(_ account: JiraAccount) {
-        accounts.append(account)
-    }
-}
-
-@MainActor
 struct SettingsModelTests {
     private let folder: URL
     private let file: SettingsFile
@@ -337,6 +328,7 @@ struct SettingsModelTests {
         #expect(settings.hasJiraToken && settings.jiraProblem == nil)
         #expect(jira.accounts.count == applied + 1)
         #expect(jira.accounts.last?.keychainAccount == "me@acme.com@acme.atlassian.net")
+        #expect(jira.tokenChanges == 1)
         #expect(model().hasJiraToken)
         let state = try #require(String(bytes: JSONEncoder().encode(window(of: settings)), encoding: .utf8))
         #expect(state.contains("\"hasToken\":true") && !state.contains("tok-9f3a"))
