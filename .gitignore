@@ -11,3 +11,4 @@ build/
 .codex/**
 .mdkb/**
 Packages/KelpieKit/Frameworks/
+.env
