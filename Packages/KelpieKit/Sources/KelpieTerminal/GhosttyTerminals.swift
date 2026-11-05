@@ -14,6 +14,7 @@ public final class GhosttyTerminals {
     public var onCloseRequest: ((TerminalID) -> Void)?
     public var onFocus: ((TerminalID) -> Void)?
     public var onActivity: ((TerminalID) -> Void)?
+    public var onOpenURL: ((TerminalID, URL) -> Void)?
 
     let runtime: GhosttyRuntime?
     private let settings: URL?
@@ -199,6 +200,9 @@ extension GhosttyTerminals: GhosttyEvents {
             onActivity?(id)
         case let .mouseShape(shape):
             views[id]?.setCursorShape(shape)
+            return
+        case let .openURL(url):
+            onOpenURL?(id, url)
             return
         }
         statuses[id] = status

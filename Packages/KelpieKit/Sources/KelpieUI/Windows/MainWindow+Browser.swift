@@ -1,0 +1,100 @@
+import AppKit
+import KelpieCore
+import WebKit
+
+extension MainWindow {
+    /// A new tab never reuses one with the same URL, because pages move. Beside a terminal the keys stay in that terminal.
+    func openBrowser(_ request: BrowserOpenRequest) throws {
+        let space = try browserSpace(for: request)
+        guard !workspace.isDeleting(space) else { throw TerminalError.worktreeDeleting }
+        let content = try browserKind().content(at: request.url?.absoluteString ?? BrowserAddress.blank) { [weak self] in self?.sync() }
+        let id = workspace.newDocument(.browser, at: content.location)
+        do {
+            if let beside = request.beside {
+                try workspace.openBrowser(id, beside: beside)
+            } else if let pane = request.pane {
+                try workspace.open(id, in: pane)
+            } else {
+                workspace.attach(id, to: space)
+            }
+        } catch {
+            workspace.detach(id)
+            throw error
+        }
+        add(content, as: id)
+        guard request.beside == nil else {
+            try workspace.reveal(id)
+            return sync()
+        }
+        try select(terminal: id)
+        if request.url == nil { content.focusURL() }
+    }
+
+    func browser(_ id: TabID?) throws -> BrowserContent {
+        let id = try resolve(id)
+        guard let content = tabs.content(of: id) as? BrowserContent else { throw CommandError.invalidArguments("tab \(id.rawValue) is not a browser tab") }
+        return content
+    }
+
+    /// ⌘R, ⌘L and ⌥⌘I belong to the focused browser tab, and do nothing in any other tab, as Save does.
+    public func browserFromMenu(_ descriptor: CommandDescriptor) {
+        guard workspace.focusedTerminal.flatMap(tabs.content(of:)) is BrowserContent else { return }
+        run(descriptor)
+    }
+
+    func wire(_ content: BrowserContent, as id: TabID) {
+        content.onLocation = { [weak self] location in self?.workspace.retarget(id, to: location) }
+        content.onPopup = { [weak self] configuration in self?.adoptPopup(configuration, openedBy: id) }
+        content.onClose = { [weak self] in try? self?.close(id, force: true) }
+        content.onOpen = { [weak self] url in
+            guard let self else { return }
+            let pane = workspace.space(of: id).flatMap { workspace.layout(of: $0).pane(of: id)?.id }
+            var arguments = ["url": url.absoluteString]
+            arguments["pane"] = pane.map { String($0.rawValue) }
+            run(.openBrowser, arguments)
+        }
+    }
+
+    private func browserKind() throws -> BrowserKind {
+        guard let kind = documentKinds.first(where: { $0.kind == .browser }) as? BrowserKind else {
+            throw CommandError.invalidArguments("this build cannot open browser tabs")
+        }
+        return kind
+    }
+
+    private func browserSpace(for request: BrowserOpenRequest) throws -> Space {
+        if let pane = request.pane {
+            guard let space = workspace.space(of: pane) else { throw CommandError.invalidArguments("no pane \(pane.rawValue)") }
+            return space
+        }
+        if let beside = request.beside {
+            guard let space = workspace.space(of: beside) else { throw TerminalError.unknown(beside) }
+            return space
+        }
+        return workspace.selected
+    }
+
+    private func add(_ content: BrowserContent, as id: TabID) {
+        stack.add(content.view)
+        tabs.add(content, as: id)
+        content.attach(as: id) { [weak self] descriptor, arguments in self?.run(descriptor, arguments) }
+        wire(content, as: id)
+    }
+
+    /// WebKit loads the popup's page into the view returned here, and needs it built from its own configuration.
+    private func adoptPopup(_ configuration: WKWebViewConfiguration, openedBy opener: TabID) -> WKWebView? {
+        guard let space = workspace.space(of: opener), !workspace.isDeleting(space),
+              let pane = workspace.layout(of: space).pane(of: opener)?.id else { return nil }
+        let content = BrowserContent(location: BrowserAddress.blank, configuration: configuration) { [weak self] in self?.sync() }
+        let id = workspace.newDocument(.browser, at: BrowserAddress.blank)
+        do {
+            try workspace.open(id, in: pane)
+        } catch {
+            workspace.detach(id)
+            return nil
+        }
+        add(content, as: id)
+        try? select(terminal: id)
+        return content.webView
+    }
+}

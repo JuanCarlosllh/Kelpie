@@ -21,8 +21,8 @@ public extension Workspace {
         layout(of: space).terminals.first { document($0)?.kind == kind && document($0)?.isPreview == true }
     }
 
-    /// The pane of a tab of the same kind, the preview's first, else a new pane right of the focused one. The keys stay where they are.
-    mutating func openForReview(_ id: TabID, in space: Space) throws(CommandError) {
+    /// The pane of a tab of the same kind, the preview's first, else a new pane right of `splitting` or the focused one. The keys stay where they are.
+    mutating func openForReview(_ id: TabID, in space: Space, splitting source: PaneID? = nil) throws(CommandError) {
         let kind = document(id)?.kind
         let current = layout(of: space)
         let tabs = current.terminals.filter { $0 != id && document($0)?.kind == kind }
@@ -35,10 +35,16 @@ public extension Workspace {
             } else if layout.root == nil {
                 try layout.open(id, newPane: newPane)
             } else {
-                try layout.split(nil, side: .right, with: id, newPane: newPane)
+                try layout.split(source, side: .right, with: id, newPane: newPane)
             }
             if let focus { layout.moveFocus(to: focus) }
         }
+    }
+
+    /// A browser that a terminal link opens lands as a review would, beside that terminal.
+    mutating func openBrowser(_ id: TabID, beside terminal: TabID) throws(CommandError) {
+        guard let space = space(of: terminal) else { throw .invalidArguments("no tab \(terminal.rawValue)") }
+        try openForReview(id, in: space, splitting: layout(of: space).pane(of: terminal)?.id)
     }
 
     /// Selects the tab in its pane and leaves the keys where they are.
