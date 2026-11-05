@@ -88,6 +88,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         terminals.onCloseRequest = { [weak self] id in try? self?.close(id, force: true) }
         terminals.onFocus = { [weak self] id in self?.surfaceFocused(id) }
         terminals.onActivity = { [weak self] id in self?.noteActivity(id) }
+        terminals.onOpenURL = { [weak self] id, url in self?.run(.openBrowser, ["url": url.absoluteString, "beside": String(id.rawValue)]) }
         toolbar.toggleSidebar = { [weak self] in self?.run(.toggleSidebar) }
         toolbar.toggleInspector = { [weak self] in self?.run(.toggleInspector) }
         toolbar.selectInspectorSection = { [weak self] in self?.run(.selectInspectorSection, ["section": $0.rawValue]) }
@@ -226,14 +227,10 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
     }
 
     func present(_ error: any Error, from descriptor: CommandDescriptor) {
-        let reason = switch error {
-        case let CommandError.invalidArguments(reason): reason
-        case let error as CustomStringConvertible: error.description
-        default: String(describing: error)
-        }
+        guard let text = FailureText.of(error, from: descriptor) else { return }
         let alert = NSAlert()
-        alert.messageText = "\(descriptor.title.trimmingCharacters(in: ["…"])) failed"
-        alert.informativeText = reason.prefix(1).uppercased() + reason.dropFirst() + "."
+        alert.messageText = text.message
+        alert.informativeText = text.details
         if window.isVisible {
             alert.beginSheetModal(for: window)
         } else {

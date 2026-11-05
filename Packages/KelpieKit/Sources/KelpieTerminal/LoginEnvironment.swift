@@ -58,7 +58,7 @@ enum LoginEnvironment {
 
     static func childEnvironment(login: [String: String]?, launch: [String: String]) -> [String: String] {
         var environment = (login ?? [:]).filter { !shellState.contains($0.key) }.merging(launch) { _, new in new }
-        for key in ["KELPIE_SOCKET", "KELPIE_PROJECTS", "KELPIE_WORKSPACES", "KELPIE_SESSIONS", "KELPIE_LAYOUT", "KELPIE_SETTINGS"] {
+        for key in ["KELPIE_SOCKET", "KELPIE_PROJECTS", "KELPIE_WORKSPACES", "KELPIE_SESSIONS", "KELPIE_LAYOUT", "KELPIE_SETTINGS", "KELPIE_BROWSER_STORE"] {
             environment[key] = ""
         }
         return environment

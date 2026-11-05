@@ -64,26 +64,12 @@ private final class ShownReaders: MarkdownConfiguring {
     }
 }
 
-/// An in-memory Keychain by account, which can fail on demand and tells whether a write ran on the main thread.
-private final class KeptSecrets: SecretStoring {
-    private let state = Mutex((tokens: [String: String](), failure: SecretError?.none, wroteOnMainThread: false))
-    var tokens: [String: String] { state.withLock { $0.tokens } }
-    var wroteOnMainThread: Bool { state.withLock { $0.wroteOnMainThread } }
+@MainActor
+private final class ShownIcons: AppIconConfiguring {
+    private(set) var styles: [AppIconStyle] = []
 
-    func fail(with error: SecretError?) { state.withLock { $0.failure = error } }
-    func read(_ account: String) async throws(SecretError) -> String? { tokens[account] }
-    func contains(_ account: String) -> Bool { tokens[account] != nil }
-    func save(_ secret: String, for account: String) throws(SecretError) { try write(secret, account) }
-    func delete(_ account: String) throws(SecretError) { try write(nil, account) }
-
-    private func write(_ secret: String?, _ account: String) throws(SecretError) {
-        let onMain = Thread.isMainThread
-        let failure = state.withLock { state in
-            state.wroteOnMainThread = state.wroteOnMainThread || onMain
-            if state.failure == nil { state.tokens[account] = secret }
-            return state.failure
-        }
-        if let failure { throw failure }
+    func apply(_ style: AppIconStyle) {
+        styles.append(style)
     }
 }
 
@@ -96,6 +82,7 @@ struct SettingsModelTests {
     private let reviews = ShownReviews()
     private let editors = ShownEditors()
     private let readers = ShownReaders()
+    private let icons = ShownIcons()
     private let secrets = KeptSecrets()
     private let jira = ShownJira()
 
@@ -110,7 +97,7 @@ struct SettingsModelTests {
     private func model(store: (any SettingsStoring)? = nil, terminal: (any TerminalConfiguring)? = nil) -> SettingsModel {
         SettingsModel(
             values: file.load(), store: store ?? file, terminal: terminal ?? terminals, files: fileList, reviews: reviews, editors: editors,
-            readers: readers, secrets: secrets, jira: jira,
+            readers: readers, icons: icons, secrets: secrets, jira: jira,
         )
     }
 
@@ -217,6 +204,16 @@ struct SettingsModelTests {
         try model().reset("markdown.width")
         #expect(readers.widths.last == .medium)
         #expect(model().shown("markdown.width") == .string("medium"))
+    }
+
+    /// The Dock shows the icon of the running app, so a pick must replace it at once and Automatic must give it back.
+    @Test func anIconColourReachesTheDockAndAutomaticGivesItBack() throws {
+        try model().set("general.app-icon", to: "night")
+        #expect(icons.styles.last == .night)
+
+        try model().reset("general.app-icon")
+        #expect(icons.styles.last == .automatic)
+        #expect(model().shown("general.app-icon") == .string("automatic"))
     }
 
     @Test func aChangedValueIsThereAfterARelaunch() throws {

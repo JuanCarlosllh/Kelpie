@@ -37,4 +37,24 @@ struct TabIndicatorTests {
     @Test func everyStateHasASpokenName() {
         #expect(AgentState.allCases.map(\.spokenName) == ["Idle", "Done", "Running", "Waiting for input"])
     }
+
+    /// A browser tab shows its globe at rest, and any status the tab gains says more than its kind.
+    @Test func aTabSymbolShowsOnlyWhenNothingElseDoes() {
+        var browser = TerminalTab(id: TerminalID(rawValue: 2), title: "App", exitCode: nil, hasActivity: false, agent: nil, symbol: "globe")
+
+        #expect(TabIndicator(browser) == .symbol("globe"))
+        browser.isEdited = true
+        #expect(TabIndicator(browser) == .edited)
+    }
+
+    @Test("Catches: the globe hides an agent, a running program, an exit code or an unseen bell")
+    func aTabSymbolLosesToEveryStatus() {
+        func tab(exit: UInt32? = nil, activity: Bool = false, agent: AgentState? = nil, foreground: String? = nil) -> TerminalTab {
+            TerminalTab(id: TerminalID(rawValue: 1), title: "t", exitCode: exit, hasActivity: activity, agent: agent, foreground: foreground, symbol: "globe")
+        }
+        #expect(TabIndicator(tab(exit: 1)) == .exited(success: false))
+        #expect(TabIndicator(tab(agent: .waiting)) == .agent(.waiting))
+        #expect(TabIndicator(tab(foreground: "vim")) == .running("vim"))
+        #expect(TabIndicator(tab(activity: true)) == .activity)
+    }
 }

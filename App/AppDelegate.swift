@@ -26,7 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var settings = SettingsWindow(
         model: SettingsModel(
             values: savedSettings, store: settingsFile, terminal: terminals, files: window, reviews: window, editors: window,
-            readers: markdownWidths, secrets: secrets, jira: window,
+            readers: markdownWidths, icons: dockIcon, secrets: secrets, jira: window,
         ),
         registry: registry,
     )
@@ -35,6 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var changes = GitChanges { [terminals] in await terminals.shellEnvironment() }
     private let watcher = FolderEvents()
     private lazy var markdownWidths = MarkdownWidths(MarkdownWidth(values: savedSettings))
+    private let dockIcon = DockIcon()
     lazy var window = MainWindow(
         version: Self.version,
         home: NSHomeDirectory(),
@@ -49,7 +50,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         secrets: secrets,
         workspacesRoot: GitWorktrees.root(environment: Self.environment, home: NSHomeDirectory()),
         agentIntegrations: AgentIntegrations.all,
-        documentKinds: DocumentKinds.all(changes: changes, watcher: watcher, widths: markdownWidths),
+        documentKinds: DocumentKinds.all(
+            changes: changes, watcher: watcher, widths: markdownWidths,
+            browserStore: BrowserStoreID.resolve(environment: Self.environment, variant: Self.variant.rawValue),
+        ),
         folders: GitFolders { [terminals] in await terminals.shellEnvironment() },
         changes: changes,
         watcher: watcher,
@@ -75,6 +79,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.apply(DiffLayout(values: savedSettings))
         window.apply(DiffOptions(values: savedSettings))
         window.apply(EditorSettings(values: savedSettings))
+        dockIcon.apply(AppIconStyle(values: savedSettings))
         window.onJiraProblem = { [weak settings] in settings?.model.showJiraProblem($0) }
         window.apply(JiraAccount(values: savedSettings))
         window.show()

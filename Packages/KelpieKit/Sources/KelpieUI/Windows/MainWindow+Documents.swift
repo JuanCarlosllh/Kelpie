@@ -26,6 +26,7 @@ extension MainWindow {
             stack.add(content.view)
             tabs.add(content, as: document.id)
             content.attach(as: document.id) { [weak self] descriptor, arguments in self?.run(descriptor, arguments) }
+            if let browser = content as? BrowserContent { wire(browser, as: document.id) }
             if let review = content as? DiffContent {
                 review.apply(model.diffOptions)
                 review.show(model.diffLayout)
@@ -93,6 +94,7 @@ extension MainWindow {
         return layout.terminals.compactMap { id -> DocumentSnapshot? in
             guard let document = workspace.document(id), let look = tabs.look(of: id) else { return nil }
             let review = tabs.content(of: id) as? DiffContent
+            let browser = tabs.content(of: id) as? BrowserContent
             return DocumentSnapshot(
                 id: id,
                 kind: document.kind,
@@ -109,6 +111,11 @@ extension MainWindow {
                 topFile: review?.topFile,
                 layout: review?.layout.rawValue,
                 topHeading: (tabs.content(of: id) as? MarkdownContent)?.topHeading,
+                isLoading: browser?.isLoading,
+                canGoBack: browser?.webView.canGoBack,
+                canGoForward: browser?.webView.canGoForward,
+                inspector: browser?.inspector.rawValue,
+                problem: browser?.problem,
             )
         }
     }

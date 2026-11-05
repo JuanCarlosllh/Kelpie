@@ -21,11 +21,14 @@ KELPIE_LAYOUT="$(dirname "$KELPIE_SESSIONS")/layout.json"
 export KELPIE_LAYOUT
 KELPIE_SETTINGS="$(dirname "$KELPIE_SESSIONS")/settings.json"
 export KELPIE_SETTINGS
+# One fixed store for every run, so smoke never touches the user's cookies and leaves one store behind.
+export KELPIE_BROWSER_STORE=6B656C70-6965-4000-8000-736D6F6B6501
 # A copy on its own socket keeps the smoke away from a Kelpie that runs from this checkout.
 KELPIE_SOCKET="$(dirname "$KELPIE_SESSIONS")/control.sock"
 export KELPIE_SOCKET
 app="$(dirname "$KELPIE_SESSIONS")/Kelpie.app"
-trap 'scripts/stop.sh "$app" >/dev/null 2>&1 || true; scripts/end-sessions.sh >/dev/null 2>&1 || true' EXIT
+web=""
+trap 'scripts/stop.sh "$app" >/dev/null 2>&1 || true; scripts/end-sessions.sh >/dev/null 2>&1 || true; [[ -z "$web" ]] || kill "$web" 2>/dev/null || true' EXIT
 launch() { scripts/run.sh "$app" >/dev/null; }
 make -s build cli >/dev/null
 cp -R build/DerivedData/Build/Products/Debug/Kelpie.app "$app"
@@ -501,6 +504,35 @@ wait_state ".documents[] | select(.id == $other_reader) | .topHeading" usage "ma
 must_fail markdown.follow "terminal=$reader" link=https://example.com/absent
 printf '\nAppended line.\n' >>"$reading/guide.md"
 wait_text "$reader" "Appended line."
+
+# A browser tab loads a local server, moves through its history, clears its data and refuses other schemes.
+# A named host, unlike 127.0.0.1, needs the App Transport Security exception in Info.plist, so the smoke uses one.
+site="$(mktemp -d)"
+printf '<title>Smoke Home</title><p>Browser smoke page</p>\n' >"$site/index.html"
+printf '<title>Smoke Next</title><p>Second page</p>\n' >"$site/next.html"
+web_port="$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"
+python3 -m http.server "$web_port" --bind ::1 --directory "$site" >/dev/null 2>&1 &
+web=$!
+for _ in $(seq 50); do curl -s -g -o /dev/null "http://smoke.localhost:$web_port/" && break; sleep 0.1; done
+home_url="http://smoke.localhost:$web_port/"
+bin/kelpie invoke browser.open "url=$home_url" >/dev/null || fail "browser.open failed"
+browser="$(state '[.documents[] | select(.kind == "browser")][0].id')"
+wait_state ".documents[] | select(.id == $browser) | .title" "Smoke Home" "the browser tab did not show the page title"
+wait_state ".documents[] | select(.id == $browser) | .isLoading" false "the browser tab kept loading"
+wait_text "$browser" "Browser smoke page"
+bin/kelpie invoke browser.load "terminal=$browser" "url=smoke.localhost:$web_port/next.html" >/dev/null || fail "browser.load failed"
+wait_state ".documents[] | select(.id == $browser) | .title" "Smoke Next" "browser.load did not load the second page"
+wait_state ".documents[] | select(.id == $browser) | .canGoBack" true "the browser tab could not go back after a second page"
+bin/kelpie invoke browser.back "terminal=$browser" >/dev/null || fail "browser.back failed"
+wait_state ".documents[] | select(.id == $browser) | .location" "$home_url" "browser.back did not return to the first page"
+bin/kelpie invoke browser.reload "terminal=$browser" >/dev/null || fail "browser.reload failed"
+wait_state ".documents[] | select(.id == $browser) | .isLoading" false "browser.reload kept loading"
+bin/kelpie invoke browser.clearData "terminal=$browser" >/dev/null || fail "browser.clearData failed"
+[[ "$(state ".documents[] | select(.id == $browser) | .problem")" == null ]] || fail "a working page reported a problem"
+[[ "$(state ".documents[] | select(.id == $browser) | .inspector")" == hidden ]] || fail "a new browser tab did not report its inspector as hidden"
+must_fail browser.open url=file:///etc/hosts
+must_fail browser.load "terminal=$browser" "url=javascript:alert(1)"
+must_fail browser.reload "terminal=$reader"
 bin/kelpie invoke --timeout 60 space.select "space=$created" >/dev/null || fail "space.select of the new worktree after the readers failed"
 printf '#!/bin/sh\nsleep 2\n' >"$repo/.git/hooks/post-checkout"
 chmod +x "$repo/.git/hooks/post-checkout"
@@ -583,6 +615,7 @@ wait_state .selectedWorktree "$created" "the selected worktree did not survive a
 wait_state ".documents[] | select(.id == $diff_tab) | .files | join(\" \")" "notes.txt other.txt" "the restored review did not read its files"
 wait_text "$diff_tab" "+b 80"
 [[ "$(state "[.documents[] | select(.id == $reader and .kind == \"markdown\")] | length")" == 1 ]] || fail "the reader did not survive a relaunch"
+[[ "$(state ".documents[] | select(.id == $browser and .kind == \"browser\") | .location")" == "$home_url" ]] || fail "the browser tab did not survive a relaunch at its page"
 wait_text "$reader" "Appended line."
 wait_state ".documents[] | select(.id == $diff_tab) | .layout" split "side by side did not survive a relaunch"
 bin/kelpie invoke settings.reset key=diff.layout >/dev/null || fail "settings.reset of diff.layout after the relaunch failed"

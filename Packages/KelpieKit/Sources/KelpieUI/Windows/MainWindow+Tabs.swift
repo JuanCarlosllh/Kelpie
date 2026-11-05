@@ -13,6 +13,7 @@ extension MainWindow {
             isEdited: look.isEdited,
             isPreview: workspace.document(id)?.isPreview == true,
             foreground: foregrounds.names[id],
+            symbol: look.symbol,
         )
     }
 

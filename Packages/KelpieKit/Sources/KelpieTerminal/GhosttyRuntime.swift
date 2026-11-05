@@ -11,6 +11,7 @@ enum SurfaceEvent: Sendable {
     case commandFinished(UInt32)
     case bell
     case mouseShape(ghostty_action_mouse_shape_e)
+    case openURL(URL)
 }
 
 @MainActor
@@ -207,7 +208,7 @@ final class GhosttyRuntime {
         return true
     }
 
-    private nonisolated static func surfaceEvent(_ action: ghostty_action_s) -> SurfaceEvent? {
+    nonisolated static func surfaceEvent(_ action: ghostty_action_s) -> SurfaceEvent? {
         switch action.tag {
         case GHOSTTY_ACTION_SET_TITLE:
             action.action.set_title.title.map { .title(String(cString: $0)) }
@@ -221,9 +222,19 @@ final class GhosttyRuntime {
             .childExited(action.action.child_exited.exit_code)
         case GHOSTTY_ACTION_MOUSE_SHAPE:
             .mouseShape(action.action.mouse_shape)
+        case GHOSTTY_ACTION_OPEN_URL:
+            webLink(action.action.open_url).map { .openURL($0) }
         default:
             nil
         }
+    }
+
+    /// Only web links become browser tabs; returning no event leaves the rest to Ghostty's own opener. `url` is not NUL-terminated.
+    private nonisolated static func webLink(_ link: ghostty_action_open_url_s) -> URL? {
+        guard let pointer = link.url, link.len > 0,
+              let text = String(bytes: UnsafeRawBufferPointer(start: pointer, count: Int(link.len)), encoding: .utf8),
+              let url = URL(string: text), ["http", "https"].contains(url.scheme?.lowercased()), url.host()?.isEmpty == false else { return nil }
+        return url
     }
 
     private nonisolated static func readClipboard(

@@ -41,12 +41,7 @@ struct PaneTabs: View {
                 .onDrag { TerminalDrag(terminal: tab.id).provider }
             }
             if marker.slot == tabs.count { InsertionMarker() }
-            Button(CommandDescriptor.newTerminal.title, systemImage: "plus") {
-                model.run(.newTerminal, ["pane": String(pane.rawValue)])
-            }
-            .labelStyle(.iconOnly)
-            .buttonStyle(.borderless)
-            .hoverHighlight()
+            NewTabButton(model: model, pane: pane)
             Spacer(minLength: 0)
         }
         .padding(.horizontal, TerminalStack.tabMargin)
@@ -105,5 +100,37 @@ private struct StripDrop: DropDelegate {
 private struct InsertionMarker: View {
     var body: some View {
         Capsule().fill(Color.accentColor).frame(width: 2, height: 20)
+    }
+}
+
+/// A click opens a terminal as before. Holding the button or a right-click offers the other kinds of tab.
+private struct NewTabButton: View {
+    let model: WorkspaceModel
+    let pane: PaneID
+
+    var body: some View {
+        Menu {
+            kinds
+        } label: {
+            Label(CommandDescriptor.newTerminal.title, systemImage: "plus")
+        } primaryAction: {
+            open(.newTerminal)
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .labelStyle(.iconOnly)
+        .fixedSize()
+        .help("New Terminal, or hold for more")
+        .contextMenu { kinds }
+        .hoverHighlight()
+    }
+
+    @ViewBuilder private var kinds: some View {
+        Button(CommandDescriptor.newTerminal.title) { open(.newTerminal) }
+        Button(CommandDescriptor.openBrowser.title) { open(.openBrowser) }
+    }
+
+    private func open(_ descriptor: CommandDescriptor) {
+        model.run(descriptor, ["pane": String(pane.rawValue)])
     }
 }

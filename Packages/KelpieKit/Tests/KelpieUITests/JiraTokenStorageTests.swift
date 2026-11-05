@@ -64,9 +64,10 @@ private final class AttackSinks: TerminalConfiguring, FileListConfiguring, Revie
     func apply(_: DiffOptions) {}
 }
 
-extension AttackSinks: EditorConfiguring, MarkdownConfiguring {
+extension AttackSinks: EditorConfiguring, MarkdownConfiguring, AppIconConfiguring {
     func apply(_: EditorSettings) {}
     func apply(_: MarkdownWidth) {}
+    func apply(_: AppIconStyle) {}
 }
 
 @MainActor
@@ -92,7 +93,7 @@ private struct Rig {
         store = AttackStore(values)
         model = SettingsModel(
             values: values, store: store, terminal: sinks, files: sinks, reviews: sinks, editors: sinks, readers: sinks,
-            secrets: keychain, jira: jira,
+            icons: sinks, secrets: keychain, jira: jira,
         )
     }
 

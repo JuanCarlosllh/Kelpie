@@ -80,3 +80,26 @@ final class ShownJira: JiraConfiguring {
         tokenChanges += 1
     }
 }
+
+/// An in-memory Keychain by account, which can fail on demand and tells whether a write ran on the main thread.
+final class KeptSecrets: SecretStoring {
+    private let state = Mutex((tokens: [String: String](), failure: SecretError?.none, wroteOnMainThread: false))
+    var tokens: [String: String] { state.withLock { $0.tokens } }
+    var wroteOnMainThread: Bool { state.withLock { $0.wroteOnMainThread } }
+
+    func fail(with error: SecretError?) { state.withLock { $0.failure = error } }
+    func read(_ account: String) async throws(SecretError) -> String? { tokens[account] }
+    func contains(_ account: String) -> Bool { tokens[account] != nil }
+    func save(_ secret: String, for account: String) throws(SecretError) { try write(secret, account) }
+    func delete(_ account: String) throws(SecretError) { try write(nil, account) }
+
+    private func write(_ secret: String?, _ account: String) throws(SecretError) {
+        let onMain = Thread.isMainThread
+        let failure = state.withLock { state in
+            state.wroteOnMainThread = state.wroteOnMainThread || onMain
+            if state.failure == nil { state.tokens[account] = secret }
+            return state.failure
+        }
+        if let failure { throw failure }
+    }
+}

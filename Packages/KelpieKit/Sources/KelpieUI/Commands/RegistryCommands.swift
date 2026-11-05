@@ -20,6 +20,10 @@ public struct RegistryCommands: Commands {
         CommandGroup(replacing: .newItem) {
             Button(CommandDescriptor.newTerminal.title) { window().run(.newTerminal) }
                 .keyboardShortcut("t")
+            Button(CommandDescriptor.openBrowser.title) { window().run(.openBrowser) }
+                .keyboardShortcut("t", modifiers: [.command, .shift])
+            Button(CommandDescriptor.focusBrowserURL.title) { window().browserFromMenu(.focusBrowserURL) }
+                .keyboardShortcut("l")
             Button("Split Right") { window().run(.splitPane, ["direction": Side.right.rawValue]) }
                 .keyboardShortcut("d")
             Button("Split Down") { window().run(.splitPane, ["direction": Side.down.rawValue]) }
@@ -47,6 +51,11 @@ public struct RegistryCommands: Commands {
             ProjectOrderPicker(model: model)
             Button(model.isInspectorPresented ? "Hide Inspector" : "Show Inspector") { window().run(.toggleInspector) }
                 .keyboardShortcut("i", modifiers: [.command, .control])
+            Divider()
+            Button(CommandDescriptor.reloadBrowser.title) { window().browserFromMenu(.reloadBrowser) }
+                .keyboardShortcut("r")
+            Button(CommandDescriptor.inspectBrowser.title) { window().browserFromMenu(.inspectBrowser) }
+                .keyboardShortcut("i", modifiers: [.command, .option])
         }
         // SwiftUI refreshes a disabled state only when the menu opens, so a disabled item would keep its key off.
         CommandMenu("Go") {

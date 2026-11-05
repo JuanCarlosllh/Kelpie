@@ -33,6 +33,9 @@ targets:
       - name: Embed kelpie-session
         script: scripts/embed-session.sh "$TARGET_BUILD_DIR/$EXECUTABLE_FOLDER_PATH"
         basedOnDependencyAnalysis: false
+      - name: Refresh icon cache
+        script: touch "$TARGET_BUILD_DIR/$WRAPPER_NAME"
+        basedOnDependencyAnalysis: false
     settings:
       base:
         PRODUCT_NAME: Kelpie

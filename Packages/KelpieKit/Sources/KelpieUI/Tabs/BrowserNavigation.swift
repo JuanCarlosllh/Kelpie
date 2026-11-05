@@ -1,0 +1,78 @@
+import AppKit
+import KelpieCore
+import WebKit
+
+/// The navigation rules of a browser tab: pages load in place, mail and phone links a user clicks open with the system,
+/// and anything else, downloads and HTTP sign-in are refused with a note.
+@MainActor
+final class BrowserNavigation: NSObject, WKNavigationDelegate {
+    static let inPlace: Set<String> = ["http", "https", "about", "blob", "data"]
+    static let external: Set<String> = ["mailto", "tel"]
+
+    weak var content: BrowserContent?
+    var openExternally: (URL) -> Void = { NSWorkspace.shared.open($0) }
+
+    func webView(_: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+        guard let url = action.request.url, let scheme = url.scheme?.lowercased() else { return .cancel }
+        if action.shouldPerformDownload {
+            content?.refuse("Kelpie does not download files.")
+            return .cancel
+        }
+        let newTab = Self.opensNewTab(type: action.navigationType, modifiers: action.modifierFlags, button: action.buttonNumber)
+        if newTab, ["http", "https"].contains(scheme), let open = content?.onOpen {
+            open(url)
+            return .cancel
+        }
+        if Self.inPlace.contains(scheme) { return .allow }
+        if Self.external.contains(scheme), action.navigationType == .linkActivated {
+            openExternally(url)
+        } else {
+            content?.refuse("Kelpie does not open \(scheme) links.")
+        }
+        return .cancel
+    }
+
+    /// ⌘-click and middle click on a link open a tab, as in Safari. WebKit numbers buttons as NSEvent does, so 2 is the middle one.
+    static func opensNewTab(type: WKNavigationType, modifiers: NSEvent.ModifierFlags, button: Int) -> Bool {
+        type == .linkActivated && (modifiers.contains(.command) || button == 2)
+    }
+
+    func webView(_: WKWebView, decidePolicyFor response: WKNavigationResponse) async -> WKNavigationResponsePolicy {
+        let disposition = (response.response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Disposition") ?? ""
+        guard response.canShowMIMEType, !disposition.lowercased().hasPrefix("attachment") else {
+            if response.isForMainFrame { content?.refuse("Kelpie does not download files.") }
+            return .cancel
+        }
+        return .allow
+    }
+
+    func webView(_: WKWebView, respondTo challenge: URLAuthenticationChallenge) async -> (URLSession.AuthChallengeDisposition, URLCredential?) {
+        switch challenge.protectionSpace.authenticationMethod {
+        case NSURLAuthenticationMethodHTTPBasic, NSURLAuthenticationMethodHTTPDigest, NSURLAuthenticationMethodNTLM:
+            content?.refuse("Kelpie does not sign in with HTTP authentication.")
+            return (.cancelAuthenticationChallenge, nil)
+        default:
+            return (.performDefaultHandling, nil)
+        }
+    }
+
+    func webView(_: WKWebView, didCommit _: WKNavigation!) {
+        content?.committed()
+    }
+
+    func webView(_: WKWebView, didFinish _: WKNavigation!) {
+        content?.finished()
+    }
+
+    func webView(_: WKWebView, didFail _: WKNavigation!, withError error: any Error) {
+        content?.fail(error)
+    }
+
+    func webView(_: WKWebView, didFailProvisionalNavigation _: WKNavigation!, withError error: any Error) {
+        content?.fail(error)
+    }
+
+    func webViewWebContentProcessDidTerminate(_: WKWebView) {
+        content?.crashed()
+    }
+}
