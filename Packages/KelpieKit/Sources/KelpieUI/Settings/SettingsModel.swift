@@ -1,3 +1,4 @@
+import Foundation
 import KelpieCore
 import Observation
 
@@ -8,6 +9,8 @@ public final class SettingsModel {
     public var section = SettingSection.terminal
     public var query = ""
     private(set) var failures: [SettingKey: String] = [:]
+    private(set) var hasJiraToken = false
+    var jiraProblem: String?
     @ObservationIgnored weak var window: SettingsWindow?
     @ObservationIgnored private let store: any SettingsStoring
     @ObservationIgnored private let terminal: any TerminalConfiguring
@@ -16,6 +19,10 @@ public final class SettingsModel {
     @ObservationIgnored private let editors: any EditorConfiguring
     @ObservationIgnored private let readers: any MarkdownConfiguring
     @ObservationIgnored private let icons: any AppIconConfiguring
+    @ObservationIgnored private let secrets: any SecretStoring
+    @ObservationIgnored private let jira: any JiraConfiguring
+    /// Keychain writes run one after another, so a Remove after a Save never lands first.
+    @ObservationIgnored private(set) var tokenWrite: Task<Void, Never>?
 
     public init(
         values: SettingValues,
@@ -26,6 +33,8 @@ public final class SettingsModel {
         editors: any EditorConfiguring,
         readers: any MarkdownConfiguring,
         icons: any AppIconConfiguring,
+        secrets: any SecretStoring,
+        jira: any JiraConfiguring,
     ) {
         self.values = values
         self.store = store
@@ -35,6 +44,9 @@ public final class SettingsModel {
         self.editors = editors
         self.readers = readers
         self.icons = icons
+        self.secrets = secrets
+        self.jira = jira
+        hasJiraToken = hasToken(for: values)
     }
 
     /// Nil while the search field is empty, so the window shows the selected section.
@@ -47,7 +59,31 @@ public final class SettingsModel {
     }
 
     public func reset(_ key: SettingKey) throws {
+        guard BuiltInSettings.descriptor(key)?.kind != .secret else {
+            if let account = tokenAccount() { writeToken(nil, for: account) }
+            return
+        }
         try change(key) { try $0.resetting(key) }
+    }
+
+    /// The token never becomes a command argument, so it never reaches the socket, the log or the settings file.
+    func saveToken(_ text: String) async {
+        let token = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !token.isEmpty, let account = tokenAccount() else { return }
+        await writeToken(token, for: account).value
+    }
+
+    func removeToken() async {
+        guard let account = tokenAccount() else { return }
+        await writeToken(nil, for: account).value
+    }
+
+    public func showJiraProblem(_ text: String?) {
+        jiraProblem = text
+    }
+
+    var jiraSnapshot: JiraSettingsSnapshot {
+        JiraSettingsSnapshot(hasToken: hasJiraToken, problem: jiraProblem)
     }
 
     public func open(at key: SettingKey) throws(CommandError) {
@@ -84,11 +120,55 @@ public final class SettingsModel {
         values.effective(key) ?? inherited(key).value
     }
 
+    @discardableResult
+    private func writeToken(_ token: String?, for account: String) -> Task<Void, Never> {
+        let previous = tokenWrite
+        let write = Task {
+            await previous?.value
+            let secrets = secrets
+            let outcome = await Task.detached {
+                Result { () throws(SecretError) in
+                    if let token { try secrets.save(token, for: account) } else { try secrets.delete(account) }
+                }
+            }.value
+            switch outcome {
+            case .success:
+                jiraProblem = nil
+                hasJiraToken = JiraAccount(values: values).keychainAccount == account ? token != nil : hasToken(for: values)
+                jira.apply(JiraAccount(values: values))
+                jira.tokenChanged()
+            case let .failure(error):
+                jiraProblem = error.description
+            }
+        }
+        tokenWrite = write
+        return write
+    }
+
+    /// Read at the click, so a write queued behind a slow one never lands under a site changed meanwhile.
+    private func tokenAccount() -> String? {
+        guard let account = JiraAccount(values: values).keychainAccount else {
+            jiraProblem = "set the site and the email first"
+            return nil
+        }
+        return account
+    }
+
+    private func hasToken(for values: SettingValues) -> Bool {
+        JiraAccount(values: values).keychainAccount.map(secrets.contains) ?? false
+    }
+
     private func change(_ key: SettingKey, _ next: (SettingValues) throws -> SettingValues) throws {
         do {
             let changed = try next(values)
             try store.save(changed)
+            let accountChanged = JiraAccount(values: changed) != JiraAccount(values: values)
             values = changed
+            if accountChanged {
+                hasJiraToken = hasToken(for: changed)
+                jiraProblem = nil
+            }
+            jira.apply(JiraAccount(values: changed))
             files.apply(FileVisibility(values: changed))
             reviews.apply(DiffLayout(values: changed))
             reviews.apply(DiffOptions(values: changed))

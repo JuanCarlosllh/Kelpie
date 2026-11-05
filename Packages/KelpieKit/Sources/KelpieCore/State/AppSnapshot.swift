@@ -118,11 +118,30 @@ public struct SettingsSnapshot: Codable, Sendable, Equatable {
     public let section: SettingSection
     public let query: String
     public let values: [SettingKey: SettingValue]
+    public let jira: JiraSettingsSnapshot
 
-    public init(window: Int?, section: SettingSection, query: String, values: [SettingKey: SettingValue]) {
+    public init(
+        window: Int?,
+        section: SettingSection,
+        query: String,
+        values: [SettingKey: SettingValue],
+        jira: JiraSettingsSnapshot = JiraSettingsSnapshot(hasToken: false, problem: nil),
+    ) {
         self.window = window
         self.section = section
         self.query = query
         self.values = values
+        self.jira = jira
+    }
+}
+
+/// Whether the Keychain holds a token for the current site and email, never the token itself.
+public struct JiraSettingsSnapshot: Codable, Sendable, Equatable {
+    public let hasToken: Bool
+    public let problem: String?
+
+    public init(hasToken: Bool, problem: String?) {
+        self.hasToken = hasToken
+        self.problem = problem
     }
 }

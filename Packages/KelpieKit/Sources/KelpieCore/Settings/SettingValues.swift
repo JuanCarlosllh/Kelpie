@@ -2,8 +2,9 @@
 public struct SettingValues: Equatable, Sendable {
     public private(set) var stored: [SettingKey: SettingValue]
 
+    /// A secret typed into the file by hand is dropped, so it never reaches the state or the next save.
     public init(stored: [SettingKey: SettingValue] = [:]) {
-        self.stored = stored
+        self.stored = stored.filter { BuiltInSettings.descriptor($0.key)?.kind != .secret }
     }
 
     public func effective(_ key: SettingKey) -> SettingValue? {

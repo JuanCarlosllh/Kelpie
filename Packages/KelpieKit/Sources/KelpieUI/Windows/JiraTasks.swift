@@ -1,0 +1,177 @@
+import AppKit
+import KelpieCore
+
+@MainActor
+final class JiraTasks {
+    private typealias TokenRead = Task<Result<String?, SecretError>, Never>
+
+    let finder: any JiraIssueFinding
+    private let secrets: any SecretStoring
+    private(set) var account: JiraAccount?
+    private var refresh = JiraRefresh()
+    private var tokenRead: TokenRead?
+    /// Bumped by every reset, so a reply for an older account or token is dropped.
+    private var generation = 0
+    private var askingGeneration: Int?
+    private var icons: [URL: NSImage] = [:]
+    private var iconsAsked: Set<URL> = []
+    private var loggedIconFailure = false
+    var onChange: (() -> Void)?
+    var onProblem: ((String?) -> Void)?
+
+    private(set) var problem: String? {
+        didSet { if problem != oldValue { onProblem?(problem) } }
+    }
+
+    init(finder: any JiraIssueFinding, secrets: any SecretStoring) {
+        self.finder = finder
+        self.secrets = secrets
+    }
+
+    /// Settings call this on every change, so an unchanged account keeps its issues and token.
+    @discardableResult
+    func configure(_ account: JiraAccount) -> Bool {
+        guard account != self.account else { return false }
+        self.account = account
+        icons = [:]
+        iconsAsked = []
+        reset()
+        return true
+    }
+
+    func tokenChanged() {
+        iconsAsked = Set(icons.keys)
+        reset()
+    }
+
+    func refresh(branches: [String]) async {
+        let keys = Set(branches.flatMap(JiraIssueKey.candidates(in:)))
+        refresh.keep(only: keys)
+        let started = generation
+        guard askingGeneration != started, account?.keychainAccount != nil else { return }
+        askingGeneration = started
+        defer { if askingGeneration == started { askingGeneration = nil } }
+        let due = refresh.due(keys, now: .now)
+        guard !due.isEmpty || !missingIcons.isEmpty, let credentials = await credentials(), started == generation else { return }
+        if !due.isEmpty { await ask(due, with: credentials, generation: started) }
+        guard started == generation else { return }
+        await fetchIcons(with: credentials, generation: started)
+    }
+
+    func issue(forBranch branch: String) -> JiraIssue? {
+        refresh.issue(forBranch: branch)
+    }
+
+    func icon(for issue: JiraIssue) -> NSImage? {
+        issue.typeIcon.flatMap { icons[$0] }
+    }
+
+    func browseURL(for issue: JiraIssue) -> URL? {
+        account?.site.flatMap { URL(string: "https://\($0)/browse/\(issue.key.rawValue)") }
+    }
+
+    func remember(_ issue: JiraIssue) {
+        refresh.apply([issue.key: issue], asked: [issue.key], at: .now)
+        onChange?()
+    }
+
+    private func reset() {
+        refresh = JiraRefresh()
+        tokenRead = nil
+        problem = nil
+        generation += 1
+        onChange?()
+    }
+
+    /// One read per account and token, shared by every caller; a denied read stays denied until a reset.
+    func credentials() async -> JiraCredentials? {
+        guard let site = account?.site, let email = account?.email, let keychainAccount = account?.keychainAccount else { return nil }
+        let read = tokenRead ?? startRead(of: keychainAccount)
+        tokenRead = read
+        let started = generation
+        let result = await read.value
+        guard started == generation else { return nil }
+        switch result {
+        case let .success(token?): return JiraCredentials(site: site, email: email, token: token)
+        case .success(nil): return nil
+        case let .failure(error):
+            problem = error.description
+            return nil
+        }
+    }
+
+    private func startRead(of keychainAccount: String) -> TokenRead {
+        let secrets = secrets
+        return Task {
+            do throws(SecretError) {
+                return try await .success(secrets.read(keychainAccount))
+            } catch {
+                Log.jira.error("Jira token not read: \(error.description, privacy: .public)")
+                return .failure(error)
+            }
+        }
+    }
+
+    /// Runs in a task of its own: a cancelled request would read as a failure.
+    private func ask(_ due: [JiraIssueKey], with credentials: JiraCredentials, generation started: Int) async {
+        let finder = finder
+        let outcome = await Task { () -> Result<[JiraIssueKey: JiraIssue], JiraError> in
+            do throws(JiraError) {
+                return try await .success(finder.issues(for: due, with: credentials))
+            } catch {
+                return .failure(error)
+            }
+        }.value
+        guard started == generation else { return }
+        switch outcome {
+        case let .success(found):
+            refresh.apply(found, asked: due, at: .now)
+            problem = nil
+        case let .failure(error):
+            if refresh.fail(error, at: .now) {
+                Log.jira.error("Jira issues not read: \(error.description, privacy: .public)")
+            }
+            problem = error.description
+        }
+        onChange?()
+    }
+
+    private var missingIcons: Set<URL> {
+        Set(refresh.issues.values.compactMap(\.typeIcon)).subtracting(iconsAsked)
+    }
+
+    private func fetchIcons(with credentials: JiraCredentials, generation started: Int) async {
+        let urls = missingIcons
+        guard !urls.isEmpty else { return }
+        iconsAsked.formUnion(urls)
+        let finder = finder
+        let fetched = await Task {
+            await withTaskGroup(of: (URL, Result<Data, JiraError>).self) { group in
+                for url in urls {
+                    group.addTask {
+                        do throws(JiraError) {
+                            return try await (url, .success(finder.icon(at: url, with: credentials)))
+                        } catch {
+                            return (url, .failure(error))
+                        }
+                    }
+                }
+                var fetched: [URL: Result<Data, JiraError>] = [:]
+                for await (url, result) in group {
+                    fetched[url] = result
+                }
+                return fetched
+            }
+        }.value
+        guard started == generation else { return }
+        for (url, result) in fetched {
+            if case let .success(data) = result, let image = NSImage(data: data) {
+                icons[url] = image
+            } else if !loggedIconFailure {
+                loggedIconFailure = true
+                Log.jira.error("a Jira issue type icon was not loaded")
+            }
+        }
+        onChange?()
+    }
+}

@@ -1,3 +1,5 @@
+import Foundation
+
 public struct SettingChoice: Equatable, Sendable {
     public let value: String
     public let title: String
@@ -14,6 +16,8 @@ public enum SettingKind: Equatable, Sendable {
     case choice([SettingChoice])
     case text
     case fontFamily
+    case host
+    case secret
 
     public func accepts(_ value: SettingValue) -> Bool {
         switch (self, value) {
@@ -21,6 +25,7 @@ public enum SettingKind: Equatable, Sendable {
         case let (.number(range, step, _), .number(number)): range.contains(number) && number.truncatingRemainder(dividingBy: step) == 0
         case let (.choice(choices), .string(text)): choices.contains { $0.value == text }
         case let (.text, .string(text)), let (.fontFamily, .string(text)): Self.isPlainName(text)
+        case let (.host, .string(text)): JiraSite.isBareHost(text)
         default: false
         }
     }
@@ -29,7 +34,10 @@ public enum SettingKind: Equatable, Sendable {
         let value: SettingValue? = switch self {
         case .toggle: Bool(text).map(SettingValue.bool)
         case .number: Double(text).map(SettingValue.number)
-        case .choice, .text, .fontFamily: .string(text)
+        case .choice, .fontFamily: .string(text)
+        case .text: .string(text.trimmingCharacters(in: .whitespacesAndNewlines))
+        case .host: JiraSite.host(from: text).map(SettingValue.string)
+        case .secret: throw .invalidArguments("set the token in the settings window")
         }
         guard let value, accepts(value) else { throw .invalidArguments("\(key.rawValue) must be \(expectation)") }
         return value
@@ -51,6 +59,10 @@ public enum SettingKind: Equatable, Sendable {
             "one of " + choices.map(\.value).dropLast().joined(separator: ", ") + " or " + (choices.last?.value ?? "")
         case .text, .fontFamily:
             "a name without quotes or control characters"
+        case .host:
+            "a host name such as acme.atlassian.net"
+        case .secret:
+            "set in the settings window"
         }
     }
 }

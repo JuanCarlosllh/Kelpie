@@ -73,8 +73,49 @@ struct WorktreeTests {
         #expect(try WorktreeRequest(arguments: ["name": "x", "project": "2"]).project == ProjectID(rawValue: 2))
     }
 
+    // Catches: an issue argument rejected as unknown, or its text passed on untrimmed
+    @Test func aCreateRequestCanNameAJiraIssueInstead() throws {
+        #expect(try WorktreeRequest(arguments: ["issue": " https://acme.atlassian.net/browse/ACME-1 ", "project": "2"])
+            == WorktreeRequest(project: ProjectID(rawValue: 2), source: .issue("https://acme.atlassian.net/browse/ACME-1")))
+    }
+
+    // Catches: a key branch and a KEY/slug branch both reaching git, which fails late with a vague error
     @Test(arguments: [
-        ([:], "name is required"),
+        ("ACME-12/fix-login", ["main", "ACME-12"], "ACME-12"),
+        ("ACME-12", ["ACME-12/fix-login"], "ACME-12/fix-login"),
+        ("a/b/c", ["a"], "a"),
+    ])
+    func aBranchCannotSitUnderOrAboveAnotherBranch(new: String, existing: [String], blocking: String) {
+        #expect(WorktreeError.conflict(creating: new, among: existing) == .branchConflict(existing: blocking, new: new))
+        #expect(WorktreeError.branchConflict(existing: blocking, new: new).description
+            == "the branch \(blocking) already exists, so git cannot create \(new)")
+    }
+
+    // Catches: a shared text prefix taken for a path prefix, or the branch itself counted as its own conflict
+    @Test(arguments: [("ACME-1/x", ["ACME-12", "ACME-1/xy", "ACME-1/x"]), ("ACME-12", ["ACME-1", "ACME-123/a"])])
+    func branchesThatOnlyShareTextDoNotConflict(new: String, existing: [String]) {
+        #expect(WorktreeError.conflict(creating: new, among: existing) == nil)
+    }
+
+    // Catches: the same name in another case, or a text prefix in another case, reported as a path conflict
+    @Test(arguments: [("acme-12", ["ACME-12"]), ("ACME-1/x", ["acme-12"]), ("ACME-12", ["acme-1", "Acme-123/a"])])
+    func caseFoldingDoesNotTurnTextOrNameMatchesIntoPathConflicts(new: String, existing: [String]) {
+        #expect(WorktreeError.conflict(creating: new, among: existing) == nil)
+    }
+
+    // Catches: the message naming the new branch's spelling instead of the existing branch as git has it
+    @Test(arguments: [
+        ("acme-12", ["main", "Acme-12/Fix"], "Acme-12/Fix"),
+        ("ACME-12/Fix/deep", ["main", "acme-12/fix"], "acme-12/fix"),
+    ])
+    func aConflictOfAnotherCaseNamesTheExistingBranchAsGitHasIt(new: String, existing: [String], blocking: String) {
+        #expect(WorktreeError.conflict(creating: new, among: existing) == .branchConflict(existing: blocking, new: new))
+    }
+
+    @Test(arguments: [
+        ([:], "name or issue is required"),
+        (["name": "x", "issue": "ACME-1"], "give name or issue, not both"),
+        (["issue": "  "], "the issue is empty"),
         (["name": "x", "branch": "main"], "unknown argument branch"),
         (["name": "x", "project": "two"], "project must be a project ID from kelpie state"),
         (["name": "///"], "the name needs a letter or a digit"),

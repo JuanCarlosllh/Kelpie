@@ -3,6 +3,7 @@ import KelpieAgents
 import KelpieControl
 import KelpieCore
 import KelpieGit
+import KelpieJira
 import KelpieSession
 import KelpieStore
 import KelpieTerminal
@@ -25,10 +26,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var settings = SettingsWindow(
         model: SettingsModel(
             values: savedSettings, store: settingsFile, terminal: terminals, files: window, reviews: window, editors: window,
-            readers: markdownWidths, icons: dockIcon,
+            readers: markdownWidths, icons: dockIcon, secrets: secrets, jira: window,
         ),
         registry: registry,
     )
+    private let secrets = KeychainSecrets()
     private var sessions: SessionHosts?
     private lazy var changes = GitChanges { [terminals] in await terminals.shellEnvironment() }
     private let watcher = FolderEvents()
@@ -44,6 +46,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         layoutStore: LayoutFile.resolve(environment: Self.environment, home: NSHomeDirectory(), variant: Self.variant.rawValue),
         worktrees: GitWorktrees { [terminals] in await terminals.shellEnvironment() },
         pullRequests: GitHubPullRequests { [terminals] in await terminals.shellEnvironment() },
+        jira: JiraCloud(),
+        secrets: secrets,
         workspacesRoot: GitWorktrees.root(environment: Self.environment, home: NSHomeDirectory()),
         agentIntegrations: AgentIntegrations.all,
         documentKinds: DocumentKinds.all(
@@ -76,6 +80,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.apply(DiffOptions(values: savedSettings))
         window.apply(EditorSettings(values: savedSettings))
         dockIcon.apply(AppIconStyle(values: savedSettings))
+        window.onJiraProblem = { [weak settings] in settings?.model.showJiraProblem($0) }
+        window.apply(JiraAccount(values: savedSettings))
         window.show()
         #if DEBUG
             activity = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "Kelpie control channel")

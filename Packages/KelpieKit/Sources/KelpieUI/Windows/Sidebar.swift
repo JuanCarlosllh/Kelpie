@@ -145,15 +145,23 @@ struct Sidebar: View {
             ProjectRow(project: project, isMissing: isMissing, isBold: model.groupBy == .project)
         case let .header(project, isExpanded, isBusy):
             ProjectHeader(project: project, isExpanded: isExpanded, isBusy: isBusy, model: model) { toggle(project.id) }
-        case let .base(project, label, pullRequest) where model.groupBy == .project:
+        case let .base(project, label, pullRequest, jiraIssue) where model.groupBy == .project:
             HStack(spacing: 6) {
-                Label(label, systemImage: "house")
-                    .help(project.folder)
+                Label {
+                    HStack(spacing: 6) {
+                        if let jiraIssue { JiraIssueBadge(jira: jiraIssue, space: .project(project.id), model: model) }
+                        Text(label)
+                            .help(project.folder)
+                    }
+                } icon: {
+                    Image(systemName: "house")
+                        .help(project.folder)
+                }
                 Spacer(minLength: 0)
                 if let pullRequest { PullRequestBadge(pullRequest: pullRequest, space: .project(project.id), model: model) }
             }
-        case let .base(project, label, pullRequest):
-            BaseRowView(project: project, branch: label, pullRequest: pullRequest, isBusy: model.busy.contains(project.id), model: model)
+        case let .base(project, label, pullRequest, jiraIssue):
+            BaseRowView(project: project, branch: label, pullRequest: pullRequest, jiraIssue: jiraIssue, isBusy: model.busy.contains(project.id), model: model)
         case let .worktree(worktree):
             WorktreeRowView(row: worktree, model: model, project: model.groupBy == .project ? nil : model.projectName(of: .worktree(worktree.path)))
         case .group:
@@ -170,10 +178,12 @@ struct Sidebar: View {
                 Divider()
             }
             RemoveProjectButton(project: project, model: model)
-        case let .base(project, _, _):
+        case let .base(project, _, _, _):
+            OpenJiraIssueButton(row: row, model: model)
             OpenPullRequestButton(row: row, model: model)
             if model.groupBy != .project { ProjectButtons(project: project, model: model) }
         case let .worktree(worktree):
+            OpenJiraIssueButton(row: row, model: model)
             OpenPullRequestButton(row: row, model: model)
             DeleteWorktreeButton(path: worktree.path, model: model)
         case .group:
@@ -187,13 +197,14 @@ struct Sidebar: View {
         if case let .header(project, _, _) = row {
             ProjectButtons(project: project, model: model)
         }
-        if case let .base(project, _, _) = row, model.groupBy != .project {
+        if case let .base(project, _, _, _) = row, model.groupBy != .project {
             ProjectButtons(project: project, model: model)
         }
         if let project = movable(row) {
             MoveProjectButtons(project: project.id, model: model, showsEnds: false)
         }
         AgentActions(model: model, space: row.space)
+        OpenJiraIssueButton(row: row, model: model)
         OpenPullRequestButton(row: row, model: model)
         if row.pullRequest != nil, let space = row.space {
             Button(CommandDescriptor.previewPullRequest.title) { model.run(.previewPullRequest, ["space": space.argument]) }
@@ -326,6 +337,19 @@ private struct OpenPullRequestButton: View {
         if let pullRequest = row.pullRequest, let space = row.space {
             Button(pullRequest.openTitle) {
                 model.run(.openPullRequest, ["space": space.argument])
+            }
+        }
+    }
+}
+
+private struct OpenJiraIssueButton: View {
+    let row: SidebarRow
+    let model: WorkspaceModel
+
+    var body: some View {
+        if let jira = row.jiraIssue, let space = row.space {
+            Button(jira.issue.openTitle) {
+                model.run(.openJiraIssue, ["space": space.argument])
             }
         }
     }

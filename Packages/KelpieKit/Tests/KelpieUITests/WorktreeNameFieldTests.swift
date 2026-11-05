@@ -56,4 +56,19 @@ struct WorktreeNameFieldTests {
         #expect(editor.string == "ac")
         #expect(editor.selectedRange() == NSRange(location: 1, length: 0))
     }
+
+    // Catches: the colon and question mark of a link dropped, so the link can no longer be read
+    @Test func aPastedLinkStaysWhole() throws {
+        let link = "https://acme.atlassian.net/jira/software/projects/ACME/boards/1?selectedIssue=ACME-12"
+        let editor = try paste(link, over: NSRange(location: 0, length: 0))
+
+        #expect(editor.string == link)
+    }
+
+    // Catches: every pasted text let through once links are, so a name gets characters git refuses
+    @Test func aPastedNameWithAColonIsStillFiltered() throws {
+        let editor = try paste("fix: login?", over: NSRange(location: 0, length: 0))
+
+        #expect(editor.string == "fix login")
+    }
 }

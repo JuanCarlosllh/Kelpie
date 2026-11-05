@@ -10,13 +10,15 @@ struct SettingRow: View {
     var body: some View {
         LabeledContent {
             HStack(spacing: 8) {
-                Button("Reset", systemImage: "arrow.uturn.backward") { model.revert(setting.key) }
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(.borderless)
-                    .hoverHighlight()
-                    .help(setting.section == .terminal && setting.fallback == nil ? "Use the Ghostty value" : "Use the default value")
-                    .opacity(isChanged && isHovering ? 1 : 0)
-                    .disabled(!isChanged)
+                if setting.kind != .secret {
+                    Button("Reset", systemImage: "arrow.uturn.backward") { model.revert(setting.key) }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.borderless)
+                        .hoverHighlight()
+                        .help(setting.section == .terminal && setting.fallback == nil ? "Use the Ghostty value" : "Use the default value")
+                        .opacity(isChanged && isHovering ? 1 : 0)
+                        .disabled(!isChanged)
+                }
                 SettingControl(model: model, setting: setting)
             }
         } label: {
@@ -26,7 +28,9 @@ struct SettingRow: View {
                     Circle().fill(.tint).frame(width: 6, height: 6).accessibilityLabel("Changed")
                 }
             }
-            if let caption {
+            if setting.kind == .secret {
+                SecretCaption(model: model, setting: setting)
+            } else if let caption {
                 Text(caption).foregroundStyle(failure == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red))
             }
         }
@@ -77,8 +81,10 @@ struct SettingControl: View {
             .fixedSize()
         case .fontFamily:
             FontFamilyPicker(model: model, key: setting.key, unset: setting.defaultTitle ?? "Ghostty")
-        case .text:
+        case .text, .host:
             DraftField(model: model, key: setting.key, width: 200)
+        case .secret:
+            SecretField(model: model)
         }
     }
 

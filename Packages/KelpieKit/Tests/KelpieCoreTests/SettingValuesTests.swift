@@ -98,6 +98,8 @@ struct SettingValuesTests {
         case let .number(range, _, _): SettingValue.number(range.upperBound + 1).text
         case .choice: "no-such-value"
         case .text, .fontFamily: ""
+        case .host: "not a host"
+        case .secret: "x"
         }
 
         #expect(throws: CommandError.self) { try SettingValues().setting(setting.key, to: wrong) }
@@ -154,5 +156,22 @@ struct SettingValuesTests {
         for setting in BuiltInSettings.all {
             #expect(setting.key.rawValue.hasPrefix(setting.section.rawValue + "."), "\(setting.key.rawValue)")
         }
+    }
+
+    // Catches: a token typed into the file stays stored, or the filter drops settings of a newer build and known ones with it
+    @Test func aSecretInTheFileIsDroppedAndEveryOtherKeyStays() throws {
+        let values = SettingValues(stored: [
+            "jira.token": .string("hand-typed"),
+            "terminal.ligatures": .bool(true),
+            "terminal.font-size": .number(14),
+            "jira.site": .string("acme.atlassian.net"),
+        ])
+
+        #expect(values.stored == [
+            "terminal.ligatures": .bool(true),
+            "terminal.font-size": .number(14),
+            "jira.site": .string("acme.atlassian.net"),
+        ])
+        #expect(try values.setting("terminal.cursor-style", to: "bar").stored["jira.token"] == nil)
     }
 }

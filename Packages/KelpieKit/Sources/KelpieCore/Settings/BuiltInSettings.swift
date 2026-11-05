@@ -103,6 +103,7 @@ public enum BuiltInSettings {
         .showHiddenFiles, .showIgnoredFiles,
         .diffLayout, .diffIgnoreWhitespace, .diffContextLines,
         .markdownWidth,
+        .jiraSite, .jiraEmail, .jiraToken,
     ]
 
     public static func descriptor(_ key: SettingKey) -> SettingDescriptor? {

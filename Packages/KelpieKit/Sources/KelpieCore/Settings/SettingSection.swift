@@ -5,6 +5,7 @@ public enum SettingSection: String, CaseIterable, Codable, Sendable {
     case files
     case diff
     case markdown
+    case jira
 
     public var title: String {
         switch self {
@@ -14,6 +15,7 @@ public enum SettingSection: String, CaseIterable, Codable, Sendable {
         case .files: "Files"
         case .diff: "Diffs"
         case .markdown: "Markdown"
+        case .jira: "Jira"
         }
     }
 
@@ -25,6 +27,7 @@ public enum SettingSection: String, CaseIterable, Codable, Sendable {
         case .files: "folder"
         case .diff: "plusminus"
         case .markdown: "doc.richtext"
+        case .jira: "ticket"
         }
     }
 }

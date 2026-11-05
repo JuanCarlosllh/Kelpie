@@ -1,4 +1,10 @@
+import AppKit
 import KelpieCore
+
+struct JiraRowIssue: Equatable {
+    let issue: JiraIssue
+    let icon: NSImage?
+}
 
 struct WorktreeRow: Identifiable, Equatable {
     let path: String
@@ -7,18 +13,26 @@ struct WorktreeRow: Identifiable, Equatable {
     let isMissing: Bool
     let isDeleting: Bool
     let pullRequest: PullRequest?
+    let jiraIssue: JiraRowIssue?
 
     var id: String {
         path
     }
 
-    init(_ worktree: Worktree, isMissing: Bool, isDeleting: Bool = false, pullRequests: [String: PullRequest] = [:]) {
+    init(
+        _ worktree: Worktree,
+        isMissing: Bool,
+        isDeleting: Bool = false,
+        pullRequests: [String: PullRequest] = [:],
+        jiraIssues: (String) -> JiraRowIssue? = { _ in nil },
+    ) {
         path = worktree.path
         name = worktree.path.split(separator: "/").last.map(String.init) ?? "/"
         detail = worktree.checkout
         self.isMissing = isMissing
         self.isDeleting = isDeleting
         pullRequest = worktree.branch.flatMap { pullRequests[$0] }
+        jiraIssue = worktree.branch.flatMap(jiraIssues)
     }
 }
 
@@ -31,11 +45,13 @@ extension Worktree {
 struct RepositoryRows: Equatable {
     let baseLabel: String
     let basePullRequest: PullRequest?
+    let baseJiraIssue: JiraRowIssue?
     let worktrees: [WorktreeRow]
 
-    init(base: Worktree, worktrees: [WorktreeRow], pullRequests: [String: PullRequest] = [:]) {
+    init(base: Worktree, worktrees: [WorktreeRow], pullRequests: [String: PullRequest] = [:], jiraIssues: (String) -> JiraRowIssue? = { _ in nil }) {
         baseLabel = base.branch ?? String(base.head.prefix(7))
         basePullRequest = base.branch.flatMap { pullRequests[$0] }
+        baseJiraIssue = base.branch.flatMap(jiraIssues)
         self.worktrees = worktrees
     }
 }
