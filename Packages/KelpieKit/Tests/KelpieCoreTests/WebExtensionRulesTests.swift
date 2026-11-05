@@ -41,6 +41,7 @@ struct WebExtensionRulesTests {
 
     @Test("Catches: an agent on the socket installs an extension that reads every site without saying so", arguments: [
         ["path": "/tmp/ext"], ["path": "/tmp/ext", "grant": "true"], ["path": "/tmp/ext", "grant": "storage"],
+        ["store": "ddkjiahejlhfcafbddmgiahcphecmpfh"],
     ])
     func anInstallNeedsGrantAll(arguments: [String: String]) {
         #expect(throws: CommandError.invalidArguments(
@@ -48,14 +49,19 @@ struct WebExtensionRulesTests {
         )) { try ExtensionInstallRequest(arguments: arguments) }
     }
 
-    @Test(arguments: [
-        ["grant": "all"], ["grant": "all", "path": "/tmp/ext", "store": "ddkjiahejlhfcafbddmgiahcphecmpfh"],
-        ["grant": "all", "path": "relative/ext"], ["grant": "all", "store": "not-an-id"],
-        ["grant": "all", "store": "https://evil.example/detail/x/ddkjiahejlhfcafbddmgiahcphecmpfh"],
-        ["grant": "all", "path": "/tmp/ext", "force": "true"],
+    @Test("Catches: an agent on the socket reads the wrong reason for a refused install", arguments: [
+        (["grant": "all"], "path or store is required"),
+        (["grant": "all", "path": "/tmp/ext", "store": "ddkjiahejlhfcafbddmgiahcphecmpfh"], "pass path or store, not both"),
+        (["grant": "all", "path": "relative/ext"], "path must be absolute"),
+        (["grant": "all", "store": "not-an-id"], "store must be an extension id or its Chrome Web Store page"),
+        (
+            ["grant": "all", "store": "https://evil.example/detail/x/ddkjiahejlhfcafbddmgiahcphecmpfh"],
+            "store must be an extension id or its Chrome Web Store page",
+        ),
+        (["grant": "all", "path": "/tmp/ext", "force": "true"], "unknown argument force"),
     ])
-    func aMalformedInstallIsRefused(arguments: [String: String]) {
-        #expect(throws: CommandError.self) { try ExtensionInstallRequest(arguments: arguments) }
+    func aMalformedInstallIsRefused(arguments: [String: String], reason: String) {
+        #expect(throws: CommandError.invalidArguments(reason)) { try ExtensionInstallRequest(arguments: arguments) }
     }
 
     /// uBlock Origin Lite's manifest asks for these, and WebKit on macOS 26.7.1 kept all but `offscreen` and `userScripts`.

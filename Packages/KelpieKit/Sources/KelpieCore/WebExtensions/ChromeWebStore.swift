@@ -36,10 +36,8 @@ public enum ChromeWebStore {
     /// One request asks for every extension; an install asks with `noVersion`.
     public static func updateCheckURL(for extensions: [(id: String, version: String)], service: URL = updateService) -> URL {
         let plain = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "."))
-        let asked = extensions.map { id, version in
-            let inner = "id=\(id)&v=\(version.addingPercentEncoding(withAllowedCharacters: plain) ?? "")&uc"
-            return "x=" + (inner.addingPercentEncoding(withAllowedCharacters: plain) ?? "")
-        }
+        let escaped = { (text: String) in text.addingPercentEncoding(withAllowedCharacters: plain) ?? "" }
+        let asked = extensions.map { id, version in "x=" + escaped("id=\(escaped(id))&v=\(escaped(version))&uc") }
         var components = URLComponents(url: service, resolvingAgainstBaseURL: false)
         components?.percentEncodedQuery = (["response=updatecheck", "prodversion=\(chromeVersion)", "acceptformat=crx3"] + asked)
             .joined(separator: "&")
@@ -72,9 +70,10 @@ private final class UpdateReplyReader: NSObject, XMLParserDelegate {
         case "app":
             app = attributes["appid"]
             guard let app else { return failed = true }
-            if let status = attributes["status"], status != "ok" { checks[app] = .unavailable(status: status) }
+            if let status = attributes["status"], status != "ok", checks[app] == nil { checks[app] = .unavailable(status: status) }
         case "updatecheck":
-            guard let app, checks[app] == nil else { return }
+            guard let app else { return failed = true }
+            guard checks[app] == nil else { return }
             checks[app] = check(from: attributes)
             if checks[app] == nil { failed = true }
         default:
@@ -82,14 +81,19 @@ private final class UpdateReplyReader: NSObject, XMLParserDelegate {
         }
     }
 
+    func parser(_: XMLParser, didEndElement name: String, namespaceURI _: String?, qualifiedName _: String?) {
+        if name == "app" { app = nil }
+    }
+
     private func check(from attributes: [String: String]) -> UpdateCheck? {
         switch attributes["status"] {
         case "noupdate":
             return .current
         case "ok":
-            guard let version = attributes["version"], let package = attributes["codebase"].flatMap(URL.init(string:)),
-                  let size = attributes["size"].flatMap(Int.init), let sha256 = attributes["hash_sha256"],
-                  sha256.count == 64, sha256.allSatisfy(\.isHexDigit) else { return nil }
+            guard let version = attributes["version"], !version.isEmpty,
+                  let package = attributes["codebase"].flatMap(URL.init(string:)), package.scheme == "https", package.host() != nil,
+                  let size = attributes["size"].flatMap(Int.init), size > 0, let sha256 = attributes["hash_sha256"],
+                  sha256.count == 64, sha256.allSatisfy({ $0.isASCII && $0.isHexDigit }) else { return nil }
             return .available(version: version, package: package, size: size, sha256: sha256.lowercased())
         case let status?:
             return .unavailable(status: status)

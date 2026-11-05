@@ -54,6 +54,21 @@ struct ChromeWebStoreTests {
         #expect(query.hasSuffix("v%3D1%2526x%253Did%253Devil%26uc"))
     }
 
+    /// The service decodes `x` once more and reads the result as a query of its own.
+    @Test("Catches: an id with a separator adds a parameter to its extension's request")
+    func aStrangeIdStaysInsideItsParameter() throws {
+        let url = ChromeWebStore.updateCheckURL(for: [("a&v=9&x=id=evil", "1")])
+        let asked = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "x" }?.value)
+        var inner = URLComponents()
+        inner.percentEncodedQuery = asked
+
+        #expect(inner.queryItems == [
+            URLQueryItem(name: "id", value: "a&v=9&x=id=evil"),
+            URLQueryItem(name: "v", value: "1"),
+            URLQueryItem(name: "uc", value: nil),
+        ])
+    }
+
     @Test func anUpdateNamesItsPackageSizeAndHash() throws {
         let checks = try ChromeWebStore.updateChecks(in: fixture("update-check.xml"))
 
@@ -167,6 +182,35 @@ struct ChromeWebStoreTests {
     ])
     func anIncompleteUpdateIsRefused(reply: String) {
         #expect(throws: UpdateReplyError.self) { try ChromeWebStore.updateChecks(in: Data(reply.utf8)) }
+    }
+
+    @Test("Catches: a plain http, file or relative package, a size of zero or less, an empty version or non-ASCII hex passes for an update", arguments: [
+        reply(check: #"status="ok" version="1" codebase="http://x.example/a.crx" size="9" hash_sha256="\#(digest)""#),
+        reply(check: #"status="ok" version="1" codebase="file:///tmp/a.crx" size="9" hash_sha256="\#(digest)""#),
+        reply(check: #"status="ok" version="1" codebase="a.crx" size="9" hash_sha256="\#(digest)""#),
+        reply(check: #"status="ok" version="1" codebase="https://x.example/a.crx" size="0" hash_sha256="\#(digest)""#),
+        reply(check: #"status="ok" version="1" codebase="https://x.example/a.crx" size="-1" hash_sha256="\#(digest)""#),
+        reply(check: #"status="ok" version="" codebase="https://x.example/a.crx" size="9" hash_sha256="\#(digest)""#),
+        reply(check: #"status="ok" version="1" codebase="https://x.example/a.crx" size="9" hash_sha256="\#(String(repeating: "\u{FF41}", count: 64))""#),
+    ])
+    func anUpdateKelpieCannotTrustIsRefused(reply: String) {
+        #expect(throws: UpdateReplyError.self) { try ChromeWebStore.updateChecks(in: Data(reply.utf8)) }
+    }
+
+    @Test("Catches: a check outside any app is taken as the last app's answer, or dropped without a word", arguments: [
+        #"<gupdate><app appid="\#(ublock)" status="ok"/><updatecheck status="noupdate"/></gupdate>"#,
+        #"<gupdate><updatecheck status="noupdate"/></gupdate>"#,
+    ])
+    func aCheckOutsideAnAppIsRefused(reply: String) {
+        #expect(throws: UpdateReplyError.self) { try ChromeWebStore.updateChecks(in: Data(reply.utf8)) }
+    }
+
+    @Test("Catches: a refused app takes the check inside it, or a second answer for one extension replaces the first", arguments: [
+        (#"<app appid="\#(ublock)" status="error-internal"><updatecheck status="noupdate"/></app>"#, UpdateCheck.unavailable(status: "error-internal")),
+        (#"<app appid="\#(ublock)" status="ok"><updatecheck status="noupdate"/></app><app appid="\#(ublock)" status="error-internal"/>"#, .current),
+    ])
+    func theFirstAnswerForAnExtensionCounts(apps: String, answer: UpdateCheck) throws {
+        #expect(try ChromeWebStore.updateChecks(in: Data("<gupdate>\(apps)</gupdate>".utf8)) == [Self.ublock: answer])
     }
 
     @Test("Catches: a slug of 32 letters a to p is taken for the id, or the tab for the id of a slugless page", arguments: ["", "/reviews", "/support"])
