@@ -221,14 +221,10 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
     }
 
     func present(_ error: any Error, from descriptor: CommandDescriptor) {
-        let reason = switch error {
-        case let CommandError.invalidArguments(reason): reason
-        case let error as CustomStringConvertible: error.description
-        default: String(describing: error)
-        }
+        guard let text = FailureText.of(error, from: descriptor) else { return }
         let alert = NSAlert()
-        alert.messageText = "\(descriptor.title.trimmingCharacters(in: ["…"])) failed"
-        alert.informativeText = reason.prefix(1).uppercased() + reason.dropFirst() + "."
+        alert.messageText = text.message
+        alert.informativeText = text.details
         if window.isVisible {
             alert.beginSheetModal(for: window)
         } else {
