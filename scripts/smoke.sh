@@ -150,6 +150,7 @@ bin/kelpie invoke project.add "path=$project/" >/dev/null || fail "adding a know
 [[ "$(state '.projects | length')" == 1 ]] || fail "adding a known folder made a second project"
 
 agent="$(open_terminal command='sleep 300')"
+wait_state ".terminals[] | select(.id == $agent) | .foreground" sleep "terminal $agent did not report sleep as its foreground program"
 bin/kelpie invoke space.select space=scratchpad >/dev/null || fail "space.select failed"
 scratch="$(open_terminal command='printf scratch-marker; exec sleep 300')"
 wait_text "" scratch-marker
@@ -267,6 +268,12 @@ space_layout() { state ".layouts[] | select(.project == $panes_project) | $1"; }
 pane_of() { terminal "$1" .pane; }
 newest() { state '.terminals | max_by(.id) | .id'; }
 must_fail() { if bin/kelpie invoke "$@" >/dev/null 2>&1; then fail "invoke $* did not fail"; fi; }
+fails_with() {
+    local expected="$1" error
+    shift
+    if error="$(bin/kelpie invoke "$@" 2>&1 >/dev/null)"; then fail "invoke $* did not fail"; fi
+    [[ "$error" == *"$expected"* ]] || fail "invoke $* failed without saying $expected: $error"
+}
 wait_state() {
     for _ in $(seq 50); do
         [[ "$(state "$1")" == "$2" ]] && return 0
@@ -356,6 +363,32 @@ must_fail --timeout 60 worktree.create "project=$panes_project" name=outside-git
 must_fail --timeout 60 worktree.create name=main
 must_fail --timeout 60 worktree.create name=a..b
 [[ ! -e "$KELPIE_WORKSPACES/app/main" && ! -e "$KELPIE_WORKSPACES/app/a..b" ]] || fail "a worktree.create with a bad branch name left a folder"
+# Jira stays offline here: smoke never sets an email or a token, so no Keychain item is read or written.
+must_fail settings.set key=jira.token value=x
+[[ "$(state '.settings.values["jira.token"]')" == null ]] && ! grep -qs jira.token "$KELPIE_SETTINGS" || fail "settings.set stored the Jira token"
+bin/kelpie invoke settings.set key=jira.site value=https://ACME.atlassian.net/jira >/dev/null || fail "settings.set of jira.site failed"
+[[ "$(state '.settings.values["jira.site"]')" == acme.atlassian.net ]] || fail "jira.site did not keep only the lowercased host of the link"
+must_fail settings.set key=jira.site value="not a host"
+[[ "$(state '.settings.values["jira.site"]')" == acme.atlassian.net ]] || fail "a rejected jira.site changed the value"
+[[ "$(state '.settings.jira.hasToken')" == false ]] || fail "state reports a Jira token that was never saved"
+workspace_folders="$(ls -A "$KELPIE_WORKSPACES/app")"
+fails_with "add the site, email and token" --timeout 60 worktree.create issue=https://acme.atlassian.net/browse/ACME-7
+[[ "$(ls -A "$KELPIE_WORKSPACES/app")" == "$workspace_folders" ]] || fail "a worktree.create from a link without a token left a folder"
+bin/kelpie invoke --timeout 60 worktree.create issue=ACME-2 >/dev/null || fail "worktree.create from a bare key without a token failed"
+keyed="$(cd "$KELPIE_WORKSPACES/app/acme-2" && pwd -P)" || fail "worktree.create from a bare key made no acme-2 folder"
+[[ "$(state "[.worktrees[] | select(.path == \"$keyed\")][0].branch")" == ACME-2 ]] || fail "a bare key without a token did not name the branch by its key"
+must_fail worktree.create name=x issue=ACME-3
+must_fail worktree.create
+[[ "$(state '[.worktrees[] | select(.jiraIssue != null)] | length')" == 0 ]] || fail "a worktree reports a Jira issue without credentials"
+fails_with "the Scratchpad has no Jira issue" jiraIssue.open space=scratchpad
+fails_with "this space has no Jira issue" jiraIssue.open "space=$keyed"
+fails_with "this space has no Jira issue" jiraIssue.open "space=$repo_project"
+fails_with bogus jiraIssue.open space=scratchpad bogus=1
+bin/kelpie invoke --timeout 60 worktree.delete "worktree=$keyed" force=true >/dev/null || fail "worktree.delete of the keyed worktree failed"
+[[ ! -e "$keyed" && -z "$(repo_git branch --list ACME-2)" ]] || fail "worktree.delete kept the keyed worktree or its branch"
+bin/kelpie invoke settings.reset key=jira.site >/dev/null || fail "settings.reset of jira.site failed"
+[[ "$(state '.settings.values | length')" == 0 ]] || fail "settings.reset left the Jira site set"
+bin/kelpie invoke --timeout 60 space.select "space=$created" >/dev/null || fail "space.select of the new worktree after the Jira checks failed"
 must_fail pullRequest.preview space=scratchpad
 must_fail pullRequest.preview "space=$created"
 [[ -z "$(state '.windows[0].pullRequestCard // empty')" ]] || fail "a space without a pull request showed the pull request card"
