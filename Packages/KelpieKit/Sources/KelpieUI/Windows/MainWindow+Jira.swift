@@ -37,6 +37,24 @@ extension MainWindow: JiraConfiguring {
         return JiraRowIssue(issue: issue, icon: jiraTasks.icon(for: issue))
     }
 
+    func worktreeName(of source: WorktreeRequest.Source) async throws(CommandError) -> WorktreeName {
+        switch source {
+        case let .name(name): return name
+        case let .issue(text):
+            let found = try await jiraTasks.branchName(for: text)
+            if let note = found.note { Log.jira.info("worktree named by its key: \(note, privacy: .public)") }
+            return try WorktreeName(found.branch)
+        }
+    }
+
+    func lookUpWorktreeIssue(_ text: String) async -> Result<JiraIssueBranch, CommandError> {
+        do throws(CommandError) {
+            return try await .success(jiraTasks.branchName(for: text))
+        } catch {
+            return .failure(error)
+        }
+    }
+
     func openJiraIssue(of space: Space?) throws(CommandError) {
         let url = try JiraIssueLink.url(
             of: space,

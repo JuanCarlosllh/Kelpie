@@ -3,17 +3,34 @@ import KelpieCore
 
 @MainActor
 enum WorktreePrompt {
-    static func ask(in window: NSWindow, project: String) async -> String? {
+    typealias LookUp = @MainActor (String) async -> Result<JiraIssueBranch, CommandError>
+
+    static func ask(in window: NSWindow, project: String, lookUp: @escaping LookUp) async -> String? {
         let alert = NSAlert()
         alert.messageText = "New Worktree in \(project)"
-        alert.informativeText = "Kelpie creates the branch at the commit of main in a new folder. The folder is the name in lowercase."
+        alert.informativeText = "Kelpie creates the branch at the commit of main in a new folder. The folder is the name in lowercase. "
+            + "Paste a Jira link or key to name it after the issue."
         let field = nameField()
-        alert.accessoryView = field
+        let note = NSTextField(wrappingLabelWithString: "")
+        note.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        note.textColor = .secondaryLabelColor
+        note.preferredMaxLayoutWidth = 280
+        let stack = NSStackView(views: [field, note])
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 6
+        stack.frame = NSRect(x: 0, y: 0, width: 280, height: 64)
+        field.widthAnchor.constraint(equalToConstant: 280).isActive = true
+        alert.accessoryView = stack
         alert.addButton(withTitle: "Create")
         alert.addButton(withTitle: "Cancel")
         alert.window.initialFirstResponder = field
-        guard await alert.beginSheetModal(for: window) == .alertFirstButtonReturn else { return nil }
-        let name = field.stringValue.trimmingCharacters(in: .whitespaces)
+        let paste = WorktreeIssuePaste(field: field, note: note, create: alert.buttons[0], lookUp: lookUp)
+        field.delegate = paste
+        let response = await alert.beginSheetModal(for: window)
+        paste.cancel()
+        guard response == .alertFirstButtonReturn else { return nil }
+        let name = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         return name.isEmpty ? nil : name
     }
 
@@ -22,6 +39,66 @@ enum WorktreePrompt {
         field.placeholderString = "ACME-12345/short-description"
         field.formatter = WorktreeNameFormatter()
         return field
+    }
+}
+
+/// Looks up a pasted Jira link or key and puts the branch of the issue in the field.
+@MainActor
+final class WorktreeIssuePaste: NSObject, NSTextFieldDelegate {
+    private let field: NSTextField
+    private let note: NSTextField
+    private let create: NSButton
+    private let lookUp: WorktreePrompt.LookUp
+    private var shown: String
+    private var generation = 0
+    private var task: Task<Void, Never>?
+
+    init(field: NSTextField, note: NSTextField, create: NSButton, lookUp: @escaping WorktreePrompt.LookUp) {
+        self.field = field
+        self.note = note
+        self.create = create
+        self.lookUp = lookUp
+        shown = field.stringValue
+    }
+
+    func controlTextDidChange(_: Notification) {
+        let text = field.stringValue
+        let inserted = text.count - shown.count
+        shown = text
+        cancel()
+        note.stringValue = ""
+        let input = JiraIssueInput.classify(text)
+        create.isEnabled = !input.isLink
+        guard input.isLink || inserted > 1, input != .name else { return }
+        note.stringValue = "Looking up the issue…"
+        let started = generation
+        let lookUp = lookUp
+        task = Task { [weak self] in
+            let result = await lookUp(text)
+            self?.show(result, generation: started)
+        }
+    }
+
+    func cancel() {
+        generation += 1
+        task?.cancel()
+        task = nil
+    }
+
+    private func show(_ result: Result<JiraIssueBranch, CommandError>, generation started: Int) {
+        guard started == generation else { return }
+        task = nil
+        switch result {
+        case let .success(found):
+            field.stringValue = found.branch
+            shown = found.branch
+            note.stringValue = found.summary ?? found.note ?? ""
+            create.isEnabled = true
+        case let .failure(.invalidArguments(reason)):
+            note.stringValue = reason
+        case .failure(.unknown):
+            note.stringValue = "the issue could not be looked up"
+        }
     }
 }
 
@@ -47,6 +124,7 @@ final class WorktreeNameFormatter: Formatter {
         errorDescription _: AutoreleasingUnsafeMutablePointer<NSString?>?,
     ) -> Bool {
         let partial = partialStringPtr.pointee
+        guard !JiraIssueInput.classify(partial as String).isLink else { return true }
         let kept = WorktreeName.typeable(partial as String)
         guard kept.utf16.count != partial.length else { return true }
         let caret = proposedSelRangePtr.map { WorktreeName.typeable(partial.substring(to: $0.pointee.location)).utf16.count }

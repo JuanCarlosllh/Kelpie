@@ -375,6 +375,24 @@ extension GitWorktreesTests {
 
         #expect(try await git.deletion(of: path, in: repo).branches == [DeletedBranch(name: "datasets", isMerged: isFound)])
     }
+
+    // Catches: the conflict found only by git, after the parent folder was made, with a message that names nothing
+    @Test func aBranchUnderAnExistingBranchFailsBeforeAnyFolderIsMade() async throws {
+        let repo = try repository()
+        try run("branch", "ACME-12", in: repo)
+
+        let conflict = WorktreeError.branchConflict(existing: "ACME-12", new: "ACME-12/fix")
+        await #expect(throws: conflict) { try await git.add(at: "\(folder)/workspaces/app/acme-12-fix", branch: "ACME-12/fix", in: repo) }
+        #expect(!FileManager.default.fileExists(atPath: "\(folder)/workspaces"))
+    }
+
+    // Catches: acme-12 and ACME-12/fix passing the check on a case-insensitive volume, so git fails and names no branch
+    @Test func aBranchUnderAnExistingBranchOfAnotherCaseNamesTheConflict() async throws {
+        let repo = try repository()
+        try run("branch", "acme-12", in: repo)
+        let conflict = WorktreeError.branchConflict(existing: "acme-12", new: "ACME-12/fix")
+        await #expect(throws: conflict) { try await git.add(at: "\(folder)/workspaces/app/acme-12-fix", branch: "ACME-12/fix", in: repo) }
+    }
 }
 
 private struct GitSetupFailure: Error, Equatable {

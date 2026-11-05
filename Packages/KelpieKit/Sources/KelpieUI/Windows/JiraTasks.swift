@@ -5,9 +5,9 @@ import KelpieCore
 final class JiraTasks {
     private typealias TokenRead = Task<Result<String?, SecretError>, Never>
 
-    private let finder: any JiraIssueFinding
+    let finder: any JiraIssueFinding
     private let secrets: any SecretStoring
-    private var account: JiraAccount?
+    private(set) var account: JiraAccount?
     private var refresh = JiraRefresh()
     private var tokenRead: TokenRead?
     /// Bumped by every reset, so a reply for an older account or token is dropped.
@@ -70,6 +70,11 @@ final class JiraTasks {
         account?.site.flatMap { URL(string: "https://\($0)/browse/\(issue.key.rawValue)") }
     }
 
+    func remember(_ issue: JiraIssue) {
+        refresh.apply([issue.key: issue], asked: [issue.key], at: .now)
+        onChange?()
+    }
+
     private func reset() {
         refresh = JiraRefresh()
         tokenRead = nil
@@ -79,7 +84,7 @@ final class JiraTasks {
     }
 
     /// One read per account and token, shared by every caller; a denied read stays denied until a reset.
-    private func credentials() async -> JiraCredentials? {
+    func credentials() async -> JiraCredentials? {
         guard let site = account?.site, let email = account?.email, let keychainAccount = account?.keychainAccount else { return nil }
         let read = tokenRead ?? startRead(of: keychainAccount)
         tokenRead = read

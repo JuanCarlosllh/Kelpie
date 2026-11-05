@@ -18,6 +18,7 @@ public enum WorktreeError: Error, Equatable, CustomStringConvertible {
     case branchesKept
     case invalidBranch
     case branchExists
+    case branchConflict(existing: String, new: String)
 
     public var description: String {
         switch self {
@@ -33,6 +34,17 @@ public enum WorktreeError: Error, Equatable, CustomStringConvertible {
         case .branchesKept: "the worktree was deleted, but git kept a branch, see scripts/logs.sh"
         case .invalidBranch: "the name is not a valid git branch name"
         case .branchExists: "a branch with this name already exists"
+        case let .branchConflict(existing, new): "the branch \(existing) already exists, so git cannot create \(new)"
         }
+    }
+
+    /// Git keeps branches as files, so ACME-12 and ACME-12/slug cannot both exist.
+    public static func conflict(creating branch: String, among existing: [String]) -> WorktreeError? {
+        let new = branch.lowercased()
+        let blocking = existing.first {
+            let other = $0.lowercased()
+            return other != new && (new.hasPrefix("\(other)/") || other.hasPrefix("\(new)/"))
+        }
+        return blocking.map { .branchConflict(existing: $0, new: branch) }
     }
 }

@@ -282,15 +282,17 @@ public extension MainWindow {
         guard let project = workspace.project(id) else { return }
         show()
         Task {
-            guard let name = await WorktreePrompt.ask(in: window, project: project.name) else { return }
-            run(.createWorktree, ["project": String(id.rawValue), "name": name])
+            guard let text = await WorktreePrompt.ask(in: window, project: project.name, lookUp: lookUpWorktreeIssue) else { return }
+            let argument = JiraIssueInput.classify(text) == .name ? "name" : "issue"
+            run(.createWorktree, ["project": String(id.rawValue), argument: text])
         }
     }
 
     func createWorktree(_ request: WorktreeRequest) async throws {
         let project = try workspace.targetProject(request.project)
-        let path = "\(workspacesRoot)/\(project.name)/\(request.name.folder)"
-        try await worktreeTasks.add(at: path, branch: request.name.branch, in: project)
+        let name = try await worktreeName(of: request.source)
+        let path = "\(workspacesRoot)/\(project.name)/\(name.folder)"
+        try await worktreeTasks.add(at: path, branch: name.branch, in: project)
         await refreshWorktrees(of: [project.id])
         model.collapsed.remove(project.id)
         try choose(.worktree(Folder.realPath(path) ?? path))

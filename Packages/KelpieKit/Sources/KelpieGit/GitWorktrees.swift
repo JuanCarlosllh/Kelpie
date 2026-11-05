@@ -109,6 +109,7 @@ public final class GitWorktrees: WorktreeManaging {
         guard format.status == 0 else { throw .invalidBranch }
         let existing = try await git(["-C", folder, "rev-parse", "--verify", "--quiet", "refs/heads/\(branch)"], timeout: Self.readTimeout)
         guard existing.status != 0 else { throw .branchExists }
+        if let conflict = try await WorktreeError.conflict(creating: branch, among: localBranches(in: folder).map(\.name)) { throw conflict }
     }
 
     private func localBranches(in folder: String) async throws(WorktreeError) -> [(name: String, checkout: String?)] {
