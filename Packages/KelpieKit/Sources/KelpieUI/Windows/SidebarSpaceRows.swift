@@ -14,6 +14,9 @@ struct WorktreeRowView: View {
                 Text(row.name)
                     .foregroundStyle(isDimmed ? .secondary : .primary)
                 HStack(spacing: 6) {
+                    if let jira = row.jiraIssue, !row.isDeleting {
+                        JiraIssueBadge(jira: jira, space: .worktree(row.path), model: model)
+                    }
                     Text(row.isDeleting ? "Deleting…" : detail)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
@@ -53,6 +56,7 @@ struct BaseRowView: View {
     let project: Project
     let branch: String
     let pullRequest: PullRequest?
+    let jiraIssue: JiraRowIssue?
     let isBusy: Bool
     let model: WorkspaceModel
 
@@ -61,6 +65,9 @@ struct BaseRowView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(project.name)
                 HStack(spacing: 6) {
+                    if let jiraIssue {
+                        JiraIssueBadge(jira: jiraIssue, space: .project(project.id), model: model)
+                    }
                     Text(branch)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)

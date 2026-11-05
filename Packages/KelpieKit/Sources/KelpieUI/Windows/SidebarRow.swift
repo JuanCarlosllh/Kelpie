@@ -4,14 +4,14 @@ import KelpieCore
 enum SidebarRow: Identifiable, Equatable {
     case project(Project, isMissing: Bool)
     case header(Project, isExpanded: Bool, isBusy: Bool)
-    case base(Project, label: String, pullRequest: PullRequest?)
+    case base(Project, label: String, pullRequest: PullRequest?, jiraIssue: JiraRowIssue? = nil)
     case worktree(WorktreeRow)
     case group(SpaceGroup, count: Int)
 
     var id: String {
         switch self {
         case let .project(project, _), let .header(project, _, _): "project-\(project.id.rawValue)"
-        case let .base(project, _, _): "base-\(project.id.rawValue)"
+        case let .base(project, _, _, _): "base-\(project.id.rawValue)"
         case let .worktree(row): "worktree-\(row.path)"
         case let .group(group, _): "group-\(group.id)"
         }
@@ -28,7 +28,7 @@ enum SidebarRow: Identifiable, Equatable {
             let isExpanded = !collapsed.contains(project.id)
             let header = SidebarRow.header(project, isExpanded: isExpanded, isBusy: model.busy.contains(project.id))
             guard isExpanded else { return [header] }
-            let children = [SidebarRow.base(project, label: repository.baseLabel, pullRequest: repository.basePullRequest)]
+            let children = [SidebarRow.base(project, label: repository.baseLabel, pullRequest: repository.basePullRequest, jiraIssue: repository.baseJiraIssue)]
                 + repository.worktrees.map(SidebarRow.worktree)
             guard let spaces = shown.spaces else { return [header] + children }
             return [header] + spaces.compactMap { space in children.first { $0.space == space } }
@@ -52,7 +52,7 @@ enum SidebarRow: Identifiable, Equatable {
         case let .project(id):
             guard let project = model.projects.first(where: { $0.id == id }) else { return nil }
             guard let repository = model.repositories[id] else { return .project(project, isMissing: model.missing.contains(id)) }
-            return .base(project, label: repository.baseLabel, pullRequest: repository.basePullRequest)
+            return .base(project, label: repository.baseLabel, pullRequest: repository.basePullRequest, jiraIssue: repository.baseJiraIssue)
         case let .worktree(path):
             return model.repositories.values.lazy.flatMap(\.worktrees).first { $0.path == path }.map(SidebarRow.worktree)
         }
@@ -64,7 +64,7 @@ extension SidebarRow {
 
     var space: Space? {
         switch self {
-        case let .project(project, _), let .base(project, _, _): .project(project.id)
+        case let .project(project, _), let .base(project, _, _, _): .project(project.id)
         case let .worktree(row): .worktree(row.path)
         case .header, .group: nil
         }
@@ -72,8 +72,16 @@ extension SidebarRow {
 
     var pullRequest: PullRequest? {
         switch self {
-        case let .base(_, _, pullRequest): pullRequest
+        case let .base(_, _, pullRequest, _): pullRequest
         case let .worktree(row): row.pullRequest
+        case .project, .header, .group: nil
+        }
+    }
+
+    var jiraIssue: JiraRowIssue? {
+        switch self {
+        case let .base(_, _, _, jiraIssue): jiraIssue
+        case let .worktree(row): row.jiraIssue
         case .project, .header, .group: nil
         }
     }
@@ -81,7 +89,9 @@ extension SidebarRow {
     var accessibilityValue: String {
         if case let .header(_, isExpanded, _) = self { return isExpanded ? "Expanded" : "Collapsed" }
         if isDeleting { return "Deleting" }
-        return pullRequest.map { "Pull request \($0.number), \($0.status.label.lowercased())" } ?? ""
+        let issue = jiraIssue.map { "Jira issue \($0.issue.key.rawValue)" }
+        let pullRequest = pullRequest.map { "Pull request \($0.number), \($0.status.label.lowercased())" }
+        return [issue, pullRequest].compactMap(\.self).joined(separator: ", ")
     }
 
     /// A collapsed header stands for its hidden rows, so a keyboard user can reach and open it.

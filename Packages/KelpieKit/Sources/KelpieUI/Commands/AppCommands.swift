@@ -174,6 +174,9 @@ public enum AppCommands {
         registry.register(.previewPullRequest) { arguments in
             try window.togglePullRequestCard(of: arguments.isEmpty ? nil : Space.target(in: arguments))
         }
+        registry.register(.openJiraIssue) { arguments in
+            try window.openJiraIssue(of: arguments.isEmpty ? nil : Space.target(in: arguments))
+        }
     }
 
     private static func registerInspector(in registry: CommandRegistry, window: MainWindow) {

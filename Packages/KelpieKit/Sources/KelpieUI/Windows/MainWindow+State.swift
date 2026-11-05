@@ -92,9 +92,15 @@ extension MainWindow {
             guard let base = workspace.base(of: project.id) else { return }
             let found = pullRequestTasks.pullRequests(of: project.id)
             let worktrees = ownedWorktrees(of: project.id).map { worktree in
-                WorktreeRow(worktree, isMissing: isMissing(worktree), isDeleting: workspace.isDeleting(.worktree(worktree.path)), pullRequests: found)
+                WorktreeRow(
+                    worktree,
+                    isMissing: isMissing(worktree),
+                    isDeleting: workspace.isDeleting(.worktree(worktree.path)),
+                    pullRequests: found,
+                    jiraIssues: jiraRowIssue(forBranch:),
+                )
             }
-            rows[project.id] = RepositoryRows(base: base, worktrees: worktrees, pullRequests: found)
+            rows[project.id] = RepositoryRows(base: base, worktrees: worktrees, pullRequests: found, jiraIssues: jiraRowIssue(forBranch:))
         }
     }
 

@@ -31,4 +31,19 @@ extension MainWindow: JiraConfiguring {
         guard let issue = worktree.branch.flatMap(jiraTasks.issue(forBranch:)) else { return nil }
         return JiraIssueSnapshot(issue, url: jiraTasks.browseURL(for: issue))
     }
+
+    func jiraRowIssue(forBranch branch: String) -> JiraRowIssue? {
+        guard let issue = jiraTasks.issue(forBranch: branch) else { return nil }
+        return JiraRowIssue(issue: issue, icon: jiraTasks.icon(for: issue))
+    }
+
+    func openJiraIssue(of space: Space?) throws(CommandError) {
+        let url = try JiraIssueLink.url(
+            of: space,
+            in: workspace,
+            issue: { jiraTasks.issue(forBranch: $0.rawValue) },
+            browseURL: jiraTasks.browseURL(for:),
+        )
+        NSWorkspace.shared.open(url)
+    }
 }
