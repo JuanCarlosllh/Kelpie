@@ -8,14 +8,14 @@ import WebKit
 /// A real controller and real tabs, built through `BrowserKind` as the window builds them.
 @MainActor
 final class ExtensionPagesTests {
-    private let id = String((0 ..< 32).map { _ in "abcdefghijklmnop".randomElement() ?? "a" })
+    let id = String((0 ..< 32).map { _ in "abcdefghijklmnop".randomElement() ?? "a" })
     private let stranger = String((0 ..< 32).map { _ in "abcdefghijklmnop".randomElement() ?? "a" })
     private static let store = WKWebsiteDataStore(forIdentifier: UUID(uuidString: "6B656C70-6965-4000-8000-746573740001")!)
-    private let server: LoopbackServer
-    private let window: NSWindow
+    let server: LoopbackServer
+    let window: NSWindow
     private let root: URL
-    private let host: ExtensionHost
-    private var tabs: [TabID: BrowserContent] = [:]
+    let host: ExtensionHost
+    var tabs: [TabID: BrowserContent] = [:]
     private var commands: [(CommandDescriptor, [String: String])] = []
 
     init() async throws {
@@ -66,7 +66,7 @@ final class ExtensionPagesTests {
     }
 
     @discardableResult
-    private func open(_ location: String) throws -> TabID {
+    func open(_ location: String) throws -> TabID {
         let tab = TabID(rawValue: (tabs.keys.map(\.rawValue).max() ?? 0) + 1)
         let content = try BrowserKind(store: host.store, host: host).content(at: location) {}
         tabs[tab] = content
@@ -76,7 +76,7 @@ final class ExtensionPagesTests {
         return tab
     }
 
-    private func eventually(_ condition: () -> Bool) async -> Bool {
+    func eventually(_ condition: () -> Bool) async -> Bool {
         for _ in 0 ..< 750 where !condition() {
             try? await Task.sleep(for: .milliseconds(20))
         }
@@ -232,17 +232,14 @@ final class ExtensionPagesTests {
         #expect(framed.title == "Host")
     }
 
-    @Test(
-        "Catches: an extension page that opens another of its pages with window.open, where the popup tab is refused and left blank",
-        .disabled("story 207-7e97: MainWindow.adoptPopup builds popups of extension pages as web tabs"),
-    )
+    @Test("Catches: an extension page that opens another of its pages with window.open, where the popup tab is refused and left blank")
     func aPopupOfAnExtensionPageLoadsAnExtensionPage() async throws {
         let options = try host.optionsPage(of: id)
         let opener = try #require(try tabs[open(options.absoluteString)])
         opener.webView.configuration.preferences.javaScriptCanOpenWindowsAutomatically = true
         var popup: BrowserContent?
         opener.onPopup = { [unowned self] configuration in
-            let content = BrowserContent(location: BrowserAddress.blank, configuration: configuration) {}
+            let content = BrowserKind(store: host.store, host: host).popup(configuration, openedBy: opener) {}
             content.view.frame = window.contentView!.bounds
             window.contentView!.addSubview(content.view)
             popup = content
@@ -256,4 +253,7 @@ final class ExtensionPagesTests {
         #expect(popup?.problem == nil)
         popup?.end()
     }
+
+    var popups: [BrowserContent] = []
+    var popupOpens: [URL] = []
 }

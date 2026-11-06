@@ -24,16 +24,23 @@ struct BrowserKind: DocumentKind {
             let content = BrowserContent(
                 location: location, configuration: BrowserContent.configuration(store: store, extensions: host?.controller), lookChanged: lookChanged,
             )
-            if let host {
-                content.isLoadedExtension = host.isLoaded
-                content.isInstalledExtension = { [weak host] id in host?.installed.extensions.contains { $0.id == id } == true }
-                content.extensionButtons = { [weak host, weak content] in host?.buttons(for: content?.tab) ?? [] }
-            }
-            return content
+            return wire(content)
         }
         guard let host, let configuration = host.configuration(forPage: page) else { throw ExtensionHostError.notLoaded }
-        let content = BrowserContent(location: location, configuration: configuration, lookChanged: lookChanged)
+        return wire(BrowserContent(location: location, configuration: configuration, lookChanged: lookChanged))
+    }
+
+    /// A popup keeps WebKit's configuration and so its opener, and a popup of an extension page is a page of that extension.
+    func popup(_ configuration: WKWebViewConfiguration, openedBy opener: BrowserContent, lookChanged: @escaping () -> Void) -> BrowserContent {
+        wire(BrowserContent(location: BrowserAddress.blank, configuration: configuration, extensionPage: opener.isExtensionPage, lookChanged: lookChanged))
+    }
+
+    private func wire(_ content: BrowserContent) -> BrowserContent {
+        guard let host else { return content }
         content.isLoadedExtension = host.isLoaded
+        guard !content.isExtensionPage else { return content }
+        content.isInstalledExtension = { [weak host] id in host?.installed.extensions.contains { $0.id == id } == true }
+        content.extensionButtons = { [weak host, weak content] in host?.buttons(for: content?.tab) ?? [] }
         return content
     }
 }
@@ -76,7 +83,7 @@ final class BrowserContent: TabContent {
     var shownHeader = BrowserHeader.State()
     let isExtensionPage: Bool
 
-    init(location: String, configuration: WKWebViewConfiguration, lookChanged: @escaping () -> Void) {
+    init(location: String, configuration: WKWebViewConfiguration, extensionPage: Bool = false, lookChanged: @escaping () -> Void) {
         webView = WKWebView(frame: .zero, configuration: configuration)
         webView.isInspectable = true
         webView.allowsBackForwardNavigationGestures = true
@@ -84,7 +91,7 @@ final class BrowserContent: TabContent {
         page = BrowserPage(body: dock)
         self.lookChanged = lookChanged
         let extensionURL = URL(string: location).flatMap { ExtensionPage.id(of: $0) == nil ? nil : $0 }
-        isExtensionPage = extensionURL != nil
+        isExtensionPage = extensionURL != nil || extensionPage
         pending = extensionURL ?? BrowserAddress.url(from: location).flatMap { $0.absoluteString == BrowserAddress.blank ? nil : $0 }
         navigation.content = self
         webView.navigationDelegate = navigation

@@ -106,9 +106,9 @@ extension MainWindow {
 
     /// WebKit loads the popup's page into the view returned here, and needs it built from its own configuration.
     private func adoptPopup(_ configuration: WKWebViewConfiguration, openedBy opener: TabID) -> WKWebView? {
-        guard let space = workspace.space(of: opener), !workspace.isDeleting(space),
-              let pane = workspace.layout(of: space).pane(of: opener)?.id else { return nil }
-        let content = BrowserContent(location: BrowserAddress.blank, configuration: configuration) { [weak self] in self?.sync() }
+        guard let space = workspace.space(of: opener), !workspace.isDeleting(space), let pane = workspace.layout(of: space).pane(of: opener)?.id,
+              let kind = try? browserKind(), let from = tabs.content(of: opener) as? BrowserContent else { return nil }
+        let content = kind.popup(configuration, openedBy: from) { [weak self] in self?.sync() }
         let id = workspace.newDocument(.browser, at: BrowserAddress.blank)
         do {
             try workspace.open(id, in: pane)
