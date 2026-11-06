@@ -19,6 +19,7 @@ struct Inspector: View {
             case .files: FilesSection(model: model)
             case .pullRequest: PullRequestSection(model: model)
             case .sourceControl: SourceControlSection(model: model)
+            case .issue: IssueSection(model: model)
             }
         }
         .frame(maxHeight: .infinity)

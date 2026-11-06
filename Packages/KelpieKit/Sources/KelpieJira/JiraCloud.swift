@@ -34,6 +34,34 @@ public final class JiraCloud: JiraIssueFinding, Sendable {
         return try JiraReply.icon(from: data, response: response)
     }
 
+    public func fieldIDs(with credentials: JiraCredentials) async throws(JiraError) -> JiraFieldIDs {
+        let (data, response) = try await send(JiraRequest.fieldCatalog(with: credentials))
+        try JiraReply.check(response)
+        return try JiraDetailsReply.fieldIDs(from: data)
+    }
+
+    public func details(of key: JiraIssueKey, fields: JiraFieldIDs, with credentials: JiraCredentials) async throws(JiraError) -> IssueDetails {
+        let issueRequest = try JiraRequest.issue(key, fields: fields, with: credentials)
+        let commentRequest = try JiraRequest.comments(of: key, with: credentials)
+        async let issue = sendChecked(issueRequest)
+        async let comments = sendChecked(commentRequest)
+        let replies: (Data, Data)
+        do {
+            replies = try await (issue, comments)
+        } catch let error as JiraError {
+            throw error
+        } catch {
+            throw .unreachable
+        }
+        return try JiraDetailsReply.details(issue: replies.0, comments: replies.1, fields: fields, site: credentials.site)
+    }
+
+    private func sendChecked(_ request: URLRequest) async throws(JiraError) -> Data {
+        let (data, response) = try await send(request)
+        try JiraReply.check(response)
+        return data
+    }
+
     private func send(_ request: URLRequest) async throws(JiraError) -> (Data, HTTPURLResponse) {
         do {
             let (data, response) = try await session.data(for: request)

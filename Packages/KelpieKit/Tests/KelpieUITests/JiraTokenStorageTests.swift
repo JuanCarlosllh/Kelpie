@@ -56,7 +56,7 @@ private final class AttackStore: SettingsStoring {
 }
 
 @MainActor
-private final class AttackSinks: TerminalConfiguring, FileListConfiguring, ReviewConfiguring {
+final class AttackSinks: TerminalConfiguring, FileListConfiguring, ReviewConfiguring {
     func apply(_: SettingValues) throws(TerminalError) {}
     func inherited(_: SettingKey) -> InheritedSetting { InheritedSetting(value: nil, isFromGhosttyConfig: false) }
     func apply(_: FileVisibility) {}

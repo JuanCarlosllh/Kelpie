@@ -1,0 +1,311 @@
+{
+ "startAt": 0,
+ "maxResults": 50,
+ "total": 57,
+ "comments": [
+  {
+   "self": "https://acme.atlassian.net/rest/api/3/issue/1012/comment/9001",
+   "id": "9001",
+   "author": {
+    "self": "https://acme.atlassian.net/rest/api/3/user?accountId=acc-2",
+    "accountId": "acc-2",
+    "emailAddress": "person2@acme.example",
+    "avatarUrls": {
+     "48x48": "https://avatar-management--avatars.us-west-2.prod.public.atl-paas.net/acc-2/48",
+     "24x24": "https://avatar-management--avatars.us-west-2.prod.public.atl-paas.net/acc-2/24",
+     "16x16": "https://avatar-management--avatars.us-west-2.prod.public.atl-paas.net/acc-2/16",
+     "32x32": "https://avatar-management--avatars.us-west-2.prod.public.atl-paas.net/acc-2/32"
+    },
+    "displayName": "Person 2",
+    "active": true,
+    "timeZone": "Europe/Madrid",
+    "accountType": "atlassian"
+   },
+   "body": {
+    "type": "doc",
+    "version": 1,
+    "content": [
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "mention",
+        "attrs": {
+         "id": "acc-2",
+         "text": "@Person 2",
+         "accessLevel": "",
+         "localId": "a8de0def1978"
+        }
+       },
+       {
+        "type": "text",
+        "text": " alpha bravo charlie delta."
+       }
+      ],
+      "attrs": {
+       "localId": "fb785797854c"
+      }
+     }
+    ]
+   },
+   "updateAuthor": {
+    "self": "https://acme.atlassian.net/rest/api/3/user?accountId=acc-2",
+    "accountId": "acc-2",
+    "emailAddress": "person2@acme.example",
+    "avatarUrls": {
+     "48x48": "https://avatar-management--avatars.us-west-2.prod.public.atl-paas.net/acc-2/48",
+     "24x24": "https://avatar-management--avatars.us-west-2.prod.public.atl-paas.net/acc-2/24",
+     "16x16": "https://avatar-management--avatars.us-west-2.prod.public.atl-paas.net/acc-2/16",
+     "32x32": "https://avatar-management--avatars.us-west-2.prod.public.atl-paas.net/acc-2/32"
+    },
+    "displayName": "Person 2",
+    "active": true,
+    "timeZone": "Europe/Madrid",
+    "accountType": "atlassian"
+   },
+   "created": "2026-11-03T15:13:52.756+0100",
+   "updated": "2026-11-03T15:13:52.756+0100",
+   "parentId": 478704,
+   "jsdPublic": true
+  },
+  {
+   "self": "https://acme.atlassian.net/rest/api/3/issue/1012/comment/9002",
+   "id": "9002",
+   "author": {
+    "self": "https://acme.atlassian.net/rest/api/3/user?accountId=acc-3",
+    "accountId": "acc-3",
+    "emailAddress": "person3@acme.example",
+    "avatarUrls": {
+     "48x48": "https://avatar-management--avatars.us-west-2.prod.public.atl-paas.net/acc-3/48",
+     "24x24": "https://avatar-management--avatars.us-west-2.prod.public.atl-paas.net/acc-3/24",
+     "16x16": "https://avatar-management--avatars.us-west-2.prod.public.atl-paas.net/acc-3/16",
+     "32x32": "https://avatar-management--avatars.us-west-2.prod.public.atl-paas.net/acc-3/32"
+    },
+    "displayName": "Person 3",
+    "active": true,
+    "timeZone": "Europe/Madrid",
+    "accountType": "atlassian"
+   },
+   "body": {
+    "type": "doc",
+    "version": 1,
+    "content": [
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "mention",
+        "attrs": {
+         "id": "acc-2",
+         "text": "@Person 2",
+         "accessLevel": "",
+         "localId": "49193017-0696-4634-9483-ff0a0f656470"
+        }
+       },
+       {
+        "type": "text",
+        "text": " echo foxtrot alpha bravo charlie delta echo foxtrot alpha bravo? charlie!"
+       }
+      ],
+      "attrs": {
+       "localId": "459fdd2a68d5"
+      }
+     }
+    ]
+   },
+   "updateAuthor": {
+    "self": "https://acme.atlassian.net/rest/api/3/user?accountId=acc-3",
+    "accountId": "acc-3",
+    "emailAddress": "person3@acme.example",
+    "avatarUrls": {
+     "48x48": "https://avatar-management--avatars.us-west-2.prod.public.atl-paas.net/acc-3/48",
+     "24x24": "https://avatar-management--avatars.us-west-2.prod.public.atl-paas.net/acc-3/24",
+     "16x16": "https://avatar-management--avatars.us-west-2.prod.public.atl-paas.net/acc-3/16",
+     "32x32": "https://avatar-management--avatars.us-west-2.prod.public.atl-paas.net/acc-3/32"
+    },
+    "displayName": "Person 3",
+    "active": true,
+    "timeZone": "Europe/Madrid",
+    "accountType": "atlassian"
+   },
+   "created": "2026-11-03T15:04:02.044+0100",
+   "updated": "2026-11-03T15:04:02.044+0100",
+   "parentId": 478704,
+   "jsdPublic": true
+  },
+  {
+   "self": "https://acme.atlassian.net/rest/api/3/issue/1012/comment/9003",
+   "id": "9003",
+   "author": {
+    "self": "https://acme.atlassian.net/rest/api/3/user?accountId=acc-4",
+    "accountId": "acc-4",
+    "emailAddress": "person4@acme.example",
+    "avatarUrls": {
+     "48x48": "https://avatar-management--avatars.us-west-2.prod.public.atl-paas.net/acc-4/48",
+     "24x24": "https://avatar-management--avatars.us-west-2.prod.public.atl-paas.net/acc-4/24",
+     "16x16": "https://avatar-management--avatars.us-west-2.prod.public.atl-paas.net/acc-4/16",
+     "32x32": "https://avatar-management--avatars.us-west-2.prod.public.atl-paas.net/acc-4/32"
+    },
+    "displayName": "Person 4",
+    "active": true,
+    "timeZone": "Europe/Madrid",
+    "accountType": "atlassian"
+   },
+   "body": {
+    "type": "doc",
+    "version": 1,
+    "content": [
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "delta "
+       },
+       {
+        "type": "mention",
+        "attrs": {
+         "id": "acc-2",
+         "text": "@Person 2",
+         "accessLevel": "",
+         "localId": "0491c807-b398-42eb-b8e1-d0114b775553"
+        }
+       },
+       {
+        "type": "text",
+        "text": " ! 👋"
+       }
+      ],
+      "attrs": {
+       "localId": "04472dffbebe"
+      }
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "echo'foxtrot alpha bravo charlie delta, echo foxtrot alpha bravo charlie delta echo foxtrot alpha bravo charlie delta echo foxtrot."
+       }
+      ],
+      "attrs": {
+       "localId": "947bc70be8d1"
+      }
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "alpha bravo charlie delta echo foxtrot alpha bravo charlie, delta echo foxtrot alpha bravo charlie delta echo foxtrot alpha."
+       }
+      ],
+      "attrs": {
+       "localId": "55e5d79b812b"
+      }
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "bravo a charlie! 😊"
+       }
+      ],
+      "attrs": {
+       "localId": "ab58dd8f3696"
+      }
+     }
+    ]
+   },
+   "updateAuthor": {
+    "self": "https://acme.atlassian.net/rest/api/3/user?accountId=acc-4",
+    "accountId": "acc-4",
+    "emailAddress": "person4@acme.example",
+    "avatarUrls": {
+     "48x48": "https://avatar-management--avatars.us-west-2.prod.public.atl-paas.net/acc-4/48",
+     "24x24": "https://avatar-management--avatars.us-west-2.prod.public.atl-paas.net/acc-4/24",
+     "16x16": "https://avatar-management--avatars.us-west-2.prod.public.atl-paas.net/acc-4/16",
+     "32x32": "https://avatar-management--avatars.us-west-2.prod.public.atl-paas.net/acc-4/32"
+    },
+    "displayName": "Person 4",
+    "active": true,
+    "timeZone": "Europe/Madrid",
+    "accountType": "atlassian"
+   },
+   "created": "2026-10-28T10:29:21.990+0100",
+   "updated": "2026-10-28T10:29:21.990+0100",
+   "jsdPublic": true
+  },
+  {
+   "self": "https://acme.atlassian.net/rest/api/3/issue/1012/comment/9004",
+   "id": "9004",
+   "author": {
+    "self": "https://acme.atlassian.net/rest/api/3/user?accountId=acc-5",
+    "accountId": "acc-5",
+    "emailAddress": "person5@acme.example",
+    "avatarUrls": {
+     "48x48": "https://tracker.example/pixel.png",
+     "24x24": "https://avatar-management--avatars.us-west-2.prod.public.atl-paas.net/acc-5/24",
+     "16x16": "https://avatar-management--avatars.us-west-2.prod.public.atl-paas.net/acc-5/16",
+     "32x32": "https://avatar-management--avatars.us-west-2.prod.public.atl-paas.net/acc-5/32"
+    },
+    "displayName": "Person 5",
+    "active": true,
+    "timeZone": "Europe/Madrid",
+    "accountType": "app"
+   },
+   "body": {
+    "type": "doc",
+    "version": 1,
+    "content": [
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "[delta] "
+       },
+       {
+        "type": "hardBreak"
+       },
+       {
+        "type": "mention",
+        "attrs": {
+         "id": "acc-0",
+         "text": "@Person 0",
+         "accessLevel": ""
+        }
+       },
+       {
+        "type": "hardBreak"
+       },
+       {
+        "type": "text",
+        "text": "echo: foxtrot alpha bravo charlie"
+       }
+      ]
+     }
+    ]
+   },
+   "updateAuthor": {
+    "self": "https://acme.atlassian.net/rest/api/3/user?accountId=acc-5",
+    "accountId": "acc-5",
+    "emailAddress": "person5@acme.example",
+    "avatarUrls": {
+     "48x48": "https://avatar-management--avatars.us-west-2.prod.public.atl-paas.net/acc-5/48",
+     "24x24": "https://avatar-management--avatars.us-west-2.prod.public.atl-paas.net/acc-5/24",
+     "16x16": "https://avatar-management--avatars.us-west-2.prod.public.atl-paas.net/acc-5/16",
+     "32x32": "https://avatar-management--avatars.us-west-2.prod.public.atl-paas.net/acc-5/32"
+    },
+    "displayName": "Person 5",
+    "active": true,
+    "timeZone": "Europe/Madrid",
+    "accountType": "app"
+   },
+   "created": "2026-10-27T14:33:54.653+0100",
+   "updated": "2026-10-27T14:33:54.653+0100",
+   "jsdPublic": true
+  }
+ ]
+}

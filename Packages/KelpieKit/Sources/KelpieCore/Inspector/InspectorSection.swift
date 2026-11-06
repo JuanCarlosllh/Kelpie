@@ -1,11 +1,12 @@
 public enum InspectorSection: String, CaseIterable, Codable, Sendable {
-    case files, sourceControl, pullRequest
+    case files, sourceControl, pullRequest, issue
 
     public var title: String {
         switch self {
         case .files: "Files"
         case .sourceControl: "Source Control"
         case .pullRequest: "Pull Request"
+        case .issue: "Issue"
         }
     }
 
@@ -14,6 +15,7 @@ public enum InspectorSection: String, CaseIterable, Codable, Sendable {
         case .files: "folder"
         case .sourceControl: "arrow.triangle.branch"
         case .pullRequest: "arrow.triangle.pull"
+        case .issue: "ticket"
         }
     }
 

@@ -103,7 +103,7 @@ let package = Package(
         .testTarget(name: "KelpieTerminalTests", dependencies: ["KelpieTerminal", "GhosttyKit"]),
         .testTarget(name: "KelpieStoreTests", dependencies: ["KelpieStore", "KelpieCore"]),
         .testTarget(name: "KelpieGitTests", dependencies: ["KelpieGit", "KelpieCore"]),
-        .testTarget(name: "KelpieJiraTests", dependencies: ["KelpieJira", "KelpieCore"]),
+        .testTarget(name: "KelpieJiraTests", dependencies: ["KelpieJira", "KelpieCore", "KelpieEditor"]),
         .testTarget(name: "KelpieSessionTests", dependencies: ["KelpieSession", "KelpiePTY", "KelpieCore", "KelpieSessionCLI"]),
         .testTarget(name: "KelpieSessionHostTests", dependencies: ["KelpieSessionHost"]),
         .testTarget(name: "KelpieUITests", dependencies: ["KelpieUI", "KelpieCore", "KelpieStore", "KelpieTerminal", "KelpieGit"]),

@@ -22,6 +22,15 @@ public final class DiffView: NSScrollView, DragHosting, NSTextViewDelegate {
     public var onTopFileChange: ((Int?) -> Void)?
     public var onShowFile: ((Int) -> Void)?
 
+    /// The reach of a split review, the larger of its sides, so each side scrolls sideways as far as the other.
+    var sharedReach = 0.0 {
+        didSet {
+            guard sharedReach != oldValue else { return }
+            tile()
+            if textView.isHorizontallyResizable { textView.setFrameSize(NSSize(width: rowsView.minimumWidth, height: textView.frame.height)) }
+        }
+    }
+
     /// The old side of a split review scrolls with the new side, which alone shows a scroller.
     public init(side: DiffSide? = nil) {
         rowsView = DiffTextView(usingTextLayoutManager: false)
@@ -148,7 +157,8 @@ public final class DiffView: NSScrollView, DragHosting, NSTextViewDelegate {
     /// Without wrapping, rows narrower than the screen still need their background to its edge.
     override public func tile() {
         super.tile()
-        textView.minSize = NSSize(width: contentSize.width, height: textView.minSize.height)
+        rowsView.minimumWidth = max(contentSize.width, textWidth + sharedReach)
+        textView.minSize = NSSize(width: rowsView.minimumWidth, height: textView.minSize.height)
     }
 
     /// Code takes the style, file rows are headers and notes quiet. The link of a left-out file holds its index, never a URL.
@@ -284,6 +294,13 @@ public final class DiffView: NSScrollView, DragHosting, NSTextViewDelegate {
 
 /// Paints each added, removed and hunk header row, and each file header, across the whole width, behind the text and the selection.
 final class DiffTextView: EditorTextView {
+    var minimumWidth = 0.0
+
+    /// AppKit resets `minSize` and sizes the text down to its own lines whenever the clip view resizes, as legacy scrollers do on each tile.
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(NSSize(width: isHorizontallyResizable ? max(newSize.width, minimumWidth) : newSize.width, height: newSize.height))
+    }
+
     var document: DiffDocument? {
         didSet { needsDisplay = true }
     }

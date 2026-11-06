@@ -1,30 +1,14 @@
 import Foundation
 
-public enum JiraStatusCategory: String, Codable, Sendable {
-    case toDo
-    case inProgress
-    case done
-    case unknown
-
-    public init(key: String) {
-        switch key {
-        case "new": self = .toDo
-        case "indeterminate": self = .inProgress
-        case "done": self = .done
-        default: self = .unknown
-        }
-    }
-}
-
 public struct JiraIssue: Equatable, Sendable {
     public let key: JiraIssueKey
     public let summary: String
     public let typeName: String
     public let typeIcon: URL?
     public let status: String
-    public let category: JiraStatusCategory
+    public let category: IssueStatusCategory
 
-    public init(key: JiraIssueKey, summary: String, typeName: String, typeIcon: URL?, status: String, category: JiraStatusCategory) {
+    public init(key: JiraIssueKey, summary: String, typeName: String, typeIcon: URL?, status: String, category: IssueStatusCategory) {
         self.key = key
         self.summary = summary
         self.typeName = typeName

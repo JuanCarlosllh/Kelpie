@@ -1,0 +1,692 @@
+{
+ "type": "doc",
+ "version": 1,
+ "content": [
+  {
+   "type": "paragraph",
+   "content": [
+    {
+     "type": "text",
+     "text": "alpha bravo:",
+     "marks": [
+      {
+       "type": "strong"
+      }
+     ]
+    },
+    {
+     "type": "text",
+     "text": " charlie-delta echo\n"
+    },
+    {
+     "type": "text",
+     "text": "foxtrot golf:",
+     "marks": [
+      {
+       "type": "strong"
+      }
+     ]
+    },
+    {
+     "type": "text",
+     "text": " 00012345"
+    }
+   ],
+   "attrs": {
+    "localId": "9b062db940cd"
+   }
+  },
+  {
+   "type": "heading",
+   "attrs": {
+    "level": 3,
+    "localId": "a7d1ed650c68"
+   },
+   "content": [
+    {
+     "type": "text",
+     "text": "🖥️ hotel"
+    }
+   ]
+  },
+  {
+   "type": "paragraph",
+   "content": [
+    {
+     "type": "text",
+     "text": "alpha's bravo charlie delta (echo foxtrot) golf hotel alpha bravo charlie delta echo, foxtrot golf hotel > alpha bravo charlie delta echo foxtrot. golf hotel alpha bravo charlie1delta01 echo 65 foxtrot golf hotel alpha bravo charlie delta, echo foxtrot-2024-00001, golf hotel-alpha bravo charlie delta echo-foxtrot golf hotel alpha. bravo charlie's delta echo foxtrot golf \"hotel alpha 2012\" bravo charlie delta echo foxtrot golf 2022. hotel alpha-bravo charlie delta (echo1foxtrot01, golf hotel 2026-06-24) alpha bravo 1.38M charlie delta echo foxtrot golf hotel alpha."
+    }
+   ],
+   "attrs": {
+    "localId": "cc6004823691"
+   }
+  },
+  {
+   "type": "heading",
+   "attrs": {
+    "level": 3,
+    "localId": "c57dec2e59ce"
+   },
+   "content": [
+    {
+     "type": "text",
+     "text": "🏢 bravo"
+    }
+   ]
+  },
+  {
+   "type": "paragraph",
+   "content": [
+    {
+     "type": "text",
+     "text": "aaaaaaaa-bbbb-4charlie4-cccc-dddddddddddd",
+     "marks": [
+      {
+       "type": "code"
+      }
+     ]
+    },
+    {
+     "type": "text",
+     "text": "\ndelta echo: foxtrot golf hotel (alpha.bravo.charlie/delta/echo)"
+    }
+   ],
+   "attrs": {
+    "localId": "0310f72a1126"
+   }
+  },
+  {
+   "type": "heading",
+   "attrs": {
+    "level": 3,
+    "localId": "a3d2a00175fe"
+   },
+   "content": [
+    {
+     "type": "text",
+     "text": "🔑 foxtrot"
+    }
+   ]
+  },
+  {
+   "type": "paragraph",
+   "content": [
+    {
+     "type": "text",
+     "text": "golf2V0hotel1alpha3bravo05charlie2U5delta==",
+     "marks": [
+      {
+       "type": "code"
+      }
+     ]
+    },
+    {
+     "type": "text",
+     "text": "\necho: foxtrot1golf01 | hotel alpha: "
+    },
+    {
+     "type": "text",
+     "text": "11111111-e5bravo-2222-3333-44445555charlie97",
+     "marks": [
+      {
+       "type": "code"
+      }
+     ]
+    }
+   ],
+   "attrs": {
+    "localId": "47809312d1fb"
+   }
+  },
+  {
+   "type": "heading",
+   "attrs": {
+    "level": 3,
+    "localId": "9b1fdfddcebd"
+   },
+   "content": [
+    {
+     "type": "text",
+     "text": "👣 delta echo foxtrot"
+    }
+   ]
+  },
+  {
+   "type": "orderedList",
+   "attrs": {
+    "order": 1,
+    "localId": "8ac109948047"
+   },
+   "content": [
+    {
+     "type": "listItem",
+     "attrs": {
+      "localId": "491b0ffe754d"
+     },
+     "content": [
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "golf hotel alpha bravo charlie delta.echo.foxtrot golf hotel alpha bravo charlie > delta echo."
+        }
+       ],
+       "attrs": {
+        "localId": "94b4077d2d23"
+       }
+      }
+     ]
+    },
+    {
+     "type": "listItem",
+     "attrs": {
+      "localId": "060fb4d3beed"
+     },
+     "content": [
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "foxtrot golf hotel alpha bravo."
+        }
+       ],
+       "attrs": {
+        "localId": "9f38d5001555"
+       }
+      }
+     ]
+    },
+    {
+     "type": "listItem",
+     "attrs": {
+      "localId": "def55322fd55"
+     },
+     "content": [
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "charlie delta echo foxtrot > golf hotel alpha bravo charlie delta echo foxtrot."
+        }
+       ],
+       "attrs": {
+        "localId": "70c5f72c7c6b"
+       }
+      }
+     ]
+    },
+    {
+     "type": "listItem",
+     "attrs": {
+      "localId": "7e8fc02b097d"
+     },
+     "content": [
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "golf hotel alpha1bravo01 > charlie delta echo foxtrot 65 golf, hotel alpha-2024-00001."
+        }
+       ],
+       "attrs": {
+        "localId": "3f6cf1995ece"
+       }
+      }
+     ]
+    },
+    {
+     "type": "listItem",
+     "attrs": {
+      "localId": "3a3e100dd692"
+     },
+     "content": [
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "bravo charlie delta echo's foxtrot golf hotel alpha bravo charlie \"delta echo 2012\"."
+        }
+       ],
+       "attrs": {
+        "localId": "d5a9b812aa32"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "heading",
+   "attrs": {
+    "level": 3,
+    "localId": "0bb661ade305"
+   },
+   "content": [
+    {
+     "type": "text",
+     "text": "🔥 foxtrot golf"
+    }
+   ]
+  },
+  {
+   "type": "bulletList",
+   "content": [
+    {
+     "type": "listItem",
+     "attrs": {
+      "localId": "39ca0a6c1066"
+     },
+     "content": [
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "hotel alpha bravo charlie delta echo foxtrot golf hotel, alpha bravo charlie-delta echo foxtrot 65 golf.",
+         "marks": [
+          {
+           "type": "textColor",
+           "attrs": {
+            "color": "#bf2600"
+           }
+          }
+         ]
+        }
+       ],
+       "attrs": {
+        "localId": "ddcb43956924"
+       }
+      }
+     ]
+    },
+    {
+     "type": "listItem",
+     "attrs": {
+      "localId": "3d34d9b57352"
+     },
+     "content": [
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "hotel alpha bravo charlie 2012 delta a echo foxtrot 2022 golf.",
+         "marks": [
+          {
+           "type": "textColor",
+           "attrs": {
+            "color": "#bf2600"
+           }
+          }
+         ]
+        }
+       ],
+       "attrs": {
+        "localId": "844cf36aaffc"
+       }
+      }
+     ]
+    },
+    {
+     "type": "listItem",
+     "attrs": {
+      "localId": "824bb5d8beb4"
+     },
+     "content": [
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "hotel alpha bravo charlie delta (\"echo foxtrot golf hotel\"), alpha bravo charlie delta echo foxtrot golf hotel.",
+         "marks": [
+          {
+           "type": "textColor",
+           "attrs": {
+            "color": "#bf2600"
+           }
+          }
+         ]
+        }
+       ],
+       "attrs": {
+        "localId": "8e7069f877d3"
+       }
+      }
+     ]
+    },
+    {
+     "type": "listItem",
+     "attrs": {
+      "localId": "854874b47bd4"
+     },
+     "content": [
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "alpha bravo charlie delta 100,200 echo foxtrot (2026-08-06) golf hotel 1,300,400 → 1,300,300 → 1,300,200 (2026-09-23), alpha bravo charlie.",
+         "marks": [
+          {
+           "type": "textColor",
+           "attrs": {
+            "color": "#bf2600"
+           }
+          }
+         ]
+        }
+       ],
+       "attrs": {
+        "localId": "182137658009"
+       }
+      }
+     ]
+    },
+    {
+     "type": "listItem",
+     "attrs": {
+      "localId": "70bfa030d758"
+     },
+     "content": [
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "delta echo foxtrot golf hotel: alpha bravo 3%, 5.9 charlie 12 delta echo foxtrot, 10 golf hotel, alpha bravo charlie, delta echo, foxtrot golf hotel 443 alpha bravo charlie.delta.echo foxtrot golf.hotel.alpha.bravo.",
+         "marks": [
+          {
+           "type": "textColor",
+           "attrs": {
+            "color": "#bf2600"
+           }
+          }
+         ]
+        }
+       ],
+       "attrs": {
+        "localId": "e3e9a1b47764"
+       }
+      }
+     ]
+    },
+    {
+     "type": "listItem",
+     "attrs": {
+      "localId": "a6e7136352d3"
+     },
+     "content": [
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "charlie_delta.echo foxtrot golf hotel alpha/bravo charlie delta 2025-05-29.",
+         "marks": [
+          {
+           "type": "textColor",
+           "attrs": {
+            "color": "#bf2600"
+           }
+          }
+         ]
+        }
+       ],
+       "attrs": {
+        "localId": "eee4dde77f6b"
+       }
+      }
+     ]
+    }
+   ],
+   "attrs": {
+    "localId": "4917ecbefbd7"
+   }
+  },
+  {
+   "type": "heading",
+   "attrs": {
+    "level": 3,
+    "localId": "74e60fdb2012"
+   },
+   "content": [
+    {
+     "type": "text",
+     "text": "👩‍🚒 echo foxtrot"
+    }
+   ]
+  },
+  {
+   "type": "paragraph",
+   "content": [
+    {
+     "type": "text",
+     "text": "golf-hotel alpha bravo charlie delta echo foxtrot golf hotel alpha bravo charlie-delta echo, foxtrot golf hotel alpha bravo charlie delta echo 2022. foxtrot golf hotel alpha bravo charlie a delta echo.",
+     "marks": [
+      {
+       "type": "textColor",
+       "attrs": {
+        "color": "#006644"
+       }
+      }
+     ]
+    }
+   ],
+   "attrs": {
+    "localId": "91d96e8f4ea2"
+   }
+  },
+  {
+   "type": "heading",
+   "attrs": {
+    "level": 3,
+    "localId": "dab805890258"
+   },
+   "content": [
+    {
+     "type": "text",
+     "text": "📹 foxtrot"
+    }
+   ]
+  },
+  {
+   "type": "bulletList",
+   "content": [
+    {
+     "type": "listItem",
+     "attrs": {
+      "localId": "c1baa81f3c2d"
+     },
+     "content": [
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "golf hotel alpha bravo charlie 00012345 delta echo foxtrot golf hotel 2026-09-24."
+        }
+       ],
+       "attrs": {
+        "localId": "4f651a538295"
+       }
+      }
+     ]
+    }
+   ],
+   "attrs": {
+    "localId": "6e083be464a4"
+   }
+  },
+  {
+   "type": "mediaGroup",
+   "content": [
+    {
+     "type": "media",
+     "attrs": {
+      "type": "file",
+      "id": "media-312",
+      "collection": ""
+     }
+    }
+   ]
+  },
+  {
+   "type": "bulletList",
+   "content": [
+    {
+     "type": "listItem",
+     "attrs": {
+      "localId": "ee207b96d61e"
+     },
+     "content": [
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "alpha bravo charlie delta echo foxtrot (golf hotel alpha, bravo charlie, delta echo, foxtrot golf)."
+        }
+       ],
+       "attrs": {
+        "localId": "6eb258b85d8c"
+       }
+      }
+     ]
+    }
+   ],
+   "attrs": {
+    "localId": "6ae31c773e1b"
+   }
+  },
+  {
+   "type": "mediaSingle",
+   "attrs": {
+    "width": 644,
+    "widthType": "pixel",
+    "localId": "c337831d3a6b",
+    "layout": "align-start"
+   },
+   "content": [
+    {
+     "type": "media",
+     "attrs": {
+      "type": "file",
+      "id": "media-327",
+      "alt": "image.png",
+      "collection": "",
+      "localId": "3aaedb4ef9c8",
+      "height": 768,
+      "width": 1199
+     }
+    }
+   ]
+  },
+  {
+   "type": "paragraph",
+   "attrs": {
+    "localId": "6fa706173b89"
+   }
+  },
+  {
+   "type": "bulletList",
+   "content": [
+    {
+     "type": "listItem",
+     "attrs": {
+      "localId": "a76b79a4a372"
+     },
+     "content": [
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "hotel: alpha-2024-00001 (bravo) | charlie: delta5000001 echo foxtrot5000002 (golf 2026-08-30)"
+        }
+       ],
+       "attrs": {
+        "localId": "0acf75930b7d"
+       }
+      }
+     ]
+    }
+   ],
+   "attrs": {
+    "localId": "b0759fc39e2f"
+   }
+  },
+  {
+   "type": "paragraph",
+   "attrs": {
+    "localId": "0beaae590f59"
+   }
+  },
+  {
+   "type": "heading",
+   "attrs": {
+    "level": 2,
+    "localId": "815e408d2093"
+   },
+   "content": [
+    {
+     "type": "text",
+     "text": "hotel"
+    }
+   ]
+  },
+  {
+   "type": "bulletList",
+   "content": [
+    {
+     "type": "listItem",
+     "attrs": {
+      "localId": "fa73fde5983a"
+     },
+     "content": [
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "alpha bravo charlie delta / echo foxtrot / golf: hotel alpha bravo 2022 charlie (64-delta), 10.0.12345.6789 (echo1foxtrot01, golf hotel)"
+        }
+       ],
+       "attrs": {
+        "localId": "b2d21c695a40"
+       }
+      }
+     ]
+    },
+    {
+     "type": "listItem",
+     "attrs": {
+      "localId": "d8795d1fa4e0"
+     },
+     "content": [
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "alpha bravo: 11.1.1.1"
+        }
+       ],
+       "attrs": {
+        "localId": "aabd475828b0"
+       }
+      }
+     ]
+    }
+   ],
+   "attrs": {
+    "localId": "9d5d0b780591"
+   }
+  }
+ ]
+}

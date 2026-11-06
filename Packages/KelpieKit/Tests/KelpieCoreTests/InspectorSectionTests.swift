@@ -3,9 +3,9 @@ import Testing
 
 struct InspectorSectionTests {
     /// The icon bar shows the sections in this order, which the user chose.
-    @Test func theBarOrderIsFilesThenSourceControlThenPullRequest() {
-        #expect(InspectorSection.allCases.map(\.title) == ["Files", "Source Control", "Pull Request"])
-        #expect(InspectorSection.allCases.map(\.symbol) == ["folder", "arrow.triangle.branch", "arrow.triangle.pull"])
+    @Test func theBarOrderIsFilesThenSourceControlThenPullRequestThenIssue() {
+        #expect(InspectorSection.allCases.map(\.title) == ["Files", "Source Control", "Pull Request", "Issue"])
+        #expect(InspectorSection.allCases.map(\.symbol) == ["folder", "arrow.triangle.branch", "arrow.triangle.pull", "ticket"])
     }
 
     @Test(arguments: InspectorSection.allCases)
@@ -19,7 +19,7 @@ struct InspectorSectionTests {
 
     @Test(arguments: ["git", "Files", "", "pull-request"])
     func anUnknownSectionListsTheValidNames(argument: String) {
-        #expect(throws: CommandError.invalidArguments("section must be one of files, sourceControl, pullRequest")) {
+        #expect(throws: CommandError.invalidArguments("section must be one of files, sourceControl, pullRequest, issue")) {
             try InspectorSection.target(in: ["section": argument])
         }
     }

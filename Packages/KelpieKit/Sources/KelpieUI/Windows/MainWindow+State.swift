@@ -35,6 +35,7 @@ extension MainWindow {
                 pullRequestPanel: model.shownInspectorSection == .pullRequest ? model.pullRequestPanel.snapshot(of: workspace.selected) : nil,
                 sourceControlPanel: model.shownInspectorSection == .sourceControl ? model.sourceControlPanel.snapshot(of: workspace.selected) : nil,
                 filesPanel: model.shownInspectorSection == .files ? filesPanel() : nil,
+                issuePanel: model.shownInspectorSection == .issue ? model.issuePanel.snapshot(of: workspace.selected) : nil,
             )]
             : []
         return AppSnapshot(

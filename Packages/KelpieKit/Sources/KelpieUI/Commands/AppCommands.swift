@@ -178,6 +178,10 @@ public enum AppCommands {
         registry.register(.openJiraIssue) { arguments in
             try window.openJiraIssue(of: arguments.isEmpty ? nil : Space.target(in: arguments))
         }
+        registry.register(.openIssue) { arguments in
+            let target = try IssueItem.target(in: arguments)
+            try window.openIssue(of: target.space, item: target.item)
+        }
     }
 
     private static func registerBrowser(in registry: CommandRegistry, window: MainWindow) {
@@ -213,7 +217,7 @@ public enum AppCommands {
         }
     }
 
-    private static func registerSettings(in registry: CommandRegistry, settings: SettingsWindow) {
+    static func registerSettings(in registry: CommandRegistry, settings: SettingsWindow) {
         registry.register(.openSettings) { arguments in
             try arguments.rejectUnknown(allowing: "key", "section")
             if let key = arguments["key"] {

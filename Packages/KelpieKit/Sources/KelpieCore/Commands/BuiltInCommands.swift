@@ -14,6 +14,7 @@ public extension CommandDescriptor {
     static let openPullRequest = CommandDescriptor(id: "pullRequest.open", title: "Open Pull Request")
     static let previewPullRequest = CommandDescriptor(id: "pullRequest.preview", title: "Show Pull Request Details")
     static let openJiraIssue = CommandDescriptor(id: "jiraIssue.open", title: "Open Jira Issue")
+    static let openIssue = CommandDescriptor(id: "issue.open", title: "Open Issue")
     static let splitPane = CommandDescriptor(id: "pane.split", title: "Split Pane")
     static let moveTerminal = CommandDescriptor(id: "terminal.move", title: "Move Terminal")
     static let focusPane = CommandDescriptor(id: "pane.focus", title: "Focus Pane")

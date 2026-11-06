@@ -387,6 +387,19 @@ fails_with "the Scratchpad has no Jira issue" jiraIssue.open space=scratchpad
 fails_with "this space has no Jira issue" jiraIssue.open "space=$keyed"
 fails_with "this space has no Jira issue" jiraIssue.open "space=$repo_project"
 fails_with bogus jiraIssue.open space=scratchpad bogus=1
+[[ -z "$(state '.windows[0].issuePanel // empty')" ]] || fail "state reports the Issue section while the inspector hides it"
+bin/kelpie invoke inspector.select section=issue >/dev/null || fail "inspector.select of the Issue section failed"
+bin/kelpie invoke --timeout 60 space.select "space=$keyed" >/dev/null || fail "space.select of the keyed worktree failed"
+wait_state '.windows[0].issuePanel.absence' notConfigured "the Issue section of a keyed branch without Jira credentials did not ask for Settings"
+bin/kelpie invoke --timeout 60 space.select "space=$repo_project" >/dev/null || fail "space.select of the repository project failed"
+wait_state '.windows[0].issuePanel.absence' noIssue "the Issue section of a branch without a key did not say it names no issue"
+bin/kelpie invoke space.select space=scratchpad >/dev/null || fail "space.select of the Scratchpad failed"
+wait_state '.windows[0].issuePanel.absence' scratchpad "the Issue section did not say the Scratchpad has no issue"
+fails_with "the Scratchpad has no issue" issue.open space=scratchpad
+fails_with "this space has no issue" issue.open "space=$keyed" issue=ACME-1
+fails_with bogus issue.open space=scratchpad bogus=1
+bin/kelpie invoke inspector.toggle >/dev/null || fail "inspector.toggle failed after the Issue section"
+sleep 1
 bin/kelpie invoke --timeout 60 worktree.delete "worktree=$keyed" force=true >/dev/null || fail "worktree.delete of the keyed worktree failed"
 [[ ! -e "$keyed" && -z "$(repo_git branch --list ACME-2)" ]] || fail "worktree.delete kept the keyed worktree or its branch"
 bin/kelpie invoke settings.reset key=jira.site >/dev/null || fail "settings.reset of jira.site failed"

@@ -148,10 +148,10 @@ struct JiraRefreshTests {
     }
 
     @Test("status categories map Jira's keys", arguments: [
-        ("new", JiraStatusCategory.toDo), ("indeterminate", .inProgress), ("done", .done), ("other", .unknown),
+        ("new", IssueStatusCategory.toDo), ("indeterminate", .inProgress), ("done", .done), ("other", .unknown),
     ])
-    func categoryKeys(key: String, expected: JiraStatusCategory) {
-        #expect(JiraStatusCategory(key: key) == expected)
+    func categoryKeys(key: String, expected: IssueStatusCategory) {
+        #expect(IssueStatusCategory(key: key) == expected)
     }
 
     // Catches: a late success of a request started before a 429 clears the Retry-After block, so the next refresh asks inside the window Jira named
@@ -191,5 +191,48 @@ struct JiraRefreshTests {
         refresh.fail(.timedOut, at: now + .seconds(700))
         #expect(refresh.due([abc1, abc2], now: now + .seconds(819)).isEmpty)
         #expect(refresh.due([abc1, abc2], now: now + .seconds(820)) == [abc1, abc2])
+    }
+}
+
+extension JiraRefreshTests {
+    // Catches: the rename changes the raw values, so saved layouts and the socket's state read a different word
+    @Test
+    func rawValuesKeepTheWordsTheStateAlreadyUses() throws {
+        #expect(IssueStatusCategory.toDo.rawValue == "toDo")
+        #expect(IssueStatusCategory.inProgress.rawValue == "inProgress")
+        #expect(IssueStatusCategory.done.rawValue == "done")
+        #expect(IssueStatusCategory.unknown.rawValue == "unknown")
+        #expect(try JSONDecoder().decode(IssueStatusCategory.self, from: Data("\"inProgress\"".utf8)) == .inProgress)
+    }
+
+    // Catches: a category key Jira writes in another case or adds later reads as a real category
+    @Test(arguments: [
+        ("new", IssueStatusCategory.toDo),
+        ("indeterminate", .inProgress),
+        ("done", .done),
+        ("NEW", .unknown),
+        ("Done", .unknown),
+        ("", .unknown),
+        ("undefined", .unknown),
+        (" done", .unknown),
+    ])
+    func jiraKeysMapToCategories(_ key: String, _ expected: IssueStatusCategory) {
+        #expect(IssueStatusCategory(key: key) == expected)
+    }
+
+    // Catches: the snapshot the socket reports names the category with the new type's Swift case name instead of the old word
+    @Test
+    func snapshotEncodesTheCategoryWord() throws {
+        let issue = try JiraIssue(
+            key: #require(JiraIssueKey("ACME-1")),
+            summary: "S",
+            typeName: "Bug",
+            typeIcon: nil,
+            status: "In Progress",
+            category: .inProgress,
+        )
+        let data = try JSONEncoder().encode(JiraIssueSnapshot(issue, url: nil))
+        let text = try #require(String(data: data, encoding: .utf8))
+        #expect(text.contains("\"statusCategory\":\"inProgress\""))
     }
 }
