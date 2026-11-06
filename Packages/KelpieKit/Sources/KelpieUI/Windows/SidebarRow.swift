@@ -1,11 +1,18 @@
 import KelpieCore
 
+/// What Left and Right open or close: a project, or the Detached row at its end.
+enum SidebarFold: Equatable {
+    case project(ProjectID)
+    case detached(ProjectID)
+}
+
 /// One flat list with stable IDs, so row transitions, scrolling and keyboard stops all find the same row.
 enum SidebarRow: Identifiable, Equatable {
     case project(Project, isMissing: Bool)
     case header(Project, isExpanded: Bool, isBusy: Bool)
     case base(Project, label: String, pullRequest: PullRequest?, jiraIssue: JiraRowIssue? = nil)
     case worktree(WorktreeRow)
+    case detached(Project, paths: [String], isExpanded: Bool)
     case group(SpaceGroup, count: Int)
 
     var id: String {
@@ -13,12 +20,13 @@ enum SidebarRow: Identifiable, Equatable {
         case let .project(project, _), let .header(project, _, _): "project-\(project.id.rawValue)"
         case let .base(project, _, _, _): "base-\(project.id.rawValue)"
         case let .worktree(row): "worktree-\(row.path)"
+        case let .detached(project, _, _): "detached-\(project.id.rawValue)"
         case let .group(group, _): "group-\(group.id)"
         }
     }
 
     @MainActor
-    static func rows(for model: WorkspaceModel, collapsed: Set<ProjectID>) -> [SidebarRow] {
+    static func rows(for model: WorkspaceModel, collapsed: Set<ProjectID>, openDetached: Set<ProjectID> = []) -> [SidebarRow] {
         guard model.groupBy == .project else { return groupedRows(for: model) }
         return model.shownProjects.flatMap { shown -> [SidebarRow] in
             let project = shown.project
@@ -30,9 +38,17 @@ enum SidebarRow: Identifiable, Equatable {
             guard isExpanded else { return [header] }
             let children = [SidebarRow.base(project, label: repository.baseLabel, pullRequest: repository.basePullRequest, jiraIssue: repository.baseJiraIssue)]
                 + repository.worktrees.map(SidebarRow.worktree)
-            guard let spaces = shown.spaces else { return [header] + children }
-            return [header] + spaces.compactMap { space in children.first { $0.space == space } }
+            let shownChildren = shown.spaces.map { spaces in spaces.compactMap { space in children.first { $0.space == space } } } ?? children
+            return [header] + shownChildren.filter { !$0.isDetachedWorktree }
+                + folded(shownChildren.filter(\.isDetachedWorktree), of: project, isOpen: openDetached.contains(project.id))
         }
+    }
+
+    /// A worktree being deleted takes no selection and runs no agents, so the row never stands for it.
+    private static func folded(_ rows: [SidebarRow], of project: Project, isOpen: Bool) -> [SidebarRow] {
+        guard !rows.isEmpty else { return [] }
+        let paths = rows.filter { !$0.isDeleting }.compactMap(\.space?.worktreePath)
+        return [.detached(project, paths: paths, isExpanded: isOpen)] + (isOpen ? rows : [])
     }
 
     /// Outside Project grouping the rows are spaces, and collapsing a project hides nothing.
@@ -66,7 +82,7 @@ extension SidebarRow {
         switch self {
         case let .project(project, _), let .base(project, _, _, _): .project(project.id)
         case let .worktree(row): .worktree(row.path)
-        case .header, .group: nil
+        case .header, .detached, .group: nil
         }
     }
 
@@ -74,7 +90,7 @@ extension SidebarRow {
         switch self {
         case let .base(_, _, pullRequest, _): pullRequest
         case let .worktree(row): row.pullRequest
-        case .project, .header, .group: nil
+        case .project, .header, .detached, .group: nil
         }
     }
 
@@ -82,22 +98,24 @@ extension SidebarRow {
         switch self {
         case let .base(_, _, _, jiraIssue): jiraIssue
         case let .worktree(row): row.jiraIssue
-        case .project, .header, .group: nil
+        case .project, .header, .detached, .group: nil
         }
     }
 
     var accessibilityValue: String {
         if case let .header(_, isExpanded, _) = self { return isExpanded ? "Expanded" : "Collapsed" }
+        if case let .detached(_, _, isExpanded) = self { return isExpanded ? "Expanded" : "Collapsed" }
         if isDeleting { return "Deleting" }
         let issue = jiraIssue.map { "Jira issue \($0.issue.key.rawValue)" }
         let pullRequest = pullRequest.map { "Pull request \($0.number), \($0.status.label.lowercased())" }
         return [issue, pullRequest].compactMap(\.self).joined(separator: ", ")
     }
 
-    /// A collapsed header stands for its hidden rows, so a keyboard user can reach and open it.
+    /// A collapsed header or Detached row stands for its hidden rows, so a keyboard user can reach and open it.
     static func stops(in rows: [SidebarRow]) -> [(id: String, space: Space)] {
         [(scratchpadID, .scratchpad)] + rows.filter { !$0.isDeleting }.compactMap { row in
             if case let .header(project, false, _) = row { return (row.id, .project(project.id)) }
+            if case let .detached(_, paths, false) = row, let first = paths.first { return (row.id, .worktree(first)) }
             return row.space.map { (row.id, $0) }
         }
     }
@@ -105,6 +123,7 @@ extension SidebarRow {
     @MainActor
     static func highlighted(_ selected: Space, in rows: [SidebarRow], model: WorkspaceModel) -> String? {
         if let stop = stops(in: rows).first(where: { $0.space == selected }) { return stop.id }
+        if let row = rows.first(where: { $0.hides(selected) }) { return row.id }
         return header(of: selected, in: rows, model: model).flatMap { $0.expansion?.isExpanded == false ? $0.id : nil }
     }
 
@@ -116,14 +135,19 @@ extension SidebarRow {
         return target == selected ? nil : target
     }
 
+    /// Left closes the open Detached row of a shown detached worktree, and the project otherwise.
     @MainActor
-    static func collapsing(_ selected: Space, in rows: [SidebarRow], model: WorkspaceModel) -> ProjectID? {
-        header(of: selected, in: rows, model: model)?.expansion.flatMap { $0.isExpanded ? $0.project : nil }
+    static func collapsing(_ selected: Space, in rows: [SidebarRow], model: WorkspaceModel) -> SidebarFold? {
+        if case let .detached(project, _, true)? = detachedRow(holding: selected, in: rows) { return .detached(project.id) }
+        return header(of: selected, in: rows, model: model)?.expansion.flatMap { $0.isExpanded ? .project($0.project) : nil }
     }
 
+    /// Right opens a closed project first, then the Detached row that still hides the selection.
     @MainActor
-    static func expanding(_ selected: Space, in rows: [SidebarRow], model: WorkspaceModel) -> ProjectID? {
-        header(of: selected, in: rows, model: model)?.expansion.flatMap { $0.isExpanded ? nil : $0.project }
+    static func expanding(_ selected: Space, in rows: [SidebarRow], model: WorkspaceModel) -> SidebarFold? {
+        if let expansion = header(of: selected, in: rows, model: model)?.expansion, !expansion.isExpanded { return .project(expansion.project) }
+        if case let .detached(project, _, false)? = detachedRow(holding: selected, in: rows) { return .detached(project.id) }
+        return nil
     }
 
     /// A project tree leaves a gap after each project's rows, and a grouped list only before each later group.
@@ -138,7 +162,7 @@ extension SidebarRow {
     var movable: Project? {
         switch self {
         case let .project(project, _), let .header(project, _, _): project
-        case .base, .worktree, .group: nil
+        case .base, .worktree, .detached, .group: nil
         }
     }
 
@@ -154,7 +178,8 @@ extension SidebarRow {
     }
 
     var isHeader: Bool {
-        expansion != nil || isGroup
+        if case .detached = self { return true }
+        return expansion != nil || isGroup
     }
 
     var isGroup: Bool {
@@ -163,13 +188,41 @@ extension SidebarRow {
 
     var isChild: Bool {
         switch self {
-        case .base, .worktree: true
+        case .base, .worktree, .detached: true
         case .project, .header, .group: false
         }
     }
 
+    var isDetachedWorktree: Bool {
+        if case let .worktree(row) = self { row.isDetached } else { false }
+    }
+
+    /// What a click on the row opens or closes, where a click selects nothing.
+    var fold: SidebarFold? {
+        switch self {
+        case let .header(project, _, _): .project(project.id)
+        case let .detached(project, _, _): .detached(project.id)
+        case .project, .base, .worktree, .group: nil
+        }
+    }
+
+    /// The tree indents a project's rows, and the worktrees of its open Detached row once more.
+    var treeDepth: Int {
+        isDetachedWorktree ? 2 : isChild ? 1 : 0
+    }
+
     private var expansion: (project: ProjectID, isExpanded: Bool)? {
         if case let .header(project, isExpanded, _) = self { (project.id, isExpanded) } else { nil }
+    }
+
+    private func hides(_ space: Space) -> Bool {
+        guard case let .detached(_, paths, false) = self, let path = space.worktreePath else { return false }
+        return paths.contains(path)
+    }
+
+    private static func detachedRow(holding space: Space, in rows: [SidebarRow]) -> SidebarRow? {
+        guard let path = space.worktreePath else { return nil }
+        return rows.first { if case let .detached(_, paths, _) = $0 { paths.contains(path) } else { false } }
     }
 
     @MainActor

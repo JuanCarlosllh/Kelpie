@@ -28,10 +28,12 @@ public final class GitWorktrees: WorktreeManaging {
         guard result.status != Self.notRepository else { throw .notRepository }
         guard result.status == 0 else { throw .gitFailed }
         return WorktreeList.parse(result.output).map { worktree in
-            Worktree(
-                path: Folder.realPath(worktree.path) ?? worktree.path,
+            let path = Folder.realPath(worktree.path) ?? worktree.path
+            return Worktree(
+                path: path,
                 head: worktree.head,
                 branch: worktree.branch,
+                rebasing: worktree.branch == nil ? Self.rebasedBranch(in: path) : nil,
                 isPrunable: worktree.isPrunable,
                 isLocked: worktree.isLocked,
             )

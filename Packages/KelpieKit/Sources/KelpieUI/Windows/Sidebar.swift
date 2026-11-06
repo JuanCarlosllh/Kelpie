@@ -101,11 +101,11 @@ struct Sidebar: View {
                 return press.modifiers.contains(.option) ? moveProject(offset) : move(offset)
             }
             .onKeyPress(.leftArrow) {
-                if let project = SidebarRow.collapsing(model.selected, in: rows, model: model) { toggle(project) }
+                if let fold = SidebarRow.collapsing(model.selected, in: rows, model: model) { self.fold(fold) }
                 return .handled
             }
             .onKeyPress(.rightArrow) {
-                if let project = SidebarRow.expanding(model.selected, in: rows, model: model) { toggle(project) }
+                if let fold = SidebarRow.expanding(model.selected, in: rows, model: model) { self.fold(fold) }
                 return .handled
             }
             .onKeyPress(.space) { previewPullRequest() }
@@ -127,7 +127,7 @@ struct Sidebar: View {
     }
 
     private var rows: [SidebarRow] {
-        SidebarRow.rows(for: model, collapsed: model.collapsed)
+        SidebarRow.rows(for: model, collapsed: model.collapsed, openDetached: model.openDetached)
     }
 
     private var highlightedID: String? {
@@ -164,6 +164,8 @@ struct Sidebar: View {
             BaseRowView(project: project, branch: label, pullRequest: pullRequest, jiraIssue: jiraIssue, isBusy: model.busy.contains(project.id), model: model)
         case let .worktree(worktree):
             WorktreeRowView(row: worktree, model: model, project: model.groupBy == .project ? nil : model.projectName(of: .worktree(worktree.path)))
+        case let .detached(_, paths, isExpanded):
+            DetachedRowView(count: paths.count, isExpanded: isExpanded)
         case .group:
             EmptyView()
         }
@@ -186,7 +188,7 @@ struct Sidebar: View {
             OpenJiraIssueButton(row: row, model: model)
             OpenPullRequestButton(row: row, model: model)
             DeleteWorktreeButton(path: worktree.path, model: model)
-        case .group:
+        case .detached, .group:
             EmptyView()
         }
     }
@@ -219,10 +221,10 @@ struct Sidebar: View {
         model.canReorder ? row.movable : nil
     }
 
-    /// The tree indents a project's rows, and a grouped list indents every row under its header.
+    /// The tree indents by depth, and a grouped list indents every row under its header.
     private func indent(of row: SidebarRow) -> Double {
         switch model.groupBy {
-        case .project: row.isChild ? Self.childIndent : 0
+        case .project: Double(row.treeDepth) * Self.childIndent
         case .none: 0
         case .status, .pullRequest: Self.childIndent
         }
@@ -230,12 +232,16 @@ struct Sidebar: View {
 
     private func tap(_ row: SidebarRow) {
         guard !row.isDeleting else { return }
-        if case let .header(project, _, _) = row { return toggle(project.id) }
+        if let fold = row.fold { return self.fold(fold) }
         if let space = row.space { leave(to: space) }
     }
 
     private func toggle(_ project: ProjectID) {
-        withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { model.toggle(project) }
+        fold(.project(project))
+    }
+
+    private func fold(_ fold: SidebarFold) {
+        withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { model.toggle(fold) }
     }
 
     /// A failed window command shows an alert, so a row without a pull request leaves Space alone.

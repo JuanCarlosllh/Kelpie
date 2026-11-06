@@ -11,7 +11,7 @@ extension WorkspaceModel {
         projectOrder.arrange(spaceFacts, by: groupBy, pinned: pinnedSpaces)
     }
 
-    /// The spaces in the user order: projects as listed, each base first, then its worktrees as git lists them.
+    /// The spaces in the user order: projects as listed, each base first, then its branch worktrees and its detached ones, each as git lists them.
     var spaceFacts: [SpaceFacts] {
         projects.flatMap { project in
             spaces(of: project.id).map { space in
@@ -32,8 +32,16 @@ extension WorkspaceModel {
             return shownGroups.map { SidebarGroupSnapshot(id: $0.group.id, spaces: $0.spaces.map(\.argument)) }
         }
         return shownProjects.map { shown in
-            SidebarGroupSnapshot(id: "project-\(shown.project.id.rawValue)", spaces: (shown.spaces ?? spaces(of: shown.project.id)).map(\.argument))
+            let spaces = detachedLast(shown.spaces ?? spaces(of: shown.project.id), of: shown.project.id)
+            return SidebarGroupSnapshot(id: "project-\(shown.project.id.rawValue)", spaces: spaces.map(\.argument))
         }
+    }
+
+    /// The tree folds detached worktrees behind one row at the end of their project, even when Agent Activity ranks them higher.
+    private func detachedLast(_ spaces: [Space], of project: ProjectID) -> [Space] {
+        let detached = Set(repositories[project]?.worktrees.filter(\.isDetached).map(\.path) ?? [])
+        let isDetached = { (space: Space) in space.worktreePath.map(detached.contains) ?? false }
+        return spaces.filter { !isDetached($0) } + spaces.filter(isDetached)
     }
 
     func projectName(of space: Space) -> String? {

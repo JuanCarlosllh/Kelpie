@@ -109,3 +109,30 @@ struct SidebarGroupHeader: View {
         .accessibilityAddTraits(.isHeader)
     }
 }
+
+/// The last row of a project in the tree, which folds its detached worktrees as a disclosure group does.
+struct DetachedRowView: View {
+    let count: Int
+    let isExpanded: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Label {
+                Text("Detached")
+            } icon: {
+                Image(systemName: "chevron.right")
+                    .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                    .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: isExpanded)
+                    .accessibilityHidden(true)
+            }
+            Spacer(minLength: 4)
+            if count > 0 {
+                Text(count, format: .number)
+                    .monospacedDigit()
+            }
+        }
+        .foregroundStyle(.secondary)
+        .help("Worktrees with no branch checked out")
+    }
+}

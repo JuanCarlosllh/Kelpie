@@ -43,4 +43,17 @@ struct WindowTitleTests {
 
         #expect(WindowTitle(of: .project(app), in: workspace) == WindowTitle(title: "notes", subtitle: ""))
     }
+
+    @Test("Catches: the title bar reading a bare commit while a rebase has the worktree or the project folder off its branch")
+    func aRebasingCheckoutShowsItsBranchInTheTitleBar() {
+        var workspace = Workspace()
+        workspace.add(folder: "/work/app")
+        workspace.update([
+            Worktree(path: "/work/app", head: head, branch: nil, rebasing: "main", isPrunable: false),
+            Worktree(path: fix, head: head, branch: nil, rebasing: "ACME-2/fix", isPrunable: false),
+        ], of: app)
+
+        #expect(WindowTitle(of: .project(app), in: workspace).subtitle == "rebasing main")
+        #expect(WindowTitle(of: .worktree(fix), in: workspace).subtitle == "rebasing ACME-2/fix")
+    }
 }

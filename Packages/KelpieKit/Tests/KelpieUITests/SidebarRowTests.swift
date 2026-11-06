@@ -8,7 +8,7 @@ struct SidebarRowTests {
     private let app = Project(id: ProjectID(rawValue: 1), name: "app", folder: "/work/app")
     private let notes = Project(id: ProjectID(rawValue: 2), name: "notes", folder: "/work/notes")
     private let base = Worktree(path: "/work/app", head: "abc1234", branch: "main", isPrunable: false)
-    private let feature = WorktreeRow(Worktree(path: "/w/app/feature", head: "def5678", branch: nil, isPrunable: false), isMissing: false)
+    private let feature = WorktreeRow(Worktree(path: "/w/app/feature", head: "def5678", branch: "feature", isPrunable: false), isMissing: false)
 
     private func model(listing: Bool) -> WorkspaceModel {
         let model = WorkspaceModel()
@@ -167,10 +167,10 @@ struct SidebarRowTests {
         let open = SidebarRow.rows(for: model, collapsed: [])
         let closed = SidebarRow.rows(for: model, collapsed: [app.id])
 
-        #expect(SidebarRow.collapsing(.worktree(feature.path), in: open, model: model) == app.id)
-        #expect(SidebarRow.collapsing(.project(app.id), in: open, model: model) == app.id)
+        #expect(SidebarRow.collapsing(.worktree(feature.path), in: open, model: model) == .project(app.id))
+        #expect(SidebarRow.collapsing(.project(app.id), in: open, model: model) == .project(app.id))
         #expect(SidebarRow.collapsing(.worktree(feature.path), in: closed, model: model) == nil)
-        #expect(SidebarRow.expanding(.worktree(feature.path), in: closed, model: model) == app.id)
+        #expect(SidebarRow.expanding(.worktree(feature.path), in: closed, model: model) == .project(app.id))
         #expect(SidebarRow.expanding(.project(app.id), in: open, model: model) == nil)
     }
 
