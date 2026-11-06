@@ -41,14 +41,23 @@ struct StoreDownloads: Sendable {
     var session = StoreDownloads.session
     var allows = StoreDownloads.googleHosts
 
+    /// One request for every extension, as Chrome's updater sends it, answered per id.
+    func checks(for extensions: [(id: String, version: String)]) async throws -> [String: UpdateCheck] {
+        let (reply, response) = try await session.data(from: ChromeWebStore.updateCheckURL(for: extensions, service: service))
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw StoreDownloadError.serviceFailed }
+        return try ChromeWebStore.updateChecks(in: reply)
+    }
+
     /// Writes `<id>.crx` into `folder`, which should be new and empty, and returns it.
     func fetch(_ id: String, into folder: URL) async throws -> URL {
-        let check = ChromeWebStore.updateCheckURL(for: [(id, ChromeWebStore.noVersion)], service: service)
-        let (reply, response) = try await session.data(from: check)
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw StoreDownloadError.serviceFailed }
-        let answer = try ChromeWebStore.updateChecks(in: reply)[id]
+        let answer = try await checks(for: [(id, ChromeWebStore.noVersion)])[id]
         if case let .unavailable(status) = answer { throw StoreDownloadError.unavailable(status) }
         guard case let .available(_, package, size, sha256) = answer else { throw StoreDownloadError.notInStore }
+        return try await download(id, from: package, size: size, sha256: sha256, into: folder)
+    }
+
+    /// The package an update check named, kept only from a trusted host and with the size and SHA-256 the check gave.
+    func download(_ id: String, from package: URL, size: Int, sha256: String, into folder: URL) async throws -> URL {
         guard let host = package.host(), allows(host) else { throw StoreDownloadError.untrustedHost }
         guard size <= Self.limit else { throw StoreDownloadError.tooLarge }
         let (file, served) = try await session.download(from: package)

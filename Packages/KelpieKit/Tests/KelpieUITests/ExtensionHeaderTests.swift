@@ -174,7 +174,24 @@ final class ExtensionHeaderTests {
         #expect(store.headerState.storeID == nil)
 
         try await host.remove(id)
-        #expect(store.headerState.storeID == id)
+        #expect(await eventually { store.shownHeader.storeID == id })
+    }
+
+    @Test("Catches: a button the extension turned off that still runs from the socket, shows as on, or runs for another tab")
+    func aDisabledActionIsGreyAndRefused() async throws {
+        let tab = try open(server.url("/").absoluteString)
+        let content = try #require(tabs[tab])
+        let source = root.appending(path: "off")
+        try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
+        let manifest = #"{"manifest_version": 3, "name": "Off", "version": "1.0", "action": {}, "background": {"service_worker": "background.js"}}"#
+        try Data(manifest.utf8).write(to: source.appending(path: "manifest.json"))
+        try Data("browser.action.disable();".utf8).write(to: source.appending(path: "background.js"))
+
+        try await host.install(from: source, id: id, origin: .store)
+
+        #expect(await eventually { content.shownHeader.extensions.first?.isEnabled == false })
+        #expect(throws: ExtensionHostError.actionDisabled) { try self.host.performAction(self.id, in: tab) }
+        #expect(throws: ExtensionHostError.noWindow) { try self.host.performAction(self.id, in: TabID(rawValue: 99)) }
     }
 
     @Test("Catches: a fold width off by one, so the header folds at exactly the width it was meant to keep its buttons")

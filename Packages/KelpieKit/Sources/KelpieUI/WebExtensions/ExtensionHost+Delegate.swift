@@ -4,13 +4,15 @@ import WebKit
 
 extension ExtensionHost: WKWebExtensionControllerDelegate {
     public func webExtensionController(
-        _: WKWebExtensionController, presentActionPopup action: WKWebExtension.Action, for _: WKWebExtensionContext,
+        _: WKWebExtensionController, presentActionPopup action: WKWebExtension.Action, for context: WKWebExtensionContext,
         completionHandler: @escaping ((any Error)?) -> Void,
     ) {
         do {
             try present(action)
             completionHandler(nil)
         } catch {
+            let id = context.uniqueIdentifier
+            Log.extensions.error("popup of \(id, privacy: .public) not shown: \(String(describing: error), privacy: .public)")
             completionHandler(error)
         }
     }

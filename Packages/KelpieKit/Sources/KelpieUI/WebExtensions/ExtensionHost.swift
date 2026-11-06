@@ -12,6 +12,10 @@ public enum ExtensionHostError: Error, Equatable, CustomStringConvertible {
     case noOptions
     case busy
     case noPopup
+    case noUpdate
+    case versionChanged
+    case actionDisabled
+    case changed
 
     public var description: String {
         switch self {
@@ -24,6 +28,10 @@ public enum ExtensionHostError: Error, Equatable, CustomStringConvertible {
         case .noOptions: "the extension has no options page"
         case .busy: "the extension is already being installed"
         case .noPopup: "the extension's button has no popup"
+        case .noUpdate: "the extension has no update waiting for approval"
+        case .versionChanged: "the Chrome Web Store now serves another version than the one reviewed, so review it again"
+        case .actionDisabled: "the extension turned its button off for that tab"
+        case .changed: "the extension changed while its update was installing, so the update stopped"
         }
     }
 }
@@ -40,6 +48,7 @@ public final class ExtensionHost: NSObject {
     var downloads = StoreDownloads()
     var installing: Set<String> = []
     var popup: ShownPopup?
+    var updates: Task<Void, Never>?
 
     public convenience init(file: any ExtensionStoring, browserStore: UUID) {
         self.init(file: file, configuration: .init(identifier: browserStore), store: WKWebsiteDataStore(forIdentifier: browserStore))
@@ -69,9 +78,13 @@ public final class ExtensionHost: NSObject {
     }
 
     /// Grants every permission and site the extension asks for, as Chrome does at install.
+    /// An update passes the entry it started from, so a remove or a disable while it downloaded is not undone.
     @discardableResult
-    func install(from source: URL, id: String, origin: InstalledExtension.Source) async throws -> InstalledExtension {
+    func install(
+        from source: URL, id: String, origin: InstalledExtension.Source, expecting: String? = nil, replacing: InstalledExtension? = nil,
+    ) async throws -> InstalledExtension {
         guard let version = try await WKWebExtension(resourceBaseURL: source).version else { throw ExtensionHostError.noVersion }
+        guard expecting == nil || expecting == version else { throw ExtensionHostError.versionChanged }
         let file = file
         let copied = try await Task.detached { try file.copyPackage(from: source, id: id, version: version) }.value
         let webExtension = try await WKWebExtension(resourceBaseURL: copied)
@@ -80,6 +93,7 @@ public final class ExtensionHost: NSObject {
             id: id, name: webExtension.displayName ?? id, version: version, source: origin, permissions: review.permissions, sites: review.sites,
         )
         let previous = file.load()
+        if let replacing, previous.extensions.first(where: { $0.id == id }) != replacing { throw stopped(id) }
         try commit { $0.extensions.removeAll { $0.id == id }; $0.extensions.append(entry) }
         await bridge.closePages(of: id)
         unload(id)
@@ -131,11 +145,19 @@ public final class ExtensionHost: NSObject {
     }
 
     /// Edits the saved list, not the one read at launch, so a change before `loadAll` keeps every other entry.
-    private func commit(_ change: (inout InstalledExtensions) -> Void) throws {
+    /// Headers read the list for Add to Kelpie, so each change redraws them, also for an extension that is not running.
+    func commit(_ change: (inout InstalledExtensions) -> Void) throws {
         var next = file.load()
         change(&next)
         try file.save(next)
         installed = next
+        bridge.refreshHeaders()
+    }
+
+    /// An update that stops for a remove takes its copied package with it, as the remove took the others.
+    func stopped(_ id: String) -> ExtensionHostError {
+        if !file.load().extensions.contains(where: { $0.id == id }) { file.removePackages(of: id) }
+        return .changed
     }
 
     func isEnabled(_ id: String) -> Bool {
@@ -180,7 +202,7 @@ public final class ExtensionHost: NSObject {
         bridge.refreshHeaders()
     }
 
-    private func unload(_ id: String) {
+    func unload(_ id: String) {
         guard let context = contexts.removeValue(forKey: id) else { return }
         do {
             try controller.unload(context)

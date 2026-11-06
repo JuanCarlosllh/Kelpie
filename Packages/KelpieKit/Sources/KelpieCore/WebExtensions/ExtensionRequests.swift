@@ -8,11 +8,17 @@ public struct ExtensionInstallRequest: Equatable, Sendable {
     }
 
     public let source: Source
+    /// The version an install sheet showed, so a store that moved on since is refused rather than installed unseen.
+    public let version: String?
 
     public init(arguments: [String: String]) throws(CommandError) {
-        try arguments.rejectUnknown(allowing: "path", "store", "grant")
+        try arguments.rejectUnknown(allowing: "path", "store", "grant", "version")
         guard arguments["grant"] == "all" else {
             throw .invalidArguments("grant=all is required, because an install grants every permission and site the extension asks for")
+        }
+        version = arguments["version"]
+        if let version, arguments["store"] == nil || !InstalledExtension.isValidVersion(version) {
+            throw .invalidArguments("version takes an extension version and goes with store")
         }
         switch (arguments["path"], arguments["store"]) {
         case let (path?, nil):
@@ -80,5 +86,25 @@ public struct ExtensionActionRequest: Equatable, Sendable {
         var rest = arguments
         tab = try rest.takeID("terminal").map(TabID.init)
         id = try ExtensionTargetRequest(arguments: rest).id
+    }
+}
+
+/// `extension.update` checks the store now. With `extension` it approves the update that extension waits with, which needs `grant=all`.
+public struct ExtensionUpdateRequest: Equatable, Sendable {
+    public let approve: String?
+
+    public init(arguments: [String: String]) throws(CommandError) {
+        try arguments.rejectUnknown(allowing: "extension", "grant")
+        switch (arguments["extension"], arguments["grant"]) {
+        case (nil, nil):
+            approve = nil
+        case let (id?, "all"?):
+            guard ExtensionID.isValid(id) else { throw .invalidArguments("extension must be an extension id") }
+            approve = id
+        case (_?, _):
+            throw .invalidArguments("grant=all is required, because an approved update gets every permission and site it adds")
+        case (nil, _?):
+            throw .invalidArguments("grant=all approves one update, so name it with extension")
+        }
     }
 }

@@ -64,14 +64,34 @@ final class ExtensionBridge {
     }
 
     /// A page of an extension that stops cannot work, so it closes, as Chrome closes them.
-    func closePages(of id: String) async {
-        let pages = snapshot.tabs.filter { tab in content?(tab).flatMap { URL(string: $0.location) }.flatMap(ExtensionPage.id(of:)) == id }
-        for page in pages {
+    /// Returns each closed page with its pane, so an update can open the pages again on the new package.
+    @discardableResult
+    func closePages(of id: String) async -> [(location: String, pane: PaneID?)] {
+        let pages = snapshot.tabs.compactMap { tab in
+            content?(tab).map(\.location).flatMap { URL(string: $0).flatMap(ExtensionPage.id(of:)) == id ? (tab, $0) : nil }
+        }
+        var closed: [(location: String, pane: PaneID?)] = []
+        for (page, location) in pages {
+            let shown = pane?(page)
             do {
                 try await perform?(.closeTerminal, ["terminal": String(page.rawValue), "force": "true"])
+                closed.append((location, shown))
             } catch {
                 let reason = String(describing: error)
                 Log.extensions.error("page \(page.rawValue, privacy: .public) of \(id, privacy: .public) not closed: \(reason, privacy: .public)")
+            }
+        }
+        return closed
+    }
+
+    func reopen(_ pages: [(location: String, pane: PaneID?)]) async {
+        for (location, pane) in pages {
+            var arguments = ["url": location]
+            arguments["pane"] = pane.map { String($0.rawValue) }
+            do {
+                try await perform?(.openBrowser, arguments)
+            } catch {
+                Log.extensions.error("extension page not opened again: \(String(describing: error), privacy: .public)")
             }
         }
     }

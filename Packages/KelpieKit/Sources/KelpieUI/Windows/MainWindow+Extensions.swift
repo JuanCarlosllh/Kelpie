@@ -46,7 +46,8 @@ extension MainWindow {
         }
     }
 
-    /// Add to Kelpie downloads the package to show what it asks for, and the command downloads and checks it again to install it.
+    /// Add to Kelpie downloads the package to show what it asks for, and the command downloads and checks it again to install it,
+    /// refusing a version the sheet did not show.
     func chooseStoreExtension(_ id: String) {
         Task {
             let staging = FileManager.default.temporaryDirectory.appending(path: "kelpie-review-\(UUID().uuidString)")
@@ -55,7 +56,9 @@ extension MainWindow {
                 let host = try extensionHost()
                 let review = try await ExtensionReview(WKWebExtension(resourceBaseURL: host.downloads.fetch(id, into: staging)))
                 guard await ExtensionSheet.confirm(review, in: window) else { return }
-                run(.installExtension, ["store": id, "grant": "all"])
+                var arguments = ["store": id, "grant": "all"]
+                if !review.version.isEmpty { arguments["version"] = review.version }
+                run(.installExtension, arguments)
             } catch {
                 present(error, from: .installExtension)
             }

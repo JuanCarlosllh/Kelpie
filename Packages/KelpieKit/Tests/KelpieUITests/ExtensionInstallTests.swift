@@ -195,6 +195,20 @@ final class ExtensionStoreInstallTests {
         #expect(!host.isLoaded(id))
     }
 
+    @Test("Catches: Add to Kelpie installing a version its sheet never showed, because the store moved on while the sheet was open")
+    func aStoreInstallOfAnotherVersionThanReviewedLeavesNothing() async throws {
+        let server = try await serve(package())
+        defer { server.stop() }
+
+        await #expect(throws: ExtensionHostError.versionChanged) {
+            try await self.host.install(ExtensionInstallRequest(arguments: ["store": self.id, "grant": "all", "version": "1.0"]))
+        }
+
+        #expect(file.load().extensions.isEmpty)
+        #expect(file.package(id: id, version: "2.0") == nil)
+        #expect(!host.isLoaded(id))
+    }
+
     @Test("Catches: a staging folder left in the temporary folder when a package that passes the size and hash checks is not an extension")
     func theStagingFolderGoesWhenTheInstallFails() async throws {
         let server = try await serve(Data("not an extension".utf8))

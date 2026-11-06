@@ -83,6 +83,16 @@ final class StoreDownloadsTests {
         #expect(!FileManager.default.fileExists(atPath: folder.path))
     }
 
+    @Test("Catches: a reply that leaves the id out or has no update read as another failure, or as a package", arguments: [
+        #"<gupdate xmlns="http://www.google.com/update2/response" protocol="2.0"></gupdate>"#,
+        #"<gupdate xmlns="http://www.google.com/update2/response" protocol="2.0"><app appid="ddkjiahejlhfcafbddmgiahcphecmpfh" status="ok">"#
+            + #"<updatecheck status="noupdate"/></app></gupdate>"#,
+    ])
+    func aReplyWithoutAPackageIsNotInTheStore(reply: String) async throws {
+        await #expect(throws: StoreDownloadError.notInStore) { try await fetch { _ in reply } }
+        #expect(!FileManager.default.fileExists(atPath: folder.path))
+    }
+
     @Test func onlyGoogleHostsServePackages() {
         #expect(StoreDownloads.googleHosts("clients2.google.com"))
         #expect(StoreDownloads.googleHosts("clients2.googleusercontent.com"))

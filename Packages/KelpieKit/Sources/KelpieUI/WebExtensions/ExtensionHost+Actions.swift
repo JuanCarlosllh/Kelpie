@@ -18,9 +18,15 @@ extension ExtensionHost {
     }
 
     /// WebKit answers with the popup through `presentActionPopup`, or fires `action.onClicked` when there is none.
+    /// A tab the bridge does not know would run the action for the active tab instead, so it fails.
     func performAction(_ id: String, in tab: TabID?) throws {
         guard let context = contexts[id] else { throw ExtensionHostError.notLoaded }
-        context.performAction(for: tab.flatMap(bridge.adapter(of:)))
+        let adapter = try tab.map { tab in
+            guard let adapter = bridge.adapter(of: tab) else { throw ExtensionHostError.noWindow }
+            return adapter
+        }
+        guard context.action(for: adapter)?.isEnabled == true else { throw ExtensionHostError.actionDisabled }
+        context.performAction(for: adapter)
     }
 
     /// The popup hangs under the header of its tab, as Safari's does under its toolbar.
@@ -32,7 +38,7 @@ extension ExtensionHost {
         let anchor = NSRect(x: page.bounds.width - 120, y: 0, width: 24, height: BrowserPage.headerHeight)
         popover.behavior = .transient
         popover.show(relativeTo: anchor, of: page, preferredEdge: .maxY)
-        popup = ShownPopup(extension: action.webExtensionContext?.uniqueIdentifier ?? "", terminal: tab.id, popover: popover)
+        popup = ShownPopup(extension: action.webExtensionContext?.uniqueIdentifier ?? "", terminal: tab.id, popover: popover, action: action)
     }
 }
 
@@ -41,9 +47,16 @@ struct ShownPopup {
     let `extension`: String
     let terminal: TabID
     weak var popover: NSPopover?
+    weak var action: WKWebExtension.Action?
 
     var snapshot: ExtensionPopupSnapshot? {
         guard let popover, popover.isShown else { return nil }
         return ExtensionPopupSnapshot(extension: `extension`, terminal: terminal, window: popover.contentViewController?.view.window?.windowNumber)
+    }
+
+    /// WebKit keeps running an extension's old background script while any view of its old pages lives, so the popup's view goes at once.
+    func close() {
+        popover?.close()
+        action?.closePopup()
     }
 }

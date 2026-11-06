@@ -25,6 +25,15 @@ struct BrowserRequestsTests {
         #expect(throws: CommandError.self) { try BrowserOpenRequest(arguments: arguments) }
     }
 
+    @Test("Catches: an update that cannot open an extension's page again, or a web load that a page could point at one")
+    func onlyOpenTakesAnExtensionPage() throws {
+        let page = "webkit-extension://ddkjiahejlhfcafbddmgiahcphecmpfh/options.html"
+
+        #expect(try BrowserOpenRequest(arguments: ["url": page]).url?.absoluteString == page)
+        #expect(throws: CommandError.self) { try BrowserOpenRequest(arguments: ["url": "webkit-extension://not-an-id/options.html"]) }
+        #expect(throws: CommandError.self) { try BrowserLoadRequest(arguments: ["url": page]) }
+    }
+
     @Test func loadNeedsAURLAndTakesATab() throws {
         let request = try BrowserLoadRequest(arguments: ["url": "example.com", "terminal": "4"])
 
@@ -107,5 +116,20 @@ extension BrowserRequestsTests {
 
         #expect(debug == BrowserStoreID.resolve(environment: [:], variant: "debug"))
         #expect(debug != BrowserStoreID.resolve(environment: ["KELPIE_SESSIONS": ""], variant: "release"))
+    }
+
+    @Test("Catches: an extension page taken with a user part or an empty host, which no extension view could run", arguments: [
+        "webkit-extension://ddkjiahejlhfcafbddmgiahcphecmpfh@evil.example/x", "webkit-extension:///options.html", "webkit-extension://abc/x",
+        "WEBKIT-EXTENSION://EVIL.EXAMPLE/x",
+    ])
+    func openRefusesAnExtensionPageWithoutAnExtensionID(page: String) {
+        #expect(throws: CommandError.self) { try BrowserOpenRequest(arguments: ["url": page]) }
+    }
+
+    @Test("Catches: the extension page rule letting other schemes through browser.open", arguments: [
+        "javascript:alert(1)", "data:text/html,hi", "ftp://example.com/", "blob:https://example.com/x",
+    ])
+    func openStillRefusesOtherSchemes(url: String) {
+        #expect(throws: CommandError.self) { try BrowserOpenRequest(arguments: ["url": url]) }
     }
 }

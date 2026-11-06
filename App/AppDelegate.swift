@@ -83,6 +83,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #endif
         Task {
             await extensions.loadAll()
+            extensions.startUpdates()
             await window.restore()
             server = startControlServer()
             await window.refreshWorktrees()

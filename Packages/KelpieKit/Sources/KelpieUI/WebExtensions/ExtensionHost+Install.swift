@@ -18,7 +18,7 @@ extension ExtensionHost {
         case .store:
             let staging = FileManager.default.temporaryDirectory.appending(path: "kelpie-store-\(UUID().uuidString)")
             defer { try? FileManager.default.removeItem(at: staging) }
-            return try await install(from: downloads.fetch(id, into: staging), id: id, origin: .store)
+            return try await install(from: downloads.fetch(id, into: staging), id: id, origin: .store, expecting: request.version)
         }
     }
 
