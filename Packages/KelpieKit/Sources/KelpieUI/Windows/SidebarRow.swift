@@ -197,6 +197,20 @@ extension SidebarRow {
         if case let .worktree(row) = self { row.isDetached } else { false }
     }
 
+    /// What a click on the row opens or closes, where a click selects nothing.
+    var fold: SidebarFold? {
+        switch self {
+        case let .header(project, _, _): .project(project.id)
+        case let .detached(project, _, _): .detached(project.id)
+        case .project, .base, .worktree, .group: nil
+        }
+    }
+
+    /// The tree indents a project's rows, and the worktrees of its open Detached row once more.
+    var treeDepth: Int {
+        isDetachedWorktree ? 2 : isChild ? 1 : 0
+    }
+
     private var expansion: (project: ProjectID, isExpanded: Bool)? {
         if case let .header(project, isExpanded, _) = self { (project.id, isExpanded) } else { nil }
     }

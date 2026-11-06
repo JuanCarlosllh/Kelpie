@@ -24,6 +24,18 @@ struct SidebarDetachedKeysTests {
         SidebarRow.rows(for: model, collapsed: closedProject ? [app.id] : [], openDetached: isOpen ? [app.id] : [])
     }
 
+    // Catches: a click on the Detached row doing nothing, or closing the whole project instead of the row
+    @Test func aClickFoldsTheHeaderOrDetachedRowItLandsOn() {
+        let rows = rows(of: model)
+
+        #expect(rows.map(\.fold) == [.project(app.id), nil, nil, .detached(app.id), nil])
+    }
+
+    // Catches: the worktrees of an open Detached row drawn level with the branches above them
+    @Test func theWorktreesOfAnOpenRowSitOneLevelDeeperThanTheBranches() {
+        #expect(rows(of: model, isOpen: true).map(\.treeDepth) == [0, 1, 1, 1, 2, 2, 0])
+    }
+
     // Catches: hidden detached worktrees that no key can reach, or an open row that takes a stop of its own
     @Test func aClosedRowIsOneStopForItsFirstWorktreeAndAnOpenRowIsNone() {
         let model = model

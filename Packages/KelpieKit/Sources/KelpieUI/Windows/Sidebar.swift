@@ -221,10 +221,10 @@ struct Sidebar: View {
         model.canReorder ? row.movable : nil
     }
 
-    /// The tree indents a project's rows and the worktrees of its Detached row once more, and a grouped list indents every row under its header.
+    /// The tree indents by depth, and a grouped list indents every row under its header.
     private func indent(of row: SidebarRow) -> Double {
         switch model.groupBy {
-        case .project: row.isDetachedWorktree ? 2 * Self.childIndent : row.isChild ? Self.childIndent : 0
+        case .project: Double(row.treeDepth) * Self.childIndent
         case .none: 0
         case .status, .pullRequest: Self.childIndent
         }
@@ -232,8 +232,7 @@ struct Sidebar: View {
 
     private func tap(_ row: SidebarRow) {
         guard !row.isDeleting else { return }
-        if case let .header(project, _, _) = row { return toggle(project.id) }
-        if case let .detached(project, _, _) = row { return fold(.detached(project.id)) }
+        if let fold = row.fold { return self.fold(fold) }
         if let space = row.space { leave(to: space) }
     }
 
