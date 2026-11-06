@@ -164,7 +164,7 @@ struct Sidebar: View {
             BaseRowView(project: project, branch: label, pullRequest: pullRequest, jiraIssue: jiraIssue, isBusy: model.busy.contains(project.id), model: model)
         case let .worktree(worktree):
             WorktreeRowView(row: worktree, model: model, project: model.groupBy == .project ? nil : model.projectName(of: .worktree(worktree.path)))
-        case .group:
+        case .detached, .group:
             EmptyView()
         }
     }
@@ -186,7 +186,7 @@ struct Sidebar: View {
             OpenJiraIssueButton(row: row, model: model)
             OpenPullRequestButton(row: row, model: model)
             DeleteWorktreeButton(path: worktree.path, model: model)
-        case .group:
+        case .detached, .group:
             EmptyView()
         }
     }

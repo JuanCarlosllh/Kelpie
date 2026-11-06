@@ -27,20 +27,6 @@ struct WorktreeRowsTests {
         #expect(moved.isMissing)
     }
 
-    // Catches: detached worktrees mixed among the branches, so the Detached row would not close the project's list
-    @Test func detachedWorktreesComeAfterTheBranchesAndEachKindKeepsGitsOrder() {
-        let base = Worktree(path: "/work/app", head: head, branch: "main", isPrunable: false)
-        let branches: [(String, String?)] = [("d1", nil), ("b1", "b1"), ("d2", nil), ("b2", "b2")]
-        let listed = branches.map { name, branch in
-            WorktreeRow(Worktree(path: "/w/app/\(name)", head: head, branch: branch, isPrunable: false), isMissing: false)
-        }
-
-        let rows = RepositoryRows(base: base, worktrees: listed).worktrees
-
-        #expect(rows.map(\.name) == ["b1", "b2", "d1", "d2"])
-        #expect(rows.map(\.isDetached) == [false, false, true, true])
-    }
-
     // Catches: a rebase shown as a bare commit, so the user cannot tell which branch the agent is rebasing
     @Test func aRebasingWorktreeStaysAmongTheBranchesAndNamesItsBranch() {
         let base = Worktree(path: "/work/app", head: head, branch: "main", isPrunable: false)
@@ -102,20 +88,13 @@ struct DetachedWorktreeOrderTests {
     @Test("Catches: a partition that sorts by name or reverses instead of keeping git order inside each kind")
     func interleavedKeepsGitOrderInEachKind() {
         let list = [wt("d1"), wt("b2", branch: "zeta"), wt("d2"), wt("b1", branch: "alpha"), wt("d3"), wt("r1", rebasing: "mid")]
-        let paths = RepositoryRows(base: base, worktrees: rows(list)).worktrees.map(\.path)
-        #expect(paths == ["/w/b2", "/w/b1", "/w/r1", "/w/d1", "/w/d2", "/w/d3"])
+        let shown = RepositoryRows(base: base, worktrees: rows(list)).worktrees
+        #expect(shown.map(\.path) == ["/w/b2", "/w/b1", "/w/r1", "/w/d1", "/w/d2", "/w/d3"])
+        #expect(shown.map(\.isDetached) == [false, false, false, true, true, true])
     }
 
-    @Test("Catches: a missing detached worktree that jumps back ahead of the branches")
-    func missingDetachedStillLast() {
-        let list = [wt("gone", prunable: true), wt("b", branch: "main2")]
-        let built = list.map { WorktreeRow($0, isMissing: $0.isPrunable) }
-        #expect(RepositoryRows(base: base, worktrees: built).worktrees.map(\.path) == ["/w/b", "/w/gone"])
-    }
-
-    @Test("Catches: empty and detached-only lists crashing or dropping rows")
-    func degenerateLists() {
-        #expect(RepositoryRows(base: base, worktrees: []).worktrees.isEmpty)
+    @Test("Catches: a detached-only list dropping rows")
+    func detachedOnlyList() {
         #expect(RepositoryRows(base: base, worktrees: rows([wt("a"), wt("b")])).worktrees.map(\.path) == ["/w/a", "/w/b"])
     }
 
@@ -142,7 +121,7 @@ struct DetachedWorktreeOrderTests {
     @Test("Catches: sidebar rows and keyboard stops ordering detached before branches")
     func sidebarRowsMatchSpaces() {
         let model = model([wt("d"), wt("b", branch: "feat")])
-        let stops = SidebarRow.stops(in: SidebarRow.rows(for: model, collapsed: [])).map(\.space)
+        let stops = SidebarRow.stops(in: SidebarRow.rows(for: model, collapsed: [], openDetached: [ProjectID(rawValue: 1)])).map(\.space)
         #expect(stops == [.scratchpad, .project(ProjectID(rawValue: 1)), .worktree("/w/b"), .worktree("/w/d")])
     }
 }

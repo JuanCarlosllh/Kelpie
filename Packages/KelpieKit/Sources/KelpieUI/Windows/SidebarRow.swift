@@ -6,6 +6,7 @@ enum SidebarRow: Identifiable, Equatable {
     case header(Project, isExpanded: Bool, isBusy: Bool)
     case base(Project, label: String, pullRequest: PullRequest?, jiraIssue: JiraRowIssue? = nil)
     case worktree(WorktreeRow)
+    case detached(Project, paths: [String], isExpanded: Bool)
     case group(SpaceGroup, count: Int)
 
     var id: String {
@@ -13,12 +14,13 @@ enum SidebarRow: Identifiable, Equatable {
         case let .project(project, _), let .header(project, _, _): "project-\(project.id.rawValue)"
         case let .base(project, _, _, _): "base-\(project.id.rawValue)"
         case let .worktree(row): "worktree-\(row.path)"
+        case let .detached(project, _, _): "detached-\(project.id.rawValue)"
         case let .group(group, _): "group-\(group.id)"
         }
     }
 
     @MainActor
-    static func rows(for model: WorkspaceModel, collapsed: Set<ProjectID>) -> [SidebarRow] {
+    static func rows(for model: WorkspaceModel, collapsed: Set<ProjectID>, openDetached: Set<ProjectID> = []) -> [SidebarRow] {
         guard model.groupBy == .project else { return groupedRows(for: model) }
         return model.shownProjects.flatMap { shown -> [SidebarRow] in
             let project = shown.project
@@ -30,9 +32,15 @@ enum SidebarRow: Identifiable, Equatable {
             guard isExpanded else { return [header] }
             let children = [SidebarRow.base(project, label: repository.baseLabel, pullRequest: repository.basePullRequest, jiraIssue: repository.baseJiraIssue)]
                 + repository.worktrees.map(SidebarRow.worktree)
-            guard let spaces = shown.spaces else { return [header] + children }
-            return [header] + spaces.compactMap { space in children.first { $0.space == space } }
+            let shownChildren = shown.spaces.map { spaces in spaces.compactMap { space in children.first { $0.space == space } } } ?? children
+            return [header] + shownChildren.filter { !$0.isDetachedWorktree }
+                + folded(shownChildren.filter(\.isDetachedWorktree), of: project, isOpen: openDetached.contains(project.id))
         }
+    }
+
+    private static func folded(_ rows: [SidebarRow], of project: Project, isOpen: Bool) -> [SidebarRow] {
+        guard !rows.isEmpty else { return [] }
+        return [.detached(project, paths: rows.compactMap(\.space?.worktreePath), isExpanded: isOpen)] + (isOpen ? rows : [])
     }
 
     /// Outside Project grouping the rows are spaces, and collapsing a project hides nothing.
@@ -66,7 +74,7 @@ extension SidebarRow {
         switch self {
         case let .project(project, _), let .base(project, _, _, _): .project(project.id)
         case let .worktree(row): .worktree(row.path)
-        case .header, .group: nil
+        case .header, .detached, .group: nil
         }
     }
 
@@ -74,7 +82,7 @@ extension SidebarRow {
         switch self {
         case let .base(_, _, pullRequest, _): pullRequest
         case let .worktree(row): row.pullRequest
-        case .project, .header, .group: nil
+        case .project, .header, .detached, .group: nil
         }
     }
 
@@ -82,12 +90,13 @@ extension SidebarRow {
         switch self {
         case let .base(_, _, _, jiraIssue): jiraIssue
         case let .worktree(row): row.jiraIssue
-        case .project, .header, .group: nil
+        case .project, .header, .detached, .group: nil
         }
     }
 
     var accessibilityValue: String {
         if case let .header(_, isExpanded, _) = self { return isExpanded ? "Expanded" : "Collapsed" }
+        if case let .detached(_, _, isExpanded) = self { return isExpanded ? "Expanded" : "Collapsed" }
         if isDeleting { return "Deleting" }
         let issue = jiraIssue.map { "Jira issue \($0.issue.key.rawValue)" }
         let pullRequest = pullRequest.map { "Pull request \($0.number), \($0.status.label.lowercased())" }
@@ -138,7 +147,7 @@ extension SidebarRow {
     var movable: Project? {
         switch self {
         case let .project(project, _), let .header(project, _, _): project
-        case .base, .worktree, .group: nil
+        case .base, .worktree, .detached, .group: nil
         }
     }
 
@@ -154,7 +163,8 @@ extension SidebarRow {
     }
 
     var isHeader: Bool {
-        expansion != nil || isGroup
+        if case .detached = self { return true }
+        return expansion != nil || isGroup
     }
 
     var isGroup: Bool {
@@ -163,9 +173,13 @@ extension SidebarRow {
 
     var isChild: Bool {
         switch self {
-        case .base, .worktree: true
+        case .base, .worktree, .detached: true
         case .project, .header, .group: false
         }
+    }
+
+    var isDetachedWorktree: Bool {
+        if case let .worktree(row) = self { row.isDetached } else { false }
     }
 
     private var expansion: (project: ProjectID, isExpanded: Bool)? {

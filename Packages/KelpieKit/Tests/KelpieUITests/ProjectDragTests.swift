@@ -39,6 +39,22 @@ struct ProjectDragTests {
         #expect(ProjectDrag.groups(of: rows, frames: frames.filter { $0.key != rows[2].id }).isEmpty)
     }
 
+    // Catches: the Detached row starting a group of its own, which would add a drop slot inside its project
+    @Test func theDetachedRowBelongsToTheGroupOfItsProject() {
+        let rows: [SidebarRow] = [
+            .header(app, isExpanded: true, isBusy: false),
+            .detached(app, paths: ["/w/app/d"], isExpanded: false),
+            .project(notes, isMissing: false),
+        ]
+        let frames = [
+            rows[0].id: CGRect(x: 0, y: 40, width: 200, height: 32),
+            rows[1].id: CGRect(x: 0, y: 72, width: 200, height: 32),
+            rows[2].id: CGRect(x: 0, y: 116, width: 200, height: 32),
+        ]
+
+        #expect(ProjectDrag.groups(of: rows, frames: frames) == groups)
+    }
+
     @Test(arguments: [(0.0, 0), (60.0, 0), (80.0, 1), (130.0, 1), (140.0, 2), (500.0, 2)])
     func theSlotCountsTheGroupsWhoseMiddleIsAboveThePointer(pointer: Double, slot: Int) {
         #expect(ProjectDrag.slot(at: CGFloat(pointer), in: groups) == slot)

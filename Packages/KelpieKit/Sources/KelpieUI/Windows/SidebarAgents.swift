@@ -68,10 +68,13 @@ extension WorkspaceModel {
         [.project(project)] + (repositories[project]?.worktrees.map { .worktree($0.path) } ?? [])
     }
 
-    /// Other rows list their agents below them, so only a collapsed header shows a state on the row.
+    /// Other rows list their agents below them, so only a closed header or Detached row shows a state on the row.
     func rowState(of row: SidebarRow) -> AgentState? {
-        guard case let .header(project, false, _) = row else { return nil }
-        return urgentState(of: spaces(of: project.id))
+        switch row {
+        case let .header(project, false, _): urgentState(of: spaces(of: project.id))
+        case let .detached(_, paths, false): urgentState(of: paths.map(Space.worktree))
+        default: nil
+        }
     }
 
     func toggleAgents(_ space: Space) {

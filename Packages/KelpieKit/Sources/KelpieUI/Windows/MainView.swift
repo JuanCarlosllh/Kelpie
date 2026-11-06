@@ -31,6 +31,7 @@ public final class WorkspaceModel {
     var repositories: [ProjectID: RepositoryRows] = [:]
     var busy: Set<ProjectID> = []
     var collapsed: Set<ProjectID> = []
+    var openDetached: Set<ProjectID> = []
     var projectOrder = ProjectOrder.manual
     var groupBy = SidebarGrouping.project
     var agents: [Space: [AgentLine]] = [:]
@@ -157,6 +158,10 @@ public final class WorkspaceModel {
 
     func toggle(_ project: ProjectID) {
         if collapsed.remove(project) == nil { collapsed.insert(project) }
+    }
+
+    func toggleDetached(_ project: ProjectID) {
+        if openDetached.remove(project) == nil { openDetached.insert(project) }
     }
 
     func canDrop(_ terminal: TabID?, on pane: PaneID, side: Side?) -> Bool {
