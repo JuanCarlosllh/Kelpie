@@ -2,15 +2,22 @@ public struct Worktree: Codable, Sendable, Equatable {
     public let path: String
     public let head: String
     public let branch: String?
+    /// The branch a rebase in progress checks out again. Git lists the worktree as detached until it ends.
+    public let rebasing: String?
     public let isPrunable: Bool
     public let isLocked: Bool
 
-    public init(path: String, head: String, branch: String?, isPrunable: Bool, isLocked: Bool = false) {
+    public init(path: String, head: String, branch: String?, rebasing: String? = nil, isPrunable: Bool, isLocked: Bool = false) {
         self.path = path
         self.head = head
         self.branch = branch
+        self.rebasing = rebasing
         self.isPrunable = isPrunable
         self.isLocked = isLocked
+    }
+
+    public var isDetached: Bool {
+        branch == nil && rebasing == nil
     }
 }
 
