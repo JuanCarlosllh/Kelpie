@@ -104,6 +104,32 @@ final class ExtensionSettingsTests {
         _ = window
     }
 
+    @Test("Catches: a failed control of the Extensions section that only logs, shows a raw Foundation dump, or stays after the next control works")
+    func aFailedControlSaysWhy() async throws {
+        let registry = CommandRegistry()
+        registry.register(.enableExtension) { [host] arguments in
+            let request = try ExtensionTargetRequest(arguments: arguments, takesEnabled: true)
+            try await host.setEnabled(request.id, request.enabled)
+        }
+        registry.register(.updateExtensions) { [host] arguments in try await host.update(ExtensionUpdateRequest(arguments: arguments)) }
+        let window = SettingsWindow(model: model, registry: registry)
+        try await install()
+        let closed = try #require(URL(string: "https://127.0.0.1:9/service"))
+        host.downloads = StoreDownloads(service: closed, session: URLSession(configuration: .ephemeral), allows: { $0 == "127.0.0.1" })
+
+        model.approveUpdate(of: id)
+        #expect(await eventually { self.model.extensionFailures[self.id] == ExtensionHostError.noUpdate.description })
+        model.checkForUpdates()
+        #expect(await eventually { self.model.updateCheckFailure != nil })
+        let shown = try #require(model.updateCheckFailure)
+        #expect(!shown.contains("UserInfo") && !shown.contains("Error Domain"), "shown: \(shown)")
+
+        model.setExtension(id, enabled: false)
+        #expect(await eventually { self.host.snapshots().first?.enabled == false })
+        #expect(model.extensionFailures[id] == nil)
+        _ = window
+    }
+
     @Test("Catches: a badge the extension cleared that state still reports, or a shown badge that state leaves out")
     func stateCarriesTheBadgeOnlyWhileTheButtonShowsOne() async throws {
         let source = root.appending(path: "clearing")

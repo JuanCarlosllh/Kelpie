@@ -1,3 +1,4 @@
+import Foundation
 import KelpieCore
 import Observation
 
@@ -12,6 +13,9 @@ public final class SettingsModel {
     /// The panel of File > Install Extension… lives with the main window.
     @ObservationIgnored public var chooseExtension: () -> Void = {}
     private(set) var failures: [SettingKey: String] = [:]
+    /// Why the last control of each extension failed, until its next one, and why the last Check for Updates failed.
+    private(set) var extensionFailures: [String: String] = [:]
+    private(set) var updateCheckFailure: String?
     @ObservationIgnored weak var window: SettingsWindow?
     @ObservationIgnored private let store: any SettingsStoring
     @ObservationIgnored private let terminal: any TerminalConfiguring
@@ -74,23 +78,35 @@ public final class SettingsModel {
     }
 
     func setExtension(_ id: String, enabled: Bool) {
-        window?.run(.enableExtension, ["extension": id, "enabled": String(enabled)])
+        run(for: id, .enableExtension, ["extension": id, "enabled": String(enabled)])
     }
 
     func openOptions(of id: String) {
-        window?.run(.openExtensionOptions, ["extension": id])
+        run(for: id, .openExtensionOptions, ["extension": id])
     }
 
     func removeExtension(_ id: String) {
-        window?.run(.removeExtension, ["extension": id])
+        run(for: id, .removeExtension, ["extension": id])
     }
 
     func approveUpdate(of id: String) {
-        window?.run(.updateExtensions, ["extension": id, "grant": "all"])
+        run(for: id, .updateExtensions, ["extension": id, "grant": "all"])
     }
 
     func checkForUpdates() {
-        window?.run(.updateExtensions, [:])
+        updateCheckFailure = nil
+        window?.run(.updateExtensions, [:]) { [weak self] in self?.updateCheckFailure = Self.message(of: $0) }
+    }
+
+    private func run(for id: String, _ descriptor: CommandDescriptor, _ arguments: [String: String]) {
+        extensionFailures[id] = nil
+        window?.run(descriptor, arguments) { [weak self] in self?.extensionFailures[id] = Self.message(of: $0) }
+    }
+
+    /// Foundation and WebKit errors come as an NSError with a sentence of their own, and Kelpie's errors describe themselves.
+    private static func message(of error: any Error) -> String {
+        if let reason = (error as? CommandError).flatMap(\.reason) { return reason }
+        return type(of: error) is NSError.Type ? error.localizedDescription : String(describing: error)
     }
 
     /// Only terminal settings come from Ghostty. The others have their own default, or none, as the system font.
@@ -118,7 +134,7 @@ public final class SettingsModel {
             if BuiltInSettings.descriptor(key)?.section == .terminal { try terminal.apply(changed) }
             failures[key] = nil
         } catch {
-            failures[key] = (error as? CommandError).flatMap(\.reason) ?? String(describing: error)
+            failures[key] = Self.message(of: error)
             throw error
         }
     }

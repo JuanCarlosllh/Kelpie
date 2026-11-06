@@ -21,6 +21,9 @@ struct ExtensionsPage: View {
                     if !item.errors.isEmpty {
                         Text(verbatim: item.errors.joined(separator: "\n")).foregroundStyle(.secondary)
                     }
+                    if let failure = model.extensionFailures[item.id] {
+                        Text(verbatim: failure).foregroundStyle(.red)
+                    }
                     HStack {
                         Button(CommandDescriptor.openExtensionOptions.title) { model.openOptions(of: item.id) }
                             .disabled(!item.loaded)
@@ -36,6 +39,9 @@ struct ExtensionsPage: View {
                     Button(CommandDescriptor.installExtension.title) { model.chooseExtension() }
                     Spacer()
                     Button(CommandDescriptor.updateExtensions.title) { model.checkForUpdates() }
+                }
+                if let failure = model.updateCheckFailure {
+                    Text(verbatim: failure).foregroundStyle(.red)
                 }
             }
         }
