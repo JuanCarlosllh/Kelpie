@@ -9,10 +9,7 @@ extension MainWindow {
         guard let bridge = try? extensionHost().bridge else { return }
         if bridge.perform == nil { connect(bridge) }
         let browsers = tabs.all(BrowserContent.self).compactMap { content in content.tab.map { ($0, content) } }.sorted { $0.0 < $1.0 }
-        let shown = Set(workspace.layout(of: workspace.selected).terminals)
-        let selected = workspace.layout(of: workspace.selected).panes.map(\.selected)
-        let candidates = [workspace.focusedTerminal, bridge.snapshot.active] + selected.map(Optional.some)
-        let active = candidates.compactMap(\.self).first { id in shown.contains(id) && browsers.contains { $0.0 == id } }
+        let active = workspace.activeBrowser(among: Set(browsers.map(\.0)), knownActive: bridge.snapshot.active)
         bridge.sync(.init(
             tabs: browsers.map(\.0),
             active: active,
