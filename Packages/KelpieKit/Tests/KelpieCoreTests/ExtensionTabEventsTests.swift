@@ -65,4 +65,17 @@ struct ExtensionTabEventsTests {
 
         #expect(ExtensionTabEvents.events(from: old, to: new) == [.close(TabID(rawValue: 2)), .open(TabID(rawValue: 3))])
     }
+
+    @Test("Catches: a page that moves to another URL without a new title never reaching tabs.onUpdated")
+    func aURLChangeAloneIsAnUpdate() {
+        let page = ExtensionTabEvents.Page(title: "A", url: "https://a.example/", isLoading: false)
+        var moved = page
+        moved.url = "https://a.example/next"
+
+        let events = ExtensionTabEvents.events(
+            from: Snapshot(tabs: tabs(1), pages: [TabID(rawValue: 1): page]), to: Snapshot(tabs: tabs(1), pages: [TabID(rawValue: 1): moved]),
+        )
+
+        #expect(events == [.update(TabID(rawValue: 1), [.url])])
+    }
 }

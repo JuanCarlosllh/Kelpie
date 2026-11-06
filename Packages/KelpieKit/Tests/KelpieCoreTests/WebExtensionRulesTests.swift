@@ -148,4 +148,30 @@ struct WebExtensionRulesTests {
     func moreNonIds(id: String) {
         #expect(!ExtensionID.isValid(id))
     }
+
+    @Test("Catches: an options request that opens a page of no extension, or lands in a pane the caller did not name")
+    func anOptionsRequestNamesAnExtension() throws {
+        let request = try ExtensionOptionsRequest(arguments: ["extension": "ddkjiahejlhfcafbddmgiahcphecmpfh", "pane": "3"])
+
+        #expect(request.id == "ddkjiahejlhfcafbddmgiahcphecmpfh")
+        #expect(request.pane == PaneID(rawValue: 3))
+        #expect(throws: CommandError.invalidArguments("extension must be an extension id")) { try ExtensionOptionsRequest(arguments: [:]) }
+        #expect(throws: CommandError.invalidArguments("extension must be an extension id")) {
+            try ExtensionOptionsRequest(arguments: ["extension": "../ddkjiahejlhfcafbddmgiahcphecmpfh"])
+        }
+        #expect(throws: CommandError.invalidArguments("unknown argument url")) {
+            try ExtensionOptionsRequest(arguments: ["extension": "ddkjiahejlhfcafbddmgiahcphecmpfh", "url": "https://x.example"])
+        }
+    }
+
+    @Test("Catches: a web URL or a malformed host taken for an extension's page", arguments: [
+        ("webkit-extension://ddkjiahejlhfcafbddmgiahcphecmpfh/options.html", "ddkjiahejlhfcafbddmgiahcphecmpfh"),
+        ("WEBKIT-EXTENSION://ddkjiahejlhfcafbddmgiahcphecmpfh/", "ddkjiahejlhfcafbddmgiahcphecmpfh"),
+        ("webkit-extension://not-an-id/options.html", nil),
+        ("https://ddkjiahejlhfcafbddmgiahcphecmpfh/options.html", nil),
+        ("chrome-extension://ddkjiahejlhfcafbddmgiahcphecmpfh/options.html", nil),
+    ])
+    func anExtensionPageNamesItsExtension(url: String, id: String?) throws {
+        #expect(try ExtensionPage.id(of: #require(URL(string: url))) == id)
+    }
 }

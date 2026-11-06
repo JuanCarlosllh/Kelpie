@@ -8,6 +8,8 @@ public enum ExtensionHostError: Error, Equatable, CustomStringConvertible {
     case noPackage
     case oneWindow
     case noWindow
+    case notLoaded
+    case noOptions
 
     public var description: String {
         switch self {
@@ -16,6 +18,8 @@ public enum ExtensionHostError: Error, Equatable, CustomStringConvertible {
         case .noPackage: "the extension's package is gone, install it again"
         case .oneWindow: "Kelpie has one window, so an extension cannot open another"
         case .noWindow: "the window is not ready for extensions yet"
+        case .notLoaded: "the extension is not running, so its pages cannot open"
+        case .noOptions: "the extension has no options page"
         }
     }
 }
@@ -71,6 +75,7 @@ public final class ExtensionHost: NSObject {
         )
         let previous = file.load()
         try commit { $0.extensions.removeAll { $0.id == id }; $0.extensions.append(entry) }
+        await bridge.closePages(of: id)
         unload(id)
         do {
             try load(entry, from: webExtension)
@@ -101,7 +106,10 @@ public final class ExtensionHost: NSObject {
             if loads { unload(id) }
             throw error
         }
-        if !enabled { unload(id) }
+        if !enabled {
+            await bridge.closePages(of: id)
+            unload(id)
+        }
     }
 
     /// Deletes the extension's storage too, so a later install of the same id starts empty. Nothing goes before the list is saved.
@@ -110,6 +118,7 @@ public final class ExtensionHost: NSObject {
         try commit { $0.extensions.removeAll { $0.id == id } }
         let types = WKWebExtensionController.allExtensionDataTypes
         let records = await controller.dataRecords(ofTypes: types).filter { $0.uniqueIdentifier == id }
+        await bridge.closePages(of: id)
         unload(id)
         await controller.removeData(ofTypes: types, from: records)
         file.removePackages(of: id)
@@ -121,6 +130,24 @@ public final class ExtensionHost: NSObject {
         change(&next)
         try file.save(next)
         installed = next
+    }
+
+    func isEnabled(_ id: String) -> Bool {
+        file.load().extensions.contains { $0.id == id && $0.enabled }
+    }
+
+    func isLoaded(_ id: String) -> Bool {
+        contexts[id] != nil
+    }
+
+    func configuration(forPage url: URL) -> WKWebViewConfiguration? {
+        ExtensionPage.id(of: url).flatMap { contexts[$0]?.webViewConfiguration }
+    }
+
+    func optionsPage(of id: String) throws -> URL {
+        guard let context = contexts[id] else { throw ExtensionHostError.notLoaded }
+        guard let page = context.optionsPageURL else { throw ExtensionHostError.noOptions }
+        return page
     }
 
     func errors(of id: String) -> [any Error] {
@@ -157,6 +184,20 @@ public final class ExtensionHost: NSObject {
 }
 
 extension ExtensionHost: WKWebExtensionControllerDelegate {
+    public func webExtensionController(
+        _: WKWebExtensionController, openOptionsPageFor context: WKWebExtensionContext, completionHandler: @escaping ((any Error)?) -> Void,
+    ) {
+        Task {
+            do {
+                guard let perform = bridge.perform else { throw ExtensionHostError.noWindow }
+                try await perform(.openExtensionOptions, ["extension": context.uniqueIdentifier])
+                completionHandler(nil)
+            } catch {
+                completionHandler(error)
+            }
+        }
+    }
+
     public func webExtensionController(_: WKWebExtensionController, openWindowsFor _: WKWebExtensionContext) -> [any WKWebExtensionWindow] {
         [bridge.window]
     }

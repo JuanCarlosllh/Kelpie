@@ -181,6 +181,9 @@ public enum AppCommands {
         registry.register(.openBrowser) { arguments in
             try window.openBrowser(BrowserOpenRequest(arguments: arguments))
         }
+        registry.register(.openExtensionOptions) { arguments in
+            try window.openExtensionOptions(ExtensionOptionsRequest(arguments: arguments))
+        }
         registry.register(.loadBrowser) { arguments in
             let request = try BrowserLoadRequest(arguments: arguments)
             try window.browser(request.tab).load(request.url)

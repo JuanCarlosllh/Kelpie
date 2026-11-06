@@ -17,6 +17,7 @@ final class ExtensionBridgeTests {
     private var tabs: [TabID: BrowserContent] = [:]
     private var commands: [(CommandDescriptor, [String: String])] = []
     private var active: TabID?
+    private var refusal: TerminalError?
 
     init() async throws {
         server = try await LoopbackServer(routes: [
@@ -42,9 +43,10 @@ final class ExtensionBridgeTests {
     /// The part of `MainWindow` the bridge needs: a new tab for `terminal.new`, and focus for `terminal.select`.
     private func perform(_ descriptor: CommandDescriptor, _ arguments: [String: String]) throws {
         commands.append((descriptor, arguments))
+        if let refusal { throw refusal }
         switch descriptor.id {
         case CommandDescriptor.openBrowser.id:
-            open(arguments["url"].flatMap(URL.init(string:)) ?? server.url("/"))
+            try open(arguments["url"].flatMap(URL.init(string:)) ?? server.url("/"))
         case CommandDescriptor.selectTerminal.id:
             active = arguments["terminal"].flatMap(Int.init).map(TabID.init(rawValue:))
             sync()
@@ -54,9 +56,9 @@ final class ExtensionBridgeTests {
     }
 
     @discardableResult
-    private func open(_ url: URL) -> TabID {
+    private func open(_ url: URL) throws -> TabID {
         let tab = TabID(rawValue: (tabs.keys.map(\.rawValue).max() ?? 0) + 1)
-        let content = BrowserKind(store: host.store, host: host).content(at: url.absoluteString) { [weak self] in self?.sync() }
+        let content = try BrowserKind(store: host.store, host: host).content(at: url.absoluteString) { [weak self] in self?.sync() }
         tabs[tab] = content
         active = tab
         sync()
@@ -118,10 +120,10 @@ final class ExtensionBridgeTests {
             await browser.storage.local.set({ worker: tabs.length + ':' + active.join(',') });
         });
         """)
-        let first = open(server.url("/"))
+        let first = try open(server.url("/"))
         #expect(await eventually { await probe(first) == "1:/" })
 
-        open(server.url("/second"))
+        try open(server.url("/second"))
 
         #expect(await eventually { await probe(first) == "2:/second" })
     }
@@ -134,7 +136,7 @@ final class ExtensionBridgeTests {
             if (change.title) browser.storage.local.set({ worker: 'title:' + change.title });
         });
         """)
-        let tab = open(server.url("/"))
+        let tab = try open(server.url("/"))
         #expect(await eventually { await probe(tab) == "listening" })
 
         _ = try await tabs[tab]?.webView.evaluateJavaScript("document.title = 'Renamed'; 1")
@@ -158,7 +160,7 @@ final class ExtensionBridgeTests {
             }
         });
         """)
-        let first = open(server.url("/"))
+        let first = try open(server.url("/"))
 
         #expect(await eventually { await probe(first) == "activated" })
         let opened = commands.filter { $0.0.id == CommandDescriptor.openBrowser.id }.map(\.1)
@@ -176,7 +178,7 @@ final class ExtensionBridgeTests {
             await browser.storage.local.set({ worker: result });
         });
         """)
-        let tab = open(server.url("/"))
+        let tab = try open(server.url("/"))
 
         #expect(await eventually { await probe(tab) == "refused" })
     }
@@ -207,7 +209,7 @@ extension ExtensionBridgeTests {
             catch (e) { note('err:' + e.message); }
         });
         """)
-        let first = open(server.url("/"))
+        let first = try open(server.url("/"))
         #expect(await eventually { await probe(first) == "listening" })
         active = nil
         sync()
@@ -235,10 +237,10 @@ extension ExtensionBridgeTests {
             await browser.storage.local.set({ worker: change.title + ':' + ids.join(',') + ':' + found });
         });
         """)
-        let first = open(server.url("/"))
+        let first = try open(server.url("/"))
         #expect(await eventually { await probe(first)?.hasPrefix("first:") == true })
         let firstID = try #require(await probe(first)?.dropFirst("first:".count))
-        let second = open(server.url("/second"))
+        let second = try open(server.url("/second"))
         #expect(await eventually { await probe(second) == "first:\(firstID)" })
 
         try await rename(second, to: "q1")
@@ -291,5 +293,22 @@ struct ExtensionBridgeActionTests {
             "terminal.select terminal=7", "browser.back terminal=7", "browser.forward terminal=7", "browser.reload terminal=7",
             "browser.load terminal=7 url=https://a.example/", "terminal.close terminal=7",
         ])
+    }
+}
+
+extension ExtensionBridgeTests {
+    @Test("Catches: a tab action the window refused reported to the extension as done, as in a worktree being deleted")
+    func aRefusedActionReachesTheExtension() async throws {
+        refusal = .worktreeDeleting
+        try await install(background: """
+        browser.runtime.onMessage.addListener(async (message, sender) => {
+            const next = new URL('/second', sender.tab.url).href;
+            const result = await browser.tabs.update(sender.tab.id, { url: next }).then(() => 'done', () => 'refused');
+            await browser.storage.local.set({ worker: result });
+        });
+        """)
+        let tab = try open(server.url("/"))
+
+        #expect(await eventually { await probe(tab) == "refused" })
     }
 }

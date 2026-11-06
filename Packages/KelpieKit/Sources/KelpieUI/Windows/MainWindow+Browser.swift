@@ -30,6 +30,28 @@ extension MainWindow {
         if request.url == nil { content.focusURL() }
     }
 
+    /// An options page opens as a tab of the selected space, or of `pane`, in a view built from its extension's context.
+    func openExtensionOptions(_ request: ExtensionOptionsRequest) throws {
+        let kind = try browserKind()
+        guard let host = kind.host else { throw ExtensionHostError.notLoaded }
+        let page = try host.optionsPage(of: request.id)
+        let space = try request.pane.map { pane in
+            guard let space = workspace.space(of: pane) else { throw CommandError.invalidArguments("no pane \(pane.rawValue)") }
+            return space
+        } ?? workspace.selected
+        guard !workspace.isDeleting(space) else { throw TerminalError.worktreeDeleting }
+        let content = try kind.content(at: page.absoluteString) { [weak self] in self?.sync() }
+        let id = workspace.newDocument(.browser, at: content.location)
+        do {
+            if let pane = request.pane { try workspace.open(id, in: pane) } else { workspace.attach(id, to: space) }
+        } catch {
+            workspace.detach(id)
+            throw error
+        }
+        add(content, as: id)
+        try select(terminal: id)
+    }
+
     func browser(_ id: TabID?) throws -> BrowserContent {
         let id = try resolve(id)
         guard let content = tabs.content(of: id) as? BrowserContent else { throw CommandError.invalidArguments("tab \(id.rawValue) is not a browser tab") }

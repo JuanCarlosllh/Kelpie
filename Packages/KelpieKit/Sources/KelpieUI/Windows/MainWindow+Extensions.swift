@@ -22,7 +22,10 @@ extension MainWindow {
 
     /// Every tab action an extension asks for runs as the command its menu item would run.
     private func connect(_ bridge: ExtensionBridge) {
-        bridge.perform = { [weak self] descriptor, arguments in try await self?.registry.run(descriptor.id, arguments: arguments) }
+        bridge.perform = { [weak self] descriptor, arguments in
+            guard let self else { throw ExtensionHostError.noWindow }
+            try await registry.run(descriptor.id, arguments: arguments)
+        }
         bridge.content = { [weak self] id in self?.tabs.content(of: id) as? BrowserContent }
         bridge.pane = { [weak self] id in
             guard let self, let space = workspace.space(of: id) else { return nil }

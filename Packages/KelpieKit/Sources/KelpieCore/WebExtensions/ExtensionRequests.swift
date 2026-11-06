@@ -30,3 +30,17 @@ public struct ExtensionInstallRequest: Equatable, Sendable {
         }
     }
 }
+
+/// `extension.options` opens an extension's options page in a tab of the selected space, or in `pane`.
+public struct ExtensionOptionsRequest: Equatable, Sendable {
+    public let id: String
+    public let pane: PaneID?
+
+    public init(arguments: [String: String]) throws(CommandError) {
+        var rest = arguments
+        pane = try rest.takeID("pane").map(PaneID.init)
+        try rest.rejectUnknown(allowing: "extension")
+        guard let id = rest["extension"], ExtensionID.isValid(id) else { throw .invalidArguments("extension must be an extension id") }
+        self.id = id
+    }
+}

@@ -58,6 +58,19 @@ final class ExtensionBridge {
         }
     }
 
+    /// A page of an extension that stops cannot work, so it closes, as Chrome closes them.
+    func closePages(of id: String) async {
+        let pages = snapshot.tabs.filter { tab in content?(tab).flatMap { URL(string: $0.location) }.flatMap(ExtensionPage.id(of:)) == id }
+        for page in pages {
+            do {
+                try await perform?(.closeTerminal, ["terminal": String(page.rawValue), "force": "true"])
+            } catch {
+                let reason = String(describing: error)
+                Log.extensions.error("page \(page.rawValue, privacy: .public) of \(id, privacy: .public) not closed: \(reason, privacy: .public)")
+            }
+        }
+    }
+
     /// `tabs.create` opens beside the active tab, as a new tab from its strip would, and gets the tab that command made.
     func openTab(_ configuration: WKWebExtension.TabConfiguration) async throws -> ExtensionTab? {
         guard let perform else { throw ExtensionHostError.noWindow }

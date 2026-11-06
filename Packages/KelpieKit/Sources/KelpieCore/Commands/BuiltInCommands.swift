@@ -51,4 +51,5 @@ public extension CommandDescriptor {
     static let focusBrowserURL = CommandDescriptor(id: "browser.focusURL", title: "Open Location")
     static let clearBrowserData = CommandDescriptor(id: "browser.clearData", title: "Clear Website Data")
     static let inspectBrowser = CommandDescriptor(id: "browser.inspect", title: "Web Inspector")
+    static let openExtensionOptions = CommandDescriptor(id: "extension.options", title: "Extension Options")
 }

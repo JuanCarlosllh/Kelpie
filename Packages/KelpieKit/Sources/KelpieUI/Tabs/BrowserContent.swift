@@ -7,17 +7,30 @@ struct BrowserKind: DocumentKind {
     let store: WKWebsiteDataStore
     var host: ExtensionHost?
 
-    /// A saved URL needs no file, so a browser tab always comes back.
-    func exists(_: String) -> Bool {
-        true
+    /// A web page needs no file, so it always comes back. An extension's page comes back while the extension is installed and on,
+    /// read from the saved list, because tabs restore before the extensions load.
+    func exists(_ location: String) -> Bool {
+        guard let id = URL(string: location).flatMap(ExtensionPage.id(of:)) else { return true }
+        return host?.isEnabled(id) == true
     }
 
     func open(_ location: String, lookChanged: @escaping () -> Void) throws -> any TabContent {
-        content(at: location, lookChanged: lookChanged)
+        try content(at: location, lookChanged: lookChanged)
     }
 
-    func content(at location: String, lookChanged: @escaping () -> Void) -> BrowserContent {
-        BrowserContent(location: location, configuration: BrowserContent.configuration(store: store, extensions: host?.controller), lookChanged: lookChanged)
+    /// An extension's page runs in a view built from its context, because WebKit cancels extension URLs in any other view.
+    func content(at location: String, lookChanged: @escaping () -> Void) throws -> BrowserContent {
+        guard let page = URL(string: location), ExtensionPage.id(of: page) != nil else {
+            let content = BrowserContent(
+                location: location, configuration: BrowserContent.configuration(store: store, extensions: host?.controller), lookChanged: lookChanged,
+            )
+            if let host { content.isLoadedExtension = host.isLoaded }
+            return content
+        }
+        guard let host, let configuration = host.configuration(forPage: page) else { throw ExtensionHostError.notLoaded }
+        let content = BrowserContent(location: location, configuration: configuration, lookChanged: lookChanged)
+        content.isLoadedExtension = host.isLoaded
+        return content
     }
 }
 
@@ -50,6 +63,9 @@ final class BrowserContent: TabContent {
     let addressField = BrowserContent.makeAddressField()
     private let addressKeys = AddressFieldKeys()
     var run: ((CommandDescriptor, [String: String]) -> Void)?
+    /// Only a loaded extension's pages may load in a frame, and only an extension tab may show one as its page.
+    var isLoadedExtension: (String) -> Bool = { _ in false }
+    let isExtensionPage: Bool
 
     init(location: String, configuration: WKWebViewConfiguration, lookChanged: @escaping () -> Void) {
         webView = WKWebView(frame: .zero, configuration: configuration)
@@ -58,7 +74,9 @@ final class BrowserContent: TabContent {
         dock = InspectorDock(webView: webView)
         page = BrowserPage(body: dock)
         self.lookChanged = lookChanged
-        pending = BrowserAddress.url(from: location).flatMap { $0.absoluteString == BrowserAddress.blank ? nil : $0 }
+        let extensionURL = URL(string: location).flatMap { ExtensionPage.id(of: $0) == nil ? nil : $0 }
+        isExtensionPage = extensionURL != nil
+        pending = extensionURL ?? BrowserAddress.url(from: location).flatMap { $0.absoluteString == BrowserAddress.blank ? nil : $0 }
         navigation.content = self
         webView.navigationDelegate = navigation
         pageUI.content = self

@@ -3,7 +3,7 @@ import KelpieCore
 import WebKit
 
 /// The navigation rules of a browser tab: pages load in place, mail and phone links a user clicks open with the system,
-/// and anything else, downloads and HTTP sign-in are refused with a note.
+/// web links in an extension's page open a web tab, and anything else, downloads and HTTP sign-in are refused with a note.
 @MainActor
 final class BrowserNavigation: NSObject, WKNavigationDelegate {
     static let inPlace: Set<String> = ["http", "https", "about", "blob", "data"]
@@ -18,6 +18,12 @@ final class BrowserNavigation: NSObject, WKNavigationDelegate {
             content?.refuse("Kelpie does not download files.")
             return .cancel
         }
+        if scheme == ExtensionPage.scheme { return extensionPage(url, for: action) }
+        let isMainFrame = action.targetFrame?.isMainFrame != false
+        if content?.isExtensionPage == true, isMainFrame, ["http", "https"].contains(scheme), let open = content?.onOpen {
+            open(url)
+            return .cancel
+        }
         let newTab = Self.opensNewTab(type: action.navigationType, modifiers: action.modifierFlags, button: action.buttonNumber)
         if newTab, ["http", "https"].contains(scheme), let open = content?.onOpen {
             open(url)
@@ -29,6 +35,14 @@ final class BrowserNavigation: NSObject, WKNavigationDelegate {
         } else {
             content?.refuse("Kelpie does not open \(scheme) links.")
         }
+        return .cancel
+    }
+
+    /// A web page may frame a loaded extension's page, as uBlock's element picker does, but never show one as its own page.
+    private func extensionPage(_ url: URL, for action: WKNavigationAction) -> WKNavigationActionPolicy {
+        guard let content, let id = ExtensionPage.id(of: url), content.isLoadedExtension(id) else { return .cancel }
+        if content.isExtensionPage || action.targetFrame?.isMainFrame == false { return .allow }
+        content.refuse("Kelpie opens an extension's pages only from the extension.")
         return .cancel
     }
 
