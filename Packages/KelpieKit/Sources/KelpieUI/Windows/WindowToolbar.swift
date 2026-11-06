@@ -84,6 +84,9 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
             action: nil,
         )
         group.label = "Inspector"
+        // Automatic folds the group into a pull-down once its space runs short, and four sections did.
+        group.controlRepresentation = .expanded
+        group.visibilityPriority = .high
         for (item, section) in zip(group.subitems, sections) {
             item.toolTip = "Show \(section.title) in the inspector"
         }

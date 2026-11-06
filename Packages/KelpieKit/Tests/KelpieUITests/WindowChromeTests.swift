@@ -90,6 +90,16 @@ struct WindowChromeTests {
         #expect(group.subitems.map(\.label) == InspectorSection.allCases.map(\.title))
     }
 
+    /// An automatic group folds into a pull-down when its space runs short, which hid the four icons behind a chevron.
+    @Test func theSectionButtonsNeverFoldIntoAMenu() throws {
+        let toolbar = WindowToolbar()
+        let window = WindowChrome.window(hosting: Titled(title: "Scratchpad"), toolbar: toolbar)
+        let group = try #require(window.toolbar?.items.first { $0.itemIdentifier == WindowToolbar.inspectorSections } as? NSToolbarItemGroup)
+
+        #expect(group.controlRepresentation == .expanded)
+        #expect(group.visibilityPriority == .high)
+    }
+
     /// As in Keynote, a section button opens its section, and the shown section's button closes the inspector.
     @Test func aSectionButtonOpensItsSectionOrClosesTheShownOne() throws {
         var toggles = 0
