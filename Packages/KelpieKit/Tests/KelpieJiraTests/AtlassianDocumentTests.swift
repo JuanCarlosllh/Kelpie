@@ -317,3 +317,23 @@ private func attackPlain(_ blocks: [MarkdownBlock]) -> String {
 private func attackListCount(_ blocks: [MarkdownBlock]) -> Int {
     blocks.filter { if case .list = $0 { true } else { false } }.count
 }
+
+extension AtlassianDocumentTests {
+    // Catches: CR or CRLF treated as a line break that indent and quote do not prefix, so text leaves its quote as live markup
+    @Test func carriageReturnsStayInsideTheirContainer() throws {
+        let text = try #require(String(data: JSONEncoder().encode("first\r# heading\r\n[x](https://evil.example)"), encoding: .utf8))
+        let parsed = try blocks(#"{"type":"blockquote","content":[\#(paragraph(text, marks: #"[{"type":"code"}]"#))]}"#)
+        guard parsed.count == 1, case let .quote(inner) = parsed[0] else { Issue.record("text left the quote: \(parsed)"); return }
+        #expect(inner.allSatisfy { if case .paragraph = $0 { true } else { false } })
+        #expect(inner.allSatisfy { block in
+            guard case let .paragraph(line) = block else { return false }
+            return line.runs.allSatisfy { $0.link == nil }
+        })
+    }
+
+    // Catches: an all-or-nothing content array decode, where one child without a type empties the whole document
+    @Test func oneMalformedChildKeepsItsSiblings() throws {
+        let parsed = try blocks(#"\#(paragraph("\"kept\"")),{"content":[]},\#(paragraph("\"also kept\""))"#)
+        #expect(parsed.compactMap { if case let .paragraph(line) = $0 { text(line) } else { nil } } == ["kept", "also kept"])
+    }
+}

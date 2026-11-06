@@ -97,7 +97,7 @@ extension Renderer {
     }
 
     func codeSpan(_ text: String) -> String {
-        let flat = text.replacing("\n", with: " ")
+        let flat = text.replacing("\r\n", with: " ").replacing("\r", with: " ").replacing("\n", with: " ")
         let ticks = String(repeating: "`", count: Self.longestRun(of: "`", in: flat) + 1)
         let pad = flat.hasPrefix("`") || flat.hasSuffix("`") ? " " : ""
         return "\(ticks)\(pad)\(flat)\(pad)\(ticks)"
@@ -107,7 +107,7 @@ extension Renderer {
     func escape(_ text: String, breaks: Bool = true) -> String {
         var result = ""
         for character in text {
-            if character == "\n" {
+            if character == "\n" || character == "\r\n" || character == "\r" {
                 result += breaks ? "\\\n" : " "
             } else if character.isASCII, character.isPunctuation || character.isSymbol {
                 result += "\\" + String(character)

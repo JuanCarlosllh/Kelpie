@@ -24,8 +24,8 @@ public struct AtlassianNode: Decodable, Sendable, Equatable {
         type = try container.decode(String.self, forKey: .type)
         text = try? container.decodeIfPresent(String.self, forKey: .text)
         attrs = (try? container.decodeIfPresent(AtlassianAttributes.self, forKey: .attrs)) ?? AtlassianAttributes()
-        marks = (try? container.decodeIfPresent([AtlassianMark].self, forKey: .marks)) ?? []
-        content = (try? container.decodeIfPresent([AtlassianNode].self, forKey: .content)) ?? []
+        marks = Lenient.values(in: container, forKey: .marks)
+        content = Lenient.values(in: container, forKey: .content)
     }
 }
 
@@ -112,7 +112,10 @@ struct Renderer {
             let start = node.attrs.order ?? 1
             let ordered = node.type == "orderedList"
             return list(node.content, depth: depth) { ordered ? "\(start + $0)\(period) " : bullet }
-        case "codeBlock": return codeBlock(plainText(node), language: node.attrs.language)
+        case "codeBlock":
+            // A lone CR would end a line that indent and quote never prefix.
+            let text = plainText(node).replacing("\r\n", with: "\n").replacing("\r", with: "\n")
+            return codeBlock(text, language: node.attrs.language)
         case "blockquote": return quote(blocks(node.content, depth: depth))
         case "panel":
             let label = ["info": "Info", "note": "Note", "warning": "Warning", "success": "Success", "error": "Error"][node.attrs.panelType ?? ""]

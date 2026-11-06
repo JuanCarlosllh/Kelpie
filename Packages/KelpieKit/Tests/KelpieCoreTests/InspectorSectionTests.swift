@@ -3,7 +3,7 @@ import Testing
 
 struct InspectorSectionTests {
     /// The icon bar shows the sections in this order, which the user chose.
-    @Test func theBarOrderIsFilesThenSourceControlThenPullRequest() {
+    @Test func theBarOrderIsFilesThenSourceControlThenPullRequestThenIssue() {
         #expect(InspectorSection.allCases.map(\.title) == ["Files", "Source Control", "Pull Request", "Issue"])
         #expect(InspectorSection.allCases.map(\.symbol) == ["folder", "arrow.triangle.branch", "arrow.triangle.pull", "ticket"])
     }

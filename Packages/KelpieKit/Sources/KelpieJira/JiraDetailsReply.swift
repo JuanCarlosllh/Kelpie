@@ -53,6 +53,8 @@ public enum JiraDetailsReply {
                 url: page.flatMap { URL(string: "\($0.absoluteString)?focusedCommentId=\(comment.id)") },
             )
         }
+        let dropped = thread.entries.count - details.comments.count
+        if dropped > 0 { Log.jira.error("\(dropped, privacy: .public) Jira comments could not be read and are not shown") }
         details.commentCount = max(thread.total ?? 0, details.comments.count)
         return details
     }
@@ -188,12 +190,16 @@ private struct Link: Decodable {
     }
 }
 
-/// Skips an element that does not decode, so one odd subtask or link never hides the issue.
-private struct Lenient<Value: Decodable>: Decodable {
+/// Skips an element that does not decode, so one odd subtask, link or document node never hides the rest.
+struct Lenient<Value: Decodable>: Decodable {
     let value: Value?
 
     init(from decoder: any Decoder) throws {
         value = try? Value(from: decoder)
+    }
+
+    static func values<Key: CodingKey>(in container: KeyedDecodingContainer<Key>, forKey key: Key) -> [Value] {
+        ((try? container.decodeIfPresent([Lenient].self, forKey: key)) ?? nil)?.compactMap(\.value) ?? []
     }
 }
 
