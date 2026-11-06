@@ -189,4 +189,15 @@ struct WebExtensionRulesTests {
         }
         #expect(throws: CommandError.invalidArguments("extension must be an extension id")) { try ExtensionTargetRequest(arguments: ["extension": "x"]) }
     }
+
+    @Test("Catches: extension.action taking a tab id of 0, a stray argument or no extension, so a socket call acts on the wrong tab")
+    func extensionActionNamesAnExtensionAndMaybeATab() throws {
+        let id = "ddkjiahejlhfcafbddmgiahcphecmpfh"
+
+        #expect(try ExtensionActionRequest(arguments: ["extension": id]).tab == nil)
+        #expect(try ExtensionActionRequest(arguments: ["extension": id, "terminal": "3"]).tab == TabID(rawValue: 3))
+        for bad in [["extension": id, "terminal": "0"], ["terminal": "3"], ["extension": id, "enabled": "false"], ["extension": "x"]] {
+            #expect(throws: CommandError.self) { try ExtensionActionRequest(arguments: bad) }
+        }
+    }
 }

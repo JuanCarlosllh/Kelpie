@@ -70,3 +70,15 @@ public struct ExtensionTargetRequest: Equatable, Sendable {
         }
     }
 }
+
+/// `extension.action` runs an extension's toolbar button for a browser tab, or for the focused tab without `terminal`.
+public struct ExtensionActionRequest: Equatable, Sendable {
+    public let id: String
+    public let tab: TabID?
+
+    public init(arguments: [String: String]) throws(CommandError) {
+        var rest = arguments
+        tab = try rest.takeID("terminal").map(TabID.init)
+        id = try ExtensionTargetRequest(arguments: rest).id
+    }
+}

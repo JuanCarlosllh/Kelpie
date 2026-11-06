@@ -191,6 +191,9 @@ public enum AppCommands {
         registry.register(.removeExtension) { arguments in
             try await window.extensionHost().remove(ExtensionTargetRequest(arguments: arguments).id)
         }
+        registry.register(.extensionAction) { arguments in
+            try window.runExtensionAction(ExtensionActionRequest(arguments: arguments))
+        }
         registry.register(.openExtensionOptions) { arguments in
             try window.openExtensionOptions(ExtensionOptionsRequest(arguments: arguments))
         }

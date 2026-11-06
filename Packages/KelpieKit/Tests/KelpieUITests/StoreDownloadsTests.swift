@@ -58,7 +58,7 @@ final class StoreDownloadsTests {
                 switch change {
                 case "hash": Self.reply(codebase: base.absoluteString, sha256: String(repeating: "0", count: 64))
                 case "size": Self.reply(codebase: base.absoluteString, size: 4095)
-                default: Self.reply(codebase: base.absoluteString, size: StoreDownloads.limit + 1)
+                default: Self.reply(codebase: base.absoluteString, size: 67_108_865)
                 }
             }
         }
@@ -74,7 +74,7 @@ final class StoreDownloadsTests {
 
     @Test("Catches: an id the store does not know installed as an empty or wrong package")
     func anUnknownExtensionLeavesNothing() async throws {
-        await #expect(throws: StoreDownloadError.notInStore) {
+        await #expect(throws: StoreDownloadError.unavailable("error-unknownApplication")) {
             try await fetch { _ in
                 #"<gupdate xmlns="http://www.google.com/update2/response" protocol="2.0">"#
                     + #"<app appid="ddkjiahejlhfcafbddmgiahcphecmpfh" status="error-unknownApplication"/></gupdate>"#
@@ -88,6 +88,22 @@ final class StoreDownloadsTests {
         #expect(StoreDownloads.googleHosts("clients2.googleusercontent.com"))
         #expect(!StoreDownloads.googleHosts("googleusercontent.com.evil.example"))
         #expect(!StoreDownloads.googleHosts("evilgoogleusercontent.com"))
+        #expect(!StoreDownloads.googleHosts("clients2.google.com.evil.example"))
+        #expect(!StoreDownloads.googleHosts("x.googleusercontent.com.evil.example"))
+        #expect(!StoreDownloads.googleHosts("google.com"))
+        #expect(StoreDownloads.limit == 67_108_864)
+    }
+
+    @Test("Catches: the default allow-list letting any host serve the package, because every other test passes its own")
+    func theDefaultAllowListRefusesALocalHost() async throws {
+        let server = try await LoopbackServer(identity: TestTLS.identity()) { base in
+            ["/service": .init(headers: ["Content-Type": "text/xml"], body: Self.reply(codebase: base.appending(path: "package.crx").absoluteString))]
+        }
+        defer { server.stop() }
+
+        await #expect(throws: StoreDownloadError.untrustedHost) {
+            try await StoreDownloads(service: server.url("/service"), session: TestTLS.session).fetch(Self.id, into: self.folder)
+        }
     }
 }
 
@@ -98,7 +114,9 @@ enum TestTLS {
     static func identity() throws -> SecIdentity {
         let data = try Data(contentsOf: fixtures.appending(path: "loopback-tls.p12"))
         var items: CFArray?
-        let status = SecPKCS12Import(data as CFData, [kSecImportExportPassphrase: "kelpie"] as CFDictionary, &items)
+        // Memory only, or every run adds the test identity to the login keychain.
+        let options = [kSecImportExportPassphrase: "kelpie", kSecImportToMemoryOnly: true] as [CFString: Any]
+        let status = SecPKCS12Import(data as CFData, options as CFDictionary, &items)
         guard status == errSecSuccess, let first = (items as? [[CFString: Any]])?.first, let identity = first[kSecImportItemIdentity] else {
             throw NSError(domain: NSOSStatusErrorDomain, code: Int(status), userInfo: [NSLocalizedDescriptionKey: "PKCS12 import failed"])
         }

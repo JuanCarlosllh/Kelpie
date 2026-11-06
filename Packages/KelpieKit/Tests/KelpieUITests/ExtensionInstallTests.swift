@@ -96,6 +96,17 @@ final class ExtensionInstallTests {
         #expect(results.count { if case let .failure(error) = $0 { error as? ExtensionHostError == .busy } else { false } } == 1)
     }
 
+    @Test("Catches: an install that fails and keeps the id busy, so the extension can never be installed until a relaunch")
+    func aFailedInstallReleasesItsId() async throws {
+        let path = root.appending(path: "later").path
+        let install = try request(["path": path, "grant": "all"])
+        await #expect(throws: (any Error).self) { try await self.host.install(install) }
+
+        _ = try folder("later")
+
+        #expect(try await host.install(install).id == ExtensionID.forFolder(at: path))
+    }
+
     @Test("Catches: a link inside a folder installed, so the extension reads a file outside its package")
     func aFolderWithALinkIsRefused() async throws {
         let source = try folder()

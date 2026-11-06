@@ -4,6 +4,22 @@ import WebKit
 
 extension ExtensionHost: WKWebExtensionControllerDelegate {
     public func webExtensionController(
+        _: WKWebExtensionController, presentActionPopup action: WKWebExtension.Action, for _: WKWebExtensionContext,
+        completionHandler: @escaping ((any Error)?) -> Void,
+    ) {
+        do {
+            try present(action)
+            completionHandler(nil)
+        } catch {
+            completionHandler(error)
+        }
+    }
+
+    public func webExtensionController(_: WKWebExtensionController, didUpdate _: WKWebExtension.Action, forExtensionContext _: WKWebExtensionContext) {
+        bridge.refreshHeaders()
+    }
+
+    public func webExtensionController(
         _: WKWebExtensionController, openOptionsPageFor context: WKWebExtensionContext, completionHandler: @escaping ((any Error)?) -> Void,
     ) {
         Task {

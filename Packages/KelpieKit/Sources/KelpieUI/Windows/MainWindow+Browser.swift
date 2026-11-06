@@ -47,6 +47,9 @@ extension MainWindow {
         content.onLocation = { [weak self] location in self?.workspace.retarget(id, to: location) }
         content.onPopup = { [weak self] configuration in self?.adoptPopup(configuration, openedBy: id) }
         content.onClose = { [weak self] in try? self?.close(id, force: true) }
+        content.onInstall = { [weak self] store in
+            if let store { self?.chooseStoreExtension(store) } else { self?.chooseExtension() }
+        }
         content.onOpen = { [weak self] url in
             guard let self else { return }
             let pane = workspace.space(of: id).flatMap { workspace.layout(of: $0).pane(of: id)?.id }

@@ -6,7 +6,7 @@ import WebKit
 extension MainWindow {
     /// Extensions see every browser tab in the order it opened, and as active the one last focused in the selected space.
     func syncExtensions() {
-        guard let bridge = (documentKinds.first { $0.kind == .browser } as? BrowserKind)?.host?.bridge else { return }
+        guard let bridge = try? extensionHost().bridge else { return }
         if bridge.perform == nil { connect(bridge) }
         let browsers = tabs.all(BrowserContent.self).compactMap { content in content.tab.map { ($0, content) } }.sorted { $0.0 < $1.0 }
         let shown = Set(workspace.layout(of: workspace.selected).terminals)
@@ -44,6 +44,30 @@ extension MainWindow {
                 present(error, from: .installExtension)
             }
         }
+    }
+
+    /// Add to Kelpie downloads the package to show what it asks for, and the command downloads and checks it again to install it.
+    func chooseStoreExtension(_ id: String) {
+        Task {
+            let staging = FileManager.default.temporaryDirectory.appending(path: "kelpie-review-\(UUID().uuidString)")
+            defer { try? FileManager.default.removeItem(at: staging) }
+            do {
+                let host = try extensionHost()
+                let review = try await ExtensionReview(WKWebExtension(resourceBaseURL: host.downloads.fetch(id, into: staging)))
+                guard await ExtensionSheet.confirm(review, in: window) else { return }
+                run(.installExtension, ["store": id, "grant": "all"])
+            } catch {
+                present(error, from: .installExtension)
+            }
+        }
+    }
+
+    /// The button acts for its tab, so the tab comes to front first, as a click on it would.
+    func runExtensionAction(_ request: ExtensionActionRequest) throws {
+        let content = try browser(request.tab)
+        guard let tab = content.tab else { throw CommandError.invalidArguments("the tab is not ready") }
+        try select(terminal: tab)
+        try extensionHost().performAction(request.id, in: tab)
     }
 
     /// Every tab action an extension asks for runs as the command its menu item would run.

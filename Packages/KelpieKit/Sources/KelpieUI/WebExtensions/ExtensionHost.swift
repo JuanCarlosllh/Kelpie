@@ -11,6 +11,7 @@ public enum ExtensionHostError: Error, Equatable, CustomStringConvertible {
     case notLoaded
     case noOptions
     case busy
+    case noPopup
 
     public var description: String {
         switch self {
@@ -22,6 +23,7 @@ public enum ExtensionHostError: Error, Equatable, CustomStringConvertible {
         case .notLoaded: "the extension is not running, so its pages cannot open"
         case .noOptions: "the extension has no options page"
         case .busy: "the extension is already being installed"
+        case .noPopup: "the extension's button has no popup"
         }
     }
 }
@@ -37,6 +39,7 @@ public final class ExtensionHost: NSObject {
     private(set) var contexts: [String: WKWebExtensionContext] = [:]
     var downloads = StoreDownloads()
     var installing: Set<String> = []
+    var popup: ShownPopup?
 
     public convenience init(file: any ExtensionStoring, browserStore: UUID) {
         self.init(file: file, configuration: .init(identifier: browserStore), store: WKWebsiteDataStore(forIdentifier: browserStore))
@@ -174,6 +177,7 @@ public final class ExtensionHost: NSObject {
         }
         try controller.load(context)
         contexts[entry.id] = context
+        bridge.refreshHeaders()
     }
 
     private func unload(_ id: String) {
@@ -183,5 +187,6 @@ public final class ExtensionHost: NSObject {
         } catch {
             Log.extensions.error("extension \(id, privacy: .public) not unloaded: \(String(describing: error), privacy: .public)")
         }
+        bridge.refreshHeaders()
     }
 }

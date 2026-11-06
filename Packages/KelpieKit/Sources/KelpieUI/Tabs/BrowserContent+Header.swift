@@ -44,23 +44,32 @@ extension BrowserContent {
         run?(descriptor, arguments.merging(["terminal": String(tab.rawValue)]) { $1 })
     }
 
+    /// Add to Kelpie follows the page, so a store that moves between pages with `pushState` shows it for the page on screen.
+    /// It stays hidden for an installed extension that is off, because an install would replace its grants.
+    var headerState: BrowserHeader.State {
+        let store = URL(string: location).flatMap(ChromeWebStore.extensionID(from:))
+        return BrowserHeader.State(
+            canGoBack: webView.canGoBack, canGoForward: webView.canGoForward, isLoading: webView.isLoading,
+            inspector: inspector, problem: problem, extensions: isExtensionPage ? [] : extensionButtons(),
+            storeID: store.flatMap { isInstalledExtension($0) ? nil : $0 }, folds: page.folds,
+        )
+    }
+
     func refreshHeader() {
         if addressField.currentEditor() == nil { addressField.stringValue = shownAddress }
-        page.show(BrowserHeader(
-            state: BrowserHeader.State(
-                canGoBack: webView.canGoBack, canGoForward: webView.canGoForward, isLoading: webView.isLoading,
-                inspector: inspector, problem: problem,
-            ),
-            field: addressField,
-        ) { [weak self] descriptor in self?.headerAction(descriptor) })
+        shownHeader = headerState
+        page.show(BrowserHeader(state: shownHeader, field: addressField) { [weak self] descriptor, arguments in
+            self?.headerAction(descriptor, arguments)
+        })
     }
 
     /// The reload button turns into Stop while a page loads, so it reads the state at the click, not at the last redraw.
-    func headerAction(_ descriptor: CommandDescriptor) {
-        if descriptor == .reloadBrowser || descriptor == .stopBrowser {
-            reloadOrStop(isLoading: webView.isLoading)
-        } else {
-            runOnTab(descriptor)
+    func headerAction(_ descriptor: CommandDescriptor, _ arguments: [String: String] = [:]) {
+        switch descriptor {
+        case .reloadBrowser, .stopBrowser: reloadOrStop(isLoading: webView.isLoading)
+        case .installExtension: onInstall?(arguments["store"])
+        case .openExtensionOptions, .enableExtension, .removeExtension: run?(descriptor, arguments)
+        default: runOnTab(descriptor, arguments)
         }
     }
 }

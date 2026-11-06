@@ -48,7 +48,9 @@ extension MainWindow {
             layouts: spaces.map { LayoutSnapshot(space: $0, project: workspace.project(of: $0), layout: workspace.layout(of: $0)) },
             worktrees: workspace.projects.flatMap(worktreeSnapshots),
         )
-        snapshot.extensions = (documentKinds.first { $0.kind == .browser } as? BrowserKind)?.host?.snapshots()
+        let host = try? extensionHost()
+        snapshot.extensions = host?.snapshots()
+        snapshot.extensionPopup = host?.popup?.snapshot
         return snapshot
     }
 

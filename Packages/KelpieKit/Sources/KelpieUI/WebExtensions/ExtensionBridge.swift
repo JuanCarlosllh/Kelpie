@@ -58,6 +58,11 @@ final class ExtensionBridge {
         }
     }
 
+    /// Buttons and badges come from the extensions' actions, so every browser header redraws when one changes.
+    func refreshHeaders() {
+        snapshot.tabs.forEach { content?($0)?.refreshHeader() }
+    }
+
     /// A page of an extension that stops cannot work, so it closes, as Chrome closes them.
     func closePages(of id: String) async {
         let pages = snapshot.tabs.filter { tab in content?(tab).flatMap { URL(string: $0.location) }.flatMap(ExtensionPage.id(of:)) == id }

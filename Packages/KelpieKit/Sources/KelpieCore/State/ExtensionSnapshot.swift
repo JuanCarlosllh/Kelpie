@@ -31,3 +31,16 @@ public struct ExtensionSnapshot: Codable, Sendable, Equatable {
         update = installed.pendingUpdate
     }
 }
+
+/// The popup of an extension's button while it shows, with the window it lives in.
+public struct ExtensionPopupSnapshot: Codable, Sendable, Equatable {
+    public let `extension`: String
+    public let terminal: TabID
+    public let window: Int?
+
+    public init(extension: String, terminal: TabID, window: Int?) {
+        self.extension = `extension`
+        self.terminal = terminal
+        self.window = window
+    }
+}

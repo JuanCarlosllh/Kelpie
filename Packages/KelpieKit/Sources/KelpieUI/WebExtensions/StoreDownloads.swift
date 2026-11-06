@@ -5,6 +5,7 @@ import KelpieCore
 enum StoreDownloadError: Error, Equatable, CustomStringConvertible {
     case serviceFailed
     case notInStore
+    case unavailable(String)
     case untrustedHost
     case tooLarge
     case downloadFailed
@@ -15,6 +16,7 @@ enum StoreDownloadError: Error, Equatable, CustomStringConvertible {
         switch self {
         case .serviceFailed: "the Chrome Web Store did not answer the update check"
         case .notInStore: "the Chrome Web Store has no package for that extension"
+        case let .unavailable(status): "the Chrome Web Store refused the extension: \(status)"
         case .untrustedHost: "the Chrome Web Store named a download host Kelpie does not trust"
         case .tooLarge: "the extension is larger than 64 MiB"
         case .downloadFailed: "the extension package could not be downloaded"
@@ -44,20 +46,20 @@ struct StoreDownloads: Sendable {
         let check = ChromeWebStore.updateCheckURL(for: [(id, ChromeWebStore.noVersion)], service: service)
         let (reply, response) = try await session.data(from: check)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw StoreDownloadError.serviceFailed }
-        guard case let .available(_, package, size, sha256) = try ChromeWebStore.updateChecks(in: reply)[id] else {
-            throw StoreDownloadError.notInStore
-        }
+        let answer = try ChromeWebStore.updateChecks(in: reply)[id]
+        if case let .unavailable(status) = answer { throw StoreDownloadError.unavailable(status) }
+        guard case let .available(_, package, size, sha256) = answer else { throw StoreDownloadError.notInStore }
         guard let host = package.host(), allows(host) else { throw StoreDownloadError.untrustedHost }
         guard size <= Self.limit else { throw StoreDownloadError.tooLarge }
-        let (file, answer) = try await session.download(from: package)
+        let (file, served) = try await session.download(from: package)
         defer { try? FileManager.default.removeItem(at: file) }
-        guard (answer as? HTTPURLResponse)?.statusCode == 200 else { throw StoreDownloadError.downloadFailed }
+        guard (served as? HTTPURLResponse)?.statusCode == 200 else { throw StoreDownloadError.downloadFailed }
         let data = try Data(contentsOf: file, options: .mappedIfSafe)
         guard data.count == size else { throw StoreDownloadError.sizeMismatch }
         guard SHA256.hash(data: data).map({ String(format: "%02x", $0) }).joined() == sha256 else { throw StoreDownloadError.hashMismatch }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let crx = folder.appending(path: "\(id).crx")
-        try data.write(to: crx)
+        try FileManager.default.moveItem(at: file, to: crx)
         return crx
     }
 }

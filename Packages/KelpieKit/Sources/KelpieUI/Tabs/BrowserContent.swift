@@ -24,7 +24,11 @@ struct BrowserKind: DocumentKind {
             let content = BrowserContent(
                 location: location, configuration: BrowserContent.configuration(store: store, extensions: host?.controller), lookChanged: lookChanged,
             )
-            if let host { content.isLoadedExtension = host.isLoaded }
+            if let host {
+                content.isLoadedExtension = host.isLoaded
+                content.isInstalledExtension = { [weak host] id in host?.installed.extensions.contains { $0.id == id } == true }
+                content.extensionButtons = { [weak host, weak content] in host?.buttons(for: content?.tab) ?? [] }
+            }
             return content
         }
         guard let host, let configuration = host.configuration(forPage: page) else { throw ExtensionHostError.notLoaded }
@@ -65,6 +69,11 @@ final class BrowserContent: TabContent {
     var run: ((CommandDescriptor, [String: String]) -> Void)?
     /// Only a loaded extension's pages may load in a frame, and only an extension tab may show one as its page.
     var isLoadedExtension: (String) -> Bool = { _ in false }
+    var isInstalledExtension: (String) -> Bool = { _ in false }
+    var extensionButtons: () -> [BrowserHeader.Extension] = { [] }
+    /// The window shows the install sheet: for a store id from Add to Kelpie, or a panel for a file.
+    var onInstall: ((String?) -> Void)?
+    var shownHeader = BrowserHeader.State()
     let isExtensionPage: Bool
 
     init(location: String, configuration: WKWebViewConfiguration, lookChanged: @escaping () -> Void) {
@@ -82,6 +91,7 @@ final class BrowserContent: TabContent {
         pageUI.content = self
         webView.uiDelegate = pageUI
         page.onFirstShow = { [weak self] in self?.loadPending() }
+        page.onFold = { [weak self] in self?.refreshHeader() }
         addressKeys.submit = { [weak self] in self?.submitAddress() }
         addressKeys.cancel = { [weak self] in self?.cancelAddress() }
         addressField.delegate = addressKeys

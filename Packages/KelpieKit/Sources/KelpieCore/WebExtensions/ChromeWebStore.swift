@@ -6,7 +6,11 @@ public enum UpdateCheck: Equatable, Sendable {
     case unavailable(status: String)
 }
 
-public struct UpdateReplyError: Error, Equatable {}
+public struct UpdateReplyError: Error, Equatable, CustomStringConvertible {
+    public var description: String {
+        "the Chrome Web Store sent an update reply Kelpie cannot trust: not https, malformed or incomplete"
+    }
+}
 
 /// The Chrome Web Store: the id on an extension's page, and the update service that names the package to download.
 public enum ChromeWebStore {

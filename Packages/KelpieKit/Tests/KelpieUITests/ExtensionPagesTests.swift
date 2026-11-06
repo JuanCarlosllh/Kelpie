@@ -120,6 +120,16 @@ final class ExtensionPagesTests {
         #expect(content.title == "Plain")
     }
 
+    @Test("Catches: a link to the page of an extension that is not running cancelled with no word in the header")
+    func aPageOfAnExtensionThatIsNotRunningSaysSo() async throws {
+        let content = try #require(try tabs[open(server.url("/").absoluteString)])
+        #expect(await eventually { content.title == "Plain" })
+
+        _ = try await content.webView.evaluateJavaScript("location.href = 'webkit-extension://\(stranger)/options.html'; 1")
+
+        #expect(await eventually { content.problem == "Kelpie does not run that extension, so its page cannot open." })
+    }
+
     @Test("Catches: every extension frame cancelled, so a picker frame never shows, or a frame of an extension that is not running loads")
     func anExtensionFrameLoadsOnlyForALoadedExtension() async throws {
         let framed = try #require(try tabs[open(server.url("/framed").absoluteString)])
