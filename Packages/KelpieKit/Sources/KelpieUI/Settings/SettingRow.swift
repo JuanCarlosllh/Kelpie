@@ -65,6 +65,7 @@ struct SettingControl: View {
         case let .number(range, step, unit):
             HStack(spacing: 4) {
                 DraftField(model: model, key: setting.key, width: 56)
+                    .multilineTextAlignment(.trailing)
                 Text(unit).foregroundStyle(.secondary)
                 Stepper(setting.title, onIncrement: { nudge(by: step, in: range) }, onDecrement: { nudge(by: -step, in: range) })
                     .labelsHidden()
@@ -82,7 +83,9 @@ struct SettingControl: View {
         case .fontFamily:
             FontFamilyPicker(model: model, key: setting.key, unset: setting.defaultTitle ?? "Ghostty")
         case .text, .host:
-            DraftField(model: model, key: setting.key, width: 200)
+            DraftField(model: model, key: setting.key, width: SecretField.width)
+                .textFieldStyle(.roundedBorder)
+                .multilineTextAlignment(.leading)
         case .secret:
             SecretField(model: model)
         }
@@ -106,33 +109,48 @@ struct SettingControl: View {
     }
 }
 
-/// Commits on Return. An empty field goes back to the Ghostty value, and a refused value springs back.
+/// Commits once typing pauses, on Return and when the field loses the keys. Only the last two empty it to the
+/// Ghostty value or spring a refused value back, so neither happens under the user's typing.
 struct DraftField: View {
+    static let pause = Duration.milliseconds(500)
+
     let model: SettingsModel
     let key: SettingKey
     let width: CGFloat
     @State private var draft = ""
+    @FocusState private var isFocused: Bool
 
     var body: some View {
         TextField(key.rawValue, text: $draft, prompt: Text(BuiltInSettings.descriptor(key)?.defaultTitle ?? "Ghostty"))
             .labelsHidden()
-            .multilineTextAlignment(.trailing)
             .frame(width: width)
-            .onSubmit(commit)
+            .focused($isFocused)
+            .onSubmit(finish)
             .onAppear { draft = shownText }
             .onChange(of: shownText) { draft = shownText }
-            .onChange(of: model.failures[key]) { draft = shownText }
+            .onChange(of: isFocused) { if !isFocused { finish() } }
+            .task(id: draft) {
+                guard !draft.isEmpty, draft != shownText else { return }
+                try? await Task.sleep(for: Self.pause)
+                if !Task.isCancelled { model.edit(key, to: draft) }
+            }
     }
 
     private var shownText: String {
         model.shown(key)?.text ?? ""
     }
 
-    private func commit() {
-        if draft.isEmpty {
+    private func finish() {
+        let change: Task<Void, Never>? = if draft.isEmpty {
             model.revert(key)
-        } else {
+        } else if draft != shownText {
             model.edit(key, to: draft)
+        } else {
+            nil
+        }
+        Task {
+            await change?.value
+            draft = shownText
         }
     }
 }
