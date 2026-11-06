@@ -51,6 +51,8 @@ public final class ExtensionHost: NSObject {
     var updates: Task<Void, Never>?
     /// Why a saved extension did not load, for `state`, until a load of it succeeds.
     var loadFailures: [String: String] = [:]
+    var restarts: [String: Int] = [:]
+    private var errorObserver: (any NSObjectProtocol)?
     public var onChange: (([ExtensionSnapshot]) -> Void)?
 
     public convenience init(file: any ExtensionStoring, browserStore: UUID) {
@@ -66,6 +68,15 @@ public final class ExtensionHost: NSObject {
         self.file = file
         super.init()
         controller.delegate = self
+        let errors = WKWebExtensionContext.errorsDidUpdateNotification
+        errorObserver = NotificationCenter.default.addObserver(forName: errors, object: nil, queue: .main) { [weak self] note in
+            let context = note.object.map { ObjectIdentifier($0 as AnyObject) }
+            MainActor.assumeIsolated { self?.restartIfBackgroundFailed(context) }
+        }
+    }
+
+    isolated deinit {
+        errorObserver.map(NotificationCenter.default.removeObserver)
     }
 
     /// Runs before tabs restore, so a restored page gets its content scripts on its first load.
@@ -89,6 +100,7 @@ public final class ExtensionHost: NSObject {
     ) async throws -> InstalledExtension {
         guard let version = try await WKWebExtension(resourceBaseURL: source).version else { throw ExtensionHostError.noVersion }
         guard expecting == nil || expecting == version else { throw ExtensionHostError.versionChanged }
+        restarts[id] = nil
         let file = file
         let copied = try await Task.detached { try file.copyPackage(from: source, id: id, version: version) }.value
         let webExtension = try await WKWebExtension(resourceBaseURL: copied)
@@ -117,6 +129,7 @@ public final class ExtensionHost: NSObject {
 
     /// The list changes only once WebKit has taken the change, so it never shows an extension on that is not running.
     func setEnabled(_ id: String, _ enabled: Bool) async throws {
+        restarts[id] = nil
         guard let entry = file.load().extensions.first(where: { $0.id == id }) else { throw ExtensionHostError.unknown }
         let loads = enabled && contexts[id] == nil
         if loads {
@@ -193,7 +206,7 @@ public final class ExtensionHost: NSObject {
     }
 
     /// Every load of a saved extension, at launch, on enable or in a rollback, keeps its failure for `state`.
-    private func loadSaved(_ entry: InstalledExtension) async throws {
+    func loadSaved(_ entry: InstalledExtension) async throws {
         do {
             guard let package = file.package(id: entry.id, version: entry.version) else { throw ExtensionHostError.noPackage }
             try await load(entry, from: WKWebExtension(resourceBaseURL: package))

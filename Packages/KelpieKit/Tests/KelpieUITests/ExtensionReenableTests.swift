@@ -49,8 +49,7 @@ final class ExtensionReenableTests {
         return condition()
     }
 
-    @Test("Catches: a re-enable that fires install again, so an extension that sets its defaults on install resets the user's settings")
-    func turningAnExtensionBackOnIsNoInstall() async throws {
+    private func installCounter() async throws {
         let source = root.appending(path: "counter")
         try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
         let manifest = """
@@ -60,7 +59,53 @@ final class ExtensionReenableTests {
         try Data(manifest.utf8).write(to: source.appending(path: "manifest.json"))
         try Data(Self.worker.utf8).write(to: source.appending(path: "background.js"))
         try await host.install(from: source, id: id, origin: .store)
-        #expect(await eventually { self.badge?.hasPrefix("1/") == true }, "badge \(badge ?? "none")")
+        try #require(await eventually { self.badge?.hasPrefix("1/") == true }, "badge \(badge ?? "none")")
+    }
+
+    @Test("Catches: a background that failed to start left dead, though a later load of the same package would run it")
+    func aBackgroundThatFailedToStartLoadsAgain() async throws {
+        try await installCounter()
+        let script = try #require(host.file.package(id: id, version: "1.0")).appending(path: "background.js")
+        let saved = try Data(contentsOf: script)
+        try FileManager.default.removeItem(at: script)
+
+        try await host.setEnabled(id, false)
+        try await host.setEnabled(id, true)
+        #expect(await eventually { self.host.errors(of: self.id).contains(where: Self.isBackgroundFailure) })
+        try saved.write(to: script)
+
+        #expect(await eventually { self.badge?.hasPrefix("2/") == true }, "badge \(badge ?? "none")")
+        #expect(!host.errors(of: id).contains(where: Self.isBackgroundFailure))
+    }
+
+    @Test("Catches: a background that never starts loaded again without end")
+    func aBrokenBackgroundIsLoadedAgainOnlyAFewTimes() async throws {
+        try await installCounter()
+        let script = try #require(host.file.package(id: id, version: "1.0")).appending(path: "background.js")
+        try FileManager.default.removeItem(at: script)
+
+        try await host.setEnabled(id, false)
+        try await host.setEnabled(id, true)
+
+        var loads: [WKWebExtensionContext] = []
+        for _ in 0 ..< 300 {
+            if let context = host.contexts[id], !loads.contains(where: { $0 === context }) { loads.append(context) }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+
+        #expect(loads.count == 4, "the re-enable and three tries")
+        #expect(host.isLoaded(id))
+        #expect(host.errors(of: id).contains(where: Self.isBackgroundFailure))
+    }
+
+    private static func isBackgroundFailure(_ error: any Error) -> Bool {
+        let error = error as NSError
+        return error.domain == WKWebExtensionContext.errorDomain && error.code == WKWebExtensionContext.Error.backgroundContentFailedToLoad.rawValue
+    }
+
+    @Test("Catches: a re-enable that fires install again, so an extension that sets its defaults on install resets the user's settings")
+    func turningAnExtensionBackOnIsNoInstall() async throws {
+        try await installCounter()
         let installs = badge?.split(separator: "/").last.map(String.init) ?? ""
         // WebKit treats its controller as just launched for 5 s and fires install at every later load; the app re-enables later.
         try await Task.sleep(until: created + .seconds(6))
