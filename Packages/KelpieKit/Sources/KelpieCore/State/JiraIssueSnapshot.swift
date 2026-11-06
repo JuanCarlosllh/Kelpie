@@ -5,7 +5,7 @@ public struct JiraIssueSnapshot: Codable, Sendable, Equatable {
     public let summary: String
     public let type: String
     public let status: String
-    public let statusCategory: JiraStatusCategory
+    public let statusCategory: IssueStatusCategory
     public let url: URL?
 
     public init(_ issue: JiraIssue, url: URL?) {

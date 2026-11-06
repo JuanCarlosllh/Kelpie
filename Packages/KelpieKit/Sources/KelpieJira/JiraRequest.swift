@@ -33,6 +33,42 @@ public enum JiraRequest {
         return request
     }
 
+    public static let detailFields = [
+        "summary", "description", "status", "issuetype", "priority", "assignee", "reporter", "parent", "subtasks",
+        "issuelinks", "labels", "components", "fixVersions", "duedate", "created", "updated", "resolution",
+    ]
+    public static let commentLimit = 50
+
+    public static func fieldCatalog(with credentials: JiraCredentials) throws(JiraError) -> URLRequest {
+        try get("field", query: [], with: credentials)
+    }
+
+    public static func issue(_ key: JiraIssueKey, fields: JiraFieldIDs, with credentials: JiraCredentials) throws(JiraError) -> URLRequest {
+        let names = detailFields + [fields.team, fields.sprint].compactMap(\.self)
+        return try get("issue/\(key.rawValue)", query: [URLQueryItem(name: "fields", value: names.joined(separator: ","))], with: credentials)
+    }
+
+    public static func comments(of key: JiraIssueKey, with credentials: JiraCredentials) throws(JiraError) -> URLRequest {
+        try get(
+            "issue/\(key.rawValue)/comment",
+            query: [URLQueryItem(name: "orderBy", value: "-created"), URLQueryItem(name: "maxResults", value: String(commentLimit))],
+            with: credentials,
+        )
+    }
+
+    private static func get(_ path: String, query: [URLQueryItem], with credentials: JiraCredentials) throws(JiraError) -> URLRequest {
+        var components = URLComponents()
+        components.scheme = "https"
+        components.host = credentials.site
+        components.path = "/rest/api/3/\(path)"
+        components.queryItems = query.isEmpty ? nil : query
+        guard JiraSite.isBareHost(credentials.site), let url = components.url else { throw .invalidSite }
+        var request = URLRequest(url: url, timeoutInterval: timeout)
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue(authorization(credentials), forHTTPHeaderField: "Authorization")
+        return request
+    }
+
     private static func authorization(_ credentials: JiraCredentials) -> String {
         "Basic " + Data("\(credentials.email):\(credentials.token)".utf8).base64EncodedString()
     }

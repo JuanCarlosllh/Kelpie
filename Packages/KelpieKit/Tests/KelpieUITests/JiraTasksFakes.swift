@@ -8,6 +8,10 @@ actor RecordingJira: JiraIssueFinding {
 
     private(set) var issueCalls: [(keys: [JiraIssueKey], credentials: JiraCredentials)] = []
     private(set) var iconCalls: [URL] = []
+    private(set) var fieldCalls = 0
+    private(set) var detailCalls: [(key: JiraIssueKey, fields: JiraFieldIDs)] = []
+    private var fields = JiraFieldIDs(team: "customfield_10001", sprint: nil)
+    private var detailFailure: JiraError?
     private var known: [JiraIssueKey: JiraIssue] = [:]
     private var failure: JiraError?
     private var failingIcons: Set<URL> = []
@@ -35,6 +39,31 @@ actor RecordingJira: JiraIssueFinding {
         if isHolding { await withCheckedContinuation { held.append($0) } }
         if let failure { throw failure }
         return known.filter { keys.contains($0.key) }
+    }
+
+    func failDetails(with error: JiraError?) { detailFailure = error }
+
+    func fieldIDs(with _: JiraCredentials) async throws(JiraError) -> JiraFieldIDs {
+        fieldCalls += 1
+        return fields
+    }
+
+    /// Answers with the issue that `know` gave, as the details of a known key.
+    func details(of key: JiraIssueKey, fields: JiraFieldIDs, with _: JiraCredentials) async throws(JiraError) -> IssueDetails {
+        detailCalls.append((key, fields))
+        if isHolding { await withCheckedContinuation { held.append($0) } }
+        if let detailFailure { throw detailFailure }
+        guard let issue = known[key] else { throw .failed(status: 404) }
+        var details = IssueDetails(summary: IssueSummary(
+            key: key.rawValue,
+            title: issue.summary,
+            status: IssueStatus(name: issue.status, category: issue.category),
+            typeName: issue.typeName,
+            typeIcon: issue.typeIcon,
+            url: URL(string: "https://acme.atlassian.net/browse/\(key.rawValue)"),
+        ))
+        details.team = fields.team.map { _ in "Platform" }
+        return details
     }
 
     func icon(at url: URL, with _: JiraCredentials) async throws(JiraError) -> Data {

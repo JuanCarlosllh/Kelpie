@@ -35,7 +35,7 @@ public enum JiraReply {
                 typeName: item.fields.issuetype.name,
                 typeIcon: item.fields.issuetype.iconUrl.flatMap { URL(string: $0) },
                 status: item.fields.status.name,
-                category: JiraStatusCategory(key: item.fields.status.statusCategory.key),
+                category: IssueStatusCategory(key: item.fields.status.statusCategory.key),
             )
         }
         return result

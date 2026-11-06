@@ -4,6 +4,24 @@ public protocol JiraIssueFinding: Sendable {
     /// Keys that do not exist or that the user cannot see are absent from the result.
     func issues(for keys: [JiraIssueKey], with credentials: JiraCredentials) async throws(JiraError) -> [JiraIssueKey: JiraIssue]
     func icon(at url: URL, with credentials: JiraCredentials) async throws(JiraError) -> Data
+    /// The site's own IDs of the fields that vary between sites.
+    func fieldIDs(with credentials: JiraCredentials) async throws(JiraError) -> JiraFieldIDs
+    func details(of key: JiraIssueKey, fields: JiraFieldIDs, with credentials: JiraCredentials) async throws(JiraError) -> IssueDetails
+}
+
+public struct JiraFieldIDs: Equatable, Sendable {
+    public let team: String?
+    public let sprint: String?
+
+    public init(team: String?, sprint: String?) {
+        self.team = team.flatMap { Self.isCustomField($0) ? $0 : nil }
+        self.sprint = sprint.flatMap { Self.isCustomField($0) ? $0 : nil }
+    }
+
+    /// The IDs go into a query, so only the shape Jira gives custom fields is kept.
+    public static func isCustomField(_ id: String) -> Bool {
+        id.wholeMatch(of: /customfield_[0-9]+/) != nil
+    }
 }
 
 public enum JiraError: Error, Equatable, Sendable, CustomStringConvertible {
