@@ -11,7 +11,7 @@ extension WorkspaceModel {
         projectOrder.arrange(spaceFacts, by: groupBy, pinned: pinnedSpaces)
     }
 
-    /// The spaces in the user order: projects as listed, each base first, then its worktrees as git lists them.
+    /// The spaces in the user order: projects as listed, each base first, then its branch worktrees and its detached ones, each as git lists them.
     var spaceFacts: [SpaceFacts] {
         projects.flatMap { project in
             spaces(of: project.id).map { space in

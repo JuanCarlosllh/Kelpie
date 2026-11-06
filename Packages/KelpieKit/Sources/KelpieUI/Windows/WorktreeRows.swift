@@ -12,6 +12,7 @@ struct WorktreeRow: Identifiable, Equatable {
     let detail: String
     let isMissing: Bool
     let isDeleting: Bool
+    let isDetached: Bool
     let pullRequest: PullRequest?
     let jiraIssue: JiraRowIssue?
 
@@ -31,6 +32,7 @@ struct WorktreeRow: Identifiable, Equatable {
         detail = worktree.checkout
         self.isMissing = isMissing
         self.isDeleting = isDeleting
+        isDetached = worktree.isDetached
         pullRequest = worktree.branch.flatMap { pullRequests[$0] }
         jiraIssue = worktree.branch.flatMap(jiraIssues)
     }
@@ -38,7 +40,7 @@ struct WorktreeRow: Identifiable, Equatable {
 
 extension Worktree {
     var checkout: String {
-        branch ?? "detached at \(head.prefix(7))"
+        branch ?? rebasing.map { "rebasing \($0)" } ?? "detached at \(head.prefix(7))"
     }
 }
 
@@ -52,6 +54,6 @@ struct RepositoryRows: Equatable {
         baseLabel = base.branch ?? String(base.head.prefix(7))
         basePullRequest = base.branch.flatMap { pullRequests[$0] }
         baseJiraIssue = base.branch.flatMap(jiraIssues)
-        self.worktrees = worktrees
+        self.worktrees = worktrees.filter { !$0.isDetached } + worktrees.filter(\.isDetached)
     }
 }
