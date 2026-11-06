@@ -110,6 +110,16 @@ struct SidebarDetachedTests {
         #expect(model.collapsed.isEmpty)
     }
 
+    // Catches: Left or Right on a Detached row closing the whole project, or a project fold opening its Detached row
+    @Test func eachFoldTogglesOnlyItsOwnState() {
+        let model = model()
+
+        model.toggle(SidebarFold.detached(app.id))
+        #expect(model.openDetached == [app.id] && model.collapsed.isEmpty)
+        model.toggle(SidebarFold.project(app.id))
+        #expect(model.openDetached == [app.id] && model.collapsed == [app.id])
+    }
+
     // Catches: the row offering a space, a drag, a badge or a menu that belongs to a worktree
     @Test func theDetachedRowIsAChildThatOnlyOpensAndCloses() {
         let open = SidebarRow.detached(app, paths: [first.path], isExpanded: true)
@@ -188,6 +198,64 @@ struct SidebarDetachedTests {
 
         #expect(groups.count == 2)
         #expect(groups[0] == 0 ... lastOfApp)
+    }
+
+    private func shownRows(_ model: WorkspaceModel) -> [SidebarRow] {
+        SidebarRow.rows(for: model, collapsed: model.collapsed, openDetached: model.openDetached)
+    }
+
+    // Catches: a Detached fold that is global, so opening one project's row opens every project's
+    @Test func foldingOneDetachedRowThroughTheModelLeavesTheOtherProjectsRowClosed() {
+        let model = twoProjects()
+
+        model.toggle(SidebarFold.detached(app.id))
+        let ids = shownRows(model).map(\.id)
+
+        #expect(ids.contains("worktree-/w/app/d1"))
+        #expect(!ids.contains("worktree-/w/notes/d"))
+        #expect(ids.contains("detached-2"))
+    }
+
+    // Catches: a second fold that does not close the row again
+    @Test func twoDetachedFoldsRestoreTheRowsOfTheClosedState() {
+        let model = model()
+        let before = shownRows(model)
+
+        model.toggle(SidebarFold.detached(app.id))
+        #expect(shownRows(model) != before)
+        model.toggle(SidebarFold.detached(app.id))
+        #expect(shownRows(model) == before)
+    }
+
+    // Catches: a highlight that stays on the Detached row after it opens over the selected worktree
+    @Test func theHighlightMovesBetweenTheRowAndTheWorktreeAsTheRowFolds() {
+        let model = model()
+        model.selected = .worktree(first.path)
+        func highlighted() -> String? {
+            SidebarRow.highlighted(model.selected, in: shownRows(model), model: model)
+        }
+
+        #expect(highlighted() == "detached-1")
+        model.toggle(SidebarFold.detached(app.id))
+        #expect(highlighted() == "worktree-/w/app/d1")
+        model.toggle(SidebarFold.detached(app.id))
+        #expect(highlighted() == "detached-1")
+    }
+
+    // Catches: Left and Right returning a fold that never closes or reopens the Detached row once applied
+    @Test func rightAndLeftOnADetachedWorktreeOpenThenCloseItsRowThroughTheModel() throws {
+        let model = model()
+        model.selected = .worktree(first.path)
+
+        let open = try #require(SidebarRow.expanding(model.selected, in: shownRows(model), model: model))
+        #expect(open == .detached(app.id))
+        model.toggle(open)
+        #expect(SidebarRow.expanding(model.selected, in: shownRows(model), model: model) == nil)
+        let close = try #require(SidebarRow.collapsing(model.selected, in: shownRows(model), model: model))
+        #expect(close == .detached(app.id))
+        model.toggle(close)
+        #expect(shownRows(model).contains { $0.id == "detached-1" && $0 == closedRow })
+        #expect(SidebarRow.collapsing(.worktree(feature.path), in: shownRows(model), model: model) == .project(app.id))
     }
 
     private func agent(_ state: AgentState, at seconds: Double) -> AgentLine {

@@ -164,6 +164,13 @@ public final class WorkspaceModel {
         if openDetached.remove(project) == nil { openDetached.insert(project) }
     }
 
+    func toggle(_ fold: SidebarFold) {
+        switch fold {
+        case let .project(project): toggle(project)
+        case let .detached(project): toggleDetached(project)
+        }
+    }
+
     func canDrop(_ terminal: TabID?, on pane: PaneID, side: Side?) -> Bool {
         guard let terminal, let window else { return false }
         return window.canDrop(terminal, on: pane, side: side)
