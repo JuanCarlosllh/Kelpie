@@ -18,6 +18,7 @@ struct CheckoutEnvironmentTests {
             "KELPIE_LAYOUT": base + "-layout.json",
             "KELPIE_PROJECTS": base + "-projects.json",
             "KELPIE_SETTINGS": base + "-settings.json",
+            "KELPIE_THEMES": base + "-themes",
         ])
     }
 

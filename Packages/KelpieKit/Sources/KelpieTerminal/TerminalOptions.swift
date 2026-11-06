@@ -54,11 +54,11 @@ enum TerminalOptions {
         SettingDescriptor.scrollbackSize.key: GhosttyOption("scrollback-limit-bytes", .unreadable, conversion: .megabytesToBytes),
     ]
 
-    static func file(for values: SettingValues) -> String {
+    static func file(for values: SettingValues, imported: [String: String] = [:]) -> String {
         (BuiltInSettings.all.flatMap { setting -> [String] in
             guard let value = values.effective(setting.key), let option = options[setting.key] else { return [] }
             return option.lines(for: value)
-        } + GhosttyThemes.lines(for: values)).map { $0 + "\n" }.joined()
+        } + GhosttyThemes.lines(for: values, imported: imported)).map { $0 + "\n" }.joined()
     }
 
     static func value(of key: SettingKey, in config: GhosttyConfig) -> SettingValue? {

@@ -18,6 +18,8 @@ public final class GhosttyTerminals {
 
     let runtime: GhosttyRuntime?
     private let settings: URL?
+    /// Imported themes, whose terminal colours become Ghostty theme files beside the settings file.
+    private let themes: (any ThemeLoading)?
     private let login: Task<[String: String]?, Never>
     private let adjust: @Sendable ([String: String]) -> [String: String]
     private var views: [TerminalID: SurfaceView] = [:]
@@ -32,19 +34,22 @@ public final class GhosttyTerminals {
         environment: [String: String] = ProcessInfo.processInfo.environment,
         settings: URL? = nil,
         values: SettingValues = SettingValues(),
+        themes: (any ThemeLoading)? = nil,
         adjust: @escaping @Sendable ([String: String]) -> [String: String] = { $0 },
     ) {
-        self.init(user: UserConfig(environment: environment), settings: settings, values: values, adjust: adjust)
+        self.init(user: UserConfig(environment: environment), settings: settings, values: values, themes: themes, adjust: adjust)
     }
 
     init(
         user: UserConfig,
         settings: URL?,
         values: SettingValues,
+        themes: (any ThemeLoading)? = nil,
         adjust: @escaping @Sendable ([String: String]) -> [String: String] = { $0 },
     ) {
         self.adjust = adjust
-        if let settings { try? Self.write(values, to: settings) }
+        self.themes = themes
+        if let settings { try? Self.write(values, themes: themes, to: settings) }
         runtime = try? GhosttyRuntime.start(user: user, settings: settings, kelpie: GhosttyConfig.bundled)
         self.settings = settings
         let shell = LoginEnvironment.userShell
@@ -107,10 +112,11 @@ public final class GhosttyTerminals {
         runtime.flatMap { TerminalOptions.value(of: key, in: $0.config) }
     }
 
-    private static func write(_ values: SettingValues, to url: URL) throws(TerminalError) {
+    private static func write(_ values: SettingValues, themes: (any ThemeLoading)?, to url: URL) throws(TerminalError) {
         do {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try Data(TerminalOptions.file(for: values).utf8).write(to: url, options: .atomic)
+            let imported = GhosttyThemes.writeImported(values, themes: themes, into: URL(fileURLWithPath: url.deletingPathExtension().path + "-themes"))
+            try Data(TerminalOptions.file(for: values, imported: imported).utf8).write(to: url, options: .atomic)
         } catch {
             Log.terminal.error("terminal settings not written: \(String(describing: error), privacy: .private)")
             throw .settingsNotWritten
@@ -165,7 +171,7 @@ public final class GhosttyTerminals {
 extension GhosttyTerminals: TerminalConfiguring {
     public func apply(_ values: SettingValues) throws(TerminalError) {
         guard let runtime, let settings, !terminating else { throw .unavailable }
-        try Self.write(values, to: settings)
+        try Self.write(values, themes: themes, to: settings)
         try runtime.reload()
         inheritedSettings = runtime.inherited()
     }
