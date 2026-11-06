@@ -82,6 +82,10 @@ public final class SettingsModel {
         jiraProblem = text
     }
 
+    var hasJiraAccount: Bool {
+        JiraAccount(values: values).keychainAccount != nil
+    }
+
     var jiraSnapshot: JiraSettingsSnapshot {
         JiraSettingsSnapshot(hasToken: hasJiraToken, problem: jiraProblem)
     }
@@ -96,11 +100,13 @@ public final class SettingsModel {
         self.section = section
     }
 
-    func edit(_ key: SettingKey, to text: String) {
+    @discardableResult
+    func edit(_ key: SettingKey, to text: String) -> Task<Void, Never>? {
         window?.run(.setSetting, ["key": key.rawValue, "value": text])
     }
 
-    func revert(_ key: SettingKey) {
+    @discardableResult
+    func revert(_ key: SettingKey) -> Task<Void, Never>? {
         window?.run(.resetSetting, ["key": key.rawValue])
     }
 

@@ -217,7 +217,7 @@ public enum AppCommands {
         }
     }
 
-    private static func registerSettings(in registry: CommandRegistry, settings: SettingsWindow) {
+    static func registerSettings(in registry: CommandRegistry, settings: SettingsWindow) {
         registry.register(.openSettings) { arguments in
             try arguments.rejectUnknown(allowing: "key", "section")
             if let key = arguments["key"] {
