@@ -102,3 +102,10 @@ extension BundledThemeTests {
         #expect(library.colours(of: "../index") == nil)
     }
 }
+
+extension BundledThemeTests {
+    /// Catppuccin colours user constants peach and built-ins red, and tree-sitter's constant capture is mostly user constants.
+    @Test func catppuccinMochaConstantsTakeTheUserConstantColour() {
+        #expect(ThemeLibrary.bundled.colours(of: "catppuccin-mocha")?.syntax["constant"]?.hexString == "#fab387")
+    }
+}

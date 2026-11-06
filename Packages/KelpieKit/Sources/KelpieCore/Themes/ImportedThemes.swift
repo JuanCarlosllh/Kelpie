@@ -69,7 +69,7 @@ public struct ImportedExtension: Codable, Equatable, Sendable {
 }
 
 /// The ids an import added, and each theme it left out with the reason.
-public struct ThemeImport: Equatable, Sendable {
+public struct ThemeImport: Codable, Equatable, Sendable {
     public let extensionID: String
     public let added: [String]
     public let skipped: [String: String]

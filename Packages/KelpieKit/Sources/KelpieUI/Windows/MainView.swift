@@ -1,6 +1,7 @@
 import Foundation
 import KelpieCore
 import KelpieEditor
+import KelpieThemes
 import Observation
 import SwiftUI
 
@@ -48,6 +49,8 @@ public final class WorkspaceModel {
     var diffLayout = DiffLayout.unified
     @ObservationIgnored var diffOptions = DiffOptions()
     @ObservationIgnored var editorStyle = EditorStyle()
+    /// The bundled and imported themes that every editor style reads.
+    @ObservationIgnored public var themes: any ThemeLoading = ThemeLibrary.bundled
     var fileFilter = FileFilterState()
     var editors = InstalledEditors.current()
     @ObservationIgnored var sidebarWidth: Double?

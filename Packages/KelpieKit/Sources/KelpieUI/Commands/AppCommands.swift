@@ -241,5 +241,15 @@ public enum AppCommands {
             guard let key = arguments["key"] else { throw CommandError.invalidArguments("key is required") }
             try settings.model.reset(SettingKey(rawValue: key))
         }
+        registry.register(.addTheme) { arguments in
+            try arguments.rejectUnknown(allowing: "url")
+            guard let url = arguments["url"] else { throw CommandError.invalidArguments("url is required") }
+            try await settings.model.addTheme(url)
+        }
+        registry.register(.removeTheme) { arguments in
+            try arguments.rejectUnknown(allowing: "extension")
+            guard let id = arguments["extension"] else { throw CommandError.invalidArguments("extension is required") }
+            try settings.model.removeTheme(id)
+        }
     }
 }

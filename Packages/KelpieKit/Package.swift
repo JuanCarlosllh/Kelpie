@@ -69,7 +69,7 @@ let package = Package(
         .target(name: "KelpieSessionHost", dependencies: ["KelpieCore", "KelpieSession", "KelpiePTY", "GhosttyVt"]),
         .executableTarget(name: "KelpieSessionCLI", dependencies: ["KelpieCore", "KelpieSession", "KelpieSessionHost", "KelpieAgents"]),
         .target(
-            name: "KelpieUI", dependencies: ["KelpieCore", "KelpieTerminal", "KelpieEditor"], resources: [.copy("Resources/app-icons")],
+            name: "KelpieUI", dependencies: ["KelpieCore", "KelpieTerminal", "KelpieEditor", "KelpieThemes"], resources: [.copy("Resources/app-icons")],
         ),
         .target(
             name: "KelpieEditor",

@@ -13,7 +13,11 @@ extension ThemeFolder {
         var added: [ImportedExtension.Theme] = []
         var colours: [String: ThemeColours] = [:]
         var skipped: [String: String] = [:]
-        for (index, theme) in download.themes.prefix(Self.maxThemes).enumerated() {
+        for (index, theme) in download.themes.enumerated() {
+            guard index < Self.maxThemes else {
+                skipped[theme.label] = "only the first \(Self.maxThemes) themes of an extension are imported"
+                continue
+            }
             let folded = Self.id(for: theme.label)
             let id = folded.isEmpty ? Self.id(for: "\(download.extensionID) \(index + 1)") : folded
             if Self.isBuiltIn(id) {
@@ -90,7 +94,12 @@ extension ThemeFolder {
         } catch {
             Self.discard(incoming)
             if manager.fileExists(atPath: previous.path), !manager.fileExists(atPath: target.path) {
-                try? manager.moveItem(at: previous, to: target)
+                do {
+                    try manager.moveItem(at: previous, to: target)
+                } catch {
+                    let reason = error.localizedDescription
+                    Log.themes.fault("The earlier import of \(source.extensionID, privacy: .public) was lost: \(reason, privacy: .public)")
+                }
             }
             throw .invalidArguments("could not write \(source.title) to the themes folder: \(error.localizedDescription)")
         }

@@ -48,6 +48,7 @@ struct SectionPage: View {
             ForEach(groups, id: \.name) { group in
                 Section(group.name) {
                     ForEach(group.settings, id: \.key) { SettingRow(model: model, setting: $0) }
+                    if section == .editor, group.name == "Colors" { ThemeImportRows(model: model) }
                 }
             }
         }

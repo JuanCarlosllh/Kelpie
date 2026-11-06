@@ -21,6 +21,8 @@ KELPIE_LAYOUT="$(dirname "$KELPIE_SESSIONS")/layout.json"
 export KELPIE_LAYOUT
 KELPIE_SETTINGS="$(dirname "$KELPIE_SESSIONS")/settings.json"
 export KELPIE_SETTINGS
+KELPIE_THEMES="$(dirname "$KELPIE_SESSIONS")/themes"
+export KELPIE_THEMES
 # One fixed store for every run, so smoke never touches the user's cookies and leaves one store behind.
 export KELPIE_BROWSER_STORE=6B656C70-6965-4000-8000-736D6F6B6501
 # A copy on its own socket keeps the smoke away from a Kelpie that runs from this checkout.
@@ -473,6 +475,18 @@ for setting in editor.font-size=20 editor.theme-dark=dracula editor.wrap-lines=f
     bin/kelpie invoke settings.set "key=${setting%%=*}" "value=${setting#*=}" >/dev/null || fail "settings.set of ${setting%%=*} failed"
 done
 must_fail settings.set key=editor.theme-dark value=no-such-theme
+# The editor reads the bundled VS Code files, so a Ghostty-only theme stays in the terminal rows, and no import exists yet.
+bin/kelpie invoke settings.set key=editor.theme-light value=rose-pine-dawn >/dev/null || fail "settings.set of a bundled VS Code theme failed"
+must_fail settings.set key=editor.theme-dark value=nord-light
+bin/kelpie invoke settings.set key=terminal.theme-dark value=nord-light >/dev/null || fail "settings.set of a terminal-only theme failed"
+[[ "$(state '.settings.themes.extensions | length')" == 0 ]] || fail "state reports an imported theme before any import"
+must_fail theme.add url=https://example.com/owner/repo
+[[ "$(state '.settings.themes.problem')" == "give the URL of a GitHub repository, such as https://github.com/owner/repo" ]] \
+    || fail "theme.add did not say why it refused a URL outside GitHub"
+must_fail theme.remove extension=nobody.nothing
+for key in editor.theme-light terminal.theme-dark; do
+    bin/kelpie invoke settings.reset "key=$key" >/dev/null || fail "settings.reset of $key failed"
+done
 [[ "$(bin/kelpie text --terminal "$diff_tab")" == "$patch" ]] || fail "the editor settings changed the patch of the review"
 # With whitespace ignored, an indent-only change stays in the review text, which git apply still takes.
 printf 'x\n' >"$created/space.txt"

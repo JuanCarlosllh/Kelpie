@@ -178,3 +178,13 @@ extension ScopeMapTests {
         }
     }
 }
+
+extension ScopeMapTests {
+    @Test("Catches: a theme's exact user-constant colour loses to constant.language, or a broad variable rule takes over constants")
+    func anExactUserConstantRuleWinsAndABroadOneNever() {
+        let exact = Self.syntax([Self.object("constant.language", "#ff0000"), Self.object("variable.other.constant", "#00ff00")])
+        #expect(exact["constant"] == "#00ff00")
+        let broad = Self.syntax([Self.object("variable.other", "#111111"), Self.object("constant.language", "#ff0000")])
+        #expect(broad["constant"] == "#ff0000")
+    }
+}

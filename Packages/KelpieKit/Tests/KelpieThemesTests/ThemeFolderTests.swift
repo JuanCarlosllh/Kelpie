@@ -126,3 +126,20 @@ struct ThemeFolderTests {
             == "/Users/me/Library/Application Support/Kelpie/themes-debug")
     }
 }
+
+extension ThemeFolderTests {
+    @Test("Catches: themes past the 50th vanish from the result without a reason, or a skipped one is still written")
+    func aThemePastTheFiftiethIsSkippedWithItsReason() throws {
+        defer { cleanUp() }
+        let folder = ThemeFolder(root: root)
+        let themes = (1 ... 52).map { (label: "Shade \($0)", path: "themes/\($0).json") }
+
+        let result = try folder.save(Self.download(themes: themes))
+
+        #expect(result.added.count == 50 && result.added.last == "shade-50")
+        #expect(result.skipped.keys.sorted() == ["Shade 51", "Shade 52"])
+        #expect(result.skipped["Shade 51"]?.contains("50") == true)
+        #expect(folder.colours(of: "shade-51") == nil)
+        #expect(ThemeFolder(root: root).extensions().flatMap(\.themes).count == 50)
+    }
+}

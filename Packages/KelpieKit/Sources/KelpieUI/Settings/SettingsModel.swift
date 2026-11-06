@@ -15,14 +15,20 @@ public final class SettingsModel {
     var jiraProblem: String?
     @ObservationIgnored weak var window: SettingsWindow?
     @ObservationIgnored private let store: any SettingsStoring
-    @ObservationIgnored private let terminal: any TerminalConfiguring
+    @ObservationIgnored let terminal: any TerminalConfiguring
     @ObservationIgnored private let files: any FileListConfiguring
     @ObservationIgnored private let reviews: any ReviewConfiguring
-    @ObservationIgnored private let editors: any EditorConfiguring
+    @ObservationIgnored let editors: any EditorConfiguring
     @ObservationIgnored private let readers: any MarkdownConfiguring
     @ObservationIgnored private let icons: any AppIconConfiguring
     @ObservationIgnored private let secrets: any SecretStoring
     @ObservationIgnored private let jira: any JiraConfiguring
+    @ObservationIgnored let themeStore: (any ThemeStoring)?
+    @ObservationIgnored let themeImporter: (any ThemeImporting)?
+    var importedExtensions: [ImportedExtension] = []
+    var isImportingTheme = false
+    var themeProblem: String?
+    var lastThemeImport: ThemeImport?
     /// Keychain writes run one after another, so a Remove after a Save never lands first.
     @ObservationIgnored private(set) var tokenWrite: Task<Void, Never>?
 
@@ -37,6 +43,8 @@ public final class SettingsModel {
         icons: any AppIconConfiguring,
         secrets: any SecretStoring,
         jira: any JiraConfiguring,
+        themeStore: (any ThemeStoring)? = nil,
+        themeImporter: (any ThemeImporting)? = nil,
     ) {
         self.values = values
         self.store = store
@@ -48,6 +56,10 @@ public final class SettingsModel {
         self.icons = icons
         self.secrets = secrets
         self.jira = jira
+        self.themeStore = themeStore
+        self.themeImporter = themeImporter
+        importedExtensions = themeStore?.extensions() ?? []
+        themes = ThemeCatalog(extensions: importedExtensions)
         hasJiraToken = hasToken(for: values)
     }
 
@@ -195,7 +207,7 @@ public final class SettingsModel {
     }
 }
 
-private extension CommandError {
+extension CommandError {
     var reason: String? {
         guard case let .invalidArguments(reason) = self else { return nil }
         return reason

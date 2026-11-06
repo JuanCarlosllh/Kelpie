@@ -32,6 +32,8 @@ public extension CommandDescriptor {
     static let openSettings = CommandDescriptor(id: "settings.open", title: "Settings…")
     static let setSetting = CommandDescriptor(id: "settings.set", title: "Change Setting")
     static let resetSetting = CommandDescriptor(id: "settings.reset", title: "Reset Setting")
+    static let addTheme = CommandDescriptor(id: "theme.add", title: "Add VS Code Theme…")
+    static let removeTheme = CommandDescriptor(id: "theme.remove", title: "Remove VS Code Theme")
     static let openFile = CommandDescriptor(id: "file.open", title: "Open File")
     static let saveFile = CommandDescriptor(id: "file.save", title: "Save")
     static let openMarkdown = CommandDescriptor(id: "markdown.open", title: "Open Markdown")

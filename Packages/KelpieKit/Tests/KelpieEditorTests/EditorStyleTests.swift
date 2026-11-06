@@ -126,7 +126,7 @@ struct EditorStyleTests {
         #expect(try hex(resolved(colours.background, in: .aqua)) == "#eff1f5")
         #expect(try hex(resolved(colours.background, in: .darkAqua)) == "#1e1e2e")
         #expect(try hex(resolved(colours.color(for: .keyword), in: .darkAqua)) == "#cba6f7")
-        #expect(try hex(resolved(colours.color(for: .constant), in: .darkAqua)) == "#f38ba8")
+        #expect(try hex(resolved(colours.color(for: .constant), in: .darkAqua)) == "#fab387")
     }
 
     @Test func theMacOSThemeInItsOwnModeIsTheSystemColour() throws {

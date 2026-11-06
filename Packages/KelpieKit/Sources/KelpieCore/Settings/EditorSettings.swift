@@ -59,4 +59,12 @@ public struct EditorSettings: Equatable, Sendable {
 @MainActor
 public protocol EditorConfiguring: AnyObject {
     func apply(_ settings: EditorSettings)
+    /// Draws again with the current themes, as after an import, even when the settings did not change.
+    func restyle(_ settings: EditorSettings)
+}
+
+public extension EditorConfiguring {
+    func restyle(_ settings: EditorSettings) {
+        apply(settings)
+    }
 }

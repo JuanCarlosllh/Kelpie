@@ -21,13 +21,17 @@ enum ScopeMap {
         "link": ["markup.underline.link", "string.other.link"],
     ]
 
+    /// User constants are `variable.other.constant`, which only a rule naming it exactly may colour, never a broad `variable` rule.
+    static let exact = ["constant": "variable.other.constant"]
+
     private static let compound = CharacterSet.whitespaces.union(CharacterSet(charactersIn: "()|&"))
 
     /// A kind that no rule colours stays out, so the editor's fallback for it applies.
     static func syntax(for rules: [TokenRule], over background: RGB) -> [String: RGB] {
         var syntax: [String: RGB] = [:]
         for (kind, candidates) in scopes {
-            if let colour = candidates.lazy.compactMap({ colour(of: $0, in: rules) }).first {
+            let own = exact[kind].flatMap { colour(of: $0, in: rules, exactly: true) }
+            if let colour = own ?? candidates.lazy.compactMap({ colour(of: $0, in: rules) }).first {
                 syntax[kind] = colour.over(background)
             }
         }
@@ -35,12 +39,13 @@ enum ScopeMap {
     }
 
     /// The deepest matching selector wins, and the later rule wins a tie, as in VS Code.
-    static func colour(of scope: String, in rules: [TokenRule]) -> RGBA? {
+    static func colour(of scope: String, in rules: [TokenRule], exactly: Bool = false) -> RGBA? {
+        let full = scope.split(separator: ".").count
         var best: (depth: Int, colour: RGBA)?
         for rule in rules {
             guard let foreground = rule.foreground,
                   let depth = rule.selectors.compactMap({ Self.depth(of: $0, matching: scope) }).max(),
-                  depth >= best?.depth ?? 0
+                  !exactly || depth == full, depth >= best?.depth ?? 0
             else { continue }
             best = (depth, foreground)
         }
