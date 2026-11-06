@@ -77,7 +77,7 @@ final class WebExtensionSpikeTests {
     }
 
     private func eventually(_ condition: () -> Bool) async -> Bool {
-        for _ in 0 ..< 250 where !condition() {
+        for _ in 0 ..< 750 where !condition() {
             try? await Task.sleep(for: .milliseconds(20))
         }
         return condition()

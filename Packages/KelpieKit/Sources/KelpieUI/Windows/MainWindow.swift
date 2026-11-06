@@ -7,7 +7,7 @@ import SwiftUI
 public final class MainWindow: AppStateReporting, WindowCapturing {
     let version: String
     let home: String
-    private let registry: CommandRegistry
+    let registry: CommandRegistry
     let terminals: GhosttyTerminals
     let sessions: any SessionHosting
     let layoutStore: any LayoutStoring
@@ -263,6 +263,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         model.repositories = repositoryRows()
         updatePullRequestPanel()
         updateSourceControlPanel()
+        syncExtensions()
         model.busy = worktreeTasks.busy
         model.agents = agentLines()
         showFiles()

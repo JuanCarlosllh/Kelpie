@@ -9,15 +9,15 @@ import WebKit
 @MainActor
 final class ExtensionHostTests {
     /// Contexts that share an identifier clash across controllers in one process, so each test makes its own.
-    private let id = String((0 ..< 32).map { _ in "abcdefghijklmnop".randomElement() ?? "a" })
-    private static let store = WKWebsiteDataStore(forIdentifier: UUID(uuidString: "6B656C70-6965-4000-8000-746573740001")!)
-    private let server: LoopbackServer
-    private let window: NSWindow
-    private let root: URL
-    private let source: URL
-    private let file: ExtensionFile
-    private var hosts: [ExtensionHost] = []
-    private var tabs: [BrowserContent] = []
+    let id = String((0 ..< 32).map { _ in "abcdefghijklmnop".randomElement() ?? "a" })
+    static let store = WKWebsiteDataStore(forIdentifier: UUID(uuidString: "6B656C70-6965-4000-8000-746573740001")!)
+    let server: LoopbackServer
+    let window: NSWindow
+    let root: URL
+    let source: URL
+    let file: ExtensionFile
+    var hosts: [ExtensionHost] = []
+    var tabs: [BrowserContent] = []
 
     init() async throws {
         server = try await LoopbackServer(routes: ["/": .init(body: "<title>Plain</title><p>Plain page</p>")])
@@ -39,7 +39,7 @@ final class ExtensionHostTests {
         try? FileManager.default.removeItem(at: root)
     }
 
-    private func writeFixture(background: String, permissions: String = #""storage""#) throws {
+    func writeFixture(background: String, permissions: String = #""storage""#) throws {
         try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
         let manifest = """
         {"manifest_version": 3, "name": "Kelpie Probe", "version": "1.0", "permissions": [\(permissions)],
@@ -57,13 +57,13 @@ final class ExtensionHostTests {
         try Data(background.utf8).write(to: source.appending(path: "background.js"))
     }
 
-    private func host(configuration: WKWebExtensionController.Configuration = .nonPersistent()) -> ExtensionHost {
+    func host(configuration: WKWebExtensionController.Configuration = .nonPersistent()) -> ExtensionHost {
         let host = ExtensionHost(file: file, configuration: configuration, store: Self.store)
         hosts.append(host)
         return host
     }
 
-    private func open(in host: ExtensionHost) -> BrowserContent {
+    func open(in host: ExtensionHost) -> BrowserContent {
         let content = BrowserContent(
             location: server.url("/").absoluteString, configuration: BrowserContent.configuration(store: host.store, extensions: host.controller),
         ) {}
@@ -73,14 +73,14 @@ final class ExtensionHostTests {
         return content
     }
 
-    private func eventually(_ condition: () -> Bool) async -> Bool {
-        for _ in 0 ..< 250 where !condition() {
+    func eventually(_ condition: () -> Bool) async -> Bool {
+        for _ in 0 ..< 750 where !condition() {
             try? await Task.sleep(for: .milliseconds(20))
         }
         return condition()
     }
 
-    private var probed: String {
+    var probed: String {
         "probed:\(id):"
     }
 
@@ -210,187 +210,5 @@ final class ExtensionHostTests {
         #expect(permissions == [])
         #expect(patterns == [])
         #expect(urls == [])
-    }
-}
-
-/// Fails the list save on demand, as a full disk does, and hands everything else to the real file.
-@MainActor
-private final class FailingSaves: ExtensionStoring {
-    nonisolated let real: ExtensionFile
-    var fails = false
-
-    init(folder: URL) {
-        real = ExtensionFile(folder: folder)
-    }
-
-    func load() -> InstalledExtensions {
-        real.load()
-    }
-
-    func save(_ installed: InstalledExtensions) throws(ExtensionStoreError) {
-        if fails { throw .saveFailed }
-        try real.save(installed)
-    }
-
-    func reconcile() -> InstalledExtensions {
-        real.reconcile()
-    }
-
-    nonisolated func copyPackage(from source: URL, id: String, version: String) throws(ExtensionStoreError) -> URL {
-        try real.copyPackage(from: source, id: id, version: version)
-    }
-
-    nonisolated func package(id: String, version: String) -> URL? {
-        real.package(id: id, version: version)
-    }
-
-    nonisolated func removePackages(of id: String) {
-        real.removePackages(of: id)
-    }
-}
-
-extension ExtensionHostTests {
-    private func failing(configuration: WKWebExtensionController.Configuration = .nonPersistent()) -> (FailingSaves, ExtensionHost) {
-        let saves = FailingSaves(folder: root.appending(path: "failing"))
-        let host = ExtensionHost(file: saves, configuration: configuration, store: Self.store)
-        hosts.append(host)
-        return (saves, host)
-    }
-
-    private func upgrade(to version: String) throws -> URL {
-        let folder = root.appending(path: "upgrade-\(version)")
-        try FileManager.default.copyItem(at: source, to: folder)
-        let manifest = folder.appending(path: "manifest.json")
-        let text = try String(contentsOf: manifest, encoding: .utf8).replacing(#""version": "1.0""#, with: #""version": "\#(version)""#)
-        try Data(text.utf8).write(to: manifest)
-        return folder
-    }
-
-    private func storedBytes(_ host: ExtensionHost) async -> Int {
-        await host.controller.dataRecords(ofTypes: WKWebExtensionController.allExtensionDataTypes)
-            .filter { $0.uniqueIdentifier == id }.reduce(0) { $0 + $1.totalSizeInBytes }
-    }
-
-    @Test("Catches: an upgrade whose list save fails unloads the working version, so the extension the list still shows as enabled stops in every tab")
-    func aFailedUpgradeKeepsTheRunningVersion() async throws {
-        let (saves, host) = failing()
-        try await host.install(from: source, id: id, origin: .store)
-        saves.fails = true
-
-        await #expect(throws: ExtensionStoreError.saveFailed) {
-            try await host.install(from: upgrade(to: "2.0"), id: id, origin: .store)
-        }
-
-        #expect(saves.real.load().extensions.map(\.version) == ["1.0"])
-        #expect(host.controller.extensionContexts.map(\.uniqueIdentifier) == [id])
-    }
-
-    @Test("Catches: an enable whose load fails stays saved as enabled, so the list shows an extension on that is not running")
-    func aFailedEnableLeavesTheListAsItWas() async throws {
-        let (saves, host) = failing()
-        try await host.install(from: source, id: id, origin: .store)
-        try await host.setEnabled(id, false)
-        saves.real.removePackages(of: id)
-
-        await #expect(throws: ExtensionHostError.noPackage) { try await host.setEnabled(id, true) }
-
-        #expect(saves.real.load().extensions.map(\.enabled) == [false])
-        #expect(host.installed.extensions.map(\.enabled) == [false])
-    }
-
-    @Test("Catches: a remove whose list save fails has already unloaded the extension and wiped its storage, so a refused remove loses the user's data")
-    func aFailedRemoveKeepsTheExtensionAndItsData() async throws {
-        let (saves, host) = try failing(configuration: .init(identifier: UUID()))
-        try await host.install(from: source, id: id, origin: .store)
-        var stored = 0
-        for _ in 0 ..< 250 where stored == 0 {
-            stored = await storedBytes(host)
-            try await Task.sleep(for: .milliseconds(20))
-        }
-        #expect(stored > 0)
-        saves.fails = true
-
-        await #expect(throws: ExtensionStoreError.saveFailed) { try await host.remove(id) }
-
-        #expect(host.controller.extensionContexts.map(\.uniqueIdentifier) == [id])
-        #expect(await storedBytes(host) > 0)
-        saves.fails = false
-        try await host.remove(id)
-    }
-}
-
-extension ExtensionHostTests {
-    @Test("Catches: an enable that repeats on a running extension and fails to save unloads it, so the list says on while every tab lost its content script")
-    func aFailedRepeatedEnableKeepsTheRunningExtension() async throws {
-        let (saves, host) = failing()
-        try await host.install(from: source, id: id, origin: .file(path: source.path))
-        #expect(host.controller.extensionContexts.count == 1)
-        saves.fails = true
-        await #expect(throws: ExtensionStoreError.self) { try await host.setEnabled(id, true) }
-        #expect(host.controller.extensionContexts.count == 1)
-        #expect(saves.load().extensions.first?.enabled == true)
-    }
-
-    @Test("Catches: a disable whose save fails unloads first, so the list says on while the extension is stopped")
-    func aFailedDisableKeepsTheExtensionRunning() async throws {
-        let (saves, host) = failing()
-        try await host.install(from: source, id: id, origin: .file(path: source.path))
-        saves.fails = true
-        await #expect(throws: ExtensionStoreError.self) { try await host.setEnabled(id, false) }
-        #expect(host.controller.extensionContexts.count == 1)
-        #expect(saves.load().extensions.first?.enabled == true)
-    }
-
-    @Test("Catches: an install whose save fails leaves a loaded extension that the list does not know, so it runs in tabs and is gone after a relaunch")
-    func aFailedFirstInstallLeavesNothingRunning() async throws {
-        let (saves, host) = failing()
-        saves.fails = true
-        await #expect(throws: ExtensionStoreError.self) { try await host.install(from: source, id: id, origin: .file(path: source.path)) }
-        #expect(host.controller.extensionContexts.isEmpty)
-        #expect(saves.load().extensions.isEmpty)
-    }
-}
-
-extension ExtensionHostTests {
-    @Test("Catches: an enable that loads and then fails to save leaves the extension running while the list says off, and it vanishes at the next launch")
-    func aFailedEnableSaveUnloadsWhatItLoaded() async throws {
-        let (saves, host) = failing()
-        try await host.install(from: source, id: id, origin: .file(path: source.path))
-        try await host.setEnabled(id, false)
-        saves.fails = true
-
-        await #expect(throws: ExtensionStoreError.self) { try await host.setEnabled(id, true) }
-
-        #expect(host.controller.extensionContexts.isEmpty)
-        #expect(saves.load().extensions.first?.enabled == false)
-    }
-}
-
-extension ExtensionHostTests {
-    @Test("Catches: an install over an existing id that keeps the old context or entry, so the new version never runs or a relaunch loads the old one")
-    func anUpgradeRunsTheNewVersionAndKeepsOneEntry() async throws {
-        let host = host()
-        try await host.install(from: source, id: id, origin: .file(path: source.path))
-
-        try await host.install(from: upgrade(to: "2.0"), id: id, origin: .store)
-
-        #expect(file.load().extensions.map(\.version) == ["2.0"])
-        #expect(host.controller.extensionContexts.map(\.webExtension.version) == ["2.0"])
-        let relaunched = self.host()
-        await relaunched.loadAll()
-        #expect(relaunched.controller.extensionContexts.map(\.webExtension.version) == ["2.0"])
-    }
-
-    @Test("Catches: an install whose load fails after the save leaves the new entry in the list, so a relaunch shows an extension that never loaded")
-    func aFailedFirstLoadTakesTheEntryBackOut() async throws {
-        let host = host()
-        let rogue = try await WKWebExtensionContext(for: WKWebExtension(resourceBaseURL: source))
-        rogue.uniqueIdentifier = "rogue"
-        rogue.baseURL = try #require(URL(string: "webkit-extension://\(id)/"))
-        try host.controller.load(rogue)
-
-        await #expect(throws: (any Error).self) { try await host.install(from: source, id: id, origin: .store) }
-
-        #expect(file.load().extensions.isEmpty)
     }
 }

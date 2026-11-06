@@ -23,16 +23,20 @@ extension ExtensionFileTests {
         #expect(names(in: packages.appending(path: other)).isEmpty)
     }
 
-    @Test("Catches: a folder of countless empty files copied, because only bytes count")
+    @Test("Catches: a folder of countless empty files copied, because only bytes count, or a limit off by one")
     func aFolderOfMoreThan10000EntriesIsRefused() throws {
         let many = source.appending(path: "many")
         try FileManager.default.createDirectory(at: many, withIntermediateDirectories: true)
-        for index in 0 ..< 10000 {
+        // With the folder itself, many/, manifest.json and content.js, this makes exactly 10,000 entries.
+        for index in 0 ..< 9996 {
             #expect(FileManager.default.createFile(atPath: many.appending(path: "\(index)").path, contents: nil))
         }
+        #expect(try store.copyPackage(from: source, id: other, version: "1.0").lastPathComponent == "1.0")
 
-        #expect(throws: ExtensionStoreError.tooLarge) { try store.copyPackage(from: source, id: other, version: "1.0") }
-        #expect(names(in: packages.appending(path: other)).isEmpty)
+        #expect(FileManager.default.createFile(atPath: many.appending(path: "one-more").path, contents: nil))
+
+        #expect(throws: ExtensionStoreError.tooLarge) { try store.copyPackage(from: source, id: other, version: "1.1") }
+        #expect(names(in: packages.appending(path: other)) == ["1.0"])
     }
 
     @Test("Catches: an id or version that leaves the packages folder, so a remove deletes the whole extension folder")
@@ -44,6 +48,8 @@ extension ExtensionFileTests {
             #expect(store.package(id: id, version: "1.0") == nil)
         }
         #expect(store.package(id: other, version: "../1.0") == nil)
+        #expect(store.package(id: other, version: "../\(other)/1.0") == nil)
+        #expect(store.package(id: "\(other)/../\(other)", version: "1.0") == nil)
         #expect(store.package(id: other, version: "1.0") == kept)
         #expect(FileManager.default.fileExists(atPath: kept.appending(path: "manifest.json").path))
     }

@@ -6,12 +6,16 @@ public enum ExtensionHostError: Error, Equatable, CustomStringConvertible {
     case unknown
     case noVersion
     case noPackage
+    case oneWindow
+    case noWindow
 
     public var description: String {
         switch self {
         case .unknown: "no installed extension has that id"
         case .noVersion: "the extension's manifest has no version"
         case .noPackage: "the extension's package is gone, install it again"
+        case .oneWindow: "Kelpie has one window, so an extension cannot open another"
+        case .noWindow: "the window is not ready for extensions yet"
         }
     }
 }
@@ -21,6 +25,7 @@ public enum ExtensionHostError: Error, Equatable, CustomStringConvertible {
 public final class ExtensionHost: NSObject {
     let controller: WKWebExtensionController
     let store: WKWebsiteDataStore
+    let bridge: ExtensionBridge
     private let file: any ExtensionStoring
     private(set) var installed = InstalledExtensions()
     private var contexts: [String: WKWebExtensionContext] = [:]
@@ -33,6 +38,7 @@ public final class ExtensionHost: NSObject {
         configuration.defaultWebsiteDataStore = store
         configuration.webViewConfiguration = BrowserContent.configuration(store: store)
         controller = WKWebExtensionController(configuration: configuration)
+        bridge = ExtensionBridge(controller: controller)
         self.store = store
         self.file = file
         super.init()
@@ -44,7 +50,7 @@ public final class ExtensionHost: NSObject {
         installed = file.reconcile()
         for entry in installed.extensions where entry.enabled {
             do {
-                try await load(entry, from: WKWebExtension(resourceBaseURL: package(of: entry)))
+                try await loadSaved(entry)
             } catch {
                 Log.extensions.error("extension \(entry.id, privacy: .public) not loaded: \(String(describing: error), privacy: .public)")
             }
@@ -69,9 +75,11 @@ public final class ExtensionHost: NSObject {
         do {
             try load(entry, from: webExtension)
         } catch {
-            try? commit { $0 = previous }
-            if let old = previous.extensions.first(where: { $0.id == id && $0.enabled }) {
-                try? await load(old, from: WKWebExtension(resourceBaseURL: package(of: old)))
+            do {
+                try commit { $0 = previous }
+                if let old = previous.extensions.first(where: { $0.id == id && $0.enabled }) { try await loadSaved(old) }
+            } catch let rollback {
+                Log.extensions.error("extension \(id, privacy: .public) not rolled back: \(String(describing: rollback), privacy: .public)")
             }
             throw error
         }
@@ -83,7 +91,7 @@ public final class ExtensionHost: NSObject {
         guard let entry = file.load().extensions.first(where: { $0.id == id }) else { throw ExtensionHostError.unknown }
         let loads = enabled && contexts[id] == nil
         if loads {
-            try await load(entry, from: WKWebExtension(resourceBaseURL: package(of: entry)))
+            try await loadSaved(entry)
         }
         do {
             try commit { list in
@@ -119,9 +127,9 @@ public final class ExtensionHost: NSObject {
         contexts[id]?.errors ?? []
     }
 
-    private func package(of entry: InstalledExtension) throws -> URL {
+    private func loadSaved(_ entry: InstalledExtension) async throws {
         guard let package = file.package(id: entry.id, version: entry.version) else { throw ExtensionHostError.noPackage }
-        return package
+        try await load(entry, from: WKWebExtension(resourceBaseURL: package))
     }
 
     private func load(_ entry: InstalledExtension, from webExtension: WKWebExtension) throws {
@@ -149,6 +157,34 @@ public final class ExtensionHost: NSObject {
 }
 
 extension ExtensionHost: WKWebExtensionControllerDelegate {
+    public func webExtensionController(_: WKWebExtensionController, openWindowsFor _: WKWebExtensionContext) -> [any WKWebExtensionWindow] {
+        [bridge.window]
+    }
+
+    public func webExtensionController(_: WKWebExtensionController, focusedWindowFor _: WKWebExtensionContext) -> (any WKWebExtensionWindow)? {
+        bridge.window
+    }
+
+    public func webExtensionController(
+        _: WKWebExtensionController, openNewTabUsing configuration: WKWebExtension.TabConfiguration, for _: WKWebExtensionContext,
+        completionHandler: @escaping ((any WKWebExtensionTab)?, (any Error)?) -> Void,
+    ) {
+        Task {
+            do {
+                try await completionHandler(bridge.openTab(configuration), nil)
+            } catch {
+                completionHandler(nil, error)
+            }
+        }
+    }
+
+    public func webExtensionController(
+        _: WKWebExtensionController, openNewWindowUsing _: WKWebExtension.WindowConfiguration, for _: WKWebExtensionContext,
+        completionHandler: @escaping ((any WKWebExtensionWindow)?, (any Error)?) -> Void,
+    ) {
+        completionHandler(nil, ExtensionHostError.oneWindow)
+    }
+
     /// Install granted what the extension asked for, and Kelpie has no prompt for more at run time.
     public func webExtensionController(
         _: WKWebExtensionController, promptForPermissions _: Set<WKWebExtension.Permission>, in _: (any WKWebExtensionTab)?,
