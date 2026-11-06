@@ -43,7 +43,7 @@ struct SettingsSearchTests {
         #expect(found("terminal.font-size") == [["terminal.font-size"]])
     }
 
-    @Test(arguments: SettingSection.allCases)
+    @Test(arguments: SettingSection.allCases.filter { section in BuiltInSettings.all.contains { $0.section == section } })
     func theSectionTitleFindsTheWholeSectionWithItsCount(section: SettingSection) throws {
         let sections = try #require(SettingsSearch.matches(section.title, in: BuiltInSettings.all))
 

@@ -7,6 +7,10 @@ public final class SettingsModel {
     public private(set) var values: SettingValues
     public var section = SettingSection.terminal
     public var query = ""
+    /// The host's list, which it sends after each change, so the Extensions section follows the commands and the updates.
+    public var extensions: [ExtensionSnapshot] = []
+    /// The panel of File > Install Extension… lives with the main window.
+    @ObservationIgnored public var chooseExtension: () -> Void = {}
     private(set) var failures: [SettingKey: String] = [:]
     @ObservationIgnored weak var window: SettingsWindow?
     @ObservationIgnored private let store: any SettingsStoring
@@ -67,6 +71,26 @@ public final class SettingsModel {
 
     func show(_ section: SettingSection) {
         window?.run(.openSettings, ["section": section.rawValue])
+    }
+
+    func setExtension(_ id: String, enabled: Bool) {
+        window?.run(.enableExtension, ["extension": id, "enabled": String(enabled)])
+    }
+
+    func openOptions(of id: String) {
+        window?.run(.openExtensionOptions, ["extension": id])
+    }
+
+    func removeExtension(_ id: String) {
+        window?.run(.removeExtension, ["extension": id])
+    }
+
+    func approveUpdate(of id: String) {
+        window?.run(.updateExtensions, ["extension": id, "grant": "all"])
+    }
+
+    func checkForUpdates() {
+        window?.run(.updateExtensions, [:])
     }
 
     /// Only terminal settings come from Ghostty. The others have their own default, or none, as the system font.

@@ -82,6 +82,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             activity = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "Kelpie control channel")
         #endif
         Task {
+            extensions.onChange = { [settings] in settings.model.extensions = $0 }
+            settings.model.chooseExtension = { [window] in window.chooseExtension() }
             await extensions.loadAll()
             extensions.startUpdates()
             await window.restore()

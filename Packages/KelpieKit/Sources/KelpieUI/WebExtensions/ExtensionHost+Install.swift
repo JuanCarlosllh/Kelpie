@@ -22,14 +22,20 @@ extension ExtensionHost {
         }
     }
 
-    func snapshots() -> [ExtensionSnapshot] {
+    public func snapshots() -> [ExtensionSnapshot] {
         file.load().extensions.map { entry in
             let context = contexts[entry.id]
             return ExtensionSnapshot(
                 entry, loaded: context != nil, unsupported: context.map { ExtensionReview($0.webExtension).unsupported } ?? [],
-                errors: (context?.errors ?? []).map(\.localizedDescription),
+                errors: (context?.errors ?? []).map(\.localizedDescription), badge: context?.action(for: nil)?.badgeText.nonEmpty,
             )
         }
+    }
+}
+
+private extension String {
+    var nonEmpty: String? {
+        isEmpty ? nil : self
     }
 }
 

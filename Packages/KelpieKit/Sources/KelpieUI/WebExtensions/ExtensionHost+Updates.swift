@@ -67,7 +67,6 @@ extension ExtensionHost {
         guard review.version == version else { throw ExtensionHostError.versionChanged }
         let added = Set(review.permissions + review.sites).subtracting(entry.permissions + entry.sites).sorted()
         guard added.isEmpty else { return try await wait(entry, for: crx, version: version, added: added) }
-        if popup?.extension == entry.id { popup?.close() }
         let pages = await bridge.closePages(of: entry.id)
         do {
             try await install(from: crx, id: entry.id, origin: entry.source, expecting: version, replacing: entry)
@@ -88,7 +87,6 @@ extension ExtensionHost {
             list.extensions[index].enabled = false
             list.extensions[index].pendingUpdate = .init(version: version, added: added)
         }
-        if popup?.extension == id { popup?.close() }
         await bridge.closePages(of: id)
         unload(id)
     }

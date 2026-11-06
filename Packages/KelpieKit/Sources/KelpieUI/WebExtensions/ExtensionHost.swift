@@ -49,6 +49,7 @@ public final class ExtensionHost: NSObject {
     var installing: Set<String> = []
     var popup: ShownPopup?
     var updates: Task<Void, Never>?
+    public var onChange: (([ExtensionSnapshot]) -> Void)?
 
     public convenience init(file: any ExtensionStoring, browserStore: UUID) {
         self.init(file: file, configuration: .init(identifier: browserStore), store: WKWebsiteDataStore(forIdentifier: browserStore))
@@ -75,6 +76,7 @@ public final class ExtensionHost: NSObject {
                 Log.extensions.error("extension \(entry.id, privacy: .public) not loaded: \(String(describing: error), privacy: .public)")
             }
         }
+        changed()
     }
 
     /// Grants every permission and site the extension asks for, as Chrome does at install.
@@ -151,7 +153,13 @@ public final class ExtensionHost: NSObject {
         change(&next)
         try file.save(next)
         installed = next
+        changed()
+    }
+
+    /// The headers and the settings follow the list and the running contexts, so every change of either redraws both.
+    func changed() {
         bridge.refreshHeaders()
+        onChange?(snapshots())
     }
 
     /// An update that stops for a remove takes its copied package with it, as the remove took the others.
@@ -199,16 +207,17 @@ public final class ExtensionHost: NSObject {
         }
         try controller.load(context)
         contexts[entry.id] = context
-        bridge.refreshHeaders()
+        changed()
     }
 
     func unload(_ id: String) {
         guard let context = contexts.removeValue(forKey: id) else { return }
+        if popup?.extension == id { popup?.close() }
         do {
             try controller.unload(context)
         } catch {
             Log.extensions.error("extension \(id, privacy: .public) not unloaded: \(String(describing: error), privacy: .public)")
         }
-        bridge.refreshHeaders()
+        changed()
     }
 }

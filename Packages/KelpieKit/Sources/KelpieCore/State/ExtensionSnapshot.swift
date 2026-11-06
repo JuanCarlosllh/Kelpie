@@ -10,10 +10,12 @@ public struct ExtensionSnapshot: Codable, Sendable, Equatable {
     public let sites: [String]
     public let unsupported: [String]
     public let errors: [String]
+    /// The badge of the extension's button for no tab, or nil while it is not running or shows no badge.
+    public let badge: String?
     public let update: InstalledExtension.PendingUpdate?
 
     public init(
-        _ installed: InstalledExtension, loaded: Bool, unsupported: [String] = [], errors: [String] = [],
+        _ installed: InstalledExtension, loaded: Bool, unsupported: [String] = [], errors: [String] = [], badge: String? = nil,
     ) {
         id = installed.id
         name = installed.name
@@ -28,6 +30,7 @@ public struct ExtensionSnapshot: Codable, Sendable, Equatable {
         sites = installed.sites
         self.unsupported = unsupported
         self.errors = errors
+        self.badge = badge
         update = installed.pendingUpdate
     }
 }

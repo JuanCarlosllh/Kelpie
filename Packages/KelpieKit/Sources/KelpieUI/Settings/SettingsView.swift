@@ -14,6 +14,8 @@ struct SettingsView: View {
         } detail: {
             if let results = model.results {
                 ResultsPage(model: model, results: results, query: model.query)
+            } else if model.section == .extensions {
+                ExtensionsPage(model: model)
             } else {
                 SectionPage(model: model, section: model.section)
             }
