@@ -4,22 +4,22 @@ import KelpieEditor
 import Testing
 
 struct AtlassianDocumentTests {
-    private static let issue = URL(string: "https://acme.atlassian.net/browse/ACME-12")
+    static let issue = URL(string: "https://acme.atlassian.net/browse/ACME-12")
 
-    private func node(_ json: String) throws -> AtlassianNode {
+    func node(_ json: String) throws -> AtlassianNode {
         try JSONDecoder().decode(AtlassianNode.self, from: Data(json.utf8))
     }
 
-    private func blocks(_ content: String) throws -> [MarkdownBlock] {
+    func blocks(_ content: String) throws -> [MarkdownBlock] {
         let markdown = try AtlassianDocument.markdown(of: node(#"{"type":"doc","content":[\#(content)]}"#), issue: Self.issue)
         return CommentMarkdown.blocks(of: markdown, base: URL(string: "https://acme.atlassian.net/"))
     }
 
-    private func text(_ string: AttributedString) -> String {
+    func text(_ string: AttributedString) -> String {
         String(string.characters)
     }
 
-    private func paragraph(_ text: String, marks: String = "[]") -> String {
+    func paragraph(_ text: String, marks: String = "[]") -> String {
         #"{"type":"paragraph","content":[{"type":"text","text":\#(text),"marks":\#(marks)}]}"#
     }
 
@@ -120,220 +120,5 @@ struct AtlassianDocumentTests {
         guard case let .paragraph(line)? = CommentMarkdown.blocks(of: markdown, base: nil).first else { Issue.record("\(markdown)"); return }
         #expect(text(line) == "@Ana *B* see ACME-9 by Jan 1, 2026")
         #expect(line.runs.compactMap(\.link).map(\.absoluteString) == ["https://acme.atlassian.net/browse/ACME-9"])
-    }
-}
-
-extension AtlassianDocumentTests {
-    private func render(_ children: String...) throws -> [MarkdownBlock] {
-        try blocks(children.joined(separator: ","))
-    }
-
-    @Test("Catches: an empty paragraph between two bullet lists lets them merge into one list")
-    func bulletListsAcrossEmptyParagraph() throws {
-        let item = { (text: String) in attackNode("listItem", attackParagraph(attackText(text))) }
-        let blocks = try render(attackNode("bulletList", item("a")), #"{"type":"paragraph"}"#, attackNode("bulletList", item("b")))
-        #expect(attackListCount(blocks) == 2)
-    }
-
-    @Test("Catches: an empty paragraph between two ordered lists continues the first numbering")
-    func orderedListsAcrossEmptyParagraph() throws {
-        let item = { (text: String) in attackNode("listItem", attackParagraph(attackText(text))) }
-        let first = attackNode("orderedList", attrs: #"{"order":1}"#, item("a"), item("b"))
-        let second = attackNode("orderedList", attrs: #"{"order":1}"#, item("c"))
-        let blocks = try render(first, #"{"type":"paragraph"}"#, second)
-        #expect(attackListCount(blocks) == 2)
-    }
-
-    @Test("Catches: a code mark with a pipe splits a table cell in two")
-    func pipeInCodeInsideTableCell() throws {
-        let header = attackNode(
-            "tableRow",
-            attackNode("tableHeader", attackParagraph(attackText("cmd"))),
-            attackNode("tableHeader", attackParagraph(attackText("what"))),
-        )
-        let row = attackNode(
-            "tableRow",
-            attackNode("tableCell", attackParagraph(attackText("ls | grep x", marks: ["code"]))),
-            attackNode("tableCell", attackParagraph(attackText("list"))),
-        )
-        let blocks = try render(attackNode("table", header, row))
-        guard case let .table(_, _, rows)? = blocks.first, let cells = rows.first else { Issue.record("no table"); return }
-        #expect(cells.map { String($0.characters) } == ["ls | grep x", "list"])
-    }
-
-    @Test("Catches: list items inside a table cell run together into one word")
-    func bulletListInsideTableCell() throws {
-        let header = attackNode("tableRow", attackNode("tableHeader", attackParagraph(attackText("steps"))))
-        let list = attackNode(
-            "bulletList",
-            attackNode("listItem", attackParagraph(attackText("alpha"))),
-            attackNode("listItem", attackParagraph(attackText("beta"))),
-        )
-        let row = attackNode("tableRow", attackNode("tableCell", list))
-        let blocks = try render(attackNode("table", header, row))
-        guard case let .table(_, _, rows)? = blocks.first, let cell = rows.first?.first else { Issue.record("no table"); return }
-        let shown = String(cell.characters)
-        #expect(shown.contains("alpha") && shown.contains("beta"))
-        #expect(!shown.contains("alphabeta"))
-    }
-
-    @Test("Catches: an attachment inside a table cell vanishes instead of linking to the issue")
-    func mediaInsideTableCell() throws {
-        let media = attackNode("mediaSingle", attackNode("media", attrs: #"{"id":"a","type":"file","collection":"c"}"#))
-        let header = attackNode(
-            "tableRow",
-            attackNode("tableHeader", attackParagraph(attackText("shot"))),
-            attackNode("tableHeader", attackParagraph(attackText("note"))),
-        )
-        let row = attackNode("tableRow", attackNode("tableCell", media), attackNode("tableCell", attackParagraph(attackText("see image"))))
-        let blocks = try render(attackNode("table", header, row))
-        guard case let .table(_, _, rows)? = blocks.first, let cell = rows.first?.first else { Issue.record("no table: \(blocks)"); return }
-        #expect(cell.runs.compactMap(\.link).map(\.absoluteString) == [Self.issue?.absoluteString ?? ""])
-    }
-
-    @Test("Catches: an inline attachment inside a paragraph vanishes instead of linking to the issue")
-    func inlineMediaInParagraph() throws {
-        let inline = attackNode("mediaInline", attrs: #"{"id":"a","type":"file","collection":"c"}"#)
-        let blocks = try render(attackParagraph(attackText("see "), inline))
-        guard case let .paragraph(text)? = blocks.first else { Issue.record("no paragraph"); return }
-        #expect(text.runs.compactMap(\.link).map(\.absoluteString) == [Self.issue?.absoluteString ?? ""])
-    }
-
-    @Test("Catches: a caption under a picture is drawn as a second attachment")
-    func captionIsNotAnAttachment() throws {
-        let single = attackNode(
-            "mediaSingle",
-            attackNode("media", attrs: #"{"id":"a","type":"file","collection":"c","alt":"shot.png"}"#),
-            attackNode("caption", attackText("a caption")),
-        )
-        let shown = try attackPlain(render(single))
-        #expect(shown.components(separatedBy: "Attachment").count - 1 == 1)
-    }
-
-    @Test("Catches: an empty checkbox item loses its box")
-    func emptyTaskItemKeepsBox() throws {
-        let done = attackNode("taskItem", attrs: #"{"localId":"1","state":"DONE"}"#, attackText("a"))
-        let empty = attackNode("taskItem", attrs: #"{"localId":"2","state":"TODO"}"#)
-        let blocks = try render(attackNode("taskList", attrs: #"{"localId":"x"}"#, done, empty))
-        guard case let .list(_, _, items)? = blocks.first else { Issue.record("no list"); return }
-        #expect(items.map(\.task) == [true, false])
-    }
-
-    @Test("Catches: an expand inside a list item or a panel stops folding")
-    func expandInsideContainers() throws {
-        let expand = attackNode("expand", attrs: #"{"title":"More"}"#, attackParagraph(attackText("hidden")))
-        let list = attackNode("bulletList", attackNode("listItem", attackParagraph(attackText("x")), expand))
-        let panel = attackNode("panel", attrs: #"{"panelType":"info"}"#, expand)
-        let blocks = try render(list, panel)
-        guard case let .list(_, _, items)? = blocks.first, case let .quote(inner)? = blocks.last else { Issue.record("shape"); return }
-        let inList = items.first?.blocks.contains { if case .details = $0 { true } else { false } }
-        let inPanel = inner.contains { if case .details = $0 { true } else { false } }
-        #expect(inList == true)
-        #expect(inPanel)
-    }
-
-    @Test("Catches: lists nested past the depth limit drop their text")
-    func deepListKeepsText() throws {
-        var inner = attackParagraph(attackText("deep"))
-        for _ in 0 ..< 40 { inner = attackNode("bulletList", attackNode("listItem", inner)) }
-        let shown = try attackPlain(render(inner)).filter { !$0.isWhitespace }
-        #expect(shown == "deep")
-    }
-
-    @Test("Catches: quotes nested past the depth limit drop their text or show their markers")
-    func deepQuoteKeepsText() throws {
-        var inner = attackParagraph(attackText("deep"))
-        for _ in 0 ..< 40 { inner = attackNode("blockquote", inner) }
-        let shown = try attackPlain(render(inner)).filter { !$0.isWhitespace }
-        #expect(shown == "deep")
-    }
-
-    @Test("Catches: an ASCII character that can start markup is left unescaped in some position")
-    func everyAsciiPunctuationStaysLiteral() throws {
-        let marks = (33 ... 126).map { Character(UnicodeScalar(UInt8($0))) }.filter { !$0.isLetter && !$0.isNumber }
-        for mark in marks {
-            for sample in ["\(mark)x", "1\(mark) x", "x\(mark)\(mark)\(mark)", "\(mark)\(mark)\(mark) x", "\(mark) x", "x \(mark)y\(mark) z"] {
-                let blocks = try render(attackParagraph(attackText(sample)))
-                guard blocks.count == 1, case let .paragraph(text)? = blocks.first else {
-                    Issue.record("\(sample) became \(blocks)")
-                    continue
-                }
-                #expect(String(text.characters) == sample)
-                #expect(text.runs.allSatisfy { $0.link == nil })
-            }
-        }
-    }
-
-    @Test("Catches: a link address that ends in a backslash breaks the link")
-    func backslashEndingLinkAddress() throws {
-        let linked = #"{"type":"text","text":"docs","marks":[{"type":"link","attrs":{"href":"https://example.com/dir\\"}}]}"#
-        let blocks = try render(attackParagraph(linked))
-        guard case let .paragraph(text)? = blocks.first else { Issue.record("no paragraph"); return }
-        #expect(String(text.characters) == "docs")
-        #expect(text.runs.contains { $0.link != nil })
-    }
-
-    @Test("Catches: a newline that ends a plain text node before a bold one is dropped and glues the words")
-    func newlineBeforeStyledText() throws {
-        let blocks = try render(attackParagraph(attackText("line one\n"), attackText("two", marks: ["strong"])))
-        guard case let .paragraph(line)? = blocks.first else { Issue.record("no paragraph"); return }
-        #expect(!String(line.characters).contains("onetwo"))
-    }
-}
-
-private func attackQuoted(_ text: String) -> String {
-    let body = text.replacing("\\", with: "\\\\").replacing("\"", with: "\\\"").replacing("\n", with: "\\n")
-    return "\"\(body)\""
-}
-
-private func attackText(_ text: String, marks: [String] = []) -> String {
-    let list = marks.map { #"{"type":"\#($0)"}"# }.joined(separator: ",")
-    let tail = marks.isEmpty ? "" : #","marks":[\#(list)]"#
-    return #"{"type":"text","text":\#(attackQuoted(text))\#(tail)}"#
-}
-
-private func attackNode(_ type: String, attrs: String = "{}", _ children: String...) -> String {
-    #"{"type":"\#(type)","attrs":\#(attrs),"content":[\#(children.joined(separator: ","))]}"#
-}
-
-private func attackParagraph(_ inline: String...) -> String {
-    #"{"type":"paragraph","content":[\#(inline.joined(separator: ","))]}"#
-}
-
-private func attackPlain(_ blocks: [MarkdownBlock]) -> String {
-    blocks.map { block -> String in
-        switch block {
-        case let .paragraph(text), let .heading(_, text): String(text.characters)
-        case let .list(_, _, items): items.map { attackPlain($0.blocks) }.joined(separator: " ")
-        case let .quote(inner): attackPlain(inner)
-        case let .code(_, text): text
-        case let .table(_, header, rows): (header + rows.joined()).map { String($0.characters) }.joined(separator: " | ")
-        case .rule: ""
-        case let .details(summary, _, inner): summary + " " + attackPlain(inner)
-        }
-    }.joined(separator: " ")
-}
-
-private func attackListCount(_ blocks: [MarkdownBlock]) -> Int {
-    blocks.filter { if case .list = $0 { true } else { false } }.count
-}
-
-extension AtlassianDocumentTests {
-    // Catches: CR or CRLF treated as a line break that indent and quote do not prefix, so text leaves its quote as live markup
-    @Test func carriageReturnsStayInsideTheirContainer() throws {
-        let text = try #require(String(data: JSONEncoder().encode("first\r# heading\r\n[x](https://evil.example)"), encoding: .utf8))
-        let parsed = try blocks(#"{"type":"blockquote","content":[\#(paragraph(text, marks: #"[{"type":"code"}]"#))]}"#)
-        guard parsed.count == 1, case let .quote(inner) = parsed[0] else { Issue.record("text left the quote: \(parsed)"); return }
-        #expect(inner.allSatisfy { if case .paragraph = $0 { true } else { false } })
-        #expect(inner.allSatisfy { block in
-            guard case let .paragraph(line) = block else { return false }
-            return line.runs.allSatisfy { $0.link == nil }
-        })
-    }
-
-    // Catches: an all-or-nothing content array decode, where one child without a type empties the whole document
-    @Test func oneMalformedChildKeepsItsSiblings() throws {
-        let parsed = try blocks(#"\#(paragraph("\"kept\"")),{"content":[]},\#(paragraph("\"also kept\""))"#)
-        #expect(parsed.compactMap { if case let .paragraph(line) = $0 { text(line) } else { nil } } == ["kept", "also kept"])
     }
 }

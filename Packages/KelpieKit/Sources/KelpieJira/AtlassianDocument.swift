@@ -139,7 +139,9 @@ struct Renderer {
     }
 
     private func details(_ node: AtlassianNode, depth: Int) -> String {
-        let summary = Self.html(node.attrs.title.flatMap { $0.isEmpty ? nil : $0 } ?? "Details")
+        // Any line break in the title would end the HTML block and turn the rest of it into markdown.
+        let title = node.attrs.title.map { $0.split(whereSeparator: \.isNewline).joined(separator: " ") }
+        let summary = Self.html(title.flatMap { $0.isEmpty ? nil : $0 } ?? "Details")
         return (["<details><summary>\(summary)</summary>"] + blocks(node.content, depth: depth) + ["</details>"]).joined(separator: "\n\n")
     }
 

@@ -89,10 +89,8 @@ extension Renderer {
     }
 
     func link(text: String, url: String) -> String {
-        let destination = url.replacing("<", with: "%3C").replacing(">", with: "%3E").replacing(" ", with: "%20").replacing("\\", with: "%5C").replacing(
-            "\n",
-            with: "",
-        )
+        let destination = String(url.filter { !$0.isNewline })
+            .replacing("<", with: "%3C").replacing(">", with: "%3E").replacing(" ", with: "%20").replacing("\\", with: "%5C")
         return "[\(text)](<\(destination)>)"
     }
 

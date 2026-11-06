@@ -104,11 +104,11 @@ struct JiraDetailsWireTests {
     }
 }
 
-private let attackSite = "acme.atlassian.net"
+let attackSite = "acme.atlassian.net"
 private let attackCredentials = JiraCredentials(site: attackSite, email: "dev@acme.example", token: "secret-token")
 private let attackKey = JiraIssueKey("ACME-7")!
 
-private func attackIssue(fields extra: String = "") -> Data {
+func attackIssue(fields extra: String = "") -> Data {
     let base = """
     "summary": "Attack", "status": {"name": "To Do", "statusCategory": {"key": "new"}}
     """
@@ -116,7 +116,7 @@ private func attackIssue(fields extra: String = "") -> Data {
     return Data("{\"key\": \"ACME-7\", \"fields\": {\(base)\(tail)}}".utf8)
 }
 
-private func attackComments(_ comments: String, total: Int = 1) -> Data {
+func attackComments(_ comments: String, total: Int = 1) -> Data {
     Data("{\"total\": \(total), \"comments\": [\(comments)]}".utf8)
 }
 
@@ -127,7 +127,7 @@ private func attackComment(id: String = "1", author: String = "{\"displayName\":
     """
 }
 
-private func attackRead(
+func attackRead(
     issue: Data = attackIssue(),
     comments: Data = attackComments(""),
     fields: JiraFieldIDs = JiraFieldIDs(team: nil, sprint: nil),
