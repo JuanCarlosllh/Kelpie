@@ -9,6 +9,7 @@ enum StoreFixtures {
         let codebase: String
         let package: Data
         var sha256: String?
+        var size: Int?
     }
 
     /// A package as the store sends it: the CRX header from the fixtures, then a ZIP of the folder.
@@ -28,7 +29,7 @@ enum StoreFixtures {
     static func reply(_ apps: [App]) -> String {
         let entries = apps.map { app in
             """
-            <app appid="\(app.id)" status="ok"><updatecheck codebase="\(app.codebase)" size="\(app.package.count)" \
+            <app appid="\(app.id)" status="ok"><updatecheck codebase="\(app.codebase)" size="\(app.size ?? app.package.count)" \
             hash_sha256="\(app.sha256 ?? sha256(app.package))" status="ok" version="\(app.version)"/></app>
             """
         }

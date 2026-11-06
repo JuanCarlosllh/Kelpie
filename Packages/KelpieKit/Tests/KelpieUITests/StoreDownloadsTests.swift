@@ -1,4 +1,3 @@
-import CryptoKit
 import Foundation
 import KelpieCore
 @testable import KelpieUI
@@ -15,16 +14,8 @@ final class StoreDownloadsTests {
         try? FileManager.default.removeItem(at: folder)
     }
 
-    private static func hex(_ data: Data) -> String {
-        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
-    }
-
     private static func reply(codebase: String, size: Int? = nil, sha256: String? = nil) -> String {
-        """
-        <?xml version="1.0" encoding="UTF-8"?><gupdate xmlns="http://www.google.com/update2/response" protocol="2.0">\
-        <app appid="\(id)" status="ok"><updatecheck codebase="\(codebase)" size="\(size ?? package.count)" \
-        hash_sha256="\(sha256 ?? hex(package))" status="ok" version="1.2"/></app></gupdate>
-        """
+        StoreFixtures.reply([.init(id: id, version: "1.2", codebase: codebase, package: package, sha256: sha256, size: size)])
     }
 
     /// The package host and the service are one server, so each test serves the reply that names its own package URL.
