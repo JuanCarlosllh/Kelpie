@@ -101,11 +101,11 @@ struct Sidebar: View {
                 return press.modifiers.contains(.option) ? moveProject(offset) : move(offset)
             }
             .onKeyPress(.leftArrow) {
-                if let project = SidebarRow.collapsing(model.selected, in: rows, model: model) { toggle(project) }
+                if let fold = SidebarRow.collapsing(model.selected, in: rows, model: model) { self.fold(fold) }
                 return .handled
             }
             .onKeyPress(.rightArrow) {
-                if let project = SidebarRow.expanding(model.selected, in: rows, model: model) { toggle(project) }
+                if let fold = SidebarRow.expanding(model.selected, in: rows, model: model) { self.fold(fold) }
                 return .handled
             }
             .onKeyPress(.space) { previewPullRequest() }
@@ -127,7 +127,7 @@ struct Sidebar: View {
     }
 
     private var rows: [SidebarRow] {
-        SidebarRow.rows(for: model, collapsed: model.collapsed)
+        SidebarRow.rows(for: model, collapsed: model.collapsed, openDetached: model.openDetached)
     }
 
     private var highlightedID: String? {
@@ -235,7 +235,16 @@ struct Sidebar: View {
     }
 
     private func toggle(_ project: ProjectID) {
-        withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { model.toggle(project) }
+        fold(.project(project))
+    }
+
+    private func fold(_ fold: SidebarFold) {
+        withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) {
+            switch fold {
+            case let .project(project): model.toggle(project)
+            case let .detached(project): model.toggleDetached(project)
+            }
+        }
     }
 
     /// A failed window command shows an alert, so a row without a pull request leaves Space alone.
