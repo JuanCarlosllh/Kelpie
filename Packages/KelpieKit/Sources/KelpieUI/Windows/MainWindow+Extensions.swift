@@ -77,6 +77,8 @@ extension MainWindow {
             try await registry.run(descriptor.id, arguments: arguments)
         }
         bridge.content = { [weak self] id in self?.tabs.content(of: id) as? BrowserContent }
+        bridge.place = { [weak self] id in self?.workspace.place(of: id) }
+        bridge.restore = { [weak self] page in try self?.restoreBrowser(page) }
         bridge.pane = { [weak self] id in
             guard let self, let space = workspace.space(of: id) else { return nil }
             return workspace.layout(of: space).pane(of: id)?.id

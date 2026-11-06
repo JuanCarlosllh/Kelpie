@@ -31,6 +31,15 @@ extension MainWindow {
         try select(terminal: place(content, in: space, pane: request.pane))
     }
 
+    /// An extension page that an update closed comes back where it was, and the user keeps the space, the tab and the keys.
+    func restoreBrowser(_ page: ClosedPage) throws {
+        let content = try browserKind().content(at: page.location) { [weak self] in self?.sync() }
+        let id = workspace.newDocument(.browser, at: content.location)
+        workspace.restore(id, at: page.place)
+        add(content, as: id)
+        sync()
+    }
+
     func browser(_ id: TabID?) throws -> BrowserContent {
         let id = try resolve(id)
         guard let content = tabs.content(of: id) as? BrowserContent else { throw CommandError.invalidArguments("tab \(id.rawValue) is not a browser tab") }

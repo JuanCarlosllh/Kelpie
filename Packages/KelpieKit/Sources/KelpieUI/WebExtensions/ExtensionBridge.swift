@@ -13,6 +13,8 @@ final class ExtensionBridge {
     var perform: ((CommandDescriptor, [String: String]) async throws -> Void)?
     var content: ((TabID) -> BrowserContent?)?
     var pane: ((TabID) -> PaneID?)?
+    var place: ((TabID) -> TabPlace?)?
+    var restore: ((ClosedPage) throws -> Void)?
 
     init(controller: WKWebExtensionController) {
         self.controller = controller
@@ -64,18 +66,18 @@ final class ExtensionBridge {
     }
 
     /// A page of an extension that stops cannot work, so it closes, as Chrome closes them.
-    /// Returns each closed page with its pane, so an update can open the pages again on the new package.
+    /// Returns each closed page with its place, so an update can open the pages again on the new package.
     @discardableResult
-    func closePages(of id: String) async -> [(location: String, pane: PaneID?)] {
+    func closePages(of id: String) async -> [ClosedPage] {
+        // Every place is read before any close, since a close moves the selection of the pane to a page closed next.
         let pages = snapshot.tabs.compactMap { tab in
-            content?(tab).map(\.location).flatMap { URL(string: $0).flatMap(ExtensionPage.id(of:)) == id ? (tab, $0) : nil }
+            content?(tab).map(\.location).flatMap { URL(string: $0).flatMap(ExtensionPage.id(of:)) == id ? (tab, $0, place?(tab)) : nil }
         }
-        var closed: [(location: String, pane: PaneID?)] = []
-        for (page, location) in pages {
-            let shown = pane?(page)
+        var closed: [ClosedPage] = []
+        for (page, location, shown) in pages {
             do {
                 try await perform?(.closeTerminal, ["terminal": String(page.rawValue), "force": "true"])
-                closed.append((location, shown))
+                closed.append(ClosedPage(location: location, place: shown))
             } catch {
                 let reason = String(describing: error)
                 Log.extensions.error("page \(page.rawValue, privacy: .public) of \(id, privacy: .public) not closed: \(reason, privacy: .public)")
@@ -84,12 +86,10 @@ final class ExtensionBridge {
         return closed
     }
 
-    func reopen(_ pages: [(location: String, pane: PaneID?)]) async {
-        for (location, pane) in pages {
-            var arguments = ["url": location]
-            arguments["pane"] = pane.map { String($0.rawValue) }
+    func reopen(_ pages: [ClosedPage]) {
+        for page in pages {
             do {
-                try await perform?(.openBrowser, arguments)
+                try restore?(page)
             } catch {
                 Log.extensions.error("extension page not opened again: \(String(describing: error), privacy: .public)")
             }
@@ -221,4 +221,10 @@ final class ExtensionTab: NSObject, WKWebExtensionTab {
             }
         }
     }
+}
+
+/// An extension page that an update closed, with the place it comes back to.
+struct ClosedPage: Equatable {
+    let location: String
+    let place: TabPlace?
 }

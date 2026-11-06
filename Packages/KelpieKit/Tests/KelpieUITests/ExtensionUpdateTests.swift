@@ -22,6 +22,8 @@ final class ExtensionUpdateTests {
     let host: ExtensionHost
     private var tabs: [TabID: BrowserContent] = [:]
     private var commands: [(CommandID, [String: String])] = []
+    private var workspace = Workspace()
+    private var restored: [ClosedPage] = []
     var server: LoopbackServer?
 
     init() {
@@ -32,6 +34,8 @@ final class ExtensionUpdateTests {
         host = ExtensionHost(file: file, configuration: .init(identifier: Self.controller), store: Self.store)
         host.bridge.content = { [weak self] in self?.tabs[$0] }
         host.bridge.perform = { [weak self] descriptor, arguments in self?.perform(descriptor, arguments) }
+        host.bridge.place = { [weak self] in self?.workspace.place(of: $0) }
+        host.bridge.restore = { [weak self] in self?.restored.append($0) }
     }
 
     /// Records each command and closes a tab as the window does, since WebKit runs the old background script while an old page lives.
@@ -39,6 +43,7 @@ final class ExtensionUpdateTests {
         commands.append((descriptor.id, arguments))
         guard descriptor.id == CommandDescriptor.closeTerminal.id, let tab = arguments["terminal"].flatMap(Int.init).map(TabID.init),
               let content = tabs.removeValue(forKey: tab) else { return }
+        workspace.detach(tab)
         content.end()
         content.view.removeFromSuperview()
         host.bridge.sync(.init(tabs: tabs.keys.sorted(), active: tabs.keys.max()))
@@ -113,6 +118,7 @@ final class ExtensionUpdateTests {
         let content = try BrowserKind(store: host.store, host: host).content(at: location) {}
         content.attach(as: tab) { _, _ in }
         tabs[tab] = content
+        workspace.attach(tab, to: .scratchpad)
         host.bridge.sync(.init(tabs: tabs.keys.sorted(), active: tab))
         content.view.frame = window.contentView!.bounds
         window.contentView!.addSubview(content.view)
@@ -127,11 +133,12 @@ final class ExtensionUpdateTests {
         return condition()
     }
 
-    @Test("Catches: an update that loses the extension's storage or grants, or leaves its open pages on the old package")
+    @Test("Catches: an update that loses the extension's storage or grants, or leaves its open pages on the old package or away from their place")
     func anUpdateWithTheSameGrantsRunsInPlace() async throws {
         try await installFirst()
         let options = try host.optionsPage(of: id)
         let page = try open(options.absoluteString)
+        let place = try #require(workspace.place(of: page))
         try await offer(crx(folder("2.0", background: Self.second)), as: "2.0")
 
         try await host.update(ExtensionUpdateRequest(arguments: [:]))
@@ -141,7 +148,24 @@ final class ExtensionUpdateTests {
         #expect(entry?.permissions == ["storage"])
         #expect(await eventually { self.badge == "from-1.0" }, "badge \(badge ?? "none")")
         #expect(commands.filter { $0.0 == CommandDescriptor.closeTerminal.id }.map(\.1) == [["terminal": String(page.rawValue), "force": "true"]])
-        #expect(commands.filter { $0.0 == CommandDescriptor.openBrowser.id }.map(\.1) == [["url": options.absoluteString]])
+        #expect(restored == [ClosedPage(location: options.absoluteString, place: place)])
+        #expect(!commands.contains { $0.0 == CommandDescriptor.openBrowser.id })
+    }
+
+    @Test("Catches: two pages of one extension in a pane that come back with the later one selected, not the one the user viewed")
+    func theViewedPageOfTwoStaysSelected() async throws {
+        try await installFirst()
+        let options = try host.optionsPage(of: id).absoluteString
+        let popup = options.replacingOccurrences(of: "options.html", with: "popup.html")
+        let viewed = try open(options)
+        try open(popup)
+        try workspace.selectTerminal(viewed)
+        try await offer(crx(folder("2.0", background: Self.second)), as: "2.0")
+
+        try await host.update(ExtensionUpdateRequest(arguments: [:]))
+
+        #expect(restored.map(\.location) == [options, popup])
+        #expect(restored.map { $0.place?.isSelected } == [true, false])
     }
 
     @Test("Catches: the popup of the old package left on screen after an update, where nothing answers it any more")

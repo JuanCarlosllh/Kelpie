@@ -71,10 +71,10 @@ extension ExtensionHost {
         do {
             try await install(from: crx, id: entry.id, origin: entry.source, expecting: version, replacing: entry)
         } catch {
-            await bridge.reopen(pages)
+            bridge.reopen(pages)
             throw error
         }
-        await bridge.reopen(pages)
+        bridge.reopen(pages)
     }
 
     private func wait(_ entry: InstalledExtension, for crx: URL, version: String, added: [String]) async throws {
