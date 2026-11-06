@@ -21,9 +21,9 @@ final class ExtensionUpdateTests {
     let file: ExtensionFile
     let host: ExtensionHost
     private var tabs: [TabID: BrowserContent] = [:]
-    private var commands: [(CommandID, [String: String])] = []
-    private var workspace = Workspace()
-    private var restored: [ClosedPage] = []
+    var commands: [(CommandID, [String: String])] = []
+    var workspace = Workspace()
+    var restored: [ClosedPage] = []
     var server: LoopbackServer?
 
     init() {
@@ -113,7 +113,7 @@ final class ExtensionUpdateTests {
     }
 
     @discardableResult
-    private func open(_ location: String) throws -> TabID {
+    func open(_ location: String) throws -> TabID {
         let tab = TabID(rawValue: (tabs.keys.map(\.rawValue).max() ?? 0) + 1)
         let content = try BrowserKind(store: host.store, host: host).content(at: location) {}
         content.attach(as: tab) { _, _ in }

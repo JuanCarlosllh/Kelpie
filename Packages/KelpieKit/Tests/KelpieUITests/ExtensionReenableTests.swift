@@ -88,10 +88,14 @@ final class ExtensionReenableTests {
         try await host.setEnabled(id, true)
 
         var loads: [WKWebExtensionContext] = []
-        for _ in 0 ..< 300 {
-            if let context = host.contexts[id], !loads.contains(where: { $0 === context }) { loads.append(context) }
-            try await Task.sleep(for: .milliseconds(20))
+        func watch(ticks: Int, until done: () -> Bool = { false }) async throws {
+            for _ in 0 ..< ticks where !done() {
+                if let context = host.contexts[id], !loads.contains(where: { $0 === context }) { loads.append(context) }
+                try await Task.sleep(for: .milliseconds(20))
+            }
         }
+        try await watch(ticks: 1000) { loads.count >= 4 }
+        try await watch(ticks: 150)
 
         #expect(loads.count == 4, "the re-enable and three tries")
         #expect(host.isLoaded(id))

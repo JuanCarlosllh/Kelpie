@@ -7,16 +7,20 @@ extension ExtensionHost {
     /// So a running extension whose background failed loads again, a few times, and `state` keeps the error if none works.
     func restartIfBackgroundFailed(_ object: ObjectIdentifier?) {
         guard let (id, context) = contexts.first(where: { ObjectIdentifier($0.value) == object }),
-              context.errors.contains(where: Self.isBackgroundFailure), restarts[id, default: 0] < 3 else { return }
+              context.errors.contains(where: Self.isBackgroundFailure), restarts[id, default: 0] < 3, installing.insert(id).inserted
+        else { return }
         restarts[id, default: 0] += 1
         Log.extensions.error("extension \(id, privacy: .public) background did not start, loading it again")
         Task { [weak self] in
             try? await Task.sleep(for: .seconds(1))
-            guard let self, contexts[id] === context, !installing.contains(id),
-                  let entry = file.load().extensions.first(where: { $0.id == id && $0.enabled }) else { return }
+            guard let self else { return }
+            defer { installing.remove(id) }
+            guard contexts[id] === context, let entry = file.load().extensions.first(where: { $0.id == id && $0.enabled }) else { return }
+            let pages = await bridge.closePages(of: id)
             unload(id)
             do {
                 try await loadSaved(entry)
+                bridge.reopen(pages)
             } catch {
                 Log.extensions.error("extension \(id, privacy: .public) not loaded again: \(String(describing: error), privacy: .public)")
             }
