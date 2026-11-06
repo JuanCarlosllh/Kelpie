@@ -89,5 +89,6 @@ extension ExtensionHost {
         }
         await bridge.closePages(of: id)
         unload(id)
+        Log.extensions.info("extension \(id, privacy: .public) is off until \(version, privacy: .public) is approved, which adds \(added, privacy: .public)")
     }
 }

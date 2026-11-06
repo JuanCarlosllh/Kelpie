@@ -117,9 +117,12 @@ extension ExtensionUpdateTests {
         #expect(entry?.pendingUpdate != nil)
 
         let approving = Task { try await self.host.approveUpdate(self.id) }
-        while !host.installing.contains(id) { await Task.yield() }
+        for _ in 0 ..< 100_000 where !host.installing.contains(id) {
+            await Task.yield()
+        }
+        try #require(host.installing.contains(id))
         try await host.remove(id)
-        _ = try? await approving.value
+        await #expect(throws: ExtensionHostError.changed) { try await approving.value }
 
         #expect(entry == nil)
         #expect(!host.isLoaded(id))

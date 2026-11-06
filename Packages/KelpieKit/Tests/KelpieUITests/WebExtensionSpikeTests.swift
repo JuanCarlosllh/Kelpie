@@ -169,15 +169,8 @@ final class WebExtensionSpikeTests {
 
     /// The store serves CRX3 files, and WebKit reads one with its signed header still on, so Kelpie keeps the download as it came.
     @Test func aCrxWithItsHeaderStillOnLoadsAndRuns() async throws {
-        let zip = folder.deletingLastPathComponent().appending(path: "\(folder.lastPathComponent).zip")
-        let ditto = try Process.run(URL(fileURLWithPath: "/usr/bin/ditto"), arguments: ["-c", "-k", folder.path, zip.path])
-        ditto.waitUntilExit()
-        defer { try? FileManager.default.removeItem(at: zip) }
-        let header = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "Fixtures/crx3-header.bin")
-        var crx = try Data(contentsOf: header)
-        try crx.append(Data(contentsOf: zip))
         let raw = folder.deletingLastPathComponent().appending(path: "\(folder.lastPathComponent).crx")
-        try crx.write(to: raw)
+        try StoreFixtures.crx(folder).write(to: raw)
         defer { try? FileManager.default.removeItem(at: raw) }
 
         let context = try await load(raw)

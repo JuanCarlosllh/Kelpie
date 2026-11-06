@@ -1,4 +1,3 @@
-import CryptoKit
 import Foundation
 @testable import KelpieUI
 
@@ -15,12 +14,7 @@ final class HeldStore: URLProtocol, @unchecked Sendable {
     private nonisolated(unsafe) static var entries: [String: Entry] = [:]
 
     static func downloads(_ token: String, id: String, version: String, package: Data) -> StoreDownloads {
-        let hash = SHA256.hash(data: package).map { String(format: "%02x", $0) }.joined()
-        let reply = """
-        <gupdate xmlns="http://www.google.com/update2/response" protocol="2.0"><app appid="\(id)" status="ok">\
-        <updatecheck codebase="https://127.0.0.1/held/\(token)/p.crx" size="\(package.count)" \
-        hash_sha256="\(hash)" status="ok" version="\(version)"/></app></gupdate>
-        """
+        let reply = StoreFixtures.reply([.init(id: id, version: version, codebase: "https://127.0.0.1/held/\(token)/p.crx", package: package)])
         lock.withLock { entries[token] = Entry(reply: reply, package: package) }
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [HeldStore.self]

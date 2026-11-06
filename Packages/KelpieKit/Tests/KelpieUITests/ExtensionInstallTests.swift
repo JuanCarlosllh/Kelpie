@@ -1,4 +1,3 @@
-import CryptoKit
 import Foundation
 import KelpieCore
 import KelpieStore
@@ -40,9 +39,8 @@ final class ExtensionInstallTests {
     }
 
     private func crx(_ folder: URL) throws -> URL {
-        let header = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "Fixtures/crx3-header.bin")
         let crx = root.appending(path: "\(folder.lastPathComponent).crx")
-        try (Data(contentsOf: header) + Data(contentsOf: zip(folder))).write(to: crx)
+        try StoreFixtures.crx(folder).write(to: crx)
         return crx
     }
 
@@ -142,22 +140,14 @@ final class ExtensionStoreInstallTests {
         let folder = root.appending(path: "probe")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try Data(#"{"manifest_version": 3, "name": "Store Probe", "version": "2.0"}"#.utf8).write(to: folder.appending(path: "manifest.json"))
-        let zip = root.appending(path: "probe.zip")
-        let ditto = try Process.run(URL(fileURLWithPath: "/usr/bin/ditto"), arguments: ["-c", "-k", folder.path, zip.path])
-        ditto.waitUntilExit()
-        let header = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "Fixtures/crx3-header.bin")
-        return try Data(contentsOf: header) + Data(contentsOf: zip)
+        return try StoreFixtures.crx(folder)
     }
 
     private func serve(_ crx: Data, sha256: String? = nil, codebase: String? = nil) async throws -> LoopbackServer {
         let id = id
-        let hash = sha256 ?? SHA256.hash(data: crx).map { String(format: "%02x", $0) }.joined()
         let server = try await LoopbackServer(identity: TestTLS.identity()) { base in
-            let reply = """
-            <gupdate xmlns="http://www.google.com/update2/response" protocol="2.0"><app appid="\(id)" status="ok">\
-            <updatecheck codebase="\(codebase ?? base.appending(path: "p.crx").absoluteString)" size="\(crx.count)" \
-            hash_sha256="\(hash)" status="ok" version="2.0"/></app></gupdate>
-            """
+            let location = codebase ?? base.appending(path: "p.crx").absoluteString
+            let reply = StoreFixtures.reply([.init(id: id, version: "2.0", codebase: location, package: crx, sha256: sha256)])
             return [
                 "/service": .init(headers: ["Content-Type": "text/xml"], body: reply),
                 "/p.crx": .init(headers: ["Content-Type": "application/x-chrome-extension"], body: "", data: crx),

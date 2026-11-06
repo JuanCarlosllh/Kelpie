@@ -1,5 +1,4 @@
 import AppKit
-import CryptoKit
 import Foundation
 import KelpieCore
 import KelpieStore
@@ -17,7 +16,7 @@ final class ExtensionUpdateTests {
     let id = String((0 ..< 32).map { _ in "abcdefghijklmnop".randomElement() ?? "a" })
     private let root = FileManager.default.temporaryDirectory.appending(path: "kelpie-update-\(UUID().uuidString)")
     let now = Date(timeIntervalSinceReferenceDate: 800_000_000)
-    private let window: NSWindow
+    let window: NSWindow
     let file: ExtensionFile
     let host: ExtensionHost
     private var tabs: [TabID: BrowserContent] = [:]
@@ -80,28 +79,25 @@ final class ExtensionUpdateTests {
         return folder
     }
 
-    /// A package as the store sends it: the CRX header from the fixtures, then a ZIP of the folder.
     func crx(_ folder: URL) throws -> Data {
-        let zip = folder.appendingPathExtension("zip")
-        let ditto = try Process.run(URL(fileURLWithPath: "/usr/bin/ditto"), arguments: ["-c", "-k", folder.path, zip.path])
-        ditto.waitUntilExit()
-        let header = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "Fixtures/crx3-header.bin")
-        return try Data(contentsOf: header) + Data(contentsOf: zip)
+        try StoreFixtures.crx(folder)
     }
 
     func offer(_ package: Data, as version: String) async throws {
-        let id = id
-        let hash = SHA256.hash(data: package).map { String(format: "%02x", $0) }.joined()
+        try await offer([id: (version, package)])
+    }
+
+    /// One update service for several extensions, each package at its own path.
+    func offer(_ apps: [String: (version: String, package: Data)]) async throws {
         let server = try await LoopbackServer(identity: TestTLS.identity()) { base in
-            let reply = """
-            <gupdate xmlns="http://www.google.com/update2/response" protocol="2.0"><app appid="\(id)" status="ok">\
-            <updatecheck codebase="\(base.appending(path: "p.crx").absoluteString)" size="\(package.count)" \
-            hash_sha256="\(hash)" status="ok" version="\(version)"/></app></gupdate>
-            """
-            return [
-                "/service": .init(headers: ["Content-Type": "text/xml"], body: reply),
-                "/p.crx": .init(headers: ["Content-Type": "application/x-chrome-extension"], body: "", data: package),
-            ]
+            let reply = StoreFixtures.reply(apps.map { id, app in
+                .init(id: id, version: app.version, codebase: base.appending(path: "\(id).crx").absoluteString, package: app.package)
+            })
+            var routes: [String: LoopbackServer.Response] = ["/service": .init(headers: ["Content-Type": "text/xml"], body: reply)]
+            for (id, app) in apps {
+                routes["/\(id).crx"] = .init(headers: ["Content-Type": "application/x-chrome-extension"], body: "", data: app.package)
+            }
+            return routes
         }
         self.server = server
         host.downloads = StoreDownloads(service: server.url("/service"), session: TestTLS.session, allows: { $0 == "127.0.0.1" })

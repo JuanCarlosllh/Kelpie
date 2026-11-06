@@ -15,6 +15,7 @@ final class LoopbackServer: @unchecked Sendable {
     private let listener: NWListener
     private let queue = DispatchQueue(label: "LoopbackServer")
     private let box = Routes()
+    private let seen = Requests()
     let port: UInt16
     private let scheme: String
 
@@ -27,6 +28,24 @@ final class LoopbackServer: @unchecked Sendable {
             get { lock.withLock { table } }
             set { lock.withLock { table = newValue } }
         }
+    }
+
+    private final class Requests: @unchecked Sendable {
+        private let lock = NSLock()
+        private var paths: [String] = []
+
+        var all: [String] {
+            lock.withLock { paths }
+        }
+
+        func append(_ path: String) {
+            lock.withLock { paths.append(path) }
+        }
+    }
+
+    /// The path and query of each request, in the order they came.
+    var requests: [String] {
+        seen.all
     }
 
     convenience init(routes: [String: Response], identity: SecIdentity? = nil) async throws {
@@ -54,7 +73,7 @@ final class LoopbackServer: @unchecked Sendable {
             default: break
             }
         }
-        listener.newConnectionHandler = { [queue, box] connection in Self.serve(connection, routes: box.routes, on: queue) }
+        listener.newConnectionHandler = { [queue, box, seen] connection in Self.serve(connection, routes: box.routes, seen: seen, on: queue) }
         listener.start(queue: queue)
         var iterator = ready.stream.makeAsyncIterator()
         guard let port = await iterator.next() ?? nil else { throw URLError(.cannotConnectToHost) }
@@ -70,12 +89,13 @@ final class LoopbackServer: @unchecked Sendable {
         listener.cancel()
     }
 
-    private static func serve(_ connection: NWConnection, routes: [String: Response], on queue: DispatchQueue) {
+    private static func serve(_ connection: NWConnection, routes: [String: Response], seen: Requests, on queue: DispatchQueue) {
         connection.start(queue: queue)
         connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { data, _, _, _ in
             let request = data.flatMap { String(data: $0, encoding: .utf8) } ?? ""
             let path = request.split(separator: " ", maxSplits: 2).dropFirst().first.map(String.init) ?? "/"
             let route = path.split(separator: "?").first.map(String.init) ?? path
+            seen.append(path)
             let response = routes[route] ?? Response(status: "404 Not Found", body: "<title>Missing</title>")
             guard !response.hangs else { return }
             let agent = request.split(separator: "\r\n").first { $0.lowercased().hasPrefix("user-agent:") }?.dropFirst(11)

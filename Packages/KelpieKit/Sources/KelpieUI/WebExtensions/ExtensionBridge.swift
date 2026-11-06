@@ -91,7 +91,10 @@ final class ExtensionBridge {
             do {
                 try restore?(page)
             } catch {
-                Log.extensions.error("extension page not opened again: \(String(describing: error), privacy: .public)")
+                let id = URL(string: page.location).flatMap(ExtensionPage.id(of:)) ?? "unknown"
+                let pane = page.place.map { String($0.pane.rawValue) } ?? "none"
+                let reason = String(describing: error)
+                Log.extensions.error("page of \(id, privacy: .public) not opened again in pane \(pane, privacy: .public): \(reason, privacy: .public)")
             }
         }
     }
