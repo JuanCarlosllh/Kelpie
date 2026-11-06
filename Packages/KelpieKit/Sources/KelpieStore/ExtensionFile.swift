@@ -6,6 +6,7 @@ import KelpieCore
 public final class ExtensionFile: ExtensionStoring {
     public static let environmentKey = "KELPIE_EXTENSIONS"
     nonisolated static let packageLimit = 64 << 20
+    nonisolated static let entryLimit = 10000
 
     public nonisolated let folder: URL
     private var readOnly = false
@@ -138,14 +139,20 @@ public final class ExtensionFile: ExtensionStoring {
 
     private nonisolated static func measure(_ root: URL) throws(ExtensionStoreError) {
         let keys: Set<URLResourceKey> = [.isSymbolicLinkKey, .isRegularFileKey, .isDirectoryKey, .fileSizeKey]
-        let items = FileManager.default.enumerator(at: root, includingPropertiesForKeys: Array(keys))?.compactMap { $0 as? URL } ?? []
+        let walker = FileManager.default.enumerator(at: root, includingPropertiesForKeys: Array(keys))
+        var next: URL? = root
         var total = 0
-        for item in [root] + items {
+        var count = 0
+        while let item = next {
+            count += 1
+            guard count <= entryLimit else { throw .tooLarge }
             guard let values = try? item.resourceValues(forKeys: keys), values.isSymbolicLink != true else { throw .holdsLink }
-            if values.isDirectory == true { continue }
-            guard values.isRegularFile == true else { throw .holdsLink }
-            total += values.fileSize ?? 0
-            guard total <= packageLimit else { throw .tooLarge }
+            if values.isDirectory != true {
+                guard values.isRegularFile == true else { throw .holdsLink }
+                total += values.fileSize ?? 0
+                guard total <= packageLimit else { throw .tooLarge }
+            }
+            next = walker?.nextObject() as? URL
         }
     }
 

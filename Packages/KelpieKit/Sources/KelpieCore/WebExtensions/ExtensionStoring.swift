@@ -16,7 +16,7 @@ public enum ExtensionStoreError: Error, Equatable, CustomStringConvertible {
         case .saveFailed: "the extension list could not be saved, see scripts/logs.sh"
         case .notAPackage: "an extension must be a folder, a ZIP or a CRX file"
         case .holdsLink: "the extension holds a symbolic link or a special file, which Kelpie does not copy"
-        case .tooLarge: "the extension is larger than 64 MiB"
+        case .tooLarge: "the extension is larger than 64 MiB or holds more than 10,000 files"
         case .badVersion: "the extension's version must be one to four numbers separated by dots"
         case .badID: "the extension id must be 32 letters from a to p"
         case .copyFailed: "the extension could not be copied, see scripts/logs.sh"
@@ -24,9 +24,9 @@ public enum ExtensionStoreError: Error, Equatable, CustomStringConvertible {
     }
 }
 
-/// The installed list and the packages WebKit loads, one folder per checkout.
+/// The installed list and the packages WebKit loads, one folder per checkout. The package calls block, so run them off the main actor.
 @MainActor
-public protocol ExtensionStoring: AnyObject {
+public protocol ExtensionStoring: AnyObject, Sendable {
     func load() -> InstalledExtensions
     func save(_ installed: InstalledExtensions) throws(ExtensionStoreError)
     /// Deletes packages that no entry uses and drops entries whose package is gone, as launch does.

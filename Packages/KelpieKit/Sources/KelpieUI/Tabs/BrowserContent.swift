@@ -5,6 +5,7 @@ import WebKit
 struct BrowserKind: DocumentKind {
     let kind = TabKind.browser
     let store: WKWebsiteDataStore
+    var extensions: WKWebExtensionController?
 
     /// A saved URL needs no file, so a browser tab always comes back.
     func exists(_: String) -> Bool {
@@ -16,7 +17,7 @@ struct BrowserKind: DocumentKind {
     }
 
     func content(at location: String, lookChanged: @escaping () -> Void) -> BrowserContent {
-        BrowserContent(location: location, configuration: BrowserContent.configuration(store: store), lookChanged: lookChanged)
+        BrowserContent(location: location, configuration: BrowserContent.configuration(store: store, extensions: extensions), lookChanged: lookChanged)
     }
 }
 
@@ -76,9 +77,10 @@ final class BrowserContent: TabContent {
         refreshHeader()
     }
 
-    static func configuration(store: WKWebsiteDataStore) -> WKWebViewConfiguration {
+    static func configuration(store: WKWebsiteDataStore, extensions: WKWebExtensionController? = nil) -> WKWebViewConfiguration {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = store
+        configuration.webExtensionController = extensions
         configuration.applicationNameForUserAgent = safariApplicationName
         WebInspector.enableDeveloperExtras(in: configuration.preferences)
         return configuration

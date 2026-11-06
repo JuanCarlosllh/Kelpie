@@ -5,11 +5,11 @@ import Testing
 
 @MainActor
 struct ExtensionFileTests {
-    private let folder: URL
-    private let store: ExtensionFile
-    private let source: URL
-    private let ublock = "ddkjiahejlhfcafbddmgiahcphecmpfh"
-    private let other = "ikmkpigpnfjpljibigojomcfepbnhjbl"
+    let folder: URL
+    let store: ExtensionFile
+    let source: URL
+    let ublock = "ddkjiahejlhfcafbddmgiahcphecmpfh"
+    let other = "ikmkpigpnfjpljibigojomcfepbnhjbl"
 
     init() throws {
         let temporary = try FileManager.default.url(
@@ -22,17 +22,17 @@ struct ExtensionFileTests {
         try write("content.js", "document.title = 'probe'")
     }
 
-    private func write(_ name: String, _ text: String, in root: URL? = nil) throws {
+    func write(_ name: String, _ text: String, in root: URL? = nil) throws {
         let file = (root ?? source).appending(path: name)
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data(text.utf8).write(to: file)
     }
 
-    private func names(in url: URL) -> Set<String> {
+    func names(in url: URL) -> Set<String> {
         Set((try? FileManager.default.contentsOfDirectory(atPath: url.path)) ?? [])
     }
 
-    private var packages: URL {
+    var packages: URL {
         folder.appending(path: "packages")
     }
 
@@ -40,7 +40,7 @@ struct ExtensionFileTests {
         case folder, zip, crx
     }
 
-    private func sample(_ kind: Kind, text: String) throws -> URL {
+    func sample(_ kind: Kind, text: String) throws -> URL {
         let parent = source.deletingLastPathComponent()
         switch kind {
         case .folder:
@@ -124,54 +124,6 @@ struct ExtensionFileTests {
         #expect(copied.lastPathComponent == package)
         #expect(store.package(id: other, version: "1.0") == copied)
         #expect(try Data(contentsOf: copied) == Data("PK\u{3}\u{4}".utf8))
-    }
-
-    @Test("Catches: a link to a private file copied into the package, where the extension can read it")
-    func aFolderWithALinkIsRefused() throws {
-        try FileManager.default.createSymbolicLink(at: source.appending(path: "keys"), withDestinationURL: URL(fileURLWithPath: "/etc/hosts"))
-
-        #expect(throws: ExtensionStoreError.holdsLink) { try store.copyPackage(from: source, id: other, version: "1.0") }
-        #expect(names(in: packages.appending(path: other)).isEmpty)
-    }
-
-    @Test func aFolderWithAPipeIsRefused() throws {
-        #expect(mkfifo(source.appending(path: "pipe").path, 0o600) == 0)
-
-        #expect(throws: ExtensionStoreError.holdsLink) { try store.copyPackage(from: source, id: other, version: "1.0") }
-        #expect(names(in: packages.appending(path: other)).isEmpty)
-    }
-
-    @Test("Catches: an extension of any size copied, or the limit counting only one file")
-    func aPackageOver64MiBIsRefused() throws {
-        let big = source.appending(path: "big.bin")
-        #expect(FileManager.default.createFile(atPath: big.path, contents: nil))
-        let handle = try FileHandle(forWritingTo: big)
-        try handle.truncate(atOffset: UInt64(64 << 20) - 60)
-        try handle.close()
-
-        #expect(throws: ExtensionStoreError.tooLarge) { try store.copyPackage(from: source, id: other, version: "1.0") }
-        #expect(names(in: packages.appending(path: other)).isEmpty)
-
-        try FileManager.default.removeItem(at: source.appending(path: "content.js"))
-        #expect(try store.copyPackage(from: source, id: other, version: "1.0").lastPathComponent == "1.0")
-    }
-
-    @Test("Catches: a manifest version that names a folder outside the packages, or one Chrome refuses", arguments: [
-        "../../escape", "1.0-beta", "", "1.2.3.4.5", "1..2", "/tmp/x", "1.0/",
-    ])
-    func aVersionThatIsNotNumbersIsRefused(version: String) {
-        #expect(throws: ExtensionStoreError.badVersion) { try store.copyPackage(from: source, id: other, version: version) }
-        #expect(!FileManager.default.fileExists(atPath: packages.path))
-    }
-
-    @Test func onlyAFolderZIPOrCRXIsAPackage() throws {
-        let text = source.deletingLastPathComponent().appending(path: "notes.txt")
-        try Data("x".utf8).write(to: text)
-
-        #expect(throws: ExtensionStoreError.notAPackage) { try store.copyPackage(from: text, id: other, version: "1.0") }
-        #expect(throws: ExtensionStoreError.notAPackage) { try store.copyPackage(from: source.appending(path: "gone"), id: other, version: "1.0") }
-        #expect(throws: ExtensionStoreError.badID) { try store.copyPackage(from: source, id: "../\(other)", version: "1.0") }
-        #expect(!FileManager.default.fileExists(atPath: packages.path))
     }
 
     @Test func removingAnExtensionDeletesOnlyItsPackages() throws {
