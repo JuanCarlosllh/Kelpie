@@ -38,11 +38,20 @@ struct LoginEnvironmentTests {
 
         let child = LoginEnvironment.childEnvironment(login: login, launch: ["FOO": "launch"])
 
-        let blanked = ["KELPIE_SOCKET", "KELPIE_PROJECTS", "KELPIE_WORKSPACES", "KELPIE_SESSIONS", "KELPIE_LAYOUT", "KELPIE_SETTINGS", "KELPIE_BROWSER_STORE"]
-            .map { (
-                $0,
-                "",
-            ) }
+        let blanked = [
+            "KELPIE_SOCKET",
+            "KELPIE_PROJECTS",
+            "KELPIE_WORKSPACES",
+            "KELPIE_SESSIONS",
+            "KELPIE_LAYOUT",
+            "KELPIE_SETTINGS",
+            "KELPIE_EXTENSIONS",
+            "KELPIE_BROWSER_STORE",
+        ]
+        .map { (
+            $0,
+            "",
+        ) }
         #expect(child == ["PATH": "/login", "FOO": "launch"].merging(blanked) { first, _ in first })
     }
 
@@ -68,6 +77,12 @@ struct LoginEnvironmentTests {
         let child = LoginEnvironment.childEnvironment(login: ["KELPIE_SETTINGS": "/tmp/host-settings.json"], launch: [:])
 
         #expect(child["KELPIE_SETTINGS"] == "")
+    }
+
+    @Test func childrenNeverInheritTheHostExtensionsSoANestedRunCannotRemoveThem() {
+        let child = LoginEnvironment.childEnvironment(login: ["KELPIE_EXTENSIONS": "/tmp/host-extensions"], launch: [:])
+
+        #expect(child["KELPIE_EXTENSIONS"] == "")
     }
 
     @Test func childrenNeverInheritATemporaryWorkspacesFolderFromSmoke() {

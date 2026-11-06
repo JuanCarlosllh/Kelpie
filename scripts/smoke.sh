@@ -21,6 +21,8 @@ KELPIE_LAYOUT="$(dirname "$KELPIE_SESSIONS")/layout.json"
 export KELPIE_LAYOUT
 KELPIE_SETTINGS="$(dirname "$KELPIE_SESSIONS")/settings.json"
 export KELPIE_SETTINGS
+KELPIE_EXTENSIONS="$(dirname "$KELPIE_SESSIONS")/extensions"
+export KELPIE_EXTENSIONS
 # One fixed store for every run, so smoke never touches the user's cookies and leaves one store behind.
 export KELPIE_BROWSER_STORE=6B656C70-6965-4000-8000-736D6F6B6501
 # A copy on its own socket keeps the smoke away from a Kelpie that runs from this checkout.

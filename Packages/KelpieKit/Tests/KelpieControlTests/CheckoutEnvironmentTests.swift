@@ -18,6 +18,7 @@ struct CheckoutEnvironmentTests {
             "KELPIE_LAYOUT": base + "-layout.json",
             "KELPIE_PROJECTS": base + "-projects.json",
             "KELPIE_SETTINGS": base + "-settings.json",
+            "KELPIE_EXTENSIONS": base + "-extensions",
         ])
     }
 
@@ -36,6 +37,31 @@ struct CheckoutEnvironmentTests {
 
         #expect(script.terminationStatus == 0)
         #expect(CheckoutEnvironment.defaults(bundle: bundle(in: root.path), home: home)["KELPIE_SOCKET"] == printed.trimmingCharacters(in: .newlines))
+    }
+
+    @Test("Catches: run.sh and a Dock launch derive different files for one checkout, or smoke leaves a file on the user's copy")
+    func runAndSmokeAgreeWithEveryFileOfACheckout() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let run = try String(contentsOf: root.appending(path: "scripts/run.sh"), encoding: .utf8)
+        let smoke = try String(contentsOf: root.appending(path: "scripts/smoke.sh"), encoding: .utf8)
+        let defaults = CheckoutEnvironment.defaults(bundle: bundle(in: "/work/kelpie"), home: home)
+        let socket = try #require(defaults["KELPIE_SOCKET"])
+
+        for (key, expected) in defaults where key != "KELPIE_SOCKET" {
+            let match = try #require(run.firstMatch(of: Regex("\\$\\{\(key):-(\\$\\{socket%\\.sock\\}[^}\"]*)\\}")), "run.sh has no default for \(key)")
+            let shell = Process()
+            shell.executableURL = URL(fileURLWithPath: "/bin/bash")
+            shell.arguments = ["-c", "printf %s \"\(String(match.output[1].substring ?? ""))\"", "--"]
+            shell.environment = ["socket": socket]
+            let output = Pipe()
+            shell.standardOutput = output
+            try shell.run()
+            shell.waitUntilExit()
+
+            #expect(String(bytes: output.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) == expected, "run.sh gives another \(key)")
+            #expect(smoke.contains("export \(key)\n"), "smoke.sh does not export \(key)")
+        }
     }
 
     @Test(arguments: ["/Applications/Kelpie.app", "/work/kelpie/build/Release/Kelpie.app"])
