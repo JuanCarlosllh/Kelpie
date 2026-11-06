@@ -41,6 +41,7 @@ public final class WorkspaceModel {
     var isInspectorPresented = false
     var inspectorSection = InspectorSection.files
     var pullRequestPanel = PullRequestPanel.absent(.scratchpad)
+    var issuePanel = IssuePanel.absent(.scratchpad)
     var sourceControlPanel = SourceControlPanel.absent(.scratchpad)
     var files = FileTree()
     var fileVisibility = FileVisibility()
@@ -139,6 +140,15 @@ public final class WorkspaceModel {
         window?.toolbar.showInspector(shownInspectorSection)
         window?.updatePullRequestPanel()
         window?.updateSourceControlPanel()
+        window?.updateIssuePanel()
+    }
+
+    func issueIcon(tracker: String, at url: URL?) -> NSImage? {
+        url.flatMap { window?.issueTasks.tracker(tracker)?.icon(at: $0) }
+    }
+
+    func issueTrackerName(_ tracker: String) -> String {
+        window?.issueTasks.tracker(tracker)?.name ?? tracker
     }
 
     func pullRequest(of space: Space) -> PullRequest? {

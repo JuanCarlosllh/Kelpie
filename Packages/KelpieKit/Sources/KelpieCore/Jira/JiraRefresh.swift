@@ -61,6 +61,10 @@ public struct JiraRefresh: Sendable {
         readAt = readAt.filter { keys.contains($0.key) }
     }
 
+    public func hasAsked(_ key: JiraIssueKey) -> Bool {
+        readAt[key] != nil
+    }
+
     public func issue(forBranch branch: String) -> JiraIssue? {
         JiraIssueKey.candidates(in: branch).lazy.compactMap { issues[$0] }.first
     }

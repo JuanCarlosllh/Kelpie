@@ -268,23 +268,7 @@ extension PullRequestDetailView {
         case .checks, .reviews: nil
         }
         return VStack(alignment: .leading, spacing: 10) {
-            Button(action: toggle) {
-                HStack(spacing: 6) {
-                    Image(systemName: "chevron.right")
-                        .font(.caption.weight(.semibold))
-                        .rotationEffect(.degrees(isOpen ? 90 : 0))
-                    Text(verbatim: title).font(.subheadline.weight(.semibold))
-                    Spacer()
-                    if let count { Text(verbatim: String(count)).font(.caption).monospacedDigit() }
-                }
-                .foregroundStyle(.secondary)
-                .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .hoverHighlight(spread: 4)
-            .help(isOpen ? "Hide \(title.lowercased())" : "Show \(title.lowercased())")
-            .accessibilityLabel(title)
-            .accessibilityValue(isOpen ? "Expanded" : "Collapsed")
+            InspectorGroupHeader(title: title, count: count.map(String.init), isOpen: isOpen, toggle: toggle)
             if isOpen, kind == .comments {
                 Picker("Show comments from", selection: $audience) {
                     ForEach(PullRequestCommentsContent(activity, audience: audience).tabs, id: \.audience) { tab in

@@ -15,6 +15,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
     let worktreeTasks: WorktreeTasks
     let pullRequestTasks: PullRequestTasks
     let jiraTasks: JiraTasks
+    private(set) lazy var issueTasks = makeIssueTasks()
     let sourceControlTasks: SourceControlTasks
     private let workspacesRoot: String
     let model: WorkspaceModel
@@ -264,6 +265,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         model.repositories = repositoryRows()
         updatePullRequestPanel()
         updateSourceControlPanel()
+        updateIssuePanel()
         model.busy = worktreeTasks.busy
         model.agents = agentLines()
         showFiles()

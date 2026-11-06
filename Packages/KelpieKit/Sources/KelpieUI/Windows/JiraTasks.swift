@@ -16,6 +16,10 @@ final class JiraTasks {
     private var icons: [URL: NSImage] = [:]
     private var iconsAsked: Set<URL> = []
     private var loggedIconFailure = false
+    /// Set once a Keychain read finds no token, until the account or the token changes.
+    private(set) var lacksToken = false
+    /// Shared by every details read of one account and token; a failed read is dropped so the next one tries again.
+    private var fieldRead: Task<JiraFieldIDs?, Never>?
     var onChange: (() -> Void)?
     var onProblem: ((String?) -> Void)?
 
@@ -66,6 +70,46 @@ final class JiraTasks {
         issue.typeIcon.flatMap { icons[$0] }
     }
 
+    func icon(at url: URL) -> NSImage? {
+        icons[url]
+    }
+
+    func hasAsked(_ key: JiraIssueKey) -> Bool {
+        refresh.hasAsked(key)
+    }
+
+    /// The details of one issue for the Issue section. The field catalog is read once per account and token.
+    func readDetails(of key: JiraIssueKey) async throws(IssueError) -> IssueDetails {
+        let started = generation
+        guard let credentials = await credentials(), started == generation else {
+            throw IssueError(problem ?? "add the site, email and token in Settings > Jira")
+        }
+        let finder = finder
+        let read = fieldRead ?? Task {
+            do throws(JiraError) {
+                return try await finder.fieldIDs(with: credentials)
+            } catch {
+                Log.jira.error("Jira fields not read, team and sprint stay hidden: \(error.description, privacy: .public)")
+                return nil
+            }
+        }
+        fieldRead = read
+        let found = await read.value
+        guard started == generation else { throw IssueError("the Jira account changed") }
+        if found == nil, fieldRead == read { fieldRead = nil }
+        let fields = found ?? JiraFieldIDs(team: nil, sprint: nil)
+        let outcome = await Task { () -> Result<IssueDetails, JiraError> in
+            do throws(JiraError) { return try await .success(finder.details(of: key, fields: fields, with: credentials)) } catch { return .failure(error) }
+        }.value
+        guard started == generation else { throw IssueError("the Jira account changed") }
+        switch outcome {
+        case let .success(details): return details
+        case let .failure(error):
+            let wait: Duration? = if case let .rateLimited(retryAfter) = error { retryAfter } else { nil }
+            throw IssueError(error.description, retryAfter: wait)
+        }
+    }
+
     func browseURL(for issue: JiraIssue) -> URL? {
         account?.site.flatMap { URL(string: "https://\($0)/browse/\(issue.key.rawValue)") }
     }
@@ -78,6 +122,8 @@ final class JiraTasks {
     private func reset() {
         refresh = JiraRefresh()
         tokenRead = nil
+        lacksToken = false
+        fieldRead = nil
         problem = nil
         generation += 1
         onChange?()
@@ -93,7 +139,9 @@ final class JiraTasks {
         guard started == generation else { return nil }
         switch result {
         case let .success(token?): return JiraCredentials(site: site, email: email, token: token)
-        case .success(nil): return nil
+        case .success(nil):
+            lacksToken = true
+            return nil
         case let .failure(error):
             problem = error.description
             return nil

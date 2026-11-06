@@ -3,14 +3,7 @@ import KelpieCore
 
 /// The text of the Comments group, built once so the view and the tests read the same words.
 struct PullRequestCommentsContent: Equatable {
-    struct Card: Equatable, Identifiable {
-        let id: String
-        let author: String
-        let avatarURL: URL?
-        let detail: String?
-        let createdAt: Date
-        let body: String
-    }
+    typealias Card = CommentCard
 
     struct Tab: Equatable {
         let audience: CommentAudience

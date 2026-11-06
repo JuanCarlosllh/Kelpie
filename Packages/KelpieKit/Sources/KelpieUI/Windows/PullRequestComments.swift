@@ -15,7 +15,7 @@ struct PullRequestComments: View {
             }
             LazyVStack(alignment: .leading, spacing: 0) {
                 ForEach(content.cards) { card in
-                    CommentRow(card: card, emoji: emoji, base: base, open: open)
+                    CommentRow(card: card, emoji: emoji, base: base, service: "GitHub", open: open)
                     if card.id != content.cards.last?.id { Divider() }
                 }
             }
@@ -26,10 +26,12 @@ struct PullRequestComments: View {
     }
 }
 
-private struct CommentRow: View {
-    let card: PullRequestCommentsContent.Card
+/// A comment laid out as Mail lays out a message; `service` names where "Open on" goes.
+struct CommentRow: View {
+    let card: CommentCard
     let emoji: [String: String]
     let base: URL?
+    let service: String
     let open: ([String: String]) -> Void
 
     @State private var isHovered = false
@@ -49,10 +51,10 @@ private struct CommentRow: View {
         .contentShape(.rect)
         .onHover { isHovered = $0 }
         .contextMenu {
-            Button("Open on GitHub") { open(["comment": card.id]) }
+            Button("Open on \(service)") { open(["comment": card.id]) }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityAction(named: "Open on GitHub") { open(["comment": card.id]) }
+        .accessibilityAction(named: "Open on \(service)") { open(["comment": card.id]) }
     }
 
     private var header: some View {
@@ -89,7 +91,7 @@ private struct CommentRow: View {
             .foregroundStyle(.secondary)
             .hoverHighlight()
             .opacity(isHovered ? 1 : 0)
-            .help("Open on GitHub")
+            .help("Open on \(service)")
             .accessibilityHidden(true)
         }
     }
