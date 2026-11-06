@@ -37,8 +37,7 @@ public final class SettingsWindow {
     }
 
     /// The row shows a failure from the model, so the window only logs it.
-    @discardableResult
-    func run(_ descriptor: CommandDescriptor, _ arguments: [String: String]) -> Task<Void, Never> {
+    func run(_ descriptor: CommandDescriptor, _ arguments: [String: String]) {
         Task {
             do {
                 try await registry.run(descriptor.id, arguments: arguments)
