@@ -1,0 +1,67 @@
+[
+  {
+    "id": "catppuccin-latte",
+    "uiTheme": "vs",
+    "source": "Catppuccin/catppuccin-vsc@3.19.0"
+  },
+  {
+    "id": "catppuccin-mocha",
+    "uiTheme": "vs-dark",
+    "source": "Catppuccin/catppuccin-vsc@3.19.0"
+  },
+  {
+    "id": "dracula",
+    "uiTheme": "vs-dark",
+    "source": "dracula-theme/theme-dracula@2.25.1"
+  },
+  {
+    "id": "github-light",
+    "uiTheme": "vs",
+    "source": "GitHub/github-vscode-theme@6.3.5"
+  },
+  {
+    "id": "github-dark",
+    "uiTheme": "vs-dark",
+    "source": "GitHub/github-vscode-theme@6.3.5"
+  },
+  {
+    "id": "gruvbox-light",
+    "uiTheme": "vs",
+    "source": "jdinhlife/gruvbox@1.29.2"
+  },
+  {
+    "id": "gruvbox-dark",
+    "uiTheme": "vs-dark",
+    "source": "jdinhlife/gruvbox@1.29.2"
+  },
+  {
+    "id": "nord",
+    "uiTheme": "vs-dark",
+    "source": "nordtheme/visual-studio-code@8ead09822c02d0d49d0f764104505e5a34d3689f"
+  },
+  {
+    "id": "rose-pine",
+    "uiTheme": "vs-dark",
+    "source": "rose-pine/vscode@d8f5ebe8e096fa833e997c07eb7685ee1677a4ba"
+  },
+  {
+    "id": "rose-pine-dawn",
+    "uiTheme": "vs",
+    "source": "rose-pine/vscode@d8f5ebe8e096fa833e997c07eb7685ee1677a4ba"
+  },
+  {
+    "id": "solarized-light",
+    "uiTheme": "vs",
+    "source": "microsoft/vscode@3c9f9614464a26e1ac44c46854db2b39986594e8"
+  },
+  {
+    "id": "solarized-dark",
+    "uiTheme": "vs-dark",
+    "source": "microsoft/vscode@3c9f9614464a26e1ac44c46854db2b39986594e8"
+  },
+  {
+    "id": "tokyo-night",
+    "uiTheme": "vs-dark",
+    "source": "enkia/tokyo-night-vscode-theme@7c0f11eaef322f293621ca7befe462214b7ea468"
+  }
+]

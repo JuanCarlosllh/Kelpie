@@ -22,22 +22,20 @@ public struct VSCodeTheme: Equatable, Sendable {
 
     public static func read(_ path: String, uiTheme: String?, files: Files) throws(ThemeFileError) -> VSCodeTheme {
         let layer = try layer(ExtensionPath.resolve(path, from: ""), depth: 0, files: files)
-        let background = layer.colors["editor.background"] ?? layer.rules.last { $0.isGlobal && $0.background != nil }?.background
+        let background = layer.colors["editor.background"] ?? global(\.background, in: layer.rules)
         return VSCodeTheme(isDark: isDark(type: layer.type, uiTheme: uiTheme, background: background), colors: layer.colors, rules: layer.rules)
     }
 
     public var colours: ThemeColours {
         let defaults = isDark ? VSCodeDefaults.dark : .light
-        let globalForeground = rules.last { $0.isGlobal && $0.foreground != nil }?.foreground
-        let globalBackground = rules.last { $0.isGlobal && $0.background != nil }?.background
-        let background = (colors["editor.background"] ?? globalBackground ?? defaults.background).opaque
+        let background = (colors["editor.background"] ?? Self.global(\.background, in: rules) ?? defaults.background).opaque
         func role(_ keys: String..., or fallback: RGBA) -> RGB {
             (keys.lazy.compactMap { colors[$0] }.first ?? fallback).over(background)
         }
         return ThemeColours(
             isDark: isDark,
             background: background,
-            foreground: role("editor.foreground", or: globalForeground ?? defaults.foreground),
+            foreground: role("editor.foreground", or: Self.global(\.foreground, in: rules) ?? defaults.foreground),
             selection: role("editor.selectionBackground", or: defaults.selection),
             cursor: role("editorCursor.foreground", or: defaults.cursor),
             currentLine: role("editor.lineHighlightBackground", "editor.lineHighlightBorder", or: defaults.lineHighlightBorder),
@@ -64,6 +62,11 @@ public struct VSCodeTheme: Equatable, Sendable {
             selection: (colors["terminal.selectionBackground"] ?? colors["editor.selectionBackground"] ?? defaults.selection).over(background),
             palette: palette.map { $0.over(background) },
         )
+    }
+
+    /// Scopeless rules hold the theme's own colours, and each colour comes from the last one that sets it.
+    private static func global(_ colour: KeyPath<TokenRule, RGBA?>, in rules: [TokenRule]) -> RGBA? {
+        rules.last { $0.isGlobal && $0[keyPath: colour] != nil }?[keyPath: colour]
     }
 
     private static func layer(_ path: String, depth: Int, files: Files) throws(ThemeFileError) -> Layer {

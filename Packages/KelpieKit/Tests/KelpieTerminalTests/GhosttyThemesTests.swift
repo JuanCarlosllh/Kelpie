@@ -71,3 +71,13 @@ struct GhosttyThemesTests {
         #expect(try String(contentsOfFile: path, encoding: .utf8).contains("cursor-color = #82cd64\n"))
     }
 }
+
+extension GhosttyThemesTests {
+    @Test("Catches: an id without a Ghostty source in one slot drops or replaces the other slot")
+    func aRemovedIDInOneSlotKeepsTheOther() {
+        let both = SettingValues(stored: ["terminal.theme-light": .string("gone-import"), "terminal.theme-dark": .string("terminal")])
+        #expect(GhosttyThemes.lines(for: both).isEmpty)
+        let one = SettingValues(stored: ["terminal.theme-light": .string("gone-import"), "terminal.theme-dark": .string("dracula")])
+        #expect(GhosttyThemes.lines(for: one) == ["theme = light:Apple System Colors Light,dark:Dracula"])
+    }
+}

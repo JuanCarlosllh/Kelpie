@@ -62,7 +62,7 @@ let package = Package(
         .target(name: "KelpieStore", dependencies: ["KelpieCore"]),
         .target(name: "KelpieGit", dependencies: ["KelpieCore"]),
         .target(name: "KelpieJira", dependencies: ["KelpieCore"]),
-        .target(name: "KelpieThemes", dependencies: ["KelpieCore"]),
+        .target(name: "KelpieThemes", dependencies: ["KelpieCore"], resources: [.copy("Resources/themes")]),
         .target(name: "KelpiePTY"),
         .target(name: "KelpieSession", dependencies: ["KelpieCore"]),
         .target(name: "KelpieAgents", dependencies: ["KelpieCore"]),
@@ -73,10 +73,10 @@ let package = Package(
         ),
         .target(
             name: "KelpieEditor",
-            dependencies: ["KelpieCore", .product(name: "SwiftTreeSitter", package: "swift-tree-sitter")]
+            dependencies: ["KelpieCore", "KelpieThemes", .product(name: "SwiftTreeSitter", package: "swift-tree-sitter")]
                 + grammars.map { .product(name: $0.product, package: $0.package) }
                 + vendoredGrammars.map { .target(name: $0.target) },
-            resources: [.copy("Resources/queries"), .copy("Resources/editor-themes")],
+            resources: [.copy("Resources/queries")],
         ),
         .binaryTarget(name: "GhosttyKit", path: "Frameworks/GhosttyKit.xcframework"),
         .binaryTarget(name: "GhosttyVt", path: "Frameworks/GhosttyVt.xcframework"),

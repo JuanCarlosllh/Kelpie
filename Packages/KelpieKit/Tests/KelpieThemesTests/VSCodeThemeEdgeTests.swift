@@ -248,3 +248,45 @@ struct VSCodeThemeEdgeTests {
         #expect(RGB(hex: text) == nil)
     }
 }
+
+extension VSCodeThemeEdgeTests {
+    @Test("Catches: token colours with alpha drawn over black instead of the editor background")
+    func tokenAlphaCompositesOverTheEditorBackground() throws {
+        let colours = try Self.colours(##"""
+        {"type": "dark", "colors": {"editor.background": "#ff0000"},
+         "tokenColors": [{"scope": "string", "settings": {"foreground": "#ffffff80"}}]}
+        """##)
+        #expect(colours.syntax["string"]?.hexString == "#ff8080")
+    }
+
+    @Test("Catches: only the last scopeless rule counts, or a scopeless rule beats the colors block")
+    func scopelessRulesMergeAndTheColorsBlockWins() throws {
+        let split = try Self.colours(##"""
+        {"type": "dark", "tokenColors": [{"settings": {"foreground": "#111111"}}, {"settings": {"background": "#222222"}}]}
+        """##)
+        #expect(split.foreground.hexString == "#111111")
+        #expect(split.background.hexString == "#222222")
+        let both = try Self.colours(##"""
+        {"type": "dark", "colors": {"editor.foreground": "#333333"}, "tokenColors": [{"settings": {"foreground": "#111111"}}]}
+        """##)
+        #expect(both.foreground.hexString == "#333333")
+    }
+
+    @Test("Catches: an empty scope list read as the global rule")
+    func anEmptyScopeListIsNotGlobal() throws {
+        let colours = try Self.colours(##"{"type": "dark", "tokenColors": [{"scope": [], "settings": {"background": "#fafafa"}}]}"##)
+        #expect(colours.background.hexString == "#1e1e1e")
+    }
+
+    @Test("Catches: the terminal cursor key ignored, the default selection missing, or role alpha drawn over black")
+    func terminalCursorDefaultSelectionAndRoleAlpha() throws {
+        let colours = try Self.colours("""
+        {"type": "dark", "colors": {"editor.background": "#ff0000", "editor.selectionBackground": "#0000ff80",
+         "terminalCursor.foreground": "#00ff00", \(ansiColours())}}
+        """)
+        #expect(colours.selection.hexString == "#7f0080")
+        #expect(colours.terminal?.cursor.hexString == "#00ff00")
+        let plain = try Self.colours("{\"type\": \"dark\", \"colors\": {\(ansiColours())}}")
+        #expect(plain.terminal?.selection.hexString == "#264f78")
+    }
+}

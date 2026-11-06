@@ -1,5 +1,6 @@
 import AppKit
 import KelpieCore
+import KelpieThemes
 
 /// The fonts, line metrics and colours that file tabs and reviews draw with, built once from the settings.
 @MainActor
@@ -14,7 +15,7 @@ public struct EditorStyle {
     let colours: EditorColours
     let diff: DiffPalette
 
-    public init(settings: EditorSettings = EditorSettings()) {
+    public init(settings: EditorSettings = EditorSettings(), themes: any ThemeLoading = ThemeLibrary.bundled) {
         self.settings = settings
         let size = settings.fontSize
         let base = settings.fontFamily.flatMap { NSFontManager.shared.font(withFamily: $0, traits: [], weight: 5, size: size) }
@@ -33,7 +34,7 @@ public struct EditorStyle {
         // TextKit cuts a shorter line from above the text and ignores a negative offset, so only a taller line lifts.
         lift = settings.lineHeight > 1 ? (paragraph.minimumLineHeight - natural) / 2 : 0
         self.paragraph = paragraph
-        colours = EditorColours(light: settings.lightTheme, dark: settings.darkTheme)
+        colours = EditorColours(light: settings.lightTheme, dark: settings.darkTheme, themes: themes)
         diff = DiffPalette(colours: colours)
     }
 

@@ -156,3 +156,25 @@ extension ScopeMapTests {
         }
     }
 }
+
+extension ScopeMapTests {
+    @Test("Catches: a selector with no segments matches every scope")
+    func selectorsWithoutSegmentsColourNothing() {
+        #expect(Self.syntax([Self.object(".", "#ff0000"), Self.object("..", "#ff0000")]).isEmpty)
+    }
+
+    @Test("Catches: syntax alpha composited over black instead of the theme background")
+    func syntaxAlphaCompositesOverTheGivenBackground() {
+        #expect(Self.syntax([Self.object("string", "#ffffff80")], over: .hex(0xFF0000))["string"] == "#ff8080")
+    }
+}
+
+extension ScopeMapTests {
+    @Test("Catches: constants take the colour of a broad variable rule when the theme colours constant.language itself")
+    func constantKindKeepsItsOwnRuleOverABroadVariableRule() {
+        for broad in ["variable", "variable.other"] {
+            let syntax = Self.syntax([Self.object(broad, "#111111"), Self.object("constant.language", "#ff0000")])
+            #expect(syntax["constant"] == "#ff0000", "\(broad) rule")
+        }
+    }
+}

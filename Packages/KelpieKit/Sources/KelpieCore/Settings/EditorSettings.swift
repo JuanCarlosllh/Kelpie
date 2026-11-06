@@ -21,16 +21,18 @@ public struct EditorSettings: Equatable, Sendable {
     public var trimsWhitespace: Bool
     public var addsFinalNewline: Bool
 
-    public init(values: SettingValues = SettingValues()) {
+    public init(values: SettingValues = SettingValues(), catalog: ThemeCatalog = .bundled) {
         fontFamily = values.effective(SettingDescriptor.editorFontFamily.key)?.text
         fontSize = Self.number(.editorFontSize, in: values)
         lineHeight = Self.number(.editorLineHeight, in: values) / 100
         usesLigatures = Self.isOn(.editorLigatures, in: values)
         lightTheme = EditorThemes.resolve(
-            values.resolved(.editorThemeLight), terminal: values.effective(SettingDescriptor.themeLight.key), macOS: TerminalThemes.macOSLight,
+            values.resolved(.editorThemeLight), terminal: values.effective(SettingDescriptor.themeLight.key),
+            macOS: TerminalThemes.macOSLight, catalog: catalog,
         )
         darkTheme = EditorThemes.resolve(
-            values.resolved(.editorThemeDark), terminal: values.effective(SettingDescriptor.themeDark.key), macOS: TerminalThemes.macOSDark,
+            values.resolved(.editorThemeDark), terminal: values.effective(SettingDescriptor.themeDark.key),
+            macOS: TerminalThemes.macOSDark, catalog: catalog,
         )
         wrapsLines = Self.isOn(.editorWrapLines, in: values)
         showsLineNumbers = Self.isOn(.editorLineNumbers, in: values)

@@ -125,6 +125,14 @@ struct SettingsModelTests {
         #expect(editors.settings.last?.darkTheme == "nord")
     }
 
+    @Test func aThemeOutsideTheCatalogIsRefusedAndAnImportedOneReachesTheEditors() throws {
+        let model = model()
+        #expect(throws: CommandError.self) { try model.set("terminal.theme-dark", to: "rose-pine-moon") }
+        model.themes = ThemeCatalog(imported: [ThemeEntry(id: "rose-pine-moon", title: "Rosé Pine Moon", isDark: true, hasTerminal: true)])
+        try model.set("terminal.theme-dark", to: "rose-pine-moon")
+        #expect(editors.settings.last?.darkTheme == "rose-pine-moon")
+    }
+
     /// Every terminal reloads its config on an apply, so a font size stepper in the editor must never cause one.
     @Test func onlyATerminalKeyReloadsTheTerminals() throws {
         let terminal = CountedTerminal()

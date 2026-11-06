@@ -38,12 +38,17 @@ enum GhosttyThemes {
         for values: SettingValues,
         themes: URL? = Bundle.module.url(forResource: "themes", withExtension: nil),
     ) -> [String] {
-        let light = values.effective(SettingDescriptor.themeLight.key)?.text
-        let dark = values.effective(SettingDescriptor.themeDark.key)?.text
+        let light = known(values.effective(SettingDescriptor.themeLight.key)?.text)
+        let dark = known(values.effective(SettingDescriptor.themeDark.key)?.text)
         guard light != nil || dark != nil else { return [] }
         let lightName = name(of: light, else: TerminalThemes.macOSLight, themes: themes)
         let darkName = name(of: dark, else: TerminalThemes.macOSDark, themes: themes)
         return ["theme = light:\(lightName),dark:\(darkName)"]
+    }
+
+    /// A stored id without a source, such as a removed import, counts as unset, so the Ghostty config keeps its own theme.
+    private static func known(_ id: String?) -> String? {
+        id.flatMap { sources[$0] == nil ? nil : $0 }
     }
 
     private static func name(of id: String?, else fallback: String, themes: URL?) -> String {
