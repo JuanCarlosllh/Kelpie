@@ -29,12 +29,10 @@ final class ExtensionHostTests {
         try writeFixture(background: "browser.storage.local.set({ worker: 'ran' });")
     }
 
-    deinit {
-        MainActor.assumeIsolated {
-            tabs.forEach { $0.end() }
-            for host in hosts {
-                host.controller.extensionContexts.forEach { try? host.controller.unload($0) }
-            }
+    isolated deinit {
+        tabs.forEach { $0.end() }
+        for host in hosts {
+            host.controller.extensionContexts.forEach { try? host.controller.unload($0) }
         }
         try? FileManager.default.removeItem(at: root)
     }

@@ -40,11 +40,9 @@ final class ExtensionPagesTests {
         try await install()
     }
 
-    deinit {
-        MainActor.assumeIsolated {
-            tabs.values.forEach { $0.end() }
-            host.controller.extensionContexts.forEach { try? host.controller.unload($0) }
-        }
+    isolated deinit {
+        tabs.values.forEach { $0.end() }
+        host.controller.extensionContexts.forEach { try? host.controller.unload($0) }
         try? FileManager.default.removeItem(at: root)
     }
 
@@ -179,6 +177,49 @@ final class ExtensionPagesTests {
         try await host.install(from: source, id: stranger, origin: .store)
 
         #expect(throws: ExtensionHostError.noOptions) { try host.optionsPage(of: stranger) }
+    }
+
+    @Test("Catches: a disable that leaves the extension's pages open on a context that no longer runs")
+    func aDisableClosesItsPages() async throws {
+        let page = try open(host.optionsPage(of: id).absoluteString)
+
+        try await host.setEnabled(id, false)
+
+        let closed = commands.filter { $0.0.id == CommandDescriptor.closeTerminal.id }.map(\.1)
+        #expect(closed == [["terminal": String(page.rawValue), "force": "true"]])
+    }
+
+    @Test("Catches: a saved page dropped at launch because the window checks it before the extensions load")
+    func aSavedPageComesBackBeforeItsExtensionLoads() throws {
+        let options = try host.optionsPage(of: id).absoluteString
+        let launching = ExtensionHost(file: ExtensionFile(folder: root.appending(path: "extensions")), configuration: .nonPersistent(), store: Self.store)
+        let kind = BrowserKind(store: launching.store, host: launching)
+
+        #expect(kind.exists(options))
+        #expect(throws: ExtensionHostError.notLoaded) { try kind.open(options) {} }
+    }
+
+    @Test("Catches: runtime.openOptionsPage answered without opening the page, or opening another extension's")
+    func anOptionsRequestRunsTheOptionsCommand() async throws {
+        let context = try #require(host.controller.extensionContexts.first)
+        var answered = false
+
+        host.webExtensionController(host.controller, openOptionsPageFor: context) { error in answered = error == nil }
+
+        #expect(await eventually { answered })
+        let asked = commands.filter { $0.0.id == CommandDescriptor.openExtensionOptions.id }.map(\.1)
+        #expect(asked == [["extension": id]])
+    }
+
+    @Test("Catches: a frame of an installed extension that is turned off still loading in a web page")
+    func aFrameOfADisabledExtensionStaysEmpty() async throws {
+        try await host.setEnabled(id, false)
+
+        let framed = try #require(try tabs[open(server.url("/framed").absoluteString)])
+
+        #expect(await eventually { framed.title == "Host" && !framed.isLoading })
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(framed.title == "Host")
     }
 
     @Test(

@@ -37,7 +37,7 @@ extension MainWindow {
                 filesPanel: model.shownInspectorSection == .files ? filesPanel() : nil,
             )]
             : []
-        return AppSnapshot(
+        var snapshot = AppSnapshot(
             version: version,
             windows: windows,
             projects: workspace.projects,
@@ -48,6 +48,8 @@ extension MainWindow {
             layouts: spaces.map { LayoutSnapshot(space: $0, project: workspace.project(of: $0), layout: workspace.layout(of: $0)) },
             worktrees: workspace.projects.flatMap(worktreeSnapshots),
         )
+        snapshot.extensions = (documentKinds.first { $0.kind == .browser } as? BrowserKind)?.host?.snapshots()
+        return snapshot
     }
 
     private func terminalSnapshots(in space: Space, focused: TerminalID?) -> [TerminalSnapshot] {

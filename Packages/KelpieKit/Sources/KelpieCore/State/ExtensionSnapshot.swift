@@ -1,0 +1,33 @@
+/// An installed extension as `state` reports it, so agents and smoke can check what runs and why.
+public struct ExtensionSnapshot: Codable, Sendable, Equatable {
+    public let id: String
+    public let name: String
+    public let version: String
+    public let source: String
+    public let enabled: Bool
+    public let loaded: Bool
+    public let permissions: [String]
+    public let sites: [String]
+    public let unsupported: [String]
+    public let errors: [String]
+    public let update: InstalledExtension.PendingUpdate?
+
+    public init(
+        _ installed: InstalledExtension, loaded: Bool, unsupported: [String] = [], errors: [String] = [],
+    ) {
+        id = installed.id
+        name = installed.name
+        version = installed.version
+        source = switch installed.source {
+        case let .file(path): path
+        case .store: "store"
+        }
+        enabled = installed.enabled
+        self.loaded = loaded
+        permissions = installed.permissions
+        sites = installed.sites
+        self.unsupported = unsupported
+        self.errors = errors
+        update = installed.pendingUpdate
+    }
+}

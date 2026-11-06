@@ -40,7 +40,10 @@ final class BrowserNavigation: NSObject, WKNavigationDelegate {
 
     /// A web page may frame a loaded extension's page, as uBlock's element picker does, but never show one as its own page.
     private func extensionPage(_ url: URL, for action: WKNavigationAction) -> WKNavigationActionPolicy {
-        guard let content, let id = ExtensionPage.id(of: url), content.isLoadedExtension(id) else { return .cancel }
+        guard let content, let id = ExtensionPage.id(of: url), content.isLoadedExtension(id) else {
+            if action.targetFrame?.isMainFrame != false { content?.refuse("Kelpie does not run that extension, so its page cannot open.") }
+            return .cancel
+        }
         if content.isExtensionPage || action.targetFrame?.isMainFrame == false { return .allow }
         content.refuse("Kelpie opens an extension's pages only from the extension.")
         return .cancel

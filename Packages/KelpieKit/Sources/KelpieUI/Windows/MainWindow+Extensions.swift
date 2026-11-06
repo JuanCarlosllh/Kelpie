@@ -1,5 +1,7 @@
 import AppKit
 import KelpieCore
+import UniformTypeIdentifiers
+import WebKit
 
 extension MainWindow {
     /// Extensions see every browser tab in the order it opened, and as active the one last focused in the selected space.
@@ -18,6 +20,30 @@ extension MainWindow {
                 (id, ExtensionTabEvents.Page(title: content.title, url: content.location, isLoading: content.isLoading))
             }),
         ))
+    }
+
+    func extensionHost() throws -> ExtensionHost {
+        guard let host = (documentKinds.first { $0.kind == .browser } as? BrowserKind)?.host else { throw ExtensionHostError.notLoaded }
+        return host
+    }
+
+    /// The panel and the sheet stand in for the user's `grant=all`, which the command still needs.
+    public func chooseExtension() {
+        show()
+        Task {
+            let panel = NSOpenPanel()
+            panel.canChooseDirectories = true
+            panel.allowedContentTypes = [.zip, .init(filenameExtension: "crx")].compactMap(\.self)
+            panel.prompt = "Review"
+            guard await panel.beginSheetModal(for: window) == .OK, let url = panel.url else { return }
+            do {
+                let review = try await ExtensionReview(WKWebExtension(resourceBaseURL: url))
+                guard await ExtensionSheet.confirm(review, in: window) else { return }
+                run(.installExtension, ["path": url.path, "grant": "all"])
+            } catch {
+                present(error, from: .installExtension)
+            }
+        }
     }
 
     /// Every tab action an extension asks for runs as the command its menu item would run.

@@ -32,11 +32,9 @@ final class ExtensionBridgeTests {
         host.bridge.perform = { [weak self] descriptor, arguments in try self?.perform(descriptor, arguments) }
     }
 
-    deinit {
-        MainActor.assumeIsolated {
-            tabs.values.forEach { $0.end() }
-            host.controller.extensionContexts.forEach { try? host.controller.unload($0) }
-        }
+    isolated deinit {
+        tabs.values.forEach { $0.end() }
+        host.controller.extensionContexts.forEach { try? host.controller.unload($0) }
         try? FileManager.default.removeItem(at: root)
     }
 

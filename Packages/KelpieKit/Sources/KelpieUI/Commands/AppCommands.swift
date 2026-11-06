@@ -181,6 +181,16 @@ public enum AppCommands {
         registry.register(.openBrowser) { arguments in
             try window.openBrowser(BrowserOpenRequest(arguments: arguments))
         }
+        registry.register(.installExtension) { arguments in
+            try await window.extensionHost().install(ExtensionInstallRequest(arguments: arguments))
+        }
+        registry.register(.enableExtension) { arguments in
+            let request = try ExtensionTargetRequest(arguments: arguments, takesEnabled: true)
+            try await window.extensionHost().setEnabled(request.id, request.enabled)
+        }
+        registry.register(.removeExtension) { arguments in
+            try await window.extensionHost().remove(ExtensionTargetRequest(arguments: arguments).id)
+        }
         registry.register(.openExtensionOptions) { arguments in
             try window.openExtensionOptions(ExtensionOptionsRequest(arguments: arguments))
         }

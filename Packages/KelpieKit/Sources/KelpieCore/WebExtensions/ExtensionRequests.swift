@@ -44,3 +44,29 @@ public struct ExtensionOptionsRequest: Equatable, Sendable {
         self.id = id
     }
 }
+
+/// `extension.enable` and `extension.remove` name an extension by its id. `enabled=false` turns one off.
+public struct ExtensionTargetRequest: Equatable, Sendable {
+    public let id: String
+    public let enabled: Bool
+
+    public init(arguments: [String: String], takesEnabled: Bool = false) throws(CommandError) {
+        var rest = arguments
+        if takesEnabled, let text = rest.removeValue(forKey: "enabled") {
+            enabled = try Self.flag(text)
+        } else {
+            enabled = true
+        }
+        try rest.rejectUnknown(allowing: "extension")
+        guard let id = rest["extension"], ExtensionID.isValid(id) else { throw .invalidArguments("extension must be an extension id") }
+        self.id = id
+    }
+
+    private static func flag(_ text: String) throws(CommandError) -> Bool {
+        switch text {
+        case "true": true
+        case "false": false
+        default: throw .invalidArguments("enabled must be true or false")
+        }
+    }
+}

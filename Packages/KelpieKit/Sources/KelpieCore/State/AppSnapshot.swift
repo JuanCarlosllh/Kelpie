@@ -11,6 +11,7 @@ public struct AppSnapshot: Codable, Sendable, Equatable {
     public let layouts: [LayoutSnapshot]
     public let worktrees: [WorktreeSnapshot]
     public var settings: SettingsSnapshot?
+    public var extensions: [ExtensionSnapshot]?
 
     public init(
         version: String,

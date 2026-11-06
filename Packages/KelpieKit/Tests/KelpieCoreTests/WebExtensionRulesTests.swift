@@ -174,4 +174,19 @@ struct WebExtensionRulesTests {
     func anExtensionPageNamesItsExtension(url: String, id: String?) throws {
         #expect(try ExtensionPage.id(of: #require(URL(string: url))) == id)
     }
+
+    @Test("Catches: an enable that turns an extension off, a typo in enabled read as on, or a remove of a malformed id")
+    func enableAndRemoveNameAnExtension() throws {
+        let id = "ddkjiahejlhfcafbddmgiahcphecmpfh"
+
+        #expect(try ExtensionTargetRequest(arguments: ["extension": id], takesEnabled: true).enabled)
+        #expect(try !ExtensionTargetRequest(arguments: ["extension": id, "enabled": "false"], takesEnabled: true).enabled)
+        #expect(throws: CommandError.invalidArguments("enabled must be true or false")) {
+            try ExtensionTargetRequest(arguments: ["extension": id, "enabled": "off"], takesEnabled: true)
+        }
+        #expect(throws: CommandError.invalidArguments("unknown argument enabled")) {
+            try ExtensionTargetRequest(arguments: ["extension": id, "enabled": "false"])
+        }
+        #expect(throws: CommandError.invalidArguments("extension must be an extension id")) { try ExtensionTargetRequest(arguments: ["extension": "x"]) }
+    }
 }

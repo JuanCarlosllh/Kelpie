@@ -8,20 +8,7 @@ extension MainWindow {
         let space = try browserSpace(for: request)
         guard !workspace.isDeleting(space) else { throw TerminalError.worktreeDeleting }
         let content = try browserKind().content(at: request.url?.absoluteString ?? BrowserAddress.blank) { [weak self] in self?.sync() }
-        let id = workspace.newDocument(.browser, at: content.location)
-        do {
-            if let beside = request.beside {
-                try workspace.openBrowser(id, beside: beside)
-            } else if let pane = request.pane {
-                try workspace.open(id, in: pane)
-            } else {
-                workspace.attach(id, to: space)
-            }
-        } catch {
-            workspace.detach(id)
-            throw error
-        }
-        add(content, as: id)
+        let id = try place(content, in: space, pane: request.pane, beside: request.beside)
         guard request.beside == nil else {
             try workspace.reveal(id)
             return sync()
@@ -41,15 +28,7 @@ extension MainWindow {
         } ?? workspace.selected
         guard !workspace.isDeleting(space) else { throw TerminalError.worktreeDeleting }
         let content = try kind.content(at: page.absoluteString) { [weak self] in self?.sync() }
-        let id = workspace.newDocument(.browser, at: content.location)
-        do {
-            if let pane = request.pane { try workspace.open(id, in: pane) } else { workspace.attach(id, to: space) }
-        } catch {
-            workspace.detach(id)
-            throw error
-        }
-        add(content, as: id)
-        try select(terminal: id)
+        try select(terminal: place(content, in: space, pane: request.pane))
     }
 
     func browser(_ id: TabID?) throws -> BrowserContent {
@@ -94,6 +73,25 @@ extension MainWindow {
             return space
         }
         return workspace.selected
+    }
+
+    /// A new tab goes beside a terminal, into a pane or into the space, and leaves nothing half made when that fails.
+    private func place(_ content: BrowserContent, in space: Space, pane: PaneID?, beside: TabID? = nil) throws -> TabID {
+        let id = workspace.newDocument(.browser, at: content.location)
+        do {
+            if let beside {
+                try workspace.openBrowser(id, beside: beside)
+            } else if let pane {
+                try workspace.open(id, in: pane)
+            } else {
+                workspace.attach(id, to: space)
+            }
+        } catch {
+            workspace.detach(id)
+            throw error
+        }
+        add(content, as: id)
+        return id
     }
 
     private func add(_ content: BrowserContent, as id: TabID) {

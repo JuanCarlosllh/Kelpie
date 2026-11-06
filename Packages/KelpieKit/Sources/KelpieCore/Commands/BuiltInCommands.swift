@@ -52,4 +52,7 @@ public extension CommandDescriptor {
     static let clearBrowserData = CommandDescriptor(id: "browser.clearData", title: "Clear Website Data")
     static let inspectBrowser = CommandDescriptor(id: "browser.inspect", title: "Web Inspector")
     static let openExtensionOptions = CommandDescriptor(id: "extension.options", title: "Extension Options")
+    static let installExtension = CommandDescriptor(id: "extension.install", title: "Install Extension…")
+    static let enableExtension = CommandDescriptor(id: "extension.enable", title: "Enable Extension")
+    static let removeExtension = CommandDescriptor(id: "extension.remove", title: "Remove Extension")
 }

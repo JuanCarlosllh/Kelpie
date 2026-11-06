@@ -30,6 +30,7 @@ public struct RegistryCommands: Commands {
                 .keyboardShortcut("d", modifiers: [.command, .shift])
             Button(CommandDescriptor.addProject.title) { window().chooseProject() }
                 .keyboardShortcut("o")
+            Button(CommandDescriptor.installExtension.title) { window().chooseExtension() }
         }
         CommandGroup(replacing: .saveItem) {
             Button(CommandDescriptor.saveFile.title) { window().saveFromMenu() }
