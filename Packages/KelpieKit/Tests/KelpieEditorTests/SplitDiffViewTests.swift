@@ -235,4 +235,92 @@ struct SplitDiffViewTests {
         #expect(top(view.old, 2)?.height == top(view.old, 3)?.height)
         #expect(view.old.textView.frame.width > view.old.contentView.bounds.width)
     }
+
+    /// A long removed line and a short added one, then enough context to scroll down. Old numbers near 10,000 make its gutter wider.
+    private func longLine(_ long: String = String(repeating: "word ", count: 80)) throws -> [FileDiff] {
+        try [file("a.txt", "@@ -9990,60 +1,60 @@\n-\(long)\n+short\n" + (2 ... 60).map { " line \($0)\n" }.joined(), old: nil, new: nil)]
+    }
+
+    /// Legacy scrollers resize the clip view on each tile, which AppKit answers by sizing the text down to its own lines.
+    private func unwrapped(_ scrollers: NSScroller.Style, wraps: Bool = false) throws -> SplitDiffView {
+        let view = try split(longLine())
+        view.old.scrollerStyle = scrollers
+        view.new.scrollerStyle = scrollers
+        var settings = EditorSettings()
+        settings.wrapsLines = wraps
+        view.apply(EditorStyle(settings: settings))
+        return view
+    }
+
+    private func scrollSideways(_ side: DiffView, to column: CGFloat) {
+        side.contentView.scroll(to: NSPoint(x: column - side.contentView.contentInsets.left, y: side.contentView.bounds.minY))
+    }
+
+    /// The columns of the text, not the origins of the clip views, match, because each gutter covers its own width.
+    @Test(arguments: [NSScroller.Style.overlay, .legacy])
+    func scrollingEitherSideSidewaysMovesTheOtherToTheSameColumn(scrollers: NSScroller.Style) throws {
+        let view = try unwrapped(scrollers)
+
+        scrollSideways(view.old, to: 120)
+        let afterOld = view.new.sidewaysOffset
+        scrollSideways(view.new, to: 40)
+
+        #expect(view.old.contentView.contentInsets.left > view.new.contentView.contentInsets.left)
+        #expect(afterOld == 120)
+        #expect(view.old.sidewaysOffset == 40)
+    }
+
+    /// The short side reaches as far as the long one, so neither stops short and pulls the other back.
+    @Test(arguments: [NSScroller.Style.overlay, .legacy])
+    func theShortSideScrollsSidewaysAsFarAsTheLongSide(scrollers: NSScroller.Style) throws {
+        let view = try unwrapped(scrollers)
+        let end = view.old.textView.frame.width - view.old.contentView.bounds.width
+
+        view.old.contentView.scroll(to: NSPoint(x: end, y: 0))
+
+        #expect(view.old.sidewaysOffset > 1000)
+        #expect(view.new.sidewaysOffset == view.old.sidewaysOffset)
+        #expect(Double(view.new.sidewaysOffset) == Double(view.new.textView.frame.width - view.new.textWidth))
+    }
+
+    @Test(arguments: [NSScroller.Style.overlay, .legacy])
+    func scrollingDownKeepsBothSidesAtTheSameColumn(scrollers: NSScroller.Style) throws {
+        let view = try unwrapped(scrollers)
+        scrollSideways(view.new, to: 90)
+
+        view.new.scroll(toRow: 30, offset: 0)
+
+        #expect(view.old.topRow?.row == 30)
+        #expect(view.old.sidewaysOffset == 90)
+        #expect(view.new.sidewaysOffset == 90)
+    }
+
+    /// Text as wide as the screen still slides by its gutter, so both sides keep the wider side's slack.
+    @Test(arguments: [NSScroller.Style.overlay, .legacy])
+    func aReviewWithoutLongLinesTakesBackTheSharedReach(scrollers: NSScroller.Style) throws {
+        let view = try unwrapped(scrollers)
+        scrollSideways(view.old, to: 120)
+        let short = try longLine("brief")
+
+        view.show(DiffDocuments(files: short, more: 0), files: short)
+
+        let reach = view.new.textView.frame.width - view.new.textWidth
+        #expect(reach < 100)
+        for side in [view.old, view.new] {
+            #expect(side.textView.frame.width - side.textWidth == reach)
+            #expect(side.sidewaysOffset <= reach)
+        }
+    }
+
+    @Test(arguments: [NSScroller.Style.overlay, .legacy])
+    func wrappedSidesNeverScrollSideways(scrollers: NSScroller.Style) throws {
+        let view = try unwrapped(scrollers, wraps: true)
+
+        view.new.scroll(toRow: 30, offset: 0)
+
+        for side in [view.old, view.new] {
+            #expect(side.textView.frame.width <= side.textWidth)
+            #expect(side.sidewaysOffset == 0)
+        }
+    }
 }

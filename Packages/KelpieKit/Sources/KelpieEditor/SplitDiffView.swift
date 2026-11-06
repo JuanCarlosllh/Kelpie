@@ -173,11 +173,15 @@ public final class SplitDiffView: NSView, ReviewSurface {
         follow(clip === old.contentView ? old : new)
     }
 
+    /// Both sides reach as far sideways as the longer one, so a side never stops short and pulls the other back.
     private func follow(_ leader: DiffView) {
         let follower = leader === old ? new : old
         guard !isFollowing, leader.document.rows.count == follower.document.rows.count, let top = leader.topRow else { return }
         isFollowing = true
-        follower.scroll(toRow: top.row, offset: top.offset, exact: settling == nil)
+        let reach = max(old.reach, new.reach)
+        old.sharedReach = reach
+        new.sharedReach = reach
+        follower.scroll(toRow: top.row, offset: top.offset, exact: settling == nil, sideways: leader.sidewaysOffset)
         isFollowing = false
     }
 }
