@@ -84,12 +84,27 @@ extension DiffView: ReviewSurface {
 
     /// Lays out only through the row, so a split review can follow its other side on every scroll. The text view's
     /// height is stale until then, so it never clamps: both sides hold rows of equal height, so the leader's place fits.
-    func scroll(toRow index: Int, offset: CGFloat, exact: Bool = true) {
+    func scroll(toRow index: Int, offset: CGFloat, exact: Bool = true, sideways: CGFloat? = nil) {
         guard let layout = textView.layoutManager, document.starts.indices.contains(index) else { return }
         let row = document.range(ofRow: index)
         layout.ensureLayout(forCharacterRange: exact ? NSRange(location: 0, length: NSMaxRange(row)) : row)
-        contentView.scroll(to: NSPoint(x: contentView.bounds.minX, y: max(0, top(ofRow: index) + offset)))
+        let left = sideways.map { $0 - contentView.contentInsets.left } ?? contentView.bounds.minX
+        contentView.scroll(to: NSPoint(x: left, y: max(0, top(ofRow: index) + offset)))
         reflectScrolledClipView(contentView)
+    }
+
+    /// The gutter and AppKit's scroller inset cover the edges of the clip view, and the clip scrolls the text under both.
+    var textWidth: CGFloat {
+        contentSize.width - contentView.contentInsets.left - contentView.contentInsets.right
+    }
+
+    var sidewaysOffset: CGFloat {
+        contentView.bounds.minX + contentView.contentInsets.left
+    }
+
+    var reach: CGFloat {
+        guard textView.isHorizontallyResizable, let layout = textView.layoutManager, let container = textView.textContainer else { return 0 }
+        return max(contentSize.width, layout.usedRect(for: container).width + 2 * textView.textContainerInset.width) - textWidth
     }
 
     private func top(ofRow index: Int) -> CGFloat {
