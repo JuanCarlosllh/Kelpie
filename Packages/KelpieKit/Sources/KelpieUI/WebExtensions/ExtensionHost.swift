@@ -49,6 +49,8 @@ public final class ExtensionHost: NSObject {
     var installing: Set<String> = []
     var popup: ShownPopup?
     var updates: Task<Void, Never>?
+    /// Why a saved extension did not load, for `state`, until a load of it succeeds.
+    var loadFailures: [String: String] = [:]
     public var onChange: (([ExtensionSnapshot]) -> Void)?
 
     public convenience init(file: any ExtensionStoring, browserStore: UUID) {
@@ -190,9 +192,15 @@ public final class ExtensionHost: NSObject {
         contexts[id]?.errors ?? []
     }
 
+    /// Every load of a saved extension, at launch, on enable or in a rollback, keeps its failure for `state`.
     private func loadSaved(_ entry: InstalledExtension) async throws {
-        guard let package = file.package(id: entry.id, version: entry.version) else { throw ExtensionHostError.noPackage }
-        try await load(entry, from: WKWebExtension(resourceBaseURL: package))
+        do {
+            guard let package = file.package(id: entry.id, version: entry.version) else { throw ExtensionHostError.noPackage }
+            try await load(entry, from: WKWebExtension(resourceBaseURL: package))
+        } catch {
+            loadFailures[entry.id] = (error as? ExtensionHostError)?.description ?? error.localizedDescription
+            throw error
+        }
     }
 
     private func load(_ entry: InstalledExtension, from webExtension: WKWebExtension) throws {
@@ -207,10 +215,13 @@ public final class ExtensionHost: NSObject {
         }
         try controller.load(context)
         contexts[entry.id] = context
+        loadFailures[entry.id] = nil
         changed()
     }
 
+    /// A stopped extension has no load failure to report, whether or not it ran.
     func unload(_ id: String) {
+        loadFailures[id] = nil
         guard let context = contexts.removeValue(forKey: id) else { return }
         if popup?.extension == id { popup?.close() }
         do {

@@ -224,3 +224,81 @@ extension ExtensionHostTests {
         #expect(file.load().extensions.isEmpty)
     }
 }
+
+extension ExtensionHostTests {
+    private func hostWithCorruptedPackage() async throws -> ExtensionHost {
+        let first = host()
+        try await first.install(from: source, id: id, origin: .store)
+        first.controller.extensionContexts.forEach { try? first.controller.unload($0) }
+        let package = try #require(file.package(id: id, version: "1.0"))
+        try Data("not json".utf8).write(to: package.appending(path: "manifest.json"))
+        let second = host()
+        await second.loadAll()
+        return second
+    }
+
+    @Test("Catches: a load error that outlives a disable, so state shows an extension the user turned off as failing")
+    func aDisabledExtensionReportsNoLoadError() async throws {
+        let host = try await hostWithCorruptedPackage()
+        #expect(try #require(host.snapshots().first).errors.isEmpty == false)
+
+        try await host.setEnabled(id, false)
+
+        let snapshot = try #require(host.snapshots().first)
+        #expect(!snapshot.enabled)
+        #expect(snapshot.errors.isEmpty, "a disabled extension reports \(snapshot.errors)")
+    }
+
+    @Test("Catches: a failed enable that leaves the launch error in state, so the reason shown is not the one that stopped it now")
+    func aSecondFailureReplacesTheFirstReason() async throws {
+        let host = try await hostWithCorruptedPackage()
+        let first = try #require(host.snapshots().first).errors
+        try await host.setEnabled(id, false)
+        file.removePackages(of: id)
+
+        await #expect(throws: ExtensionHostError.noPackage) { try await host.setEnabled(id, true) }
+
+        let now = try #require(host.snapshots().first).errors
+        #expect(now != first, "state still says \(now)")
+    }
+
+    @Test("Catches: a stale load error kept after a remove and a reinstall, so a running extension shows an error")
+    func aReinstallAfterAFailedLoadReportsNoError() async throws {
+        let host = try await hostWithCorruptedPackage()
+        let launch = try #require(host.snapshots().first).errors
+        try await host.remove(id)
+
+        try await host.install(from: source, id: id, origin: .store)
+
+        let snapshot = try #require(host.snapshots().first)
+        #expect(snapshot.loaded)
+        #expect(snapshot.errors.allSatisfy { !launch.contains($0) }, "still reports \(snapshot.errors)")
+    }
+
+    @Test("Catches: a failed launch load that a later enable does not clear, so a running extension keeps its old error")
+    func anEnableAfterAFailedLoadClearsTheError() async throws {
+        let host = try await hostWithCorruptedPackage()
+        let launch = try #require(host.snapshots().first).errors
+        try await host.setEnabled(id, false)
+        let package = try #require(file.package(id: id, version: "1.0"))
+        try? FileManager.default.removeItem(at: package)
+        try FileManager.default.copyItem(at: source, to: package)
+
+        try await host.setEnabled(id, true)
+
+        let snapshot = try #require(host.snapshots().first)
+        #expect(snapshot.loaded)
+        #expect(snapshot.errors.allSatisfy { !launch.contains($0) }, "still reports \(snapshot.errors)")
+    }
+
+    @Test("Catches: a load reason that is the error's type name, so state says why only as WKNSError")
+    func theReasonIsTheErrorsDescription() async throws {
+        let host = try await hostWithCorruptedPackage()
+        let package = try #require(file.package(id: id, version: "1.0"))
+        let thrown = await #expect(throws: (any Error).self) { try await WKWebExtension(resourceBaseURL: package) }
+        let expected = try #require(thrown).localizedDescription
+
+        let reason = try #require(host.snapshots().first).errors
+        #expect(reason == [expected], "state says \(reason)")
+    }
+}

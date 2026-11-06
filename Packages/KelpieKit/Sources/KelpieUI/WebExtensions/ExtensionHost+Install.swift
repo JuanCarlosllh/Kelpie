@@ -27,7 +27,8 @@ extension ExtensionHost {
             let context = contexts[entry.id]
             return ExtensionSnapshot(
                 entry, loaded: context != nil, unsupported: context.map { ExtensionReview($0.webExtension).unsupported } ?? [],
-                errors: (context?.errors ?? []).map(\.localizedDescription), badge: context?.action(for: nil)?.badgeText.nonEmpty,
+                errors: context.map { $0.errors.map(\.localizedDescription) } ?? loadFailures[entry.id].map { [$0] } ?? [],
+                badge: context?.action(for: nil)?.badgeText.nonEmpty,
             )
         }
     }
