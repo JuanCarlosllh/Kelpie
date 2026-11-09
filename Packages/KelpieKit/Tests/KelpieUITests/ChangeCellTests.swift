@@ -31,7 +31,7 @@ struct ChangeCellTests {
     }
 
     @Test func aWideRowShowsTheFolderCountsAndLetter() throws {
-        let cell = try cell(.file(file(".kit/proof-promotion-state.json")), width: 400, as: FileChangeCell.self)
+        let cell = try cell(.file(file(".cfg/workspace-layout-state.json")), width: 400, as: FileChangeCell.self)
 
         #expect(!cell.folder.isHidden)
         #expect(!cell.counts.isHidden)
@@ -40,7 +40,7 @@ struct ChangeCellTests {
     }
 
     @Test func aNarrowRowDropsTheFolderAndKeepsTheCountsWhole() throws {
-        let cell = try cell(.file(file(".kit/proof-promotion-state.json")), width: 220, as: FileChangeCell.self)
+        let cell = try cell(.file(file(".cfg/workspace-layout-state.json")), width: 220, as: FileChangeCell.self)
         let name = try #require(cell.textField)
 
         #expect(cell.folder.isHidden)
@@ -52,7 +52,7 @@ struct ChangeCellTests {
     }
 
     @Test func aShortNameKeepsItsFolderBesideItInANarrowRow() throws {
-        let cell = try cell(.file(file(".kit/kit.conf")), width: 220, as: FileChangeCell.self)
+        let cell = try cell(.file(file(".cfg/app.conf")), width: 220, as: FileChangeCell.self)
         let name = try #require(cell.textField)
 
         #expect(!cell.folder.isHidden)
@@ -61,11 +61,11 @@ struct ChangeCellTests {
     }
 
     @Test func voiceOverAndTheTooltipNameTheFileAndARenameItsOldPath() throws {
-        let plain = try cell(.file(file(".kit/kit.conf")), width: 280, as: FileChangeCell.self)
+        let plain = try cell(.file(file(".cfg/app.conf")), width: 280, as: FileChangeCell.self)
         let renamed = try cell(.file(file("b.swift", previous: "a.swift", .renamed)), width: 280, as: FileChangeCell.self)
 
-        #expect(plain.accessibilityLabel() == "kit.conf, Modified, in .kit, 21 added, 1 removed")
-        #expect(plain.toolTip == ".kit/kit.conf")
+        #expect(plain.accessibilityLabel() == "app.conf, Modified, in .cfg, 21 added, 1 removed")
+        #expect(plain.toolTip == ".cfg/app.conf")
         #expect(renamed.toolTip == "a.swift to b.swift")
     }
 

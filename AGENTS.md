@@ -126,7 +126,7 @@ Every user action is a command in `CommandRegistry`. Menus, shortcuts and the so
 - Log through `Log.<category>`. Mark interpolations `privacy: .public` only when they hold no secrets, and never log command argument values.
 - The Jira token never enters the settings file, `state`, the log or a command.
 - A command opens only a link or an ID that the UI shows, never a URL that the socket gives it.
-- Commits use gitmoji with a space and the story id, for example `:sparkles: add worktree list (#200-612a)`.
+- Commits use gitmoji with a space, for example `:sparkles: add worktree list`.
 
 ## Gotchas
 
