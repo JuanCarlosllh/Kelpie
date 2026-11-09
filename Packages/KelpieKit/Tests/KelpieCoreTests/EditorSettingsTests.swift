@@ -30,7 +30,7 @@ struct EditorSettingsTests {
         #expect(settings.lightTheme == TerminalThemes.macOSLight)
     }
 
-    @Test(arguments: ["terminal-basic", "terminal-basic-dark"])
+    @Test(arguments: ["terminal-basic", "terminal-basic-dark", "monokai-pro", "nord-light", "minimal-kiwi"])
     func aTerminalThemeWithNoEditorPaletteGivesTheMacOSThemeOfTheMode(theme: String) throws {
         let values = try SettingValues().setting("terminal.theme-light", to: theme).setting("terminal.theme-dark", to: theme)
 
@@ -85,13 +85,13 @@ struct EditorSettingsTests {
         #expect(settings.addsFinalNewline)
     }
 
-    /// Terminal Basic has no editor palette, so offering it would show a theme that looks like another.
-    @Test func theThemeChoicesStartWithSameAsTerminalAndLeaveOutTerminalBasic() {
-        #expect(EditorThemes.choices.first == SettingChoice("terminal", "Same as Terminal"))
-        #expect(EditorThemes.choices.dropFirst().map(\.value) == EditorThemes.ids)
-        #expect(!EditorThemes.ids.contains("terminal-basic"))
-        #expect(!EditorThemes.ids.contains("terminal-basic-dark"))
-        #expect(EditorThemes.ids.count == TerminalThemes.choices.count - 2)
+    /// An imported theme with terminal colours sits in the terminal row, so Same as Terminal must follow it into the editor.
+    @Test func sameAsTerminalFollowsAnImportedTerminalTheme() throws {
+        let catalog = ThemeCatalog(imported: [ThemeEntry(id: "rose-pine-moon", title: "Rosé Pine Moon", isDark: true, hasTerminal: true)])
+        let values = try SettingValues().setting("terminal.theme-dark", to: "rose-pine-moon", themes: catalog)
+
+        #expect(EditorSettings(values: values, catalog: catalog).darkTheme == "rose-pine-moon")
+        #expect(EditorSettings(values: values).darkTheme == TerminalThemes.macOSDark)
     }
 }
 
@@ -105,5 +105,21 @@ struct DiffOptionsTests {
         let values = try SettingValues().setting("diff.context-lines", to: "10").setting("diff.ignore-whitespace", to: "true")
 
         #expect(DiffOptions(values: values) == DiffOptions(contextLines: 10, ignoresWhitespace: true))
+    }
+}
+
+extension EditorSettingsTests {
+    @Test("Catches: a stored editor id with no theme file leaves the editor on macOS colours instead of following the terminal")
+    func aStoredEditorThemeOutsideTheCatalogReadsAsUnset() {
+        let values = SettingValues(stored: ["editor.theme-dark": .string("monokai-pro"), "terminal.theme-dark": .string("dracula")])
+
+        #expect(EditorSettings(values: values).darkTheme == "dracula")
+    }
+
+    @Test("Catches: a Same-as-Terminal id stored in the terminal row is taken for a terminal theme")
+    func aTerminalRowHoldingSameAsTerminalGivesMacOS() {
+        let values = SettingValues(stored: ["terminal.theme-light": .string("terminal")])
+
+        #expect(EditorSettings(values: values).lightTheme == TerminalThemes.macOSLight)
     }
 }

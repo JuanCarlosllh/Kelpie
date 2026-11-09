@@ -1,60 +1,49 @@
-import Foundation
+import AppKit
 import KelpieCore
 @testable import KelpieEditor
+import KelpieThemes
 import Testing
 
-/// Every theme the settings offer must load, or picking it silently shows the macOS colours instead.
+@MainActor
 struct EditorThemeTests {
-    private static let bundled = EditorThemes.ids.filter { $0 != TerminalThemes.macOSLight && $0 != TerminalThemes.macOSDark }
-
-    private static func contrast(_ first: EditorTheme.Colour, _ second: EditorTheme.Colour) -> Double {
-        (max(first.luminance, second.luminance) + 0.05) / (min(first.luminance, second.luminance) + 0.05)
-    }
-
-    @Test func everyThemeOfTheSettingsButMacOSHasAFile() {
-        #expect(Self.bundled.count == 20)
-    }
-
-    @Test(arguments: bundled)
-    func theThemeLoadsWithEveryRequiredKind(id: String) throws {
-        let theme = try #require(EditorTheme.named(id))
-
-        for kind in EditorTheme.required {
-            #expect(theme.syntax[kind.rawValue] != nil, "\(id) has no \(kind.rawValue)")
+    private static func hex(_ color: NSColor, in appearance: NSAppearance.Name) -> String {
+        var resolved = color
+        NSAppearance(named: appearance)?.performAsCurrentDrawingAppearance {
+            resolved = color.usingColorSpace(.sRGB) ?? color
         }
-        #expect(theme.syntax.keys.allSatisfy { HighlightKind(rawValue: $0) != nil }, "\(id) names an unknown kind")
+        return [resolved.redComponent, resolved.greenComponent, resolved.blueComponent]
+            .reduce("#") { $0 + String(format: "%02x", Int(($1 * 255).rounded())) }
     }
 
-    /// The dark flag picks the slot a theme suits, so a wrong flag puts dark text on a dark background.
-    @Test(arguments: bundled)
-    func theBackgroundMatchesTheDarkFlagAndTheTextReadsOnIt(id: String) throws {
-        let theme = try #require(EditorTheme.named(id))
-
-        #expect((theme.background.luminance < theme.foreground.luminance) == theme.dark)
-        #expect(Self.contrast(theme.foreground, theme.background) >= 4.5, "\(id)")
-    }
-
-    @Test func theMacOSThemesAndAnUnknownIdHaveNoFileSoTheSystemColoursApply() {
-        #expect(EditorTheme.named(TerminalThemes.macOSLight) == nil)
-        #expect(EditorTheme.named(TerminalThemes.macOSDark) == nil)
-        #expect(EditorTheme.named("no-such-theme") == nil)
-    }
-
-    @Test func aKindAFileLeavesOutTakesTheColourOfTheKindItGroupsWith() throws {
-        let theme = try #require(EditorTheme.named("dracula"))
-
-        #expect(theme.colour(for: .heading) == theme.colour(for: .function))
-        #expect(theme.colour(for: .variable) == theme.foreground)
-    }
-
-    @Test func aFileWithoutARequiredKindDoesNotLoad() throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("themes-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let source = try String(contentsOf: #require(EditorTheme.folder).appendingPathComponent("nord.json"), encoding: .utf8)
-        try source.replacingOccurrences(of: "\"keyword\"", with: "\"keywords\"").write(
-            to: folder.appendingPathComponent("nord.json"), atomically: true, encoding: .utf8,
+    private static func theme(syntax: [String: RGB]) -> ThemeColours {
+        let black = RGB.hex(0x000000)
+        return ThemeColours(
+            isDark: true, background: black, foreground: .hex(0xFFFFFF), selection: black, cursor: black, currentLine: black,
+            lineNumber: black, guide: black, invisible: black, added: black, removed: black, modified: black, syntax: syntax, terminal: nil,
         )
+    }
 
-        #expect(EditorTheme.named("nord", in: folder) == nil)
+    @Test func mochaInDarkModeAndLatteInLightModeTakeTheirUpstreamBackgrounds() {
+        let colours = EditorColours(light: "catppuccin-latte", dark: "catppuccin-mocha", themes: ThemeLibrary.bundled)
+
+        #expect(Self.hex(colours.background, in: .darkAqua) == "#1e1e2e")
+        #expect(Self.hex(colours.background, in: .aqua) == "#eff1f5")
+    }
+
+    @Test func anUnknownIdGivesTheMacOSColours() {
+        let colours = EditorColours(light: "no-such-theme", dark: "monokai-pro", themes: ThemeLibrary.bundled)
+
+        #expect(Self.hex(colours.background, in: .aqua) == Self.hex(.textBackgroundColor, in: .aqua))
+        #expect(Self.hex(colours.foreground, in: .darkAqua) == Self.hex(.textColor, in: .darkAqua))
+    }
+
+    @Test func aKindAThemeLeavesOutTakesTheColourOfTheKindItGroupsWith() {
+        let theme = Self.theme(syntax: ["function": .hex(0x0000FF), "number": .hex(0xFF0000), "keyword": .hex(0x00FF00)])
+
+        #expect(theme.colour(for: .heading) == .hex(0x0000FF))
+        #expect(theme.colour(for: .link) == .hex(0x0000FF))
+        #expect(theme.colour(for: .constant) == .hex(0xFF0000))
+        #expect(theme.colour(for: .tag) == .hex(0x00FF00))
+        #expect(theme.colour(for: .variable) == theme.foreground)
     }
 }

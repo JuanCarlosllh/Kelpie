@@ -36,20 +36,20 @@ struct ThemePalette {
         )
     }
 
-    init(theme: EditorTheme) {
-        background = theme.background.color
-        foreground = theme.foreground.color
-        selection = theme.selection.color
-        cursor = theme.cursor.color
-        currentLine = theme.currentLine.color
-        lineNumber = theme.lineNumber.color
-        guide = theme.guide.color
-        invisible = theme.invisible.color
-        added = theme.added.color
-        removed = theme.removed.color
-        modified = theme.modified.color
-        let syntax = Dictionary(uniqueKeysWithValues: HighlightKind.allCases.map { ($0, theme.colour(for: $0).color) })
-        self.syntax = { syntax[$0] ?? theme.foreground.color }
+    init(colours: ThemeColours) {
+        background = colours.background.color
+        foreground = colours.foreground.color
+        selection = colours.selection.color
+        cursor = colours.cursor.color
+        currentLine = colours.currentLine.color
+        lineNumber = colours.lineNumber.color
+        guide = colours.guide.color
+        invisible = colours.invisible.color
+        added = colours.added.color
+        removed = colours.removed.color
+        modified = colours.modified.color
+        let syntax = Dictionary(uniqueKeysWithValues: HighlightKind.allCases.map { ($0, colours.colour(for: $0).color) })
+        self.syntax = { syntax[$0] ?? colours.foreground.color }
     }
 
     private init(
@@ -84,9 +84,9 @@ struct EditorColours {
     private let light: ThemePalette
     private let dark: ThemePalette
 
-    init(light lightID: String, dark darkID: String) {
-        light = Self.palette(lightID, macOS: TerminalThemes.macOSLight, other: TerminalThemes.macOSDark, otherAppearance: .darkAqua)
-        dark = Self.palette(darkID, macOS: TerminalThemes.macOSDark, other: TerminalThemes.macOSLight, otherAppearance: .aqua)
+    init(light lightID: String, dark darkID: String, themes: any ThemeLoading) {
+        light = Self.palette(lightID, themes: themes, macOS: TerminalThemes.macOSLight, other: TerminalThemes.macOSDark, otherAppearance: .darkAqua)
+        dark = Self.palette(darkID, themes: themes, macOS: TerminalThemes.macOSDark, other: TerminalThemes.macOSLight, otherAppearance: .aqua)
     }
 
     var background: NSColor { pick(\.background) }
@@ -119,9 +119,11 @@ struct EditorColours {
     }
 
     /// The macOS theme of the slot's own mode takes the live system colours. A theme without a file falls back to them.
-    private static func palette(_ id: String, macOS: String, other: String, otherAppearance: NSAppearance.Name) -> ThemePalette {
+    private static func palette(
+        _ id: String, themes: any ThemeLoading, macOS: String, other: String, otherAppearance: NSAppearance.Name,
+    ) -> ThemePalette {
         if id == other { return .system(fixedTo: otherAppearance) }
-        guard id != macOS, let theme = EditorTheme.named(id) else { return .system(fixedTo: nil) }
-        return ThemePalette(theme: theme)
+        guard id != macOS, let colours = themes.colours(of: id) else { return .system(fixedTo: nil) }
+        return ThemePalette(colours: colours)
     }
 }

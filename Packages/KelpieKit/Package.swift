@@ -48,6 +48,7 @@ let package = Package(
         .library(name: "KelpieSession", targets: ["KelpieSession"]),
         .library(name: "KelpieAgents", targets: ["KelpieAgents"]),
         .library(name: "KelpieEditor", targets: ["KelpieEditor"]),
+        .library(name: "KelpieThemes", targets: ["KelpieThemes"]),
         .executable(name: "kelpie", targets: ["KelpieCLI"]),
         .executable(name: "kelpie-session", targets: ["KelpieSessionCLI"]),
     ],
@@ -61,20 +62,21 @@ let package = Package(
         .target(name: "KelpieStore", dependencies: ["KelpieCore"]),
         .target(name: "KelpieGit", dependencies: ["KelpieCore"]),
         .target(name: "KelpieJira", dependencies: ["KelpieCore"]),
+        .target(name: "KelpieThemes", dependencies: ["KelpieCore"], resources: [.copy("Resources/themes")]),
         .target(name: "KelpiePTY"),
         .target(name: "KelpieSession", dependencies: ["KelpieCore"]),
         .target(name: "KelpieAgents", dependencies: ["KelpieCore"]),
         .target(name: "KelpieSessionHost", dependencies: ["KelpieCore", "KelpieSession", "KelpiePTY", "GhosttyVt"]),
         .executableTarget(name: "KelpieSessionCLI", dependencies: ["KelpieCore", "KelpieSession", "KelpieSessionHost", "KelpieAgents"]),
         .target(
-            name: "KelpieUI", dependencies: ["KelpieCore", "KelpieTerminal", "KelpieEditor"], resources: [.copy("Resources/app-icons")],
+            name: "KelpieUI", dependencies: ["KelpieCore", "KelpieTerminal", "KelpieEditor", "KelpieThemes"], resources: [.copy("Resources/app-icons")],
         ),
         .target(
             name: "KelpieEditor",
-            dependencies: ["KelpieCore", .product(name: "SwiftTreeSitter", package: "swift-tree-sitter")]
+            dependencies: ["KelpieCore", "KelpieThemes", .product(name: "SwiftTreeSitter", package: "swift-tree-sitter")]
                 + grammars.map { .product(name: $0.product, package: $0.package) }
                 + vendoredGrammars.map { .target(name: $0.target) },
-            resources: [.copy("Resources/queries"), .copy("Resources/editor-themes")],
+            resources: [.copy("Resources/queries")],
         ),
         .binaryTarget(name: "GhosttyKit", path: "Frameworks/GhosttyKit.xcframework"),
         .binaryTarget(name: "GhosttyVt", path: "Frameworks/GhosttyVt.xcframework"),
@@ -103,6 +105,7 @@ let package = Package(
         .testTarget(name: "KelpieTerminalTests", dependencies: ["KelpieTerminal", "GhosttyKit"]),
         .testTarget(name: "KelpieStoreTests", dependencies: ["KelpieStore", "KelpieCore"]),
         .testTarget(name: "KelpieGitTests", dependencies: ["KelpieGit", "KelpieCore"]),
+        .testTarget(name: "KelpieThemesTests", dependencies: ["KelpieThemes", "KelpieCore", "KelpieEditor"]),
         .testTarget(name: "KelpieJiraTests", dependencies: ["KelpieJira", "KelpieCore", "KelpieEditor"]),
         .testTarget(name: "KelpieSessionTests", dependencies: ["KelpieSession", "KelpiePTY", "KelpieCore", "KelpieSessionCLI"]),
         .testTarget(name: "KelpieSessionHostTests", dependencies: ["KelpieSessionHost"]),

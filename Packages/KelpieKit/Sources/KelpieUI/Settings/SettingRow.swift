@@ -71,15 +71,9 @@ struct SettingControl: View {
                     .labelsHidden()
             }
         case let .choice(choices):
-            Picker(setting.title, selection: Binding(get: { shown?.text ?? "" }, set: choose)) {
-                if model.inherited(setting.key).value == nil {
-                    Text("Ghostty").tag("")
-                    Divider()
-                }
-                ForEach(choices, id: \.value) { Text($0.title).tag($0.value) }
-            }
-            .labelsHidden()
-            .fixedSize()
+            picker(choices)
+        case let .theme(slot):
+            picker(model.themes.choices(for: slot))
         case .fontFamily:
             FontFamilyPicker(model: model, key: setting.key, unset: setting.defaultTitle ?? "Ghostty")
         case .text, .host:
@@ -93,6 +87,18 @@ struct SettingControl: View {
 
     private var shown: SettingValue? {
         model.shown(setting.key)
+    }
+
+    private func picker(_ choices: [SettingChoice]) -> some View {
+        Picker(setting.title, selection: Binding(get: { shown?.text ?? "" }, set: choose)) {
+            if model.inherited(setting.key).value == nil {
+                Text("Ghostty").tag("")
+                Divider()
+            }
+            ForEach(choices, id: \.value) { Text($0.title).tag($0.value) }
+        }
+        .labelsHidden()
+        .fixedSize()
     }
 
     private func choose(_ value: String) {

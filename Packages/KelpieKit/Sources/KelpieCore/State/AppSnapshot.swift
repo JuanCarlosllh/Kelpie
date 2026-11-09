@@ -123,6 +123,7 @@ public struct SettingsSnapshot: Codable, Sendable, Equatable {
     public let query: String
     public let values: [SettingKey: SettingValue]
     public let jira: JiraSettingsSnapshot
+    public let themes: ThemesSnapshot
 
     public init(
         window: Int?,
@@ -130,12 +131,29 @@ public struct SettingsSnapshot: Codable, Sendable, Equatable {
         query: String,
         values: [SettingKey: SettingValue],
         jira: JiraSettingsSnapshot = JiraSettingsSnapshot(hasToken: false, problem: nil),
+        themes: ThemesSnapshot = ThemesSnapshot(),
     ) {
         self.window = window
         self.section = section
         self.query = query
         self.values = values
         self.jira = jira
+        self.themes = themes
+    }
+}
+
+/// The imported VS Code extensions, whether an import runs, why the last change failed, and what the last import added.
+public struct ThemesSnapshot: Codable, Sendable, Equatable {
+    public let extensions: [ImportedExtension]
+    public let isImporting: Bool
+    public let problem: String?
+    public let lastImport: ThemeImport?
+
+    public init(extensions: [ImportedExtension] = [], isImporting: Bool = false, problem: String? = nil, lastImport: ThemeImport? = nil) {
+        self.extensions = extensions
+        self.isImporting = isImporting
+        self.problem = problem
+        self.lastImport = lastImport
     }
 }
 

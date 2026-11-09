@@ -29,6 +29,7 @@ struct TerminalOptionsTests {
         case .toggle: ["true", "false"]
         case let .number(range, _, _): [range.lowerBound, range.upperBound].map { String(Int($0)) }
         case let .choice(choices): choices.map(\.value)
+        case let .theme(slot): ThemeCatalog.bundled.choices(for: slot).map(\.value)
         case .text, .fontFamily: ["Menlo"]
         case .host, .secret: []
         }

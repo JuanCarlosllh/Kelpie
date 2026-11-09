@@ -21,11 +21,11 @@ public extension SettingDescriptor {
     )
     static let themeLight = SettingDescriptor(
         key: "terminal.theme-light", title: "Light mode theme", keywords: themeKeywords, section: .terminal, group: "Colors",
-        kind: .choice(TerminalThemes.choices), note: themeNote,
+        kind: .theme(.terminal), note: themeNote,
     )
     static let themeDark = SettingDescriptor(
         key: "terminal.theme-dark", title: "Dark mode theme", keywords: themeKeywords, section: .terminal, group: "Colors",
-        kind: .choice(TerminalThemes.choices), note: themeNote,
+        kind: .theme(.terminal), note: themeNote,
     )
     static let cursorStyle = SettingDescriptor(
         key: "terminal.cursor-style", title: "Cursor style", section: .terminal, group: "Cursor",

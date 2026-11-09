@@ -20,11 +20,11 @@ public extension SettingDescriptor {
     )
     static let editorThemeLight = SettingDescriptor(
         key: "editor.theme-light", title: "Light mode theme", keywords: editorThemeKeywords, section: .editor, group: "Colors",
-        kind: .choice(EditorThemes.choices), note: editorThemeNote, fallback: .string(EditorThemes.sameAsTerminal),
+        kind: .theme(.editor), note: editorThemeNote, fallback: .string(EditorThemes.sameAsTerminal),
     )
     static let editorThemeDark = SettingDescriptor(
         key: "editor.theme-dark", title: "Dark mode theme", keywords: editorThemeKeywords, section: .editor, group: "Colors",
-        kind: .choice(EditorThemes.choices), note: editorThemeNote, fallback: .string(EditorThemes.sameAsTerminal),
+        kind: .theme(.editor), note: editorThemeNote, fallback: .string(EditorThemes.sameAsTerminal),
     )
     static let editorWrapLines = SettingDescriptor(
         key: "editor.wrap-lines", title: "Wrap lines", keywords: ["soft", "word"], section: .editor, group: "Display",

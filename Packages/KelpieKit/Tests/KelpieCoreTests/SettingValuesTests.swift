@@ -85,10 +85,11 @@ struct SettingValuesTests {
     func bothEditorThemeRowsTakeSameAsTerminalAndEveryEditorTheme(key: String) throws {
         let key = SettingKey(rawValue: key)
 
-        for choice in EditorThemes.choices {
+        for choice in ThemeCatalog.bundled.choices(for: .editor) {
             #expect(try SettingValues().setting(key, to: choice.value).effective(key) == .string(choice.value))
         }
         #expect(throws: CommandError.self) { try SettingValues().setting(key, to: "terminal-basic") }
+        #expect(throws: CommandError.self) { try SettingValues().setting(key, to: "minimal-kiwi") }
     }
 
     @Test(arguments: BuiltInSettings.all.filter { $0.section != .terminal })
@@ -96,7 +97,7 @@ struct SettingValuesTests {
         let wrong = switch setting.kind {
         case .toggle: "yes"
         case let .number(range, _, _): SettingValue.number(range.upperBound + 1).text
-        case .choice: "no-such-value"
+        case .choice, .theme: "no-such-value"
         case .text, .fontFamily: ""
         case .host: "not a host"
         case .secret: "x"
@@ -173,5 +174,32 @@ struct SettingValuesTests {
             "jira.site": .string("acme.atlassian.net"),
         ])
         #expect(try values.setting("terminal.cursor-style", to: "bar").stored["jira.token"] == nil)
+    }
+}
+
+extension SettingValuesTests {
+    @Test("Catches: the terminal row accepts Same as Terminal")
+    func sameAsTerminalBelongsToTheEditorRowsOnly() throws {
+        #expect(throws: CommandError.self) { try SettingValues().setting("terminal.theme-light", to: "terminal") }
+        #expect(try SettingValues().setting("editor.theme-light", to: "terminal").effective("editor.theme-light") == .string("terminal"))
+    }
+
+    @Test("Catches: the editor row's error lists ids the row refuses")
+    func theEditorRowErrorListsOnlyEditorThemes() {
+        let error = #expect(throws: CommandError.self) { try SettingValues().setting("editor.theme-dark", to: "monokai-pro") }
+        guard case let .invalidArguments(reason)? = error else {
+            Issue.record("expected invalidArguments, got \(String(describing: error))")
+            return
+        }
+        #expect(reason.contains("catppuccin-mocha"))
+        #expect(!reason.contains("monokai-pro"))
+        #expect(!reason.contains("terminal-basic"))
+    }
+
+    @Test("Catches: ids with case, spaces, newlines or path pieces get through the catalog check", arguments: [
+        "Dracula", " dracula", "dracula ", "dracula\n", "dracula/../x", "dr\"acula", "", "\u{0}",
+    ])
+    func idsOutsideTheShapeAreRefused(text: String) {
+        #expect(throws: CommandError.self) { try SettingValues().setting("terminal.theme-dark", to: text) }
     }
 }

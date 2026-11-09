@@ -17,9 +17,9 @@ public struct SettingValues: Equatable, Sendable {
         effective(setting.key) ?? setting.fallback
     }
 
-    public func setting(_ key: SettingKey, to text: String) throws(CommandError) -> SettingValues {
+    public func setting(_ key: SettingKey, to text: String, themes: ThemeCatalog = .bundled) throws(CommandError) -> SettingValues {
         var next = self
-        next.stored[key] = try Self.known(key).kind.parse(text, key: key)
+        next.stored[key] = try Self.known(key).kind.parse(text, key: key, themes: themes)
         return next
     }
 

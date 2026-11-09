@@ -7,7 +7,7 @@ import Synchronization
 import Testing
 
 @MainActor
-private final class ShownFileList: FileListConfiguring {
+final class ShownFileList: FileListConfiguring {
     private(set) var visibilities: [FileVisibility] = []
 
     func apply(_ visibility: FileVisibility) {
@@ -16,7 +16,7 @@ private final class ShownFileList: FileListConfiguring {
 }
 
 @MainActor
-private final class ShownReviews: ReviewConfiguring {
+final class ShownReviews: ReviewConfiguring {
     private(set) var layouts: [DiffLayout] = []
 
     func apply(_ layout: DiffLayout) {
@@ -31,7 +31,7 @@ private final class ShownReviews: ReviewConfiguring {
 }
 
 @MainActor
-private final class ShownEditors: EditorConfiguring {
+final class ShownEditors: EditorConfiguring {
     private(set) var settings: [EditorSettings] = []
 
     func apply(_ settings: EditorSettings) {
@@ -41,7 +41,7 @@ private final class ShownEditors: EditorConfiguring {
 
 /// Records what reaches the terminal engine, so a test can tell that a key outside the terminal never reloads it.
 @MainActor
-private final class CountedTerminal: TerminalConfiguring {
+final class CountedTerminal: TerminalConfiguring {
     private(set) var applies = 0
     private(set) var lookups: [SettingKey] = []
 
@@ -56,7 +56,7 @@ private final class CountedTerminal: TerminalConfiguring {
 }
 
 @MainActor
-private final class ShownReaders: MarkdownConfiguring {
+final class ShownReaders: MarkdownConfiguring {
     private(set) var widths: [MarkdownWidth] = []
 
     func apply(_ width: MarkdownWidth) {
@@ -65,7 +65,7 @@ private final class ShownReaders: MarkdownConfiguring {
 }
 
 @MainActor
-private final class ShownIcons: AppIconConfiguring {
+final class ShownIcons: AppIconConfiguring {
     private(set) var styles: [AppIconStyle] = []
 
     func apply(_ style: AppIconStyle) {
@@ -123,6 +123,14 @@ struct SettingsModelTests {
         try model().set("terminal.theme-dark", to: "nord")
 
         #expect(editors.settings.last?.darkTheme == "nord")
+    }
+
+    @Test func aThemeOutsideTheCatalogIsRefusedAndAnImportedOneReachesTheEditors() throws {
+        let model = model()
+        #expect(throws: CommandError.self) { try model.set("terminal.theme-dark", to: "rose-pine-moon") }
+        model.themes = ThemeCatalog(imported: [ThemeEntry(id: "rose-pine-moon", title: "Rosé Pine Moon", isDark: true, hasTerminal: true)])
+        try model.set("terminal.theme-dark", to: "rose-pine-moon")
+        #expect(editors.settings.last?.darkTheme == "rose-pine-moon")
     }
 
     /// Every terminal reloads its config on an apply, so a font size stepper in the editor must never cause one.

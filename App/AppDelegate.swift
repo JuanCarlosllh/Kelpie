@@ -7,6 +7,7 @@ import KelpieJira
 import KelpieSession
 import KelpieStore
 import KelpieTerminal
+import KelpieThemes
 import KelpieUI
 
 @MainActor
@@ -19,14 +20,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         variant: Self.variant.rawValue,
     )
     private lazy var savedSettings = settingsFile.load()
-    lazy var terminals = GhosttyTerminals(settings: settingsFile.ghosttyURL, values: savedSettings) {
+    private lazy var themeFolder = ThemeFolder.resolve(environment: Self.environment, home: NSHomeDirectory(), variant: Self.variant.rawValue)
+    lazy var terminals = GhosttyTerminals(settings: settingsFile.ghosttyURL, values: savedSettings, themes: themeFolder) {
         AgentIntegrations.environment(resources: Bundle.main.resourcePath ?? "", inherited: $0)
     }
 
     private lazy var settings = SettingsWindow(
         model: SettingsModel(
             values: savedSettings, store: settingsFile, terminal: terminals, files: window, reviews: window, editors: window,
-            readers: markdownWidths, icons: dockIcon, secrets: secrets, jira: window,
+            readers: markdownWidths, icons: dockIcon, secrets: secrets, jira: window, themeStore: themeFolder, themeImporter: ThemeDownloads(),
         ),
         registry: registry,
     )
@@ -78,7 +80,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.apply(FileVisibility(values: savedSettings))
         window.apply(DiffLayout(values: savedSettings))
         window.apply(DiffOptions(values: savedSettings))
-        window.apply(EditorSettings(values: savedSettings))
+        model.themes = themeFolder
+        window.apply(EditorSettings(values: savedSettings, catalog: ThemeCatalog(extensions: themeFolder.extensions())))
         dockIcon.apply(AppIconStyle(values: savedSettings))
         window.onJiraProblem = { [weak settings] in settings?.model.showJiraProblem($0) }
         window.apply(JiraAccount(values: savedSettings))
