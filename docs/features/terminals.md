@@ -1,0 +1,13 @@
+# Terminals, running programs and panes
+
+Terminals: `invoke terminal.new [command=...] [cwd=/abs/path] [env.NAME=value]`, `invoke terminal.close [terminal=N] [force=true]`, `invoke terminal.closeOthers [terminal=N] [force=true]` and `invoke terminal.select terminal=N`. A new terminal starts in the folder of the selected space, or in home for the Scratchpad. Terminal IDs and exit codes are in `state`. `hasActivity` is true after a bell or a finished command in a tab that is not on screen, until the tab shows.
+
+Running programs: the session host names the program in front of the shell from the foreground process group of its terminal, after each read of output and once a second, and sends it to the app. `state` reports it as `foreground` on each terminal, or null at a prompt. Shells, tmux and screen never count. In the group of a login shell, whose first argument starts with a dash, only the shell counts, so prompt hooks never do. A tab with a program shows a grey spinner, and an agent tab keeps its agent icon. Close Tab, ⌘W, middle click, Close Other Tabs, Remove Project and Delete Worktree ask first when a program or an open agent in any state would stop, and act at once otherwise. `terminal.close`, `terminal.closeOthers`, `project.remove` and `worktree.delete` check again, fail and change nothing without `force=true`, so a program that started after the alert still needs it. Background jobs do not count, a host from an older build reports nothing, and quit and window close never ask, because the hosts and their programs survive them.
+
+Panes: each space holds a tree of panes, and each pane holds tabs. `invoke pane.split direction=right|down|left|up [pane=P] [terminal=N | launch arguments]`, `invoke terminal.move terminal=N pane=P [index=K]`, `invoke pane.focus direction=left|right|up|down|previous|next`, `invoke pane.resize direction=… [pane=P] [amount=points | ratio=0.1…0.9]`, `invoke pane.equalize` and `invoke pane.zoom [pane=P]`. `terminal.new` takes `pane=P`, and `terminal.select` takes `direction=previous|next`. `state` reports `layouts`, one per space, and the `pane` of each terminal.
+
+## Gotchas
+
+- C callbacks for Ghostty must be built outside `@MainActor` code, or Swift 6 traps when Ghostty calls them from its renderer thread.
+- Ghostty starts commands through `/usr/bin/login`, which always exits 0. `ExitReporting` sends the real status as OSC 133;D.
+- Ghostty never moves a surface view between windows. `TerminalStack` keeps every surface view as its direct subview, sets pane frames from `PaneLayout.frames(in:)` and hides inactive tabs, so a split never reparents a surface. `SurfaceView` sets occlusion from `viewDidHide`.
