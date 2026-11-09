@@ -66,6 +66,7 @@ Each file in `docs/features/` describes one feature: its commands and arguments,
 | `pull-requests.md` | The pull request badge, card and section | `PullRequest*`, `GitHubPullRequests`, `CommitStatusHistory`, `GitProcess`, `CommentCard`, `CommentMarkdown` |
 | `jira-and-issues.md` | Jira settings, the issue badge, worktrees from issues and the Issue section | KelpieJira, `Jira*`, `Issue*`, `KeychainSecrets` |
 | `source-control-and-diffs.md` | The Source Control section, reviews, gutter marks and highlighting | `SourceControl*`, `Diff*`, `SplitDiffView`, `GitChanges*`, `GitChangeOutput*`, `GitFolders`, `Grammar`, `Highlighter` |
+| `claude-usage.md` | The Claude usage badge and popover in the title bar | KelpieCore/Usage, KelpieUsage, KelpieUI/Usage, `MainWindow+ClaudeUsage` |
 
 ## Verifying a UI change
 
@@ -108,8 +109,9 @@ scripts/crash.sh [--since EPOCH] [--wait N]   summary of the newest Kelpie crash
   - `KelpieEditor` holds the TextKit 1 views: `EditorView` for file tabs, `DiffView` and `SplitDiffView` for reviews, `MarkdownView` for the reader, the tree-sitter `Grammar` and `Highlighter`, and `CommentMarkdown`.
   - `KelpieSession` holds the session socket and frames, the `Relay` and `AgentReporter`. `KelpieSessionHost` holds `SessionHost`, which owns the program and its pty. `KelpiePTY` is the C pty helper. `KelpieSessionCLI` is the `kelpie-session` executable.
   - `KelpieAgents` holds `AgentIntegrations` and `ClaudeCode`.
-  - `KelpieStore` holds `ProjectFile` and `SettingsFile`, the JSON adapters for `ProjectStoring` and `SettingsStoring`, and `KeychainSecrets`, the login Keychain adapter for `SecretStoring`.
+  - `KelpieStore` holds `ProjectFile` and `SettingsFile`, the JSON adapters for `ProjectStoring` and `SettingsStoring`, and `KeychainSecrets`, the login Keychain adapter for `SecretStoring`, and `UsageHistoryFile` for `UsageHistoryStoring`.
   - `KelpieGit` holds `GitWorktrees`, the git adapter for `WorktreeManaging`. It runs `/usr/bin/env git` with the login environment of the terminals, so hooks and git-lfs find their tools.
+  - `KelpieUsage` holds `ClaudeUsageAPI`, the URLSession adapter for `ClaudeUsageFinding`, which reads Claude Code's login through `/usr/bin/security`, and `ClaudeSessionFiles`, the adapter for `ClaudeActivityReading`, which sums tokens from Claude Code's session files.
   - `KelpieJira` holds `JiraCloud`, the URLSession adapter for `JiraIssueFinding`, with `JiraRequest`, `JiraReply`, `JiraDetailsReply` and `AtlassianDocument`.
   - `KelpieThemes` holds `VSCodeTheme` and `ScopeMap`, which read VS Code theme files, the vendored themes with `ThemeLibrary`, `ThemeFolder`, the adapter for `ThemeStoring`, and `ThemeDownloads`, the URLSession adapter for `ThemeImporting`.
   - `KelpieCore/Issues` holds the tracker-neutral `IssueDetails`, `BranchIssue`, `IssueAbsence` and `IssueDetailsRefresh`. A tracker conforms to `IssueTracking` in KelpieUI, as `JiraTasks` does, and joins `IssueTasks`.

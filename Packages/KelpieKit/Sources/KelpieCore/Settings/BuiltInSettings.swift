@@ -9,6 +9,10 @@ public extension SettingDescriptor {
         note: "Automatic follows the macOS appearance. A colour shows in the Dock while Kelpie runs.",
         fallback: .string(AppIconStyle.automatic.rawValue),
     )
+    static let showClaudeUsage = SettingDescriptor(
+        key: "general.claude-usage", title: "Show Claude usage", keywords: ["quota", "limit", "toolbar", "anthropic"], section: .general,
+        group: "Toolbar", kind: .toggle, note: "Reads the login of Claude Code to show its 5 hour and weekly limits.", fallback: .bool(true),
+    )
     static let fontFamily = SettingDescriptor(
         key: "terminal.font-family", title: "Font family", keywords: ["typeface"], section: .terminal, group: "Font", kind: .fontFamily,
     )
@@ -88,7 +92,7 @@ public extension SettingDescriptor {
 
 public enum BuiltInSettings {
     public static let all: [SettingDescriptor] = [
-        .appIcon,
+        .appIcon, .showClaudeUsage,
         .fontFamily, .fontSize, .fontThicken,
         .themeLight, .themeDark,
         .cursorStyle, .cursorBlink,

@@ -17,6 +17,8 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
     let jiraTasks: JiraTasks
     private(set) lazy var issueTasks = makeIssueTasks()
     let sourceControlTasks: SourceControlTasks
+    let claudeUsage = ClaudeUsageTasks()
+    let usagePopover = UsagePopover()
     private let workspacesRoot: String
     let model: WorkspaceModel
     let toolbar = WindowToolbar()

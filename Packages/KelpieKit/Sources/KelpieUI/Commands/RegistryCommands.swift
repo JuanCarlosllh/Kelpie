@@ -52,6 +52,7 @@ public struct RegistryCommands: Commands {
             ProjectOrderPicker(model: model)
             Button(model.isInspectorPresented ? "Hide Inspector" : "Show Inspector") { window().run(.toggleInspector) }
                 .keyboardShortcut("i", modifiers: [.command, .control])
+            Button("Show \(CommandDescriptor.showClaudeUsage.title)") { window().run(.showClaudeUsage) }
             Divider()
             Button(CommandDescriptor.reloadBrowser.title) { window().browserFromMenu(.reloadBrowser) }
                 .keyboardShortcut("r")

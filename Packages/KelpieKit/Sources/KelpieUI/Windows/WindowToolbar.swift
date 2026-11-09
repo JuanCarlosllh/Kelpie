@@ -6,6 +6,7 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
     static let sidebarToggle = NSToolbarItem.Identifier("dev.kelpie.sidebar.toggle")
     static let history = NSToolbarItem.Identifier("dev.kelpie.history")
     static let inspectorSections = NSToolbarItem.Identifier("dev.kelpie.inspector.sections")
+    static let claudeUsage = NSToolbarItem.Identifier("dev.kelpie.claude.usage")
 
     var toggleSidebar: () -> Void = {}
     var toggleInspector: () -> Void = {}
@@ -15,6 +16,7 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
     let back = WindowToolbar.item(for: .back)
     let forward = WindowToolbar.item(for: .forward)
     let sections = WindowToolbar.sectionGroup()
+    let usage = WindowToolbar.usageItem()
     private var canGoBack = false
     private var canGoForward = false
     private var shownSection: InspectorSection?
@@ -46,7 +48,10 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
     }
 
     func toolbarDefaultItemIdentifiers(_: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [Self.sidebarToggle, .sidebarTrackingSeparator, Self.history, .flexibleSpace, .inspectorTrackingSeparator, .flexibleSpace, Self.inspectorSections]
+        [
+            Self.sidebarToggle, .sidebarTrackingSeparator, Self.history, .flexibleSpace, Self.claudeUsage,
+            .inspectorTrackingSeparator, .flexibleSpace, Self.inspectorSections,
+        ]
     }
 
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
@@ -58,6 +63,7 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
         case Self.sidebarToggle: sidebarToggleItem()
         case Self.history: historyGroup()
         case Self.inspectorSections: sections
+        case Self.claudeUsage: usage
         default: nil
         }
     }
@@ -91,6 +97,20 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
             item.toolTip = "Show \(section.title) in the inspector"
         }
         return group
+    }
+
+    /// Hidden until the window hands it its view, and the first to fold away when the toolbar runs short of room.
+    private static func usageItem() -> NSToolbarItem {
+        let item = NSToolbarItem(itemIdentifier: claudeUsage)
+        item.label = CommandDescriptor.showClaudeUsage.title
+        item.visibilityPriority = .low
+        item.isHidden = true
+        return item
+    }
+
+    func showUsage(_ view: NSView?, isShown: Bool) {
+        if let view { usage.view = view }
+        usage.isHidden = !isShown || usage.view == nil
     }
 
     private func historyGroup() -> NSToolbarItemGroup {

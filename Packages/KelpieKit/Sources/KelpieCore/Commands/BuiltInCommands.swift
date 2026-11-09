@@ -61,4 +61,6 @@ public extension CommandDescriptor {
     static let removeExtension = CommandDescriptor(id: "extension.remove", title: "Remove Extension")
     static let extensionAction = CommandDescriptor(id: "extension.action", title: "Extension Action")
     static let updateExtensions = CommandDescriptor(id: "extension.update", title: "Check for Extension Updates")
+    static let showClaudeUsage = CommandDescriptor(id: "usage.show", title: "Claude Usage")
+    static let refreshClaudeUsage = CommandDescriptor(id: "usage.refresh", title: "Refresh Claude Usage")
 }

@@ -52,6 +52,7 @@ extension MainWindow {
         let host = try? extensionHost()
         snapshot.extensions = host?.snapshots()
         snapshot.extensionPopup = host?.popup?.snapshot
+        snapshot.claudeUsage = claudeUsage.snapshot(popover: usagePopover.window)
         return snapshot
     }
 

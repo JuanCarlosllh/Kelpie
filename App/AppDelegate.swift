@@ -9,6 +9,7 @@ import KelpieStore
 import KelpieTerminal
 import KelpieThemes
 import KelpieUI
+import KelpieUsage
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -29,6 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model: SettingsModel(
             values: savedSettings, store: settingsFile, terminal: terminals, files: window, reviews: window, editors: window,
             readers: markdownWidths, icons: dockIcon, secrets: secrets, jira: window, themeStore: themeFolder, themeImporter: ThemeDownloads(),
+            usage: window,
         ),
         registry: registry,
     )
@@ -88,6 +90,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         dockIcon.apply(AppIconStyle(values: savedSettings))
         window.onJiraProblem = { [weak settings] in settings?.model.showJiraProblem($0) }
         window.apply(JiraAccount(values: savedSettings))
+        window.startClaudeUsage(
+            ClaudeUsageAPI { [terminals] in await terminals.shellEnvironment() },
+            history: UsageHistoryFile.resolve(environment: Self.environment, home: NSHomeDirectory(), variant: Self.variant.rawValue),
+            activity: ClaudeSessionFiles { [terminals] in await terminals.shellEnvironment() },
+            visibility: ClaudeUsageVisibility(values: savedSettings),
+        )
         window.show()
         #if DEBUG
             activity = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "Kelpie control channel")
