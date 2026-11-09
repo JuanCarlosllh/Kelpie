@@ -57,8 +57,9 @@ public final class ThemeFolder: ThemeStoring {
         try VSCodeTheme.read(path, uiTheme: uiTheme) { try Data(contentsOf: folder.appending(path: $0)) }
     }
 
+    /// Only ids the bundled editor rows offer, so a terminal-only theme such as Minimal Kiwi can take its VS Code colours.
     static func isBuiltIn(_ id: String) -> Bool {
-        id == EditorThemes.sameAsTerminal || TerminalThemes.choices.contains { $0.value == id }
+        ThemeCatalog.bundled.contains(id, for: .editor)
     }
 
     /// The folder name of an extension, so it can never leave the root or hide as a dot folder.

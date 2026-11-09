@@ -212,10 +212,68 @@ extension ImportedGhosttyThemesTests {
         #expect(GhosttyThemes.lines(for: values, imported: paths).isEmpty)
     }
 
+    /// An import may share a terminal-only id, as Minimal Kiwi's VS Code version does, and must not replace Kelpie's palette.
+    @Test func anImportSharingAKelpieIdLeavesTheTerminalOnKelpiesTheme() {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let values = Self.values(dark: "minimal-kiwi")
+
+        let paths = GhosttyThemes.writeImported(values, themes: Anything(colours: Self.colours(terminal: true)), into: folder)
+
+        #expect(paths.isEmpty)
+        #expect(GhosttyThemes.lines(for: values, imported: paths).first?.hasSuffix("/themes/minimal-kiwi") == true)
+    }
+
     @Test(arguments: ["/tmp/a,b/x", "/tmp/a:b/x", "/tmp/a=b/x"])
     func aThemePathGhosttyWouldSplitFallsBackToTheMacOSThemeInsteadOfBreakingTheLine(path: String) {
         let lines = GhosttyThemes.lines(for: Self.values(dark: "rose-pine-moon"), imported: ["rose-pine-moon": path])
 
         #expect(lines == ["theme = light:Apple System Colors Light,dark:Apple System Colors"])
+    }
+}
+
+
+@Suite struct TerminalOnlyGhosttyAttackTests {
+    private struct Imported: ThemeLoading {
+        let palette: ThemeColours
+        func colours(of id: String) -> ThemeColours? { palette }
+    }
+
+    private static let importedColours: ThemeColours = {
+        let red = RGB.hex(0xFF0000)
+        let terminal = ThemeColours.Terminal(
+            background: red, foreground: red, cursor: red, selection: red, palette: Array(repeating: red, count: 16),
+        )
+        return ThemeColours(
+            isDark: true, background: red, foreground: red, selection: red, cursor: red, currentLine: red, lineNumber: red, guide: red,
+            invisible: red, added: red, removed: red, modified: red, syntax: [:], terminal: terminal,
+        )
+    }()
+
+    private var terminalOnlyIDs: [String] {
+        let editor = Set(ThemeCatalog.bundled.choices(for: .editor).map(\.value))
+        return TerminalThemes.choices.map(\.value).filter { !editor.contains($0) }
+    }
+
+    @Test func everyTerminalOnlyIdKeepsABundledGhosttySource() {
+        #expect(terminalOnlyIDs.count == 9)
+        for id in terminalOnlyIDs {
+            #expect(GhosttyThemes.sources[id] != nil, "Catches: an import of \(id) would write its own Ghostty file over Kelpie's palette")
+        }
+    }
+
+    @Test func aTerminalOnImportedTerminalOnlyIdWritesNoGhosttyFile() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "gh-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        for id in terminalOnlyIDs {
+            let entry = ThemeEntry(id: id, title: id, isDark: true, hasTerminal: true)
+            let catalog = ThemeCatalog(imported: [entry])
+            var values = SettingValues()
+            values = try values.setting(SettingDescriptor.themeLight.key, to: id, themes: catalog)
+            values = try values.setting(SettingDescriptor.themeDark.key, to: id, themes: catalog)
+            let paths = GhosttyThemes.writeImported(values, themes: Imported(palette: Self.importedColours), into: folder)
+            #expect(paths.isEmpty, "Catches: the imported VS Code palette replaces Kelpie's bundled Ghostty file for \(id)")
+            #expect(!FileManager.default.fileExists(atPath: folder.appending(path: id).path))
+            #expect(GhosttyThemes.lines(for: values, imported: paths).first?.contains("light:") == true)
+        }
     }
 }

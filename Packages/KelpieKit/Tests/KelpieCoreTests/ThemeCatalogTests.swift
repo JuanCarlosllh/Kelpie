@@ -85,4 +85,16 @@ extension ThemeCatalogTests {
 
         #expect(ThemeCatalog(imported: [bad, shadow, Self.moon]).imported == [Self.moon])
     }
+
+    /// Minimal Kiwi's VS Code version colours the editor, and the terminal rows keep the one Kelpie entry of that id.
+    @Test func anImportOfATerminalOnlyIdJoinsTheEditorRowsAndSameAsTerminalFollowsIt() {
+        let kiwi = ThemeEntry(id: "minimal-kiwi", title: "Minimal Kiwi", isDark: true, hasTerminal: true)
+        let catalog = ThemeCatalog(imported: [kiwi])
+
+        #expect(catalog.contains("minimal-kiwi", for: .editor))
+        #expect(Self.values(.terminal, catalog) == Self.values(.terminal))
+        let stored = SettingValues(stored: ["terminal.theme-dark": .string("minimal-kiwi")])
+        #expect(EditorSettings(values: stored, catalog: catalog).darkTheme == "minimal-kiwi")
+        #expect(EditorSettings(values: stored).darkTheme == TerminalThemes.macOSDark)
+    }
 }

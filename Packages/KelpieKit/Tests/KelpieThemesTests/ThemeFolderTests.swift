@@ -65,6 +65,20 @@ struct ThemeFolderTests {
         #expect(result.skipped["Moon"] == "moon belongs to Rosé Pine")
     }
 
+    /// Minimal Kiwi has only a Ghostty palette in Kelpie, so its VS Code version is the one way to colour the editor with it.
+    @Test func aTerminalOnlyIdJoinsTheEditorAndSurvivesARelaunch() throws {
+        defer { cleanUp() }
+        let folder = ThemeFolder(root: root)
+
+        let result = try folder.save(Self.download("kiwi.minimal-kiwi", title: "Minimal Kiwi", themes: [("Minimal Kiwi", "kiwi.json")]))
+
+        #expect(result.added == ["minimal-kiwi"] && result.skipped.isEmpty)
+        #expect(folder.colours(of: "minimal-kiwi")?.background.hexString == "#232136")
+        let relaunched = ThemeFolder(root: root)
+        #expect(relaunched.colours(of: "minimal-kiwi")?.background.hexString == "#232136")
+        #expect(ThemeCatalog(extensions: relaunched.extensions()).contains("minimal-kiwi", for: .editor))
+    }
+
     @Test func anImportWithNothingReadableFailsAndKeepsTheEarlierOne() throws {
         defer { cleanUp() }
         let folder = ThemeFolder(root: root)
