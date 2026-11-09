@@ -248,10 +248,12 @@ public final class DiffView: NSScrollView, DragHosting, NSTextViewDelegate {
     }
 
     private func paint(_ highlights: [Highlight], from start: Int) {
-        guard let layout = textView.layoutManager else { return }
-        for highlight in highlights {
-            let range = NSRange(location: highlight.range.location + start, length: highlight.range.length)
-            layout.addTemporaryAttribute(.foregroundColor, value: style.colours.color(for: highlight.kind), forCharacterRange: range)
+        guard let lower = highlights.map(\.range.location).min(), let upper = highlights.map({ NSMaxRange($0.range) }).max() else { return }
+        rowsView.paintColours(over: NSRange(location: start + lower, length: upper - lower)) { layout in
+            for highlight in highlights {
+                let range = NSRange(location: highlight.range.location + start, length: highlight.range.length)
+                layout.addTemporaryAttribute(.foregroundColor, value: style.colours.color(for: highlight.kind), forCharacterRange: range)
+            }
         }
     }
 
