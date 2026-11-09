@@ -8,9 +8,14 @@ final class BrowserUI: NSObject, WKUIDelegate {
     private var sheets: [NSWindow] = []
 
     func webView(
-        _: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for _: WKNavigationAction, windowFeatures _: WKWindowFeatures,
+        _: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures _: WKWindowFeatures,
     ) -> WKWebView? {
-        content?.onPopup?(configuration)
+        // A web address from an extension page opens as a web tab, as its links do, since the popup would hold the extension's view.
+        if let url = action.request.url, content?.isExtensionPage == true, ["http", "https"].contains(url.scheme?.lowercased()) {
+            content?.onOpen?(url)
+            return nil
+        }
+        return content?.onPopup?(configuration)
     }
 
     func webViewDidClose(_: WKWebView) {

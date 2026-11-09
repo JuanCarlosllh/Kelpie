@@ -7,6 +7,9 @@ final class BrowserPage: NSView {
     private let header = NSHostingView(rootView: AnyView(EmptyView()))
     private let body: InspectorDock
     var onFirstShow: (() -> Void)?
+    /// Called when the width crosses the header's fold width, so the extension buttons fold or unfold.
+    var onFold: (() -> Void)?
+    private var folded: Bool?
 
     init(body: InspectorDock) {
         self.body = body
@@ -41,6 +44,14 @@ final class BrowserPage: NSView {
         super.layout()
         header.frame = NSRect(x: 0, y: 0, width: bounds.width, height: Self.headerHeight)
         body.frame = NSRect(x: 0, y: Self.headerHeight, width: bounds.width, height: max(0, bounds.height - Self.headerHeight))
+        if folded != folds {
+            folded = folds
+            onFold?()
+        }
+    }
+
+    var folds: Bool {
+        bounds.width > 0 && bounds.width < BrowserHeader.State.foldWidth
     }
 
     override func viewDidMoveToWindow() {

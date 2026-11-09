@@ -23,6 +23,8 @@ KELPIE_SETTINGS="$(dirname "$KELPIE_SESSIONS")/settings.json"
 export KELPIE_SETTINGS
 KELPIE_THEMES="$(dirname "$KELPIE_SESSIONS")/themes"
 export KELPIE_THEMES
+KELPIE_EXTENSIONS="$(dirname "$KELPIE_SESSIONS")/extensions"
+export KELPIE_EXTENSIONS
 # One fixed store for every run, so smoke never touches the user's cookies and leaves one store behind.
 export KELPIE_BROWSER_STORE=6B656C70-6965-4000-8000-736D6F6B6501
 # A copy on its own socket keeps the smoke away from a Kelpie that runs from this checkout.
@@ -560,6 +562,74 @@ bin/kelpie invoke browser.clearData "terminal=$browser" >/dev/null || fail "brow
 must_fail browser.open url=file:///etc/hosts
 must_fail browser.load "terminal=$browser" "url=javascript:alert(1)"
 must_fail browser.reload "terminal=$reader"
+# A fixture extension, written here so smoke needs no network. Its content script marks the local pages with the value its worker
+# stored at install, its badge counts the tabs that tabs.query sees, and a relaunch must keep its id, grants and storage.
+# WebKit can fire onInstalled again when an extension is turned back on, so the worker stores its value only once.
+fixture="$(mktemp -d)/probe"
+mkdir -p "$fixture"
+cat >"$fixture/manifest.json" <<'MANIFEST'
+{"manifest_version": 3, "name": "Smoke Probe", "version": "1.0", "permissions": ["storage", "tabs"],
+ "host_permissions": ["http://smoke.localhost/*"], "options_page": "options.html",
+ "action": {"default_title": "Smoke Probe", "default_popup": "popup.html"},
+ "content_scripts": [{"matches": ["http://smoke.localhost/*"], "js": ["content.js"], "run_at": "document_end"}],
+ "background": {"service_worker": "background.js"}}
+MANIFEST
+cat >"$fixture/background.js" <<'WORKER'
+browser.runtime.onInstalled.addListener(() => browser.storage.local.get('kept').then((v) => v.kept ?? browser.storage.local.set({ kept: String(Date.now()) })));
+browser.tabs.query({}).then((tabs) => browser.action.setBadgeText({ text: String(tabs.length) }));
+WORKER
+cat >"$fixture/content.js" <<'CONTENT'
+const show = (value) => {
+    document.getElementById('probe')?.remove();
+    const mark = Object.assign(document.createElement('p'), { id: 'probe', textContent: `probe:${browser.runtime.id}:${value}` });
+    document.body.append(mark);
+    document.title = mark.textContent;
+};
+browser.storage.local.get('kept').then((stored) => show(stored.kept ?? 'none'));
+browser.storage.onChanged.addListener((changes) => { if (changes.kept) show(changes.kept.newValue); });
+CONTENT
+printf '<title>Probe Options</title><p>Probe options</p>\n' >"$fixture/options.html"
+printf '<title>Probe Popup</title><p>Probe popup</p>\n' >"$fixture/popup.html"
+must_fail extension.install "path=$fixture"
+[[ "$(state '.extensions | length')" == 0 ]] || fail "extension.install without grant=all installed the extension"
+bin/kelpie invoke extension.install "path=$fixture" grant=all >/dev/null || fail "extension.install failed"
+probe="$(state '.extensions[0].id')"
+wait_state '.extensions[0].loaded' true "the fixture extension did not load"
+browser_tabs="$(state '[.documents[] | select(.kind == "browser")] | length')"
+wait_state '.extensions[0].badge' "$browser_tabs" "the badge did not count the tabs that tabs.query sees"
+bin/kelpie invoke browser.reload "terminal=$browser" >/dev/null || fail "browser.reload after the install failed"
+for _ in $(seq 50); do [[ "$(state ".documents[] | select(.id == $browser) | .title")" =~ ^probe:$probe:[0-9]+$ ]] && break; sleep 0.2; done
+kept="$(state ".documents[] | select(.id == $browser) | .title")"
+wait_text "$browser" "$kept"
+[[ "$kept" =~ ^probe:$probe:[0-9]+$ ]] || fail "the content script did not show the stored value: $kept"
+bin/kelpie invoke extension.action "extension=$probe" "terminal=$browser" >/dev/null || fail "extension.action failed"
+wait_state '.extensionPopup.terminal' "$browser" "the popup of the extension's button did not show for its tab"
+[[ "$(state '.extensionPopup.extension')" == "$probe" && "$(state '.extensionPopup.window')" != null ]] || fail "state did not report the popup and its window"
+bin/kelpie invoke extension.enable "extension=$probe" enabled=false >/dev/null || fail "extension.enable enabled=false failed"
+wait_state '.extensions[0].loaded' false "a disabled extension kept running"
+wait_state '.extensionPopup' null "the popup stayed after the extension stopped"
+bin/kelpie invoke browser.reload "terminal=$browser" >/dev/null || fail "browser.reload after the disable failed"
+wait_state ".documents[] | select(.id == $browser) | .title" "Smoke Home" "the content script still ran after a disable"
+bin/kelpie invoke extension.enable "extension=$probe" >/dev/null || fail "extension.enable failed"
+wait_state '.extensions[0].loaded' true "the extension did not load again"
+grants="$(state '.extensions[0] | [.permissions, .sites] | tostring')"
+bin/kelpie invoke extension.options "extension=$probe" >/dev/null || fail "extension.options failed"
+options_tab="$(state '[.documents[] | select(.kind == "browser" and (.location | startswith("webkit-extension://")))][0].id')"
+wait_state ".documents[] | select(.id == $options_tab) | .title" "Probe Options" "the options page did not open"
+scripts/stop.sh "$app" >/dev/null
+launch
+[[ "$(state '.extensions[0].id')" == "$probe" ]] || fail "the extension id changed across a relaunch"
+[[ "$(state '.extensions[0] | [.permissions, .sites] | tostring')" == "$grants" ]] || fail "the grants changed across a relaunch"
+wait_state '.extensions[0].loaded' true "the extension did not load after a relaunch"
+wait_state ".documents[] | select(.id == $options_tab) | .title" "Probe Options" "the options tab did not come back after a relaunch"
+bin/kelpie invoke terminal.select "terminal=$browser" >/dev/null || fail "terminal.select of the browser tab after the relaunch failed"
+for _ in $(seq 50); do [[ "$(state ".documents[] | select(.id == $browser) | .title")" == "$kept" ]] && break; sleep 0.2; done
+shown="$(state ".documents[] | select(.id == $browser) | .title")"
+[[ "$shown" == "$kept" ]] || fail "the stored value did not survive a relaunch: $kept before, $shown after"
+bin/kelpie invoke extension.remove "extension=$probe" >/dev/null || fail "extension.remove failed"
+[[ "$(state '.extensions | length')" == 0 ]] || fail "extension.remove kept the extension"
+[[ "$(state "[.documents[] | select(.id == $options_tab)] | length")" == 0 ]] || fail "extension.remove left its options tab"
+[[ ! -e "$KELPIE_EXTENSIONS/packages/$probe" ]] || fail "extension.remove kept the package"
 bin/kelpie invoke --timeout 60 space.select "space=$created" >/dev/null || fail "space.select of the new worktree after the readers failed"
 printf '#!/bin/sh\nsleep 2\n' >"$repo/.git/hooks/post-checkout"
 chmod +x "$repo/.git/hooks/post-checkout"

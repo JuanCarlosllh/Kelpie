@@ -46,6 +46,7 @@ struct LoginEnvironmentTests {
             "KELPIE_LAYOUT",
             "KELPIE_SETTINGS",
             "KELPIE_THEMES",
+            "KELPIE_EXTENSIONS",
             "KELPIE_BROWSER_STORE",
         ]
         .map { (
@@ -77,6 +78,12 @@ struct LoginEnvironmentTests {
         let child = LoginEnvironment.childEnvironment(login: ["KELPIE_SETTINGS": "/tmp/host-settings.json"], launch: [:])
 
         #expect(child["KELPIE_SETTINGS"] == "")
+    }
+
+    @Test func childrenNeverInheritTheHostExtensionsSoANestedRunCannotRemoveThem() {
+        let child = LoginEnvironment.childEnvironment(login: ["KELPIE_EXTENSIONS": "/tmp/host-extensions"], launch: [:])
+
+        #expect(child["KELPIE_EXTENSIONS"] == "")
     }
 
     @Test func childrenNeverInheritATemporaryWorkspacesFolderFromSmoke() {

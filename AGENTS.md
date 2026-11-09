@@ -62,6 +62,7 @@ Each file in `docs/features/` describes one feature: its commands and arguments,
 | `worktrees.md` | Creating and deleting worktrees | `GitWorktrees`, `WorktreeTasks`, `WorktreePrompt`, `WorktreeDeletionAlert`, `MainWindow+Deletion` |
 | `files-and-markdown.md` | The Files section and the markdown reader | `KelpieUI/Files`, `Markdown*` |
 | `browser.md` | Browser tabs and the Web Inspector | `Browser*`, `WebInspector`, `InspectorDock` |
+| `extensions.md` | Chrome extensions in browser tabs: install, the Web Store, buttons and popups, updates and the Extensions settings | KelpieCore/WebExtensions, KelpieUI/WebExtensions, `ExtensionFile`, `ExtensionsPage`, `MainWindow+Extensions` |
 | `pull-requests.md` | The pull request badge, card and section | `PullRequest*`, `GitHubPullRequests`, `CommitStatusHistory`, `GitProcess`, `CommentCard`, `CommentMarkdown` |
 | `jira-and-issues.md` | Jira settings, the issue badge, worktrees from issues and the Issue section | KelpieJira, `Jira*`, `Issue*`, `KeychainSecrets` |
 | `source-control-and-diffs.md` | The Source Control section, reviews, gutter marks and highlighting | `SourceControl*`, `Diff*`, `SplitDiffView`, `GitChanges*`, `GitChangeOutput*`, `GitFolders`, `Grammar`, `Highlighter` |

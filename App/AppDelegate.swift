@@ -38,6 +38,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let watcher = FolderEvents()
     private lazy var markdownWidths = MarkdownWidths(MarkdownWidth(values: savedSettings))
     private let dockIcon = DockIcon()
+    private lazy var extensions = ExtensionHost(
+        file: ExtensionFile.resolve(environment: Self.environment, home: NSHomeDirectory(), variant: Self.variant.rawValue),
+        browserStore: BrowserStoreID.resolve(environment: Self.environment, variant: Self.variant.rawValue),
+    )
     lazy var window = MainWindow(
         version: Self.version,
         home: NSHomeDirectory(),
@@ -53,8 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         workspacesRoot: GitWorktrees.root(environment: Self.environment, home: NSHomeDirectory()),
         agentIntegrations: AgentIntegrations.all,
         documentKinds: DocumentKinds.all(
-            changes: changes, watcher: watcher, widths: markdownWidths,
-            browserStore: BrowserStoreID.resolve(environment: Self.environment, variant: Self.variant.rawValue),
+            changes: changes, watcher: watcher, widths: markdownWidths, extensions: extensions,
         ),
         folders: GitFolders { [terminals] in await terminals.shellEnvironment() },
         changes: changes,
@@ -90,6 +93,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             activity = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "Kelpie control channel")
         #endif
         Task {
+            extensions.onChange = { [settings] in settings.model.extensions = $0 }
+            settings.model.chooseExtension = { [window] in window.chooseExtension() }
+            await extensions.loadAll()
+            extensions.startUpdates()
             await window.restore()
             server = startControlServer()
             await window.refreshWorktrees()

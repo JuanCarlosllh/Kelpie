@@ -111,6 +111,21 @@ public struct PaneLayout: Equatable, Sendable {
         root = root?.equalized()
     }
 
+    /// Puts a tab back into `pane` while it exists, else into the focused pane, selected only where it was. The focus and the zoom stay.
+    mutating func restore(_ terminal: TabID, in pane: PaneID?, selected: Bool, newPane: () -> PaneID) {
+        guard let root else {
+            // The pane comes back with its own id, so the next tab of that pane finds it and keeps its selection.
+            try? open(terminal, newPane: { pane ?? newPane() })
+            return
+        }
+        let kept = pane.flatMap(self.pane)
+        guard let target = kept ?? focused.flatMap(self.pane) else { return }
+        self.root = root.updating(target.id) { pane in
+            pane.insert(terminal, at: nil)
+            if kept == nil || !selected { pane.select(target.selected) }
+        }
+    }
+
     mutating func replaceRoot(_ node: PaneNode) {
         root = node
     }

@@ -38,7 +38,7 @@ extension MainWindow {
                 issuePanel: model.shownInspectorSection == .issue ? model.issuePanel.snapshot(of: workspace.selected) : nil,
             )]
             : []
-        return AppSnapshot(
+        var snapshot = AppSnapshot(
             version: version,
             windows: windows,
             projects: workspace.projects,
@@ -49,6 +49,10 @@ extension MainWindow {
             layouts: spaces.map { LayoutSnapshot(space: $0, project: workspace.project(of: $0), layout: workspace.layout(of: $0)) },
             worktrees: workspace.projects.flatMap(worktreeSnapshots),
         )
+        let host = try? extensionHost()
+        snapshot.extensions = host?.snapshots()
+        snapshot.extensionPopup = host?.popup?.snapshot
+        return snapshot
     }
 
     private func terminalSnapshots(in space: Space, focused: TerminalID?) -> [TerminalSnapshot] {

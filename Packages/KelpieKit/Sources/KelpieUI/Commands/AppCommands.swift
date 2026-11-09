@@ -17,6 +17,7 @@ public enum AppCommands {
         registerProjects(in: registry, window: window)
         registerInspector(in: registry, window: window)
         registerBrowser(in: registry, window: window)
+        registerExtensions(in: registry, window: window)
         registerSettings(in: registry, settings: settings)
         registry.register(.quit) { _ in
             // Deferred so the control reply for app.quit is written before the quit drain starts.
@@ -250,6 +251,30 @@ public enum AppCommands {
             try arguments.rejectUnknown(allowing: "extension")
             guard let id = arguments["extension"] else { throw CommandError.invalidArguments("extension is required") }
             try settings.model.removeTheme(id)
+        }
+    }
+}
+
+extension AppCommands {
+    private static func registerExtensions(in registry: CommandRegistry, window: MainWindow) {
+        registry.register(.installExtension) { arguments in
+            try await window.extensionHost().install(ExtensionInstallRequest(arguments: arguments))
+        }
+        registry.register(.enableExtension) { arguments in
+            let request = try ExtensionTargetRequest(arguments: arguments, takesEnabled: true)
+            try await window.extensionHost().setEnabled(request.id, request.enabled)
+        }
+        registry.register(.removeExtension) { arguments in
+            try await window.extensionHost().remove(ExtensionTargetRequest(arguments: arguments).id)
+        }
+        registry.register(.updateExtensions) { arguments in
+            try await window.extensionHost().update(ExtensionUpdateRequest(arguments: arguments))
+        }
+        registry.register(.extensionAction) { arguments in
+            try window.runExtensionAction(ExtensionActionRequest(arguments: arguments))
+        }
+        registry.register(.openExtensionOptions) { arguments in
+            try window.openExtensionOptions(ExtensionOptionsRequest(arguments: arguments))
         }
     }
 }

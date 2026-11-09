@@ -37,14 +37,19 @@ public final class SettingsWindow {
         return try await WindowRender.png(of: window)
     }
 
-    /// The row shows a failure from the model, so the window only logs it.
+    /// A setting row shows its failure from the model, and any other control gets its failure through `failed`.
     @discardableResult
-    func run(_ descriptor: CommandDescriptor, _ arguments: [String: String]) -> Task<Void, Never> {
+    func run(
+        _ descriptor: CommandDescriptor,
+        _ arguments: [String: String],
+        failed: @escaping @MainActor (any Error) -> Void = { _ in },
+    ) -> Task<Void, Never> {
         Task {
             do {
                 try await registry.run(descriptor.id, arguments: arguments)
             } catch {
                 Log.commands.error("\(descriptor.id.rawValue, privacy: .public) failed from settings: \(String(describing: error), privacy: .public)")
+                failed(error)
             }
         }
     }

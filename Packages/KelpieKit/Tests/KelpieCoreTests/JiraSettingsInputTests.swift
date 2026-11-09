@@ -36,9 +36,9 @@ struct JiraSettingsInputTests {
         #expect(sections.contains { $0.section == .jira })
     }
 
-    // Catches: a section is listed in the window without any row
+    // Catches: a section is listed in the window without any row. Extensions shows its own page instead.
     @Test func everySectionHasRows() {
-        for section in SettingSection.allCases {
+        for section in SettingSection.allCases where section != .extensions {
             #expect(BuiltInSettings.all.contains { $0.section == section }, "\(section.rawValue)")
         }
     }

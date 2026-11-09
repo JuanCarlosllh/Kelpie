@@ -3,6 +3,7 @@ import AppKit
 /// AppKit gives a drag to the deepest view registered for one of its types, and never to an enclosing one, so the text passes on the drags that its host takes.
 class EditorTextView: NSTextView {
     private weak var host: NSView?
+    private var holdsDisplay = false
 
     var style = EditorStyle() {
         didSet { needsDisplay = true }
@@ -28,6 +29,21 @@ class EditorTextView: NSTextView {
             column = text.character(at: offset) == 0x09 ? (column / width + 1) * width : column + 1
         }
         insertText(String(repeating: " ", count: width - column % width), replacementRange: selectedRange())
+    }
+
+    /// Each temporary attribute makes AppKit find the glyphs on screen again, which costs up to 0.3 ms with lines tighter
+    /// than the font and the layout incomplete above the screen, so a batch of colours invalidates the display once.
+    func paintColours(over range: NSRange, _ paint: (NSLayoutManager) -> Void) {
+        guard let layout = layoutManager else { return }
+        holdsDisplay = true
+        paint(layout)
+        holdsDisplay = false
+        layout.invalidateDisplay(forCharacterRange: range)
+    }
+
+    override func setNeedsDisplay(_ rect: NSRect, avoidAdditionalLayout flag: Bool) {
+        guard !holdsDisplay else { return }
+        super.setNeedsDisplay(rect, avoidAdditionalLayout: flag)
     }
 
     override func setSelectedRanges(_ ranges: [NSValue], affinity: NSSelectionAffinity, stillSelecting: Bool) {

@@ -264,18 +264,6 @@ public final class EditorView: NSScrollView, DragHosting {
         if !edits.isEmpty || needsColours { requestColours() }
     }
 
-    private func paint(_ highlights: [Highlight], in range: NSRange) {
-        guard let layout = textView.layoutManager else { return }
-        let range = NSIntersectionRange(range, NSRange(location: 0, length: (textView.string as NSString).length))
-        guard range.length > 0 else { return }
-        layout.removeTemporaryAttribute(.foregroundColor, forCharacterRange: range)
-        for highlight in highlights {
-            let clipped = NSIntersectionRange(highlight.range, range)
-            guard clipped.length > 0 else { continue }
-            layout.addTemporaryAttribute(.foregroundColor, value: style.colours.color(for: highlight.kind), forCharacterRange: clipped)
-        }
-    }
-
     /// Lines away from the screen are coloured when they scroll in, so an edit recolours only around what is on screen.
     private func textChanged() {
         if needsPlain { turnPlain() }
@@ -319,5 +307,21 @@ extension EditorView: @preconcurrency NSTextStorageDelegate {
         if lines.longestLine(touching: range, length: storage.length) > Self.longLine { needsPlain = true }
         guard worker != nil, !needsPlain else { return }
         edits.append(TextEdit(range: replaced, inserted: (storage.string as NSString).substring(with: range)))
+    }
+}
+
+private extension EditorView {
+    func paint(_ highlights: [Highlight], in range: NSRange) {
+        guard let text = textView as? EditorTextView else { return }
+        let range = NSIntersectionRange(range, NSRange(location: 0, length: (textView.string as NSString).length))
+        guard range.length > 0 else { return }
+        text.paintColours(over: range) { layout in
+            layout.removeTemporaryAttribute(.foregroundColor, forCharacterRange: range)
+            for highlight in highlights {
+                let clipped = NSIntersectionRange(highlight.range, range)
+                guard clipped.length > 0 else { continue }
+                layout.addTemporaryAttribute(.foregroundColor, value: style.colours.color(for: highlight.kind), forCharacterRange: clipped)
+            }
+        }
     }
 }

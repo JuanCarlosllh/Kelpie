@@ -12,7 +12,13 @@ public struct BrowserOpenRequest: Equatable, Sendable {
         beside = try rest.takeID("beside").map(TabID.init)
         try rest.rejectUnknown(allowing: "url")
         guard pane == nil || beside == nil else { throw .invalidArguments("pass pane or beside, not both") }
-        url = try rest["url"].map(BrowserOpenRequest.address)
+        url = try rest["url"].map(BrowserOpenRequest.page)
+    }
+
+    /// An extension's page opens only in a view of its extension, which the window builds while the extension runs.
+    static func page(_ text: String) throws(CommandError) -> URL {
+        if let url = URL(string: text), ExtensionPage.id(of: url) != nil { return url }
+        return try address(text)
     }
 
     static func address(_ text: String) throws(CommandError) -> URL {

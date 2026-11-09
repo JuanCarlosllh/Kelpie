@@ -5,18 +5,43 @@ import WebKit
 struct BrowserKind: DocumentKind {
     let kind = TabKind.browser
     let store: WKWebsiteDataStore
+    var host: ExtensionHost?
 
-    /// A saved URL needs no file, so a browser tab always comes back.
-    func exists(_: String) -> Bool {
-        true
+    /// A web page needs no file, so it always comes back. An extension's page comes back while the extension is installed and on,
+    /// read from the saved list, because tabs restore before the extensions load.
+    func exists(_ location: String) -> Bool {
+        guard let id = URL(string: location).flatMap(ExtensionPage.id(of:)) else { return true }
+        return host?.isEnabled(id) == true
     }
 
     func open(_ location: String, lookChanged: @escaping () -> Void) throws -> any TabContent {
-        content(at: location, lookChanged: lookChanged)
+        try content(at: location, lookChanged: lookChanged)
     }
 
-    func content(at location: String, lookChanged: @escaping () -> Void) -> BrowserContent {
-        BrowserContent(location: location, configuration: BrowserContent.configuration(store: store), lookChanged: lookChanged)
+    /// An extension's page runs in a view built from its context, because WebKit cancels extension URLs in any other view.
+    func content(at location: String, lookChanged: @escaping () -> Void) throws -> BrowserContent {
+        guard let page = URL(string: location), ExtensionPage.id(of: page) != nil else {
+            let content = BrowserContent(
+                location: location, configuration: BrowserContent.configuration(store: store, extensions: host?.controller), lookChanged: lookChanged,
+            )
+            return wire(content)
+        }
+        guard let host, let configuration = host.configuration(forPage: page) else { throw ExtensionHostError.notLoaded }
+        return wire(BrowserContent(location: location, configuration: configuration, lookChanged: lookChanged))
+    }
+
+    /// A popup keeps WebKit's configuration and so its opener, and a popup of an extension page is a page of that extension.
+    func popup(_ configuration: WKWebViewConfiguration, openedBy opener: BrowserContent, lookChanged: @escaping () -> Void) -> BrowserContent {
+        wire(BrowserContent(location: BrowserAddress.blank, configuration: configuration, extensionPage: opener.isExtensionPage, lookChanged: lookChanged))
+    }
+
+    private func wire(_ content: BrowserContent) -> BrowserContent {
+        guard let host else { return content }
+        content.isLoadedExtension = host.isLoaded
+        guard !content.isExtensionPage else { return content }
+        content.isInstalledExtension = { [weak host] id in host?.installed.extensions.contains { $0.id == id } == true }
+        content.extensionButtons = { [weak host, weak content] in host?.buttons(for: content?.tab) ?? [] }
+        return content
     }
 }
 
@@ -49,20 +74,31 @@ final class BrowserContent: TabContent {
     let addressField = BrowserContent.makeAddressField()
     private let addressKeys = AddressFieldKeys()
     var run: ((CommandDescriptor, [String: String]) -> Void)?
+    /// Only a loaded extension's pages may load in a frame, and only an extension tab may show one as its page.
+    var isLoadedExtension: (String) -> Bool = { _ in false }
+    var isInstalledExtension: (String) -> Bool = { _ in false }
+    var extensionButtons: () -> [BrowserHeader.Extension] = { [] }
+    /// The window shows the install sheet: for a store id from Add to Kelpie, or a panel for a file.
+    var onInstall: ((String?) -> Void)?
+    var shownHeader = BrowserHeader.State()
+    let isExtensionPage: Bool
 
-    init(location: String, configuration: WKWebViewConfiguration, lookChanged: @escaping () -> Void) {
+    init(location: String, configuration: WKWebViewConfiguration, extensionPage: Bool = false, lookChanged: @escaping () -> Void) {
         webView = WKWebView(frame: .zero, configuration: configuration)
         webView.isInspectable = true
         webView.allowsBackForwardNavigationGestures = true
         dock = InspectorDock(webView: webView)
         page = BrowserPage(body: dock)
         self.lookChanged = lookChanged
-        pending = BrowserAddress.url(from: location).flatMap { $0.absoluteString == BrowserAddress.blank ? nil : $0 }
+        let extensionURL = URL(string: location).flatMap { ExtensionPage.id(of: $0) == nil ? nil : $0 }
+        isExtensionPage = extensionURL != nil || extensionPage
+        pending = extensionURL ?? BrowserAddress.url(from: location).flatMap { $0.absoluteString == BrowserAddress.blank ? nil : $0 }
         navigation.content = self
         webView.navigationDelegate = navigation
         pageUI.content = self
         webView.uiDelegate = pageUI
         page.onFirstShow = { [weak self] in self?.loadPending() }
+        page.onFold = { [weak self] in self?.refreshHeader() }
         addressKeys.submit = { [weak self] in self?.submitAddress() }
         addressKeys.cancel = { [weak self] in self?.cancelAddress() }
         addressField.delegate = addressKeys
@@ -76,9 +112,10 @@ final class BrowserContent: TabContent {
         refreshHeader()
     }
 
-    static func configuration(store: WKWebsiteDataStore) -> WKWebViewConfiguration {
+    static func configuration(store: WKWebsiteDataStore, extensions: WKWebExtensionController? = nil) -> WKWebViewConfiguration {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = store
+        configuration.webExtensionController = extensions
         configuration.applicationNameForUserAgent = safariApplicationName
         WebInspector.enableDeveloperExtras(in: configuration.preferences)
         return configuration
