@@ -7,12 +7,15 @@ public enum PatchError: Error, Equatable, Sendable {
 /// Driven by the counts in each hunk header, as `git apply` reads a patch, so a patch that disagrees with its own header is refused instead of misnumbered.
 public enum PatchParser {
     /// The output of `git diff` for one file: its file header, then its hunks.
+    /// A type change prints a deletion and a creation, each with its own header, and reads as both sets of hunks.
     public static func body(ofGitDiff output: String) throws(PatchError) -> DiffBody {
         let lines = output.split(separator: "\n", omittingEmptySubsequences: false)
-        guard let first = lines.firstIndex(where: { $0.hasPrefix("@@ ") }) else {
+        let sections = lines.split { $0.hasPrefix("diff --git ") }
+        let hunkLines = sections.flatMap { $0.drop { !$0.hasPrefix("@@ ") } }
+        guard !hunkLines.isEmpty else {
             return lines.contains { $0.hasPrefix("Binary files ") } ? .binary : .noTextChanges
         }
-        return try .hunks(hunks(lines[first...].joined(separator: "\n")))
+        return try .hunks(hunks(hunkLines.joined(separator: "\n")))
     }
 
     public static func hunks(_ patch: String) throws(PatchError) -> [Hunk] {

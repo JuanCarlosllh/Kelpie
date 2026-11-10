@@ -125,6 +125,21 @@ struct GitReviewTests {
         #expect(review.files.map(\.change) == section)
     }
 
+    /// git prints a file that became a link as a deletion and a creation: two patches for one record.
+    @Test func aFileReplacedByALinkShowsBothSidesAndTheNextFileKeepsItsOwnPatch() async throws {
+        let repo = try fixture.repository()
+        try fixture.commit("one\ntwo\n", to: "a.md", in: repo)
+        try fixture.commit("b\n", to: "b.md", in: repo)
+        try FileManager.default.removeItem(atPath: "\(repo)/a.md")
+        try FileManager.default.createSymbolicLink(atPath: "\(repo)/a.md", withDestinationPath: "b.md")
+        try fixture.write("b\nmore\n", to: "b.md", in: repo)
+
+        let review = try await review(.uncommitted, in: repo)
+
+        #expect(try lines(of: file("a.md", in: review).body) == ["-one", "-two", "+b.md"])
+        #expect(try lines(of: file("b.md", in: review).body) == [" b", "+more"])
+    }
+
     /// Without an index file, a review reads against an empty one of its own, and never creates the real one.
     @Test func aRepositoryWithoutAnIndexStillShowsItsUntrackedFiles() async throws {
         let repo = try fixture.repository()

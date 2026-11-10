@@ -10,14 +10,17 @@ struct ListedChange: Equatable {
 extension GitChangeOutput {
     private static let chunkHeader = Data("diff --git ".utf8)
 
-    /// `diff --raw -z -p --no-abbrev`: git prints every record, a NUL, then one chunk per record in the same order.
+    /// `diff --raw -z -p --no-abbrev`: git prints every record, a NUL, then the chunks of each record in the same order.
+    /// A type change, such as a file that became a link, has two: its deletion and its creation.
     /// Nil when they do not pair, which no read should turn into a wrong file.
     static func review(_ data: Data) -> [(record: ListedChange, chunk: Data)]? {
         var rest = data[...]
         var fields: [String] = []
+        var spans: [Int] = []
         while rest.first == UInt8(ascii: ":") {
             guard let record = field(&rest) else { return nil }
             fields.append(record)
+            spans.append(record.split(separator: " ").last == "T" ? 2 : 1)
             for _ in 0 ..< (hasTwoPaths(record) ? 2 : 1) {
                 guard let path = field(&rest) else { return nil }
                 fields.append(path)
@@ -25,8 +28,12 @@ extension GitChangeOutput {
         }
         let records = listed(fields[...])
         let chunks = chunks(of: rest.drop { $0 == 0 })
-        guard records.count == chunks.count else { return nil }
-        return Array(zip(records, chunks))
+        guard spans.reduce(0, +) == chunks.count else { return nil }
+        var start = 0
+        return zip(records, spans).map { record, span in
+            defer { start += span }
+            return (record, chunks[start ..< start + span].reduce(Data(), +))
+        }
     }
 
     /// `cat-file --batch-check`: the size of each blob it found.
