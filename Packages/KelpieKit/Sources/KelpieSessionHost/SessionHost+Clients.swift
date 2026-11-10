@@ -61,6 +61,8 @@ extension HostLoop {
             guard client.role == .reporter else { return }
             apply(report)
             drop(client)
+        case let .answer(answer):
+            self.answer(answer, from: client)
         case .output, .exited, .agent, .foreground:
             break
         }
@@ -70,6 +72,13 @@ extension HostLoop {
         client.role = role
         if role == .relay { attach(client, cols: cols, rows: rows) }
         if role == .control { enqueue([SessionFrame.agent(agent).encoded, SessionFrame.foreground(foreground).encoded], to: client) }
+    }
+
+    /// The app answers what its board showed, so the keys only go out while that same wait is open.
+    private func answer(_ answer: AgentAnswer, from client: Client) {
+        guard client.role == .control, let next = agent?.after(answer, now: Date()) else { return }
+        queueInput(answer.keys)
+        setAgent(next)
     }
 
     /// The report socket is in the environment of every program here, so a reporter may not type.

@@ -21,4 +21,6 @@ public protocol SessionHosting: AnyObject {
     /// Follows the agent and the foreground program of a session until `unwatch`.
     func watch(_ session: SessionID, update: @escaping @MainActor @Sendable (SessionUpdate) -> Void)
     func unwatch(_ session: SessionID)
+    /// Types the answer through the watched session, whose host drops it unless the agent still waits on that question.
+    func answer(_ session: SessionID, _ answer: AgentAnswer)
 }

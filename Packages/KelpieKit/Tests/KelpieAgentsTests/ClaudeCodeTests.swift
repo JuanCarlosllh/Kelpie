@@ -76,7 +76,12 @@ struct ClaudeCodeTests {
             #""tool_name":"AskUserQuestion","tool_input":{"questions":[{"question":"Which port?","options":[]},{"question":"No"}]}"#,
             AgentDetail(tool: "AskUserQuestion", question: "Which port?"),
         ),
-        ("Notification", #""message":"Allow Bash?","notification_type":"permission_prompt""#, AgentDetail(question: "Allow Bash?")),
+        (
+            "Notification",
+            #""message":"Allow Bash?","notification_type":"permission_prompt""#,
+            AgentDetail(question: "Allow Bash?", choices: AgentChoices(kind: .permission, labels: ["Allow", "Always Allow", "Deny"])),
+        ),
+        ("Notification", #""message":"Fill the form","notification_type":"elicitation_dialog""#, AgentDetail(question: "Fill the form")),
     ])
     func eachEventCarriesItsDetail(event: String, extra: String, detail: AgentDetail) {
         #expect(report(["4242"], hook(event, extra))?.detail == detail)
@@ -90,6 +95,54 @@ struct ClaudeCodeTests {
     ])
     func otherEventsKeepTheDetail(event: String, extra: String) {
         #expect(report(["4242"], hook(event, extra))?.detail == nil)
+    }
+
+    private func askDetail(_ questions: String) -> AgentDetail? {
+        report(["4242"], hook("PreToolUse", #""tool_name":"AskUserQuestion","tool_input":{"questions":\#(questions)}"#))?.detail
+    }
+
+    /// The board answers with a digit, so only one single-choice question gets buttons.
+    @Test func oneSingleChoiceQuestionCarriesItsOptions() {
+        let one = #"[{"question":"Colour?","header":"C","multiSelect":false,"options":[{"label":"Red","description":"r"},{"label":"Blue"}]}]"#
+
+        #expect(askDetail(one)?.choices == AgentChoices(kind: .question, labels: ["Red", "Blue"]))
+        #expect(askDetail(one)?.question == "Colour?")
+    }
+
+    @Test(arguments: [
+        #"[{"question":"A?","options":[{"label":"x"}]},{"question":"B?","options":[{"label":"y"}]}]"#,
+        #"[{"question":"A?","multiSelect":true,"options":[{"label":"x"},{"label":"y"}]}]"#,
+        #"[{"question":"A?","options":[]}]"#,
+        #"[{"question":"A?"}]"#,
+        "[{\"question\":\"A?\",\"options\":[" + (1 ... 10).map { "{\"label\":\"\($0)\"}" }.joined(separator: ",") + "]}]",
+    ])
+    func otherQuestionsHaveNoChoices(questions: String) {
+        #expect(askDetail(questions)?.question == "A?")
+        #expect(askDetail(questions)?.choices == nil)
+    }
+
+    /// The spike on Claude Code 2.1.322 showed that one digit picks and confirms, and that Deny ends the turn.
+    @Test func aDigitAnswersAndDenyLeavesTheAgentIdle() throws {
+        let permission = try #require(AgentChoices(kind: .permission, labels: ClaudeCode.permissionLabels))
+        let colours = try #require(AgentChoices(kind: .question, labels: ["Red", "Green", "Blue"]))
+
+        #expect(claude.reply(to: permission, option: 1) == AgentReply(keys: Array("1".utf8), next: .running))
+        #expect(claude.reply(to: permission, option: 3) == AgentReply(keys: Array("3".utf8), next: .idle))
+        #expect(claude.reply(to: colours, option: 3) == AgentReply(keys: Array("3".utf8), next: .running))
+        #expect(claude.reply(to: colours, option: 4) == nil)
+        #expect(claude.reply(to: colours, option: 0) == nil)
+    }
+
+    @Test func toolEventsCarryTheirToolCall() {
+        let started = report(["4242"], hook("PreToolUse", #""tool_name":"Edit","tool_input":{"file_path":"/a"},"tool_use_id":"toolu_1""#))
+        let ended = report(["4242"], hook("PostToolUse", #""tool_name":"Edit","tool_use_id":"toolu_1""#))
+        let failed = report(["4242"], hook("PostToolUseFailure", #""tool_name":"Edit","tool_use_id":"toolu_1""#))
+
+        #expect(started?.toolUse == "toolu_1")
+        #expect(started?.detail?.toolUse == "toolu_1")
+        #expect(ended?.toolUse == "toolu_1")
+        #expect(failed?.toolUse == "toolu_1")
+        #expect(report(["4242"], hook("Stop"))?.toolUse == nil)
     }
 
     @Test func longTextKeepsItsFirstLineUpToTheLimit() {

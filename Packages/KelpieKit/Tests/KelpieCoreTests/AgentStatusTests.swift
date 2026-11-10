@@ -7,8 +7,10 @@ struct AgentStatusTests {
     private let earlier = Date(timeIntervalSince1970: 1000)
     private let now = Date(timeIntervalSince1970: 2000)
 
-    private func report(_ change: AgentChange, session: String = "one", process: Int32 = 10, detail: AgentDetail? = nil) -> AgentReport {
-        AgentReport(kind: claude, agentSession: session, processID: process, change: change, detail: detail)
+    private func report(
+        _ change: AgentChange, session: String = "one", process: Int32 = 10, detail: AgentDetail? = nil, toolUse: String? = nil,
+    ) -> AgentReport {
+        AgentReport(kind: claude, agentSession: session, processID: process, change: change, detail: detail, toolUse: toolUse)
     }
 
     private func status(_ state: AgentState, session: String = "one", process: Int32 = 10, detail: AgentDetail = AgentDetail()) -> AgentStatus {
@@ -65,6 +67,52 @@ struct AgentStatusTests {
         #expect(asked?.detail == AgentDetail(prompt: "p", tool: "Bash", target: "rm -rf build", question: "Allow Bash?", toolAt: earlier))
         #expect(answered?.detail == AgentDetail(prompt: "p", tool: "Bash", target: "rm -rf build", toolAt: earlier))
         #expect(done?.detail.question == nil)
+    }
+
+    /// Claude Code also sends a permission notification for AskUserQuestion, and its generic text must not hide the question.
+    @Test func aLaterNotificationKeepsTheQuestionAndChoicesOfTheWait() {
+        let colours = AgentChoices(kind: .question, labels: ["Red", "Blue"])
+        let permission = AgentChoices(kind: .permission, labels: ["Allow", "Always Allow", "Deny"])
+        let asked = AgentStatus.after(
+            report(.waiting, detail: AgentDetail(tool: "AskUserQuestion", question: "Colour?", choices: colours, toolUse: "ask")),
+            current: status(.running, detail: AgentDetail(prompt: "p")),
+            now: now,
+        )
+
+        let notified = asked.flatMap {
+            AgentStatus.after(report(.waiting, detail: AgentDetail(question: "Needs permission", choices: permission)), current: $0, now: now)
+        }
+        let parallel = notified.flatMap { AgentStatus.after(report(.working, detail: AgentDetail(tool: "Read", toolUse: "read")), current: $0, now: now) }
+
+        #expect(notified?.detail.question == "Colour?")
+        #expect(notified?.detail.choices == colours)
+        #expect(notified?.detail.asking == "ask")
+        #expect(parallel?.detail.choices == colours)
+        #expect(parallel?.detail.tool == "Read")
+        #expect(parallel.flatMap { AgentStatus.after(report(.done), current: $0, now: now) }?.detail.choices == nil)
+    }
+
+    /// An answer the host cannot see, such as a click in the dialog, still ends the wait when the tool that asked goes on.
+    @Test func theToolThatAskedEndsItsWaitAndOtherToolsDoNot() {
+        let started = AgentStatus.after(report(.working, detail: AgentDetail(tool: "Edit", toolUse: "edit")), current: status(.running), now: now)
+        let asked = started.flatMap { AgentStatus.after(report(.waiting, detail: AgentDetail(question: "Allow?")), current: $0, now: now) }
+
+        let other = asked.flatMap { AgentStatus.after(report(.working, toolUse: "read"), current: $0, now: now) }
+        let answered = other.flatMap { AgentStatus.after(report(.working, toolUse: "edit"), current: $0, now: now) }
+
+        #expect(asked?.detail.asking == "edit")
+        #expect(other?.state == .waiting)
+        #expect(answered?.state == .running)
+        #expect(answered?.detail.question == nil)
+        #expect(answered?.detail.asking == nil)
+        #expect(answered?.detail.tool == "Edit")
+    }
+
+    @Test func choicesNeedOptionsAndAtMostNine() {
+        #expect(AgentChoices(kind: .question, labels: []) == nil)
+        #expect(AgentChoices(kind: .question, labels: ["a", " "]) == nil)
+        #expect(AgentChoices(kind: .question, labels: Array(repeating: "a", count: 10)) == nil)
+        #expect(AgentChoices(kind: .question, labels: ["a\nb"])?.labels == ["a"])
     }
 
     /// A parallel tool that starts while a permission dialog is open must not hide the dialog.

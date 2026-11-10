@@ -32,6 +32,8 @@ public struct AgentReport: Codable, Equatable, Sendable {
     /// The flags to repeat on resume. Nil when the agent cannot be resumed.
     public let options: [String]?
     public let detail: AgentDetail?
+    /// The tool call that a tool event is about, as the agent numbers its tool calls.
+    public let toolUse: String?
 
     public init(
         kind: AgentKind,
@@ -41,6 +43,7 @@ public struct AgentReport: Codable, Equatable, Sendable {
         folder: String? = nil,
         options: [String]? = nil,
         detail: AgentDetail? = nil,
+        toolUse: String? = nil,
     ) {
         self.kind = kind
         self.agentSession = agentSession
@@ -49,6 +52,7 @@ public struct AgentReport: Codable, Equatable, Sendable {
         self.folder = folder
         self.options = options
         self.detail = detail
+        self.toolUse = toolUse
     }
 }
 
@@ -105,7 +109,7 @@ public extension AgentStatus {
         if let current, current.processID != report.processID { return current }
         let state: AgentState? = switch report.change {
         case .ended: nil
-        case .working: current?.state == .waiting ? .waiting : .running
+        case .working: current?.state == .waiting && !Self.ends(current, by: report) ? .waiting : .running
         case .settled: current?.state == .running ? .done : current?.state
         case .idle, .running, .waiting, .done: AgentState(rawValue: report.change.rawValue)
         }
@@ -125,6 +129,12 @@ public extension AgentStatus {
             detail: detail,
             started: same == nil || report.change == .idle ? now : same?.started,
         )
+    }
+
+    /// The tool that asked only goes on once its dialog was answered, however the user answered it.
+    private static func ends(_ current: AgentStatus?, by report: AgentReport) -> Bool {
+        guard let asking = current?.detail.asking else { return false }
+        return report.toolUse == asking
     }
 
     /// Escape or Ctrl-C interrupts a turn or cancels a dialog, and Return or a typed key answers a dialog.
@@ -173,4 +183,6 @@ public protocol AgentIntegration: Sendable {
     func report(_ hook: AgentHook) -> AgentReport?
     /// The shell command that resumes a saved agent, or nil when it cannot be resumed safely.
     func resumeCommand(_ agent: SavedAgent) -> String?
+    /// The keys that pick `option` of the shown choices, or nil when the dialog cannot be answered by keys.
+    func reply(to choices: AgentChoices, option: Int) -> AgentReply?
 }

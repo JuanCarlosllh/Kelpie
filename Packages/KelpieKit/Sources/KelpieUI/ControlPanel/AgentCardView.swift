@@ -72,10 +72,17 @@ struct AgentCardView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Color.orange.opacity(0.12), in: .rect(cornerRadius: 7, style: .continuous))
             if let tool = detail.tool, tool != "AskUserQuestion" { toolLine(tool, detail.target) }
-            Button("Open Terminal") { model.selectAgent(card.id) }
-                .buttonStyle(.borderedProminent)
-                .tint(.orange)
-                .controlSize(.small)
+            if let choices = detail.choices {
+                AnswerButtons(card: card, choices: choices, model: model)
+                Button("Open Terminal") { model.selectAgent(card.id) }
+                    .buttonStyle(.link)
+                    .controlSize(.small)
+            } else {
+                Button("Open Terminal") { model.selectAgent(card.id) }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.orange)
+                    .controlSize(.small)
+            }
         case .running:
             if let tool = detail.tool { toolLine(tool, detail.target) } else { promptText("Thinking…") }
             if let prompt = detail.prompt { promptText(prompt) }
@@ -141,6 +148,46 @@ struct AgentCardView: View {
     private var spokenLabel: String {
         let parts = [card.title, card.state.spokenName, card.projectName, card.branch, card.state == .waiting ? card.detail.question : nil]
         return parts.compactMap(\.self).joined(separator: ", ")
+    }
+}
+
+/// A permission dialog fits on one row. Question options can be long, so they stack with their numbers.
+private struct AnswerButtons: View {
+    let card: BoardCard
+    let choices: AgentChoices
+    let model: WorkspaceModel
+
+    var body: some View {
+        let options = Array(choices.labels.enumerated())
+        if choices.kind == .permission {
+            HStack(spacing: 6) {
+                ForEach(options, id: \.offset) { index, label in button(index, label) }
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(options, id: \.offset) { index, label in button(index, label, numbered: true) }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func button(_ index: Int, _ label: String, numbered: Bool = false) -> some View {
+        let isDeny = choices.kind == .permission && index == choices.labels.count - 1
+        let base = Button(role: isDeny ? .destructive : nil) {
+            model.answerAgent(card.id, option: index + 1)
+        } label: {
+            Text(numbered ? "\(index + 1)  \(label)" : label)
+                .lineLimit(1)
+                .frame(maxWidth: numbered ? .infinity : nil, alignment: .leading)
+        }
+        .controlSize(.small)
+        .help("Answer \(label) in the terminal of \(card.title), as key \(index + 1) does")
+        .accessibilityLabel("Answer \(label) for \(card.title)")
+        if index == 0 {
+            base.buttonStyle(.borderedProminent).tint(.orange)
+        } else {
+            base.buttonStyle(.bordered)
+        }
     }
 }
 
