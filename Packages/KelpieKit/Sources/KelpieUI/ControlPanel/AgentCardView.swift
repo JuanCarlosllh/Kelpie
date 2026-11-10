@@ -24,6 +24,7 @@ struct AgentCardView: View {
                         .truncationMode(.middle)
                 }
                 stateLines
+                if !card.detail.subagents.isEmpty { SubagentList(subagents: card.detail.subagents) }
                 footer
             }
             .padding(.horizontal, 12)
@@ -41,6 +42,16 @@ struct AgentCardView: View {
         .help("Open the terminal of \(card.title)")
         .accessibilityLabel(spokenLabel)
         .accessibilityHint("Opens its terminal")
+        .contextMenu {
+            Button("Open Terminal") { model.selectAgent(card.id) }
+            if card.isBetweenTurns {
+                Divider()
+                Button(CommandDescriptor.closeTerminal.title) { model.closeTab(card.id) }
+            }
+        }
+        .accessibilityActions {
+            if card.isBetweenTurns { Button(CommandDescriptor.closeTerminal.title) { model.closeTab(card.id) } }
+        }
     }
 
     private var titleRow: some View {
@@ -146,7 +157,8 @@ struct AgentCardView: View {
     }
 
     private var spokenLabel: String {
-        let parts = [card.title, card.state.spokenName, card.projectName, card.branch, card.state == .waiting ? card.detail.question : nil]
+        let subagents = card.detail.subagents.isEmpty ? nil : Subagent.summary(of: card.detail.subagents)
+        let parts = [card.title, card.state.spokenName, card.projectName, card.branch, card.state == .waiting ? card.detail.question : nil, subagents]
         return parts.compactMap(\.self).joined(separator: ", ")
     }
 }

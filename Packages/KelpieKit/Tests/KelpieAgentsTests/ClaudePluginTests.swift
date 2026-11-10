@@ -50,6 +50,7 @@ struct ClaudePluginTests {
             ClaudeCode.Hook(hookEventName: event, sessionId: "s", notificationType: nil, toolName: value, source: nil)
         case "Notification": ClaudeCode.Hook(hookEventName: event, sessionId: "s", notificationType: value, toolName: nil, source: nil)
         case "SessionStart": ClaudeCode.Hook(hookEventName: event, sessionId: "s", notificationType: nil, toolName: nil, source: value)
+        case "SubagentStop": ClaudeCode.Hook(hookEventName: event, sessionId: "s", agentId: "a1")
         default: ClaudeCode.Hook(hookEventName: event, sessionId: "s", notificationType: nil, toolName: nil, source: nil)
         }
         return ClaudeCode.change(of: hook)

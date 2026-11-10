@@ -25,6 +25,7 @@ struct AgentLine: Identifiable, Equatable {
     let look: AgentLook
     let label: String
     let since: Date
+    let subagents: [Subagent]
 
     init(terminal: TerminalID, title: String, status: AgentStatus) {
         id = terminal
@@ -32,6 +33,7 @@ struct AgentLine: Identifiable, Equatable {
         look = AgentLook(status.kind)
         label = "\(TabTitle.short(Self.withoutGlyph(title))) - \(look.name)"
         since = status.since
+        subagents = status.detail.subagents
     }
 
     /// Agents put a status glyph such as ✳ before their title, and the line already shows the agent mark.
@@ -125,7 +127,8 @@ struct AgentActions: View {
 
     var body: some View {
         ForEach(space.flatMap { model.agents[$0] } ?? []) { line in
-            Button("Show \(line.label), \(line.state.spokenName)") { model.selectAgent(line.id) }
+            let subagents = line.subagents.isEmpty ? "" : ", " + Subagent.summary(of: line.subagents)
+            Button("Show \(line.label), \(line.state.spokenName)\(subagents)") { model.selectAgent(line.id) }
         }
     }
 }
@@ -183,16 +186,21 @@ private struct AgentLineView: View {
     let select: () -> Void
 
     var body: some View {
-        HStack(spacing: 5) {
-            AgentStateIcon(state: line.state)
-            AgentKindIcon(look: line.look)
-            Text(line.label).truncationMode(.tail)
-            Spacer(minLength: 4)
-            Text(AgentLine.age(from: line.since, to: now))
-                .foregroundStyle(.secondary)
-                .monospacedDigit()
+        VStack(alignment: .leading, spacing: 1) {
+            HStack(spacing: 5) {
+                AgentStateIcon(state: line.state)
+                AgentKindIcon(look: line.look)
+                Text(line.label).truncationMode(.tail)
+                Spacer(minLength: 4)
+                Text(AgentLine.age(from: line.since, to: now))
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+            }
+            .frame(minHeight: 20)
+            if !line.subagents.isEmpty {
+                SubagentList(subagents: line.subagents).padding(.leading, 32).padding(.bottom, 3)
+            }
         }
-        .frame(minHeight: 20)
         .contentShape(.rect)
         .hoverHighlight(spread: 2)
         .onTapGesture(perform: select)

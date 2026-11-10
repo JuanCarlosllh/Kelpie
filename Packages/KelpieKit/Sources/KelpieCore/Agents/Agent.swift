@@ -18,8 +18,9 @@ public enum AgentState: String, Codable, Sendable, CaseIterable, Comparable {
 }
 
 /// `working` never ends a wait, and `settled` only ends a turn that is still running.
+/// `background` is a subagent's work, which keeps the state and only ends a wait whose own tool goes on.
 public enum AgentChange: String, Codable, Sendable {
-    case idle, running, working, waiting, settled, done, ended
+    case idle, running, working, waiting, settled, done, ended, background
 }
 
 public struct AgentReport: Codable, Equatable, Sendable {
@@ -34,6 +35,7 @@ public struct AgentReport: Codable, Equatable, Sendable {
     public let detail: AgentDetail?
     /// The tool call that a tool event is about, as the agent numbers its tool calls.
     public let toolUse: String?
+    public let subagent: SubagentChange?
 
     public init(
         kind: AgentKind,
@@ -44,6 +46,7 @@ public struct AgentReport: Codable, Equatable, Sendable {
         options: [String]? = nil,
         detail: AgentDetail? = nil,
         toolUse: String? = nil,
+        subagent: SubagentChange? = nil,
     ) {
         self.kind = kind
         self.agentSession = agentSession
@@ -53,6 +56,7 @@ public struct AgentReport: Codable, Equatable, Sendable {
         self.options = options
         self.detail = detail
         self.toolUse = toolUse
+        self.subagent = subagent
     }
 }
 
@@ -111,12 +115,13 @@ public extension AgentStatus {
         case .ended: nil
         case .working: current?.state == .waiting && !Self.ends(current, by: report) ? .waiting : .running
         case .settled: current?.state == .running ? .done : current?.state
+        case .background: current?.state == .waiting && Self.ends(current, by: report) ? .running : current?.state
         case .idle, .running, .waiting, .done: AgentState(rawValue: report.change.rawValue)
         }
         guard let state else { return report.change == .ended && current?.agentSession == report.agentSession ? nil : current }
         let same = current?.agentSession == report.agentSession ? current : nil
         let known = same?.detail ?? AgentDetail()
-        let detail = (report.detail?.merged(into: known, now: now) ?? known).kept(in: state)
+        let detail = (report.detail?.merged(into: known, now: now) ?? known).applying(report.subagent).kept(in: state)
         if let same, same.state == state, same.detail == detail { return same }
         return AgentStatus(
             kind: report.kind,
