@@ -85,6 +85,10 @@ public final class SessionHosts: SessionHosting {
         channel.start()
     }
 
+    public func answer(_ session: SessionID, _ answer: AgentAnswer) {
+        channels[session]?.send(.answer(answer))
+    }
+
     public func unwatch(_ session: SessionID) {
         channels.removeValue(forKey: session)?.cancel()
     }

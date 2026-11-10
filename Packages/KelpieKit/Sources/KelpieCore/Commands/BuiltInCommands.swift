@@ -61,6 +61,7 @@ public extension CommandDescriptor {
     static let removeExtension = CommandDescriptor(id: "extension.remove", title: "Remove Extension")
     static let extensionAction = CommandDescriptor(id: "extension.action", title: "Extension Action")
     static let updateExtensions = CommandDescriptor(id: "extension.update", title: "Check for Extension Updates")
+    static let answerAgent = CommandDescriptor(id: "agent.answer", title: "Answer Agent")
     static let showControlPanel = CommandDescriptor(id: "controlPanel.show", title: "Control Panel")
     static let filterControlPanel = CommandDescriptor(id: "controlPanel.filter", title: "Filter Agents")
     static let groupControlPanel = CommandDescriptor(id: "controlPanel.lanes", title: "Swimlanes")

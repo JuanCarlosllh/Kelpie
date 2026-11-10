@@ -45,6 +45,9 @@ struct SessionFrameTests {
         .report(AgentReport(
             kind: AgentKind(rawValue: "claude"), agentSession: "abc123", processID: 4242, change: .waiting, detail: AgentDetail(question: "Allow?"),
         )),
+        .answer(AgentAnswer(
+            agentSession: "abc123", since: Date(timeIntervalSince1970: 1_800_000_000.25), reply: AgentReply(keys: [0x31], next: .running),
+        )),
         .agent(nil),
         .foreground("npm"),
         .foreground(nil),

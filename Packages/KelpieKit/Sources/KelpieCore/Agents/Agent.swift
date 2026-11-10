@@ -183,4 +183,6 @@ public protocol AgentIntegration: Sendable {
     func report(_ hook: AgentHook) -> AgentReport?
     /// The shell command that resumes a saved agent, or nil when it cannot be resumed safely.
     func resumeCommand(_ agent: SavedAgent) -> String?
+    /// The keys that pick `option` of the shown choices, or nil when the dialog cannot be answered by keys.
+    func reply(to choices: AgentChoices, option: Int) -> AgentReply?
 }

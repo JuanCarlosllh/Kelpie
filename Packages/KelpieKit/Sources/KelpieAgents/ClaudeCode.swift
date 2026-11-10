@@ -130,6 +130,13 @@ public struct ClaudeCode: AgentIntegration {
         }
     }
 
+    /// One digit picks and confirms an option. Deny ends the turn, and no Stop hook follows it.
+    public func reply(to choices: AgentChoices, option: Int) -> AgentReply? {
+        guard choices.labels.indices.contains(option - 1), option <= 9 else { return nil }
+        let denies = choices.kind == .permission && option == choices.labels.count
+        return AgentReply(keys: [UInt8(ascii: "0") + UInt8(option)], next: denies ? .idle : .running)
+    }
+
     /// Claude Code's permission dialog lists Yes, a Yes that also allows the like for the session, and No.
     static let permissionLabels = ["Allow", "Always Allow", "Deny"]
 

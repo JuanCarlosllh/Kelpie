@@ -121,6 +121,18 @@ struct ClaudeCodeTests {
         #expect(askDetail(questions)?.choices == nil)
     }
 
+    /// The spike on Claude Code 2.1.322 showed that one digit picks and confirms, and that Deny ends the turn.
+    @Test func aDigitAnswersAndDenyLeavesTheAgentIdle() throws {
+        let permission = try #require(AgentChoices(kind: .permission, labels: ClaudeCode.permissionLabels))
+        let colours = try #require(AgentChoices(kind: .question, labels: ["Red", "Green", "Blue"]))
+
+        #expect(claude.reply(to: permission, option: 1) == AgentReply(keys: Array("1".utf8), next: .running))
+        #expect(claude.reply(to: permission, option: 3) == AgentReply(keys: Array("3".utf8), next: .idle))
+        #expect(claude.reply(to: colours, option: 3) == AgentReply(keys: Array("3".utf8), next: .running))
+        #expect(claude.reply(to: colours, option: 4) == nil)
+        #expect(claude.reply(to: colours, option: 0) == nil)
+    }
+
     @Test func toolEventsCarryTheirToolCall() {
         let started = report(["4242"], hook("PreToolUse", #""tool_name":"Edit","tool_input":{"file_path":"/a"},"tool_use_id":"toolu_1""#))
         let ended = report(["4242"], hook("PostToolUse", #""tool_name":"Edit","tool_use_id":"toolu_1""#))
