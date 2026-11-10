@@ -31,14 +31,28 @@ public struct AgentReport: Codable, Equatable, Sendable {
     public let folder: String?
     /// The flags to repeat on resume. Nil when the agent cannot be resumed.
     public let options: [String]?
+    public let detail: AgentDetail?
+    /// The tool call that a tool event is about, as the agent numbers its tool calls.
+    public let toolUse: String?
 
-    public init(kind: AgentKind, agentSession: String, processID: Int32, change: AgentChange, folder: String? = nil, options: [String]? = nil) {
+    public init(
+        kind: AgentKind,
+        agentSession: String,
+        processID: Int32,
+        change: AgentChange,
+        folder: String? = nil,
+        options: [String]? = nil,
+        detail: AgentDetail? = nil,
+        toolUse: String? = nil,
+    ) {
         self.kind = kind
         self.agentSession = agentSession
         self.processID = processID
         self.change = change
         self.folder = folder
         self.options = options
+        self.detail = detail
+        self.toolUse = toolUse
     }
 }
 
@@ -50,6 +64,8 @@ public struct AgentStatus: Codable, Equatable, Sendable {
     public let agentSession: String
     public let folder: String?
     public let options: [String]?
+    public let detail: AgentDetail
+    public let started: Date?
 
     public init(
         kind: AgentKind,
@@ -59,6 +75,8 @@ public struct AgentStatus: Codable, Equatable, Sendable {
         agentSession: String,
         folder: String? = nil,
         options: [String]? = nil,
+        detail: AgentDetail = AgentDetail(),
+        started: Date? = nil,
     ) {
         self.kind = kind
         self.state = state
@@ -67,6 +85,22 @@ public struct AgentStatus: Codable, Equatable, Sendable {
         self.agentSession = agentSession
         self.folder = folder
         self.options = options
+        self.detail = detail
+        self.started = started
+    }
+
+    /// A host of an older build sends no detail, so it decodes as empty.
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        kind = try container.decode(AgentKind.self, forKey: .kind)
+        state = try container.decode(AgentState.self, forKey: .state)
+        since = try container.decode(Date.self, forKey: .since)
+        processID = try container.decode(Int32.self, forKey: .processID)
+        agentSession = try container.decode(String.self, forKey: .agentSession)
+        folder = try container.decodeIfPresent(String.self, forKey: .folder)
+        options = try container.decodeIfPresent([String].self, forKey: .options)
+        detail = try container.decodeIfPresent(AgentDetail.self, forKey: .detail) ?? AgentDetail()
+        started = try container.decodeIfPresent(Date.self, forKey: .started)
     }
 }
 
@@ -75,21 +109,32 @@ public extension AgentStatus {
         if let current, current.processID != report.processID { return current }
         let state: AgentState? = switch report.change {
         case .ended: nil
-        case .working: current?.state == .waiting ? .waiting : .running
+        case .working: current?.state == .waiting && !Self.ends(current, by: report) ? .waiting : .running
         case .settled: current?.state == .running ? .done : current?.state
         case .idle, .running, .waiting, .done: AgentState(rawValue: report.change.rawValue)
         }
         guard let state else { return report.change == .ended && current?.agentSession == report.agentSession ? nil : current }
-        if let current, current.agentSession == report.agentSession, current.state == state { return current }
+        let same = current?.agentSession == report.agentSession ? current : nil
+        let known = same?.detail ?? AgentDetail()
+        let detail = (report.detail?.merged(into: known, now: now) ?? known).kept(in: state)
+        if let same, same.state == state, same.detail == detail { return same }
         return AgentStatus(
             kind: report.kind,
             state: state,
-            since: now,
+            since: same?.state == state ? same?.since ?? now : now,
             processID: report.processID,
             agentSession: report.agentSession,
-            folder: report.folder,
-            options: report.options,
+            folder: same?.state == state ? same?.folder : report.folder,
+            options: same?.state == state ? same?.options : report.options,
+            detail: detail,
+            started: same == nil || report.change == .idle ? now : same?.started,
         )
+    }
+
+    /// The tool that asked only goes on once its dialog was answered, however the user answered it.
+    private static func ends(_ current: AgentStatus?, by report: AgentReport) -> Bool {
+        guard let asking = current?.detail.asking else { return false }
+        return report.toolUse == asking
     }
 
     /// Escape or Ctrl-C interrupts a turn or cancels a dialog, and Return or a typed key answers a dialog.
@@ -100,7 +145,17 @@ public extension AgentStatus {
         default: nil
         }
         guard let next else { return self }
-        return AgentStatus(kind: kind, state: next, since: now, processID: processID, agentSession: agentSession, folder: folder, options: options)
+        return AgentStatus(
+            kind: kind,
+            state: next,
+            since: now,
+            processID: processID,
+            agentSession: agentSession,
+            folder: folder,
+            options: options,
+            detail: detail.kept(in: next),
+            started: started,
+        )
     }
 }
 
@@ -128,4 +183,6 @@ public protocol AgentIntegration: Sendable {
     func report(_ hook: AgentHook) -> AgentReport?
     /// The shell command that resumes a saved agent, or nil when it cannot be resumed safely.
     func resumeCommand(_ agent: SavedAgent) -> String?
+    /// The keys that pick `option` of the shown choices, or nil when the dialog cannot be answered by keys.
+    func reply(to choices: AgentChoices, option: Int) -> AgentReply?
 }

@@ -63,6 +63,7 @@ public struct WindowSnapshot: Codable, Sendable, Equatable {
     public let filesPanel: FilesPanelSnapshot?
     /// Set while the inspector shows its Issue section.
     public let issuePanel: IssuePanelSnapshot?
+    public let controlPanel: ControlPanelSnapshot?
 
     public init(
         number: Int,
@@ -84,6 +85,7 @@ public struct WindowSnapshot: Codable, Sendable, Equatable {
         sourceControlPanel: SourceControlPanelSnapshot? = nil,
         filesPanel: FilesPanelSnapshot? = nil,
         issuePanel: IssuePanelSnapshot? = nil,
+        controlPanel: ControlPanelSnapshot? = nil,
     ) {
         self.number = number
         self.title = title
@@ -104,6 +106,7 @@ public struct WindowSnapshot: Codable, Sendable, Equatable {
         self.sourceControlPanel = sourceControlPanel
         self.filesPanel = filesPanel
         self.issuePanel = issuePanel
+        self.controlPanel = controlPanel
     }
 }
 

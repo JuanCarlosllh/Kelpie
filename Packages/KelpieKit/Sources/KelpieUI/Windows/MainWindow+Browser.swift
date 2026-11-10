@@ -107,6 +107,7 @@ extension MainWindow {
     }
 
     private func add(_ content: BrowserContent, as id: TabID) {
+        hideControlPanel()
         stack.add(content.view)
         tabs.add(content, as: id)
         content.attach(as: id) { [weak self] descriptor, arguments in self?.run(descriptor, arguments) }

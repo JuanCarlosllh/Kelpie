@@ -146,4 +146,73 @@ struct AgentHostTests {
         #expect(!text.contains("leaked"))
         #expect(host.isRunning)
     }
+
+    private func answer(_ keys: String, to wait: AgentStatus, session: String = "s1", ago: TimeInterval = 0, next: AgentState = .running) -> SessionFrame {
+        .answer(AgentAnswer(agentSession: session, since: wait.since.addingTimeInterval(-ago), reply: AgentReply(keys: Array(keys.utf8), next: next)))
+    }
+
+    /// A late click must never type into the prompt, so only an answer for the open wait reaches the terminal.
+    @Test func onlyAnAnswerForTheOpenWaitTypesItsKeysAndEndsTheWait() throws {
+        let host = try HostFixture.start(command: HostFixture.agentCommand)
+        defer { host.end() }
+        let (relay, process) = try host.agentProcess()
+        defer { relay.close() }
+        try host.report(.waiting, process: process)
+        let wait = try #require(try host.currentAgent())
+        let app = try host.control()
+        defer { app.close() }
+
+        app.send(answer("stale-session", to: wait, session: "other"))
+        app.send(answer("stale-wait", to: wait, ago: 5))
+        app.send(answer("stale-state", to: wait, next: .waiting))
+        app.send(answer("fresh", to: wait))
+        let typed = relay.output(until: "fresh")
+        app.send(answer("again", to: wait))
+        usleep(300_000)
+        relay.send(.input(Array("done".utf8)))
+        let later = relay.output(until: "done")
+
+        #expect(typed.contains("fresh"))
+        #expect(!typed.contains("stale"))
+        #expect(!later.contains("again"))
+        #expect(try host.currentAgent()?.state == .running)
+        #expect(try host.currentAgent()?.detail.question == nil)
+    }
+
+    /// Claude Code ends the turn after Deny without a Stop hook, so the answer itself says the agent is idle.
+    @Test func aDenyLeavesTheAgentIdle() throws {
+        let host = try HostFixture.start(command: HostFixture.agentCommand)
+        defer { host.end() }
+        let (relay, process) = try host.agentProcess()
+        defer { relay.close() }
+        try host.report(.waiting, process: process)
+        let wait = try #require(try host.currentAgent())
+        let app = try host.control()
+        defer { app.close() }
+
+        app.send(answer("3", to: wait, next: .idle))
+        _ = relay.output(until: "3")
+
+        #expect(try host.currentAgent()?.state == .idle)
+    }
+
+    @Test func aReporterCannotAnswer() throws {
+        let host = try HostFixture.start(command: HostFixture.agentCommand)
+        defer { host.end() }
+        let (relay, process) = try host.agentProcess()
+        defer { relay.close() }
+        try host.report(.waiting, process: process)
+        let wait = try #require(try host.currentAgent())
+        let reporter = try host.client()
+        defer { reporter.close() }
+        reporter.hello(role: .reporter)
+
+        reporter.send(answer("sneaky", to: wait))
+        usleep(300_000)
+        let state = try host.currentAgent()?.state
+        relay.send(.input(Array("typed".utf8)))
+
+        #expect(state == .waiting)
+        #expect(!relay.output(until: "typed").contains("sneaky"))
+    }
 }

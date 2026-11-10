@@ -9,6 +9,7 @@ final class SessionChannel: @unchecked Sendable {
     // Everything below is touched only on `queue`.
     private let queue = DispatchQueue(label: "dev.kelpie.session-channel")
     private var source: DispatchSourceRead?
+    private var socket: Int32?
     private var decoder = SessionFrameDecoder()
     private var cancelled = false
     private var agent: AgentStatus??
@@ -28,6 +29,15 @@ final class SessionChannel: @unchecked Sendable {
             self.cancelled = true
             self.source?.cancel()
             self.source = nil
+            self.socket = nil
+        }
+    }
+
+    /// A frame for a host that is not connected is dropped, as the wait it answers cannot be checked.
+    func send(_ frame: SessionFrame) {
+        queue.async {
+            guard let socket = self.socket else { return }
+            _ = try? SessionSocket.write(socket, frame.encoded)
         }
     }
 
@@ -51,6 +61,7 @@ final class SessionChannel: @unchecked Sendable {
         source.setEventHandler { self.read(fd) }
         source.setCancelHandler { close(fd) }
         self.source = source
+        socket = fd
         source.resume()
     }
 
@@ -84,6 +95,7 @@ final class SessionChannel: @unchecked Sendable {
     private func closed() {
         source?.cancel()
         source = nil
+        socket = nil
         guard !cancelled else { return }
         deliver(.lost)
         connect(until: ContinuousClock.now + Relay.startTimeout)

@@ -37,6 +37,8 @@ public final class WorkspaceModel {
     var groupBy = SidebarGrouping.project
     var agents: [Space: [AgentLine]] = [:]
     var agentsCollapsed: Set<Space> = []
+    var controlPanel = ControlPanelBoard()
+    var controlPanelFocusRequested = false
     var panes: [PaneID: PaneStrip] = [:]
     var sidebar = NavigationSplitViewVisibility.all
     var sidebarFocusRequested = false
@@ -63,6 +65,10 @@ public final class WorkspaceModel {
 
     public var isSidebarVisible: Bool {
         sidebar != .detailOnly
+    }
+
+    var isControlPanelShown: Bool {
+        controlPanel.isShown
     }
 
     var shownInspectorSection: InspectorSection? {
@@ -248,6 +254,9 @@ struct MainView: View {
                             description: Text("Open a terminal here with Command-T."),
                         )
                     }
+                }
+                .overlay {
+                    if model.isControlPanelShown { ControlPanelView(model: model) }
                 }
         }
         .inspector(isPresented: Bindable(model).isInspectorPresented) {

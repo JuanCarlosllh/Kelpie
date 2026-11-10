@@ -33,12 +33,38 @@ struct SessionFrameTests {
             processID: 4242,
             agentSession: "abc123",
         )),
+        .agent(AgentStatus(
+            kind: AgentKind(rawValue: "claude"),
+            state: .running,
+            since: Date(timeIntervalSince1970: 1_800_000_000),
+            processID: 4242,
+            agentSession: "abc123",
+            detail: AgentDetail(prompt: "fix it", tool: "Bash", target: "make", toolAt: Date(timeIntervalSince1970: 1_800_000_010)),
+            started: Date(timeIntervalSince1970: 1_799_999_000),
+        )),
+        .report(AgentReport(
+            kind: AgentKind(rawValue: "claude"), agentSession: "abc123", processID: 4242, change: .waiting, detail: AgentDetail(question: "Allow?"),
+        )),
+        .answer(AgentAnswer(
+            agentSession: "abc123", since: Date(timeIntervalSince1970: 1_800_000_000.25), reply: AgentReply(keys: [0x31], next: .running),
+        )),
         .agent(nil),
         .foreground("npm"),
         .foreground(nil),
     ])
     func everyFrameRoundTripsThroughEncodedAndFeed(frame: SessionFrame) throws {
         #expect(try decode(frame.encoded) == [frame])
+    }
+
+    /// A host started by an older build keeps sending statuses without detail until it ends.
+    @Test func aStatusFromAnOlderHostDecodesWithAnEmptyDetail() throws {
+        let payload = Array(#"{"agentSession":"abc","kind":"claude","processID":7,"since":1800000000,"state":"done"}"#.utf8)
+
+        let frames = try decode(raw(type: 8, length: UInt32(payload.count), payload: payload))
+
+        #expect(frames == [.agent(AgentStatus(
+            kind: AgentKind(rawValue: "claude"), state: .done, since: Date(timeIntervalSince1970: 1_800_000_000), processID: 7, agentSession: "abc",
+        ))])
     }
 
     @Test func theHelloLayoutIsFixedOnTheWire() {

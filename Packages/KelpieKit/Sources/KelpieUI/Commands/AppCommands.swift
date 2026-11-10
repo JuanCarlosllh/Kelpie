@@ -19,6 +19,7 @@ public enum AppCommands {
         registerBrowser(in: registry, window: window)
         registerExtensions(in: registry, window: window)
         registerClaudeUsage(in: registry, window: window)
+        registerControlPanel(in: registry, window: window)
         registerSettings(in: registry, settings: settings)
         registry.register(.quit) { _ in
             // Deferred so the control reply for app.quit is written before the quit drain starts.

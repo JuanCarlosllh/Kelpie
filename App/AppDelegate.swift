@@ -90,12 +90,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         dockIcon.apply(AppIconStyle(values: savedSettings))
         window.onJiraProblem = { [weak settings] in settings?.model.showJiraProblem($0) }
         window.apply(JiraAccount(values: savedSettings))
+        let sessionFiles = ClaudeSessionFiles { [terminals] in await terminals.shellEnvironment() }
         window.startClaudeUsage(
             ClaudeUsageAPI { [terminals] in await terminals.shellEnvironment() },
             history: UsageHistoryFile.resolve(environment: Self.environment, home: NSHomeDirectory(), variant: Self.variant.rawValue),
-            activity: ClaudeSessionFiles { [terminals] in await terminals.shellEnvironment() },
+            activity: sessionFiles,
             visibility: ClaudeUsageVisibility(values: savedSettings),
         )
+        window.startSessionTokens(sessionFiles)
         window.show()
         #if DEBUG
             activity = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "Kelpie control channel")

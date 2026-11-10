@@ -11,6 +11,7 @@ public enum SessionFrame: Equatable, Sendable {
     case report(AgentReport)
     case agent(AgentStatus?)
     case foreground(String?)
+    case answer(AgentAnswer)
 
     public enum Role: UInt8, Sendable {
         case relay = 1
@@ -41,6 +42,7 @@ public extension SessionFrame {
         case let .report(report): (7, Self.json(report))
         case let .agent(status): (8, status.map(Self.json) ?? [])
         case let .foreground(name): (9, name.map { Array($0.utf8) } ?? [])
+        case let .answer(answer): (10, Self.json(answer))
         }
         return [type] + UInt32(payload.count).bigEndianBytes + payload
     }
@@ -94,14 +96,20 @@ public struct SessionFrameDecoder: Sendable {
             try fixed(type, payload, size: 4) { .exited(Int32(bitPattern: UInt32(bigEndian: $0, at: 0))) }
         case 6:
             try fixed(type, payload, size: 0) { _ in .end }
-        case 7:
-            try .report(json(AgentReport.self, payload, type: type))
-        case 8:
-            try .agent(payload.isEmpty ? nil : json(AgentStatus.self, payload, type: type))
+        case 7, 8, 10:
+            try agentFrame(type: type, payload: payload)
         case 9:
             try foreground(payload)
         default:
             nil
+        }
+    }
+
+    private static func agentFrame(type: UInt8, payload: [UInt8]) throws(SessionFrameError) -> SessionFrame {
+        switch type {
+        case 7: try .report(json(AgentReport.self, payload, type: type))
+        case 8: try .agent(payload.isEmpty ? nil : json(AgentStatus.self, payload, type: type))
+        default: try .answer(json(AgentAnswer.self, payload, type: type))
         }
     }
 
