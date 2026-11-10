@@ -1,9 +1,20 @@
 import KelpieCore
 
+public extension MainWindow {
+    func startSessionTokens(_ reader: any SessionTokenReading) {
+        sessionTokens.onChange = { [weak self] in self?.syncControlPanel() }
+        sessionTokens.start(reader: reader) { [weak self] in
+            guard let self, controlPanel.isShown, window.isVisible else { return nil }
+            return Set(agents.live.values.map(\.agentSession))
+        }
+    }
+}
+
 extension MainWindow {
     /// The sidebar keeps the keys while Up and Down walk its rows, and any other way in gives them to the board.
     func showControlPanel() {
         controlPanel.isShown = true
+        sessionTokens.readSoon()
         sync()
         show()
         if !model.sidebarHasFocus { model.controlPanelFocusRequested = true }
@@ -46,6 +57,7 @@ extension MainWindow {
             let name = project.flatMap { workspace.project($0)?.name } ?? "Scratchpad"
             return workspace.layout(of: space).terminals.compactMap { id -> BoardCard? in
                 guard let status = agents.live[id] else { return nil }
+                let usage = sessionTokens.tokens[status.agentSession]
                 return BoardCard(
                     terminal: id,
                     space: space,
@@ -57,6 +69,8 @@ extension MainWindow {
                     state: status.state,
                     since: status.since,
                     detail: status.detail,
+                    model: usage.map { ModelName.display($0.model) },
+                    tokens: usage?.tokens,
                 )
             }
         }

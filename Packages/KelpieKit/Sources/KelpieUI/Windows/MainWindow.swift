@@ -28,6 +28,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
     var activity = TerminalActivity()
     var agents = TerminalAgents()
     var controlPanel = ControlPanelBoard()
+    let sessionTokens = SessionTokenTasks()
     var foregrounds = TerminalForegrounds()
     let agentIntegrations: [any AgentIntegration]
     let documentKinds: [any DocumentKind]
