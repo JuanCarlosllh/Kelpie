@@ -14,6 +14,8 @@ Start: selecting the space starts the orchestrator when the space holds no termi
 
 The login shell takes the tab when Claude Code quits, as on resume. `terminal.new` in the space starts a plain shell in the folder.
 
+New session: `invoke orchestrator.new [force=true]`, and File > New Orchestrator Session, end the orchestrator's terminals and start a fresh conversation in a new one, then select the space. Without `force=true` the command fails while Claude Code or a program runs there, and the menu asks first. The workers stay, because they belong to the orchestrator role, so the new conversation finds them with `kelpie worker list`.
+
 Resume: the hooks of Kelpie's own plugin report the flags, and `ClaudeCode` keeps all three in its flag tables, so a relaunch runs `'claude' <the same flags> '--resume' <id>` through the resume of [sessions-and-agents.md](sessions-and-agents.md). `--append-system-prompt-file` and `--system-prompt-file` are missing from `claude --help` 2.1.322 but take a value, so the tables list them by hand.
 
 Plugin: `Agents/kelpie-orchestrator-plugin` is bundled in `Contents/Resources`. It holds `system-prompt.md` and the `kelpie` skill in `skills/kelpie/SKILL.md`, which documents the orchestration commands. It has no hooks. Only the orchestrator loads it, through `--plugin-dir`. Every terminal, the orchestrator's included, keeps Kelpie's hook plugin through `CLAUDE_CODE_PLUGIN_DIRS`. A ticket that adds an orchestration command documents it in the skill.
@@ -29,15 +31,35 @@ Folder: `KELPIE_ORCHESTRATOR`, which `scripts/run.sh` sets to `<socket without .
 
 The user's own settings for the orchestrator go in `settings.local.json` next to it.
 
-Socket: the orchestrator's socket is the control socket with `-orchestrator.sock` in place of `.sock`, from `SocketPath.orchestrator`. When that path passes the 103-byte limit, it moves to `/private/tmp/kelpie-<uid>/orchestrator-<hash>.sock`, where the hash is the first 8 hex digits of the SHA-1 of the control socket path. Nothing listens on it yet.
+Socket: the orchestrator's socket is the control socket with `-orchestrator.sock` in place of `.sock`, from `SocketPath.orchestrator`. When that path passes the 103-byte limit, it moves to `/private/tmp/kelpie-<uid>/orchestrator-<hash>.sock`, where the hash is the first 8 hex digits of the SHA-1 of the control socket path. `AppDelegate` serves it with a second `ControlServer` after the restore, as it does the control socket, with an `OrchestratorResponder`. That responder answers `ping`, lists in `commands` only the commands of `CommandDescriptor.orchestration`, runs only those through the registry, and fails everything else with `orchestratorOnly`, `state`, `screenshot` and `text` included. Both sockets run a command through the same `CommandRegistry.respond(invoking:)`. A new orchestration command joins the list in `BuiltInCommands.swift`.
 
-`state` reports `orchestrator` with `isSelected`, `folder`, `socket` and `terminals`, the IDs of its terminal tabs. Its terminals and layouts report no `project` and no `worktree`, as the Scratchpad's do, so tell them apart by that list. On the Control Panel its card names Orchestrator as the project.
+Tool: the app bundles the `kelpie` executable in `Contents/Helpers`, which `scripts/embed-cli.sh` builds and signs after each build. It cannot sit in `Contents/MacOS`, because on a case-insensitive volume it would be the app's own `Kelpie`. Every terminal of the orchestrator's space, on start and on restore, gets `KELPIE_SOCKET` set to the orchestrator's socket and `Contents/Helpers` first on its `PATH`, through the `orchestrator` field of `TerminalLaunch`. That field is apart from `environment`, which a socket can set and whose `KELPIE_*` values stay blanked. Every other terminal, the workers' included, keeps the blanked variables and has no `kelpie`.
+
+Workers: a worker is a Claude Code agent in a new worktree of its own, which the orchestrator role owns. It is named by its terminal ID, as the Control Panel, `agent.answer` and `kelpie text` name its agent. `kelpie worker start` and `kelpie worker list` in the orchestrator's terminal, and these commands on either socket, start and list them:
+
+```
+bin/kelpie invoke --timeout 60 worker.start project=NAME|FOLDER|N name=TEXT|issue=LINK|KEY prompt=TEXT [model=M] [mode=MODE]
+bin/kelpie invoke worker.list
+bin/kelpie worker start --project P (--name N | --issue I) --prompt TEXT|- [--model M] [--mode MODE]
+bin/kelpie worker list
+```
+
+`worker.start` takes the project by ID, name ignoring case, or folder, since the orchestrator's socket has no `state`. A name two projects share fails with their folders, and an unknown one with the list of projects. It makes the worktree as `worktree.create` does, from a name or a Jira issue, with the same errors, but leaves the selection alone. It then opens a terminal in the worktree's space that runs `'claude' ['--model' M] ['--permission-mode' MODE] '--' PROMPT` and then the login shell, so the prompt is Claude Code's starting prompt and a resume drops it. `KELPIE_ORCHESTRATOR_CLAUDE` replaces `claude` here too. `mode` takes `acceptEdits`, `auto`, `dontAsk`, `manual` or `plan`. `bypassPermissions`, and any argument whose name holds `dangerously`, `skip-permissions` or `bypass`, fail with "Kelpie never starts a worker that skips permissions". Unknown arguments fail too. `kelpie worker start --prompt -` reads the prompt from standard input without its final newline, and waits 60 s for the reply by default.
+
+Cap: `orchestrator.max-workers` in Settings > Orchestrator, 1 to 20 and 4 by default, caps the workers the orchestrator owns. A start past it fails with "the orchestrator already owns N workers" before any worktree is made, and a start in flight holds its place, so two starts cannot take the last one. Lowering the cap keeps the running workers. There is no queue.
+
+Ownership: `WorkerFile` keeps the owned workers in `KELPIE_WORKERS`, which `scripts/run.sh` sets to `<socket without .sock>-workers.json` and `CheckoutEnvironment` derives the same way, else `~/Library/Application Support/Kelpie/workers-<variant>.json`. Each record holds the terminal's session ID, the project folder, the worktree, the branch and the start time. The session finds the terminal again after a relaunch renumbers the tabs. A worker leaves the list when its terminal ends, by a close, a project removal or a worktree deletion, and at launch when its terminal did not come back. Ownership belongs to the orchestrator role, so a quit, a relaunch and a new orchestrator session keep it.
+
+`worker.start` answers the new worker, and `worker.list` the owned workers in the order they started. Each has `terminal`, `project` (the project's name), `worktree`, `branch` (git's current branch, else the one it started on) and `agent` (idle, running, waiting or done, missing until the agent reports). The socket sends them as an `answered` reply, which `kelpie invoke` prints as the bare value.
+
+`state` reports `orchestrator` with `isSelected`, `folder`, `socket`, `terminals`, the IDs of its terminal tabs, and `workers`, as `worker.list` answers. Its terminals and layouts report no `project` and no `worktree`, as the Scratchpad's do, so tell them apart by that list. On the Control Panel its card names Orchestrator as the project.
 
 ## Gotchas
 
 - `KELPIE_ORCHESTRATOR_CLAUDE` replaces `claude` in the start command. `make smoke` points it at a script that prints its arguments, so the smoke needs no Claude login. `scripts/run.sh` forwards it, and terminals get it blanked like the other `KELPIE_*` variables.
 - The saved flags hold paths into the app bundle. A resume after the app moved points at the old bundle, and Claude Code fails on the missing prompt file.
 - Claude Code asks once whether to trust the folder, and it applies the folder's settings only after that.
-- The `kelpie` tool is not on the orchestrator's `PATH` yet. The allow rules match the command by name.
+- The allow rules match `kelpie` by name, so the orchestrator must run the bundled tool through its `PATH`, never by a full path.
+- The orchestrator's socket starts after the restore. An orchestrator whose host was gone starts during the restore, so a `kelpie` call in its first instant can find no socket.
 - The sidebar selects a space on Up and Down, so arrowing onto the Orchestrator row starts the orchestrator.
 - With swimlanes by project the board groups cards by project, so the orchestrator's card shares the lane without a project with the Scratchpad's agents, under the name of the first card.

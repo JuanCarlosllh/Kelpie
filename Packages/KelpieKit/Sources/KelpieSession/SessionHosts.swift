@@ -39,6 +39,7 @@ public final class SessionHosts: SessionHosting {
             command: words.map(ShellWords.quoted).joined(separator: " "),
             workingDirectory: launch.workingDirectory,
             environment: launch.environment,
+            orchestrator: launch.orchestrator,
         )
     }
 

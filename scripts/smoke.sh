@@ -30,6 +30,8 @@ export KELPIE_ORCHESTRATOR
 # A script stands in for Claude Code in the orchestrator, so the smoke needs no Claude login.
 KELPIE_ORCHESTRATOR_CLAUDE="$(dirname "$KELPIE_SESSIONS")/orchestrator-claude.sh"
 export KELPIE_ORCHESTRATOR_CLAUDE
+KELPIE_WORKERS="$(dirname "$KELPIE_SESSIONS")/workers.json"
+export KELPIE_WORKERS
 # One fixed store for every run, so smoke never touches the user's cookies and leaves one store behind.
 export KELPIE_BROWSER_STORE=6B656C70-6965-4000-8000-736D6F6B6501
 # A copy on its own socket keeps the smoke away from a Kelpie that runs from this checkout.
@@ -883,7 +885,19 @@ for _ in $(seq 50); do [[ "$(ps -o args= -p "$resume_child")" == -* ]] && break;
 wait_state "[.terminals[] | select(.id == $resume_terminal)][0].foreground" null "the resumed tab still reported a program at its prompt"
 bin/kelpie invoke terminal.close "terminal=$resume_terminal" >/dev/null || fail "terminal.close of the resumed tab failed"
 
-printf '#!/bin/sh\nprintf "orchestrator=%%s=end\\n" "$*"\nexec sleep 300\n' > "$KELPIE_ORCHESTRATOR_CLAUDE"
+crew="$(mktemp -d)/crew"
+mkdir "$crew"
+GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -C "$crew" init -q -b main
+GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -c user.name=Kelpie -c user.email=kelpie@example.invalid -C "$crew" commit -q --allow-empty -m first
+bin/kelpie invoke project.add "path=$crew" >/dev/null || fail "project.add of the workers' repository failed"
+# The stand-in serves the orchestrator and its workers. Only the orchestrator finds kelpie and a socket.
+cat > "$KELPIE_ORCHESTRATOR_CLAUDE" <<'CLAUDE'
+#!/bin/sh
+printf "orchestrator=%s=end\n" "$*"
+printf "socket=[%s]\n" "$KELPIE_SOCKET"
+[ -z "$KELPIE_SOCKET" ] || printf "workers=%s=listed\n" "$(kelpie worker list 2>&1)"
+exec sleep 300
+CLAUDE
 chmod +x "$KELPIE_ORCHESTRATOR_CLAUDE"
 bin/kelpie invoke space.select space=orchestrator >/dev/null || fail "space.select of the orchestrator failed"
 wait_state '.orchestrator.terminals | length' 1 "opening the orchestrator did not start it"
@@ -900,6 +914,42 @@ orchestrator_settings="$KELPIE_ORCHESTRATOR/.claude/settings.json"
 bin/kelpie invoke space.select space=scratchpad >/dev/null || fail "space.select of the Scratchpad after the orchestrator failed"
 bin/kelpie invoke space.select space=orchestrator >/dev/null || fail "space.select of the orchestrator the second time failed"
 [[ "$(state '.orchestrator.terminals | tostring')" == "[$orchestrator_terminal]" ]] || fail "opening the orchestrator again started another one"
-bin/kelpie invoke terminal.close "terminal=$orchestrator_terminal" force=true >/dev/null || fail "terminal.close of the orchestrator failed"
+
+orchestrator_socket="$(state .orchestrator.socket)"
+wait_text "$orchestrator_terminal" "socket=[$orchestrator_socket]"
+wait_text "$orchestrator_terminal" "workers=[]=listed"
+if bin/kelpie state --socket "$orchestrator_socket" >/dev/null 2>&1; then fail "the orchestrator socket answered state"; fi
+if bin/kelpie invoke app.quit --socket "$orchestrator_socket" >/dev/null 2>&1; then fail "the orchestrator socket ran app.quit"; fi
+bin/kelpie ping >/dev/null || fail "app.quit on the orchestrator socket quit the app"
+[[ "$(bin/kelpie commands --socket "$orchestrator_socket" | jq -c '[.[].id]')" == '["worker.start","worker.list"]' ]] \
+    || fail "the orchestrator socket lists more than the orchestration commands"
+fails_with "skips permissions" worker.start project=crew name=skip prompt=go mode=bypassPermissions
+worker="$(bin/kelpie worker start --socket "$orchestrator_socket" --project crew --name smoke-worker --mode plan --prompt - <<<'-do the task')" \
+    || fail "kelpie worker start on the orchestrator socket failed"
+worker_terminal="$(jq -r .terminal <<<"$worker")"
+worker_tree="$(cd "$KELPIE_WORKSPACES/crew/smoke-worker" && pwd -P)" || fail "kelpie worker start made no worktree"
+[[ "$(jq -c '[.project, .branch, .worktree]' <<<"$worker")" == "[\"crew\",\"smoke-worker\",\"$worker_tree\"]" ]] \
+    || fail "kelpie worker start did not report the worker: $worker"
+wait_text "$worker_terminal" "orchestrator=--permission-mode plan -- -do the task=end"
+wait_text "$worker_terminal" "socket=[]"
+[[ "$(terminal "$worker_terminal" .worktree)" == "$worker_tree" && "$(state .orchestrator.isSelected)" == true ]] \
+    || fail "the worker did not start in its worktree, or it took the selection from the orchestrator"
+bin/kelpie invoke settings.set key=orchestrator.max-workers value=1 >/dev/null || fail "settings.set of the worker cap failed"
+fails_with "already owns 1 workers" --timeout 60 worker.start project=crew name=over-cap prompt=go
+[[ ! -e "$KELPIE_WORKSPACES/crew/over-cap" ]] || fail "a start past the cap made a worktree"
+bin/kelpie invoke settings.reset key=orchestrator.max-workers >/dev/null || fail "settings.reset of the worker cap failed"
+
+must_fail orchestrator.new
+bin/kelpie invoke orchestrator.new force=true >/dev/null || fail "orchestrator.new failed"
+wait_state '.orchestrator.terminals | length' 1 "orchestrator.new did not start a new orchestrator"
+fresh_orchestrator="$(state '.orchestrator.terminals[0]')"
+[[ "$fresh_orchestrator" != "$orchestrator_terminal" ]] && ! has_terminal "$orchestrator_terminal" || fail "orchestrator.new kept the old session"
+wait_text "$fresh_orchestrator" "\"terminal\":$worker_terminal,"
+scripts/stop.sh "$app" >/dev/null
+launch
+wait_state '.orchestrator.workers | map(.terminal) | tostring' "[$worker_terminal]" "the worker was not owned after a relaunch"
+bin/kelpie invoke terminal.close "terminal=$worker_terminal" force=true >/dev/null || fail "terminal.close of the worker failed"
+[[ "$(bin/kelpie worker list --socket "$orchestrator_socket")" == "[]" ]] || fail "a worker whose terminal closed is still listed"
+bin/kelpie invoke terminal.close "terminal=$fresh_orchestrator" force=true >/dev/null || fail "terminal.close of the orchestrator failed"
 
 jq -cn --arg screenshot "$shot" --argjson quit "$quit_seconds" '{smoke: "passed", screenshot: $screenshot, quitSeconds: $quit}'

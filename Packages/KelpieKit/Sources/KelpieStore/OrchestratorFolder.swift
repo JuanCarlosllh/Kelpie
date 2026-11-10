@@ -9,11 +9,23 @@ public final class OrchestratorFolder: OrchestratorPreparing {
     public let folder: String
     public let socket: String
     private let command: String
+    private let tools: String
+    private let worker: (WorkerAgent) -> String
 
-    public init(folder: String, socket: String, command: String) {
+    public init(folder: String, socket: String, command: String, tools: String = "", worker: @escaping (WorkerAgent) -> String = { _ in "" }) {
         self.folder = folder
         self.socket = socket
         self.command = command
+        self.tools = tools
+        self.worker = worker
+    }
+
+    public var access: OrchestratorAccess {
+        OrchestratorAccess(socket: socket, tools: tools)
+    }
+
+    public func workerLaunch(_ agent: WorkerAgent, in folder: String) -> TerminalLaunch {
+        TerminalLaunch.resuming(worker(agent), in: folder)
     }
 
     public static func resolve(environment: [String: String], home: String, variant: String) -> String {
@@ -38,6 +50,6 @@ public final class OrchestratorFolder: OrchestratorPreparing {
             Log.orchestrator.error("orchestrator folder not prepared: \(String(describing: error), privacy: .private)")
             throw .folderNotWritable
         }
-        return TerminalLaunch.resuming(command, in: folder)
+        return TerminalLaunch.resuming(command, in: folder).reaching(access)
     }
 }

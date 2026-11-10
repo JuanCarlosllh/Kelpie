@@ -28,7 +28,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
     var activity = TerminalActivity()
     var agents = TerminalAgents()
     var controlPanel = ControlPanelBoard()
-    var orchestrator: (any OrchestratorPreparing)?
+    var orchestration: Orchestration?
     let sessionTokens = SessionTokenTasks()
     var foregrounds = TerminalForegrounds()
     let agentIntegrations: [any AgentIntegration]
@@ -283,14 +283,9 @@ public extension MainWindow {
     }
 
     func createWorktree(_ request: WorktreeRequest) async throws {
-        let project = try workspace.targetProject(request.project)
-        let name = try await worktreeName(of: request.source)
-        let path = "\(workspacesRoot)/\(project.name)/\(name.folder)"
-        try await worktreeTasks.add(at: path, branch: name.branch, in: project)
-        await refreshWorktrees(of: [project.id])
-        model.collapsed.remove(project.id)
-        try choose(.worktree(Folder.realPath(path) ?? path))
-        _ = try await open(TerminalLaunch(command: nil, workingDirectory: path, environment: [:]))
+        let added = try await addWorktree(request)
+        try choose(.worktree(added.path))
+        _ = try await open(TerminalLaunch(command: nil, workingDirectory: added.path, environment: [:]))
     }
 
     func refreshWorktrees(of ids: [ProjectID]? = nil) async {

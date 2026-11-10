@@ -36,7 +36,7 @@ struct OrchestratorFolderTests {
 
         let launch = try orchestrator.prepare()
 
-        #expect(launch == TerminalLaunch.resuming("'claude' '--plugin-dir' '/p'", in: folder))
+        #expect(launch == TerminalLaunch.resuming("'claude' '--plugin-dir' '/p'", in: folder).reaching(orchestrator.access))
         #expect(orchestrator.folder == folder)
     }
 
@@ -51,6 +51,26 @@ struct OrchestratorFolderTests {
         let written = try settings()
         #expect(((written["sandbox"] as? [String: Any])?["network"] as? [String: Any])?["allowUnixSockets"] as? [String] == [socket])
         #expect(written["model"] == nil)
+    }
+
+    /// The start command and the access come from the composition root, so this adapter needs no agent integration.
+    @Test func workersStartInTheirWorktreeAndKeepTheTabWhenClaudeQuits() {
+        let orchestrator = OrchestratorFolder(
+            folder: folder, socket: socket, command: "claude", tools: "/K.app/Contents/Helpers",
+            worker: { "'claude' '--' '\($0.prompt)'" },
+        )
+
+        let launch = orchestrator.workerLaunch(WorkerAgent(prompt: "go", model: nil, mode: nil), in: "/w/app/x")
+
+        #expect(launch == TerminalLaunch.resuming("'claude' '--' 'go'", in: "/w/app/x"))
+        #expect(launch.orchestrator == nil)
+        #expect(orchestrator.access == OrchestratorAccess(socket: socket, tools: "/K.app/Contents/Helpers"))
+    }
+
+    @Test func theOrchestratorItselfReachesItsSocket() throws {
+        let orchestrator = OrchestratorFolder(folder: folder, socket: socket, command: "claude", tools: "/K.app/Contents/Helpers", worker: { _ in "" })
+
+        #expect(try orchestrator.prepare().orchestrator == orchestrator.access)
     }
 
     @Test func aFolderThatCannotBeCreatedFails() throws {

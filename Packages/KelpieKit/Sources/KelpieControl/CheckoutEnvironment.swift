@@ -22,6 +22,7 @@ public enum CheckoutEnvironment {
             "KELPIE_THEMES": base + "-themes",
             "KELPIE_EXTENSIONS": base + "-extensions",
             "KELPIE_ORCHESTRATOR": base + "-orchestrator",
+            "KELPIE_WORKERS": base + "-workers.json",
         ]
     }
 

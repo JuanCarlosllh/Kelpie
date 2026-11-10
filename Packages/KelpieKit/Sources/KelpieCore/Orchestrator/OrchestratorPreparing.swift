@@ -13,6 +13,10 @@ public enum OrchestratorError: Error, Equatable, CustomStringConvertible {
 public protocol OrchestratorPreparing: AnyObject {
     var folder: String { get }
     var socket: String { get }
+    /// What every terminal of the orchestrator's space gets, on start and on restore.
+    var access: OrchestratorAccess { get }
     /// Writes the folder's Claude Code settings and returns the launch that starts a new orchestrator there.
     func prepare() throws(OrchestratorError) -> TerminalLaunch
+    /// The worker's agent in its worktree, with no Kelpie socket.
+    func workerLaunch(_ agent: WorkerAgent, in folder: String) -> TerminalLaunch
 }

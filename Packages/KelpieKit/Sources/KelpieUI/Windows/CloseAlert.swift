@@ -25,6 +25,11 @@ struct CloseText: Equatable {
         return CloseText(message: "Remove the project “\(name)”?", details: details, button: "Remove")
     }
 
+    static func orchestratorSession(_ running: [(title: String, risk: CloseRisk)]) -> CloseText {
+        let details = listing(running, then: "The workers keep running. A new session stops")
+        return CloseText(message: "Start a new orchestrator session?", details: details, button: "New Session")
+    }
+
     static func name(of risk: CloseRisk) -> String {
         switch risk {
         case let .program(name): name

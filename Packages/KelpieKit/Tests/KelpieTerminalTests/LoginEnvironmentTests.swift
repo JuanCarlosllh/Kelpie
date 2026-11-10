@@ -1,4 +1,5 @@
 import Foundation
+import KelpieCore
 @testable import KelpieTerminal
 import Testing
 
@@ -50,6 +51,7 @@ struct LoginEnvironmentTests {
             "KELPIE_BROWSER_STORE",
             "KELPIE_ORCHESTRATOR",
             "KELPIE_ORCHESTRATOR_CLAUDE",
+            "KELPIE_WORKERS",
         ]
         .map { (
             $0,
@@ -62,6 +64,17 @@ struct LoginEnvironmentTests {
         let child = LoginEnvironment.childEnvironment(login: nil, launch: ["KELPIE_SOCKET": "/tmp/host.sock"])
 
         #expect(child["KELPIE_SOCKET"] == "")
+    }
+
+    /// Only the orchestrator's terminals reach Kelpie, through their own socket and the bundled `kelpie` first on the PATH.
+    @Test func theOrchestratorsTerminalsGetTheirSocketAndTheKelpieTool() {
+        let access = OrchestratorAccess(socket: "/tmp/k-orchestrator.sock", tools: "/Apps/Kelpie.app/Contents/Helpers")
+
+        let child = LoginEnvironment.childEnvironment(login: ["PATH": "/usr/bin:/bin"], launch: [:], orchestrator: access)
+
+        #expect(child["KELPIE_SOCKET"] == "/tmp/k-orchestrator.sock")
+        #expect(child["PATH"] == "/Apps/Kelpie.app/Contents/Helpers:/usr/bin:/bin")
+        #expect(child["KELPIE_ORCHESTRATOR"] == "")
     }
 
     @Test func childrenNeverInheritTheHostProjectListSoANestedRunCannotRewriteIt() {

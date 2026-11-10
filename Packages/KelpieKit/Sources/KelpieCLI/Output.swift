@@ -1,4 +1,5 @@
 import Foundation
+import KelpieCore
 
 enum Output {
     static func print(_ value: some Encodable) {
@@ -16,5 +17,15 @@ enum Output {
         var data = (try? encoder.encode(value)) ?? Data(#"{"error":{"kind":"encoding"}}"#.utf8)
         data.append(0x0A)
         return data
+    }
+}
+
+extension CommandOutput {
+    /// The value alone, so `kelpie invoke worker.list` prints what `kelpie worker list` prints.
+    var payload: any Encodable {
+        switch self {
+        case let .worker(worker): worker
+        case let .workers(workers): workers
+        }
     }
 }

@@ -41,28 +41,11 @@ public final class ControlResponder: ControlResponding {
         case .commands:
             return .commands(descriptors: registry.descriptors)
         case let .invoke(id, arguments):
-            return await invoke(id, arguments: arguments)
+            return await registry.respond(invoking: id, arguments: arguments)
         case let .screenshot(window):
             return await screenshot(window)
         case let .terminalText(terminal, lines):
             return terminalText(terminal, lines: lines)
-        }
-    }
-
-    private func invoke(_ id: CommandID, arguments: [String: String]) async -> ControlResponse {
-        do {
-            try await registry.run(id, arguments: arguments)
-            Log.commands.info("ran \(id.rawValue, privacy: .public)")
-            return .invoked(id: id)
-        } catch CommandError.unknown {
-            return .failure(reason: .unknownCommand(id: id))
-        } catch let CommandError.invalidArguments(reason) {
-            return .failure(reason: .invalidArguments(reason: reason))
-        } catch let error as TerminalError {
-            return .failure(reason: ControlFailure(error))
-        } catch {
-            Log.commands.error("\(id.rawValue, privacy: .public) failed: \(String(describing: error), privacy: .public)")
-            return .failure(reason: .commandFailed(reason: String(describing: error)))
         }
     }
 

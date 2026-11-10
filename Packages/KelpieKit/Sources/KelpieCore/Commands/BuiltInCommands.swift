@@ -68,3 +68,11 @@ public extension CommandDescriptor {
     static let showClaudeUsage = CommandDescriptor(id: "usage.show", title: "Claude Usage")
     static let refreshClaudeUsage = CommandDescriptor(id: "usage.refresh", title: "Refresh Claude Usage")
 }
+
+public extension CommandDescriptor {
+    static let startWorker = CommandDescriptor(id: "worker.start", title: "Start Worker")
+    static let listWorkers = CommandDescriptor(id: "worker.list", title: "List Workers")
+    static let newOrchestratorSession = CommandDescriptor(id: "orchestrator.new", title: "New Orchestrator Session")
+    /// The only commands that the orchestrator's socket runs.
+    static let orchestration: [CommandDescriptor] = [.startWorker, .listWorkers]
+}

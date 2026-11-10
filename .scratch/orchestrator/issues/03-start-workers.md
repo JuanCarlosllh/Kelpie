@@ -4,13 +4,13 @@
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The orchestrator's terminal gets its own socket, which answers orchestration commands only. Every other terminal still gets blanked socket variables.
-- [ ] Start takes a project and a name or issue, a prompt, and an optional model and permission mode. The prompt is the starting prompt of Claude Code, not typed text.
-- [ ] Start refuses any flag that skips permissions, and fails with a clear error past the worker cap, a setting that defaults to 4.
-- [ ] List returns the owned workers with their project, worktree, branch and agent state.
-- [ ] Ownership survives a quit and relaunch.
-- [ ] Workers belong to the orchestrator role: "New Orchestrator Session" starts a fresh conversation, and the new conversation lists the same workers.
-- [ ] Start and list are registry commands, so the socket, menus and tests share one path.
-- [ ] The commands skill and the feature doc describe start, list and the cap.
+- [x] The orchestrator's terminal gets its own socket, which answers orchestration commands only. Every other terminal still gets blanked socket variables.
+- [x] Start takes a project and a name or issue, a prompt, and an optional model and permission mode. The prompt is the starting prompt of Claude Code, not typed text.
+- [x] Start refuses any flag that skips permissions, and fails with a clear error past the worker cap, a setting that defaults to 4.
+- [x] List returns the owned workers with their project, worktree, branch and agent state.
+- [x] Ownership survives a quit and relaunch.
+- [x] Workers belong to the orchestrator role: "New Orchestrator Session" starts a fresh conversation, and the new conversation lists the same workers.
+- [x] Start and list are registry commands, so the socket, menus and tests share one path.
+- [x] The commands skill and the feature doc describe start, list and the cap.

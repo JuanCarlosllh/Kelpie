@@ -34,6 +34,12 @@ extension MainWindow {
         }
     }
 
+    func confirmNewOrchestratorSession() {
+        confirmEnding(.newOrchestratorSession, [:], ending: orchestratorTerminals()) { found in
+            CloseText.orchestratorSession(found.map { (title(of: $0.id), $0.risk) })
+        }
+    }
+
     /// Nothing runs, so the command goes at once. Otherwise it goes after the alert with force, and the alert never names a socket summary.
     private func confirmEnding(
         _ descriptor: CommandDescriptor,

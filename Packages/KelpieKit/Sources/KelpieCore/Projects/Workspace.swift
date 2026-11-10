@@ -6,7 +6,7 @@ public struct Workspace: Sendable, Equatable {
     private var lists: [ProjectID: [Worktree]] = [:]
     private var lastPaneID = 0
     private var lastTerminalID = 0
-    private var sessions: [TerminalID: SessionID] = [:]
+    private(set) var sessions: [TerminalID: SessionID] = [:]
     private(set) var documents: [TabID: SavedDocument] = [:]
     private var deleting: Set<String> = []
     public var orchestratorFolder: String?

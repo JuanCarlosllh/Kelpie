@@ -11,6 +11,17 @@ struct OrchestratorWireTests {
 
         let text = try #require(String(bytes: LineCodec.encode(snapshot), encoding: .utf8))
 
-        #expect(text.contains(#""orchestrator":{"folder":"/o","isSelected":true,"socket":"/o.sock","terminals":[4]}"#))
+        #expect(text.contains(#""orchestrator":{"folder":"/o","isSelected":true,"socket":"/o.sock","terminals":[4],"workers":[]}"#))
+    }
+
+    @Test func aWorkerIsNamedByItsTerminalWithItsProjectWorktreeBranchAndAgentState() throws {
+        let worker = WorkerSnapshot(terminal: TerminalID(rawValue: 7), project: "app", worktree: "/w/app/acme-1", branch: "ACME-1/fix", agent: .waiting)
+        let response = ControlResponse.answered(id: "worker.start", output: .worker(worker))
+
+        let line = try LineCodec.encode(response)
+        let text = try #require(String(bytes: line, encoding: .utf8))
+
+        #expect(text.contains(#"{"agent":"waiting","branch":"ACME-1/fix","project":"app","terminal":7,"worktree":"/w/app/acme-1"}"#))
+        #expect(try LineCodec.decode(ControlResponse.self, from: line, maxBytes: LineCodec.maxResponseBytes) == response)
     }
 }

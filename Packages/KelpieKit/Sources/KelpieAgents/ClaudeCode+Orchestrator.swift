@@ -19,4 +19,12 @@ public extension ClaudeCode {
         ]
         return words.map(ShellWords.quoted).joined(separator: " ")
     }
+
+    /// `--` ends the flags, so a prompt that starts with a dash stays the prompt, and resume drops what follows it.
+    static func workerCommand(program: String, agent: WorkerAgent) -> String {
+        var words = [program]
+        if let model = agent.model { words += ["--model", model] }
+        if let mode = agent.mode { words += ["--permission-mode", mode] }
+        return (words + ["--", agent.prompt]).map(ShellWords.quoted).joined(separator: " ")
+    }
 }
