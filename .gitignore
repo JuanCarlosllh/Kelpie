@@ -3,8 +3,8 @@ build/
 *.xcodeproj/
 .build/
 .swiftpm/
-.claude/*.json
-!.claude/settings.json
+.claude/
 .codex/**
 Packages/KelpieKit/Frameworks/
 .env
+.mdkb/**

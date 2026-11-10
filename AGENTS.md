@@ -151,3 +151,17 @@ Every user action is a command in `CommandRegistry`. Menus, shortcuts and the so
 - `NSCursor.arrow` and `NSCursor.iBeam` are nil in a test process until `NSApplication.shared` exists, and a failed `#expect` on them traps inside Swift Testing with no message. `TerminalCursorTests` holds the application for this reason.
 - `NSColor.textBackgroundColor` resolved outside a window's appearance is darker than the window draws it, so a pixel test compares with another pixel of the same image.
 - `#expect` can report a `CGFloat` and a `Double` that both print 240.0 as unequal. Convert both sides to `Double` in assertions.
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live as local markdown files under `.scratch/<feature>/`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default triage roles, each recorded as a `Status:` line in the issue file. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
