@@ -25,7 +25,7 @@ final class OrchestratorSocketTests {
 
     /// Each request goes over its own connection to a real server, as the command-line tool sends it.
     private func send(_ requests: ControlRequest...) async throws -> [ControlResponse?] {
-        let responder = OrchestratorResponder(registry: registry, identity: identity, commands: ["worker.list"])
+        let responder = OrchestratorResponder(registry: registry, identity: identity, commands: ["worker.list"], events: WorkerEvents())
         let server = try ControlServer.start(at: path, responder: responder)
         var responses: [ControlResponse?] = []
         for request in requests {

@@ -37,7 +37,7 @@ extension MainWindow {
             let after = await agentChange(of: target.terminal, from: status, timeout: .seconds(5)) { $0?.agentSession != status.agentSession }
             guard after?.agentSession != status.agentSession else { throw WorkerError.didNotEnd(target.terminal) }
         }
-        orchestration?.remove(worker.session)
+        orchestration?.remove(worker.session, of: target.terminal, as: .stopped)
         Log.orchestrator.info("stopped the worker in terminal \(target.terminal.rawValue, privacy: .public)")
         sync()
     }
@@ -47,7 +47,7 @@ extension MainWindow {
               orchestration.roster.workers.contains(where: { $0.session == session }) else { return }
         Task {
             let message = await orchestration.transcripts.lastMessage(of: current.agentSession)
-            orchestration.finish(session, message: message, at: current.since)
+            orchestration.finish(session, of: id, message: message, at: current.since)
         }
     }
 

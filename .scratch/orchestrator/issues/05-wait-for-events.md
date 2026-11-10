@@ -4,10 +4,10 @@
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The control socket and the command-line tool support a request that stays open until an event or until the caller ends it, without breaking the deadline of normal requests.
-- [ ] Wait exits with one line when an owned worker finishes a turn or ends.
-- [ ] Events that happen while no wait is running are queued and returned by the next wait, in order.
-- [ ] An orchestrator that starts a worker and runs wait in the background wakes when the worker is done, without polling.
-- [ ] The commands skill tells the orchestrator to keep one wait running, and the feature doc describes it.
+- [x] The control socket and the command-line tool support a request that stays open until an event or until the caller ends it, without breaking the deadline of normal requests.
+- [x] Wait exits with one line when an owned worker finishes a turn or ends.
+- [x] Events that happen while no wait is running are queued and returned by the next wait, in order.
+- [x] An orchestrator that starts a worker and runs wait in the background wakes when the worker is done, without polling.
+- [x] The commands skill tells the orchestrator to keep one wait running, and the feature doc describes it.

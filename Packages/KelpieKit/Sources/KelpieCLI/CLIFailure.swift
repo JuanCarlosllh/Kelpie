@@ -26,6 +26,12 @@ struct CLIFailure: Error, Equatable, Encodable {
                 kind: "timeout",
                 message: "Kelpie did not answer within \(timeout) s. Its main thread may be blocked, run scripts/debug.sh sample.",
             )
+        case .closed:
+            CLIFailure(
+                status: .protocolViolation,
+                kind: "protocol",
+                message: "Kelpie closed the connection without replying. It may have quit or crashed, run scripts/crash.sh.",
+            )
         case let .protocolViolation(detail):
             CLIFailure(
                 status: .protocolViolation,

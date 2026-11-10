@@ -10,6 +10,7 @@ struct ExitReasonTests {
         (ControlClientError.unreachable(errno: ENOENT), ExitReason.unreachable),
         (.unreachable(errno: ECONNREFUSED), .unreachable),
         (.timeout, .timeout),
+        (.closed, .protocolViolation),
         (.protocolViolation("garbage"), .protocolViolation),
     ])
     func clientErrorsMapToDistinctExitCodes(error: ControlClientError, status: ExitReason) {

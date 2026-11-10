@@ -88,6 +88,33 @@ It ends the worker's Claude Code and removes the worker from your list. The term
 
 Show, send, interrupt and stop act only on the workers you own. Any other terminal fails with "not a worker of the orchestrator". Never act on the user's own agents.
 
-## Not available yet
+## Wait for events
 
-Waiting for events is not available in this version. Check on a worker with `kelpie worker show` when the user asks.
+```
+kelpie wait
+```
+
+Run it with the Bash tool's `run_in_background`, never in the foreground. It prints nothing until something happens to one of your workers, then exits with one line per event. Claude Code wakes you when it exits, so you spend nothing while you wait.
+
+- **Keep exactly one `kelpie wait` running** while you own a worker. Start it right after your first `kelpie worker start`.
+- **Start a new one each time it exits**, before you handle the lines it printed. Never start a second while one runs.
+- **Events are queued while no wait runs**, so the next wait prints them at once, oldest first. Nothing is lost between two waits.
+- **Never poll** with `kelpie worker show` or `sleep` to find out whether a worker is done.
+
+Each line is the event's kind, then `terminal=<N>`, then any details as `key=value`, sorted by key. A value with a space, a quote or an equals sign is a JSON string.
+
+```
+turn-finished terminal=7
+stopped terminal=7
+ended terminal=9
+restarted
+```
+
+| Line | Means | Do next |
+|---|---|---|
+| `turn-finished terminal=N` | The worker finished a turn and is `done`. | `kelpie worker show N` to read its `lastMessage`, then send the next step or report to the user. |
+| `stopped terminal=N` | You stopped the worker. | Nothing. It is no longer yours. |
+| `ended terminal=N` | The user closed the worker's terminal, removed its project or deleted its worktree. | Tell the user. It is no longer yours. |
+| `restarted` | Kelpie quit or was unreachable and answers again. Terminal numbers may have changed. | `kelpie worker list` to learn the new numbers, then start a new wait. |
+
+An unknown kind may appear in a later Kelpie. Read its terminal and run `kelpie worker show`.

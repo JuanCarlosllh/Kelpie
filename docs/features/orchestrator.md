@@ -31,7 +31,7 @@ Folder: `KELPIE_ORCHESTRATOR`, which `scripts/run.sh` sets to `<socket without .
 
 The user's own settings for the orchestrator go in `settings.local.json` next to it.
 
-Socket: the orchestrator's socket is the control socket with `-orchestrator.sock` in place of `.sock`, from `SocketPath.orchestrator`. When that path passes the 103-byte limit, it moves to `/private/tmp/kelpie-<uid>/orchestrator-<hash>.sock`, where the hash is the first 8 hex digits of the SHA-1 of the control socket path. `AppDelegate` serves it with a second `ControlServer` after the restore, as it does the control socket, with an `OrchestratorResponder`. That responder answers `ping`, lists in `commands` only the commands of `CommandDescriptor.orchestration`, runs only those through the registry, and fails everything else with `orchestratorOnly`, `state`, `screenshot` and `text` included. Both sockets run a command through the same `CommandRegistry.respond(invoking:)`. A new orchestration command joins the list in `BuiltInCommands.swift`.
+Socket: the orchestrator's socket is the control socket with `-orchestrator.sock` in place of `.sock`, from `SocketPath.orchestrator`. When that path passes the 103-byte limit, it moves to `/private/tmp/kelpie-<uid>/orchestrator-<hash>.sock`, where the hash is the first 8 hex digits of the SHA-1 of the control socket path. `AppDelegate` serves it with a second `ControlServer` before the restore, so a resumed orchestrator finds it at once, with an `OrchestratorResponder`. That responder answers `ping`, lists in `commands` only the commands of `CommandDescriptor.orchestration`, runs only those through the registry, and fails everything else with `orchestratorOnly`, `state`, `screenshot` and `text` included. Both sockets run a command through the same `CommandRegistry.respond(invoking:)`. A new orchestration command joins the list in `BuiltInCommands.swift`.
 
 Tool: the app bundles the `kelpie` executable in `Contents/Helpers`, which `scripts/embed-cli.sh` builds and signs after each build. It cannot sit in `Contents/MacOS`, because on a case-insensitive volume it would be the app's own `Kelpie`. Every terminal of the orchestrator's space, on start and on restore, gets `KELPIE_SOCKET` set to the orchestrator's socket and `Contents/Helpers` first on its `PATH`, through the `orchestrator` field of `TerminalLaunch`. That field is apart from `environment`, which a socket can set and whose `KELPIE_*` values stay blanked. Every other terminal, the workers' included, keeps the blanked variables and has no `kelpie`.
 
@@ -69,15 +69,31 @@ bin/kelpie worker stop N
 
 `worker.send` fails unless the agent is idle or done, with an error that names the state, for example "the worker in terminal 7 is running, so interrupt it first or wait until it is done". `worker.interrupt` does nothing for an idle or done agent. `worker.stop` sends SIGTERM to the agent's process, waits up to 5 s for it to end, then drops the worker from the list. The terminal and the worktree stay, and the login shell takes the tab. A worker without an agent is dropped at once. All three go to the session host as a `steer` frame, which [sessions-and-agents.md](sessions-and-agents.md) describes, and the command waits up to 2 s for the host's new status. A host that dropped the steer, because the agent moved on, fails the command with "its session host took nothing". `kelpie worker send --text -` reads the text from standard input without its final newline, and `kelpie worker stop` waits 10 s for the reply by default.
 
+Wait: `kelpie wait` in the orchestrator's terminal blocks until something happens to an owned worker, then prints one line per event and exits. The skill tells the orchestrator to keep exactly one running with the Bash tool's `run_in_background`, and to start a new one after each wake, because Claude Code wakes a session when its background command ends, as `docs/adr/0003` explains. Each line is the kind, `terminal=N`, then any details as `key=value` sorted by key, with a value that is empty or holds a space, a quote or an equals sign written as a JSON string:
+
+```
+turn-finished terminal=7     noteWorkerTurn saved the last message of a turn that ended done
+stopped terminal=7           worker.stop removed the worker
+ended terminal=9             the worker's terminal ended, by a close, a project removal or a worktree deletion
+restarted                    kelpie wait lost Kelpie, and Kelpie answers again
+```
+
+`WorkerEvents` in KelpieCore keeps the events in order while no wait runs. A wait returns every queued event at once, else the next one. Two waits take events in the order they started. The queue lives as long as the app process. `Orchestration` raises an event after it saves the roster change, so `worker.show` already has the message. A worker dropped at launch because its terminal did not come back raises nothing, since it has no terminal. A later event kind is a new case of `WorkerEvent.Kind`, raised where its change happens, with its details in `details`.
+
+`wait` is a wire request, not a registry command, so `kelpie commands` does not list it and the main socket refuses it. `ControlServer` keeps it open past the 4 s deadline, which still applies to when it starts, and watches the caller's socket: a caller that leaves cancels the wait, which takes no event. A reply that cannot be written goes back to the front of the queue. A quit ends a pending wait with no events. `kelpie wait` then pings each second until Kelpie answers and prints `restarted`, because a relaunch renumbers the terminals. It waits forever unless `--timeout` is given.
+
 `state` reports `orchestrator` with `isSelected`, `folder`, `socket`, `terminals`, the IDs of its terminal tabs, and `workers`, as `worker.list` answers. Its terminals and layouts report no `project` and no `worktree`, as the Scratchpad's do, so tell them apart by that list. On the Control Panel its card names Orchestrator as the project.
 
 ## Gotchas
 
-- `KELPIE_ORCHESTRATOR_CLAUDE` replaces `claude` in the start command. `make smoke` points it at a script that prints its arguments, so the smoke needs no Claude login. In a worker the script reports like Claude Code's hooks and prints each line typed into it, so the smoke drives send, interrupt and stop. It has no transcript, so the smoke never sees a last message. `scripts/run.sh` forwards it, and terminals get it blanked like the other `KELPIE_*` variables.
+- `KELPIE_ORCHESTRATOR_CLAUDE` replaces `claude` in the start command. `make smoke` points it at a script that prints its arguments, so the smoke needs no Claude login. In a worker the script reports like Claude Code's hooks and prints each line typed into it, so the smoke drives send, interrupt and stop. A line that ends in `finish` ends its turn, so the smoke sees `turn-finished`. The Escape of an interrupt eats the first character of the next line it reads. It has no transcript, so the smoke never sees a last message. `scripts/run.sh` forwards it, and terminals get it blanked like the other `KELPIE_*` variables.
 - The saved flags hold paths into the app bundle. A resume after the app moved points at the old bundle, and Claude Code fails on the missing prompt file.
 - Claude Code asks once whether to trust the folder, and it applies the folder's settings only after that.
 - The allow rules match `kelpie` by name, so the orchestrator must run the bundled tool through its `PATH`, never by a full path.
-- The orchestrator's socket starts after the restore. An orchestrator whose host was gone starts during the restore, so a `kelpie` call in its first instant can find no socket.
+- A relaunch replays the status of each agent, so a worker that is done raises `turn-finished` again.
+- A pasted slash command followed by Return 150 ms later runs in Claude Code 2.1.322.
+- Claude Code exits on SIGTERM within 5 s and restores its keyboard, mouse, paste and screen modes.
+- Claude Code asks whether to trust a new folder unless a parent folder is trusted. That dialog blocks a worker's starting prompt and fires no hook, so users should trust their workspaces folder once.
 - The sidebar selects a space on Up and Down, so arrowing onto the Orchestrator row starts the orchestrator.
 - Claude Code collapses a long paste into a placeholder in its input box, and the text still reaches the agent whole.
 - A worker the user types into is still a worker. Text the user typed but did not submit stays in the input box, and `worker.send` adds to it.

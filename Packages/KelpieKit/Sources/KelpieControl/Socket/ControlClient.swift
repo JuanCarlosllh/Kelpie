@@ -4,6 +4,8 @@ import Foundation
 public enum ControlClientError: Error, Equatable {
     case unreachable(errno: Int32)
     case timeout
+    /// The app closed the connection without a reply, as one that quits or crashes does.
+    case closed
     case protocolViolation(String)
 }
 
@@ -39,7 +41,7 @@ public struct ControlClient: Sendable {
         } catch .timedOut {
             throw .timeout
         } catch .closed {
-            throw .protocolViolation("the app closed the connection without replying")
+            throw .closed
         } catch {
             throw .protocolViolation(String(describing: error))
         }

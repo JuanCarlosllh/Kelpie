@@ -113,7 +113,7 @@ extension MainWindow {
         forgetSession(id)
         workspace.detach(id)
         saveLayout(now: true)
-        if let session { orchestration?.remove(session) }
+        if let session { orchestration?.remove(session, of: id, as: .ended) }
         tabs.end(id)
         if let session { sessions.end(session) }
     }

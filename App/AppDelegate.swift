@@ -73,6 +73,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         tools: Bundle.main.bundlePath + "/Contents/Helpers",
         worker: { ClaudeCode.workerCommand(program: Self.claude, agent: $0) },
     )
+    private let workerEvents = WorkerEvents()
     private var server: ControlServer?
     private var orchestratorServer: ControlServer?
     private var activity: NSObjectProtocol?
@@ -94,6 +95,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             orchestrator,
             workers: WorkerFile.resolve(environment: Self.environment, home: NSHomeDirectory(), variant: Self.variant.rawValue),
             transcripts: ClaudeTranscripts { [terminals] in await terminals.shellEnvironment() },
+            events: workerEvents,
         )
         window.apply(FileVisibility(values: savedSettings))
         window.apply(DiffLayout(values: savedSettings))
@@ -115,6 +117,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #if DEBUG
             activity = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "Kelpie control channel")
         #endif
+        // A resumed orchestrator can call kelpie while its tab is restored.
+        orchestratorServer = startOrchestratorServer()
         Task {
             extensions.onChange = { [settings] in settings.model.extensions = $0 }
             settings.model.chooseExtension = { [window] in window.chooseExtension() }
@@ -122,7 +126,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             extensions.startUpdates()
             await window.restore()
             server = startControlServer()
-            orchestratorServer = startOrchestratorServer()
             await window.refreshWorktrees()
             window.startPullRequestPolling()
         }
@@ -131,14 +134,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminate(_: NSApplication) -> NSApplication.TerminateReply {
         guard sessions != nil else { return .terminateNow }
         window.shutdownTerminals()
-        guard let server else { return .terminateNow }
+        let server = server
         let orchestratorServer = orchestratorServer
+        guard server != nil || orchestratorServer != nil else { return .terminateNow }
         self.server = nil
         self.orchestratorServer = nil
         // terminate(_:) may be running inside a main-queue job, so the reply must not need the main queue.
         Task.detached {
             await orchestratorServer?.shutdown()
-            await server.shutdown()
+            await server?.shutdown()
             CFRunLoopPerformBlock(CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue) {
                 MainActor.assumeIsolated { NSApp.reply(toApplicationShouldTerminate: true) }
             }
@@ -173,7 +177,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func startOrchestratorServer() -> ControlServer? {
         guard let path = Self.orchestratorSocket else { return nil }
         let identity = AppIdentity(version: Self.version, pid: ProcessInfo.processInfo.processIdentifier, bundlePath: Bundle.main.bundlePath)
-        let responder = OrchestratorResponder(registry: registry, identity: identity, commands: Set(CommandDescriptor.orchestration.map(\.id)))
+        let responder = OrchestratorResponder(
+            registry: registry, identity: identity, commands: Set(CommandDescriptor.orchestration.map(\.id)), events: workerEvents,
+        )
         do {
             return try ControlServer.start(at: path, responder: responder)
         } catch {

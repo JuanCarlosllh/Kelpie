@@ -23,7 +23,12 @@ struct Connection: ParsableArguments {
         return response
     }
 
-    private func resolvePath() -> SocketPath {
+    func attempt(_ request: ControlRequest, timeout: Duration) -> Result<ControlResponse, ControlClientError> {
+        let client = ControlClient(path: resolvePath(), timeout: timeout)
+        return Result { () throws(ControlClientError) in try client.send(request) }
+    }
+
+    func resolvePath() -> SocketPath {
         do {
             if let socket { return try SocketPath(socket) }
             return try SocketPath.resolve(environment: ProcessInfo.processInfo.environment, home: NSHomeDirectory(), variant: Self.variant)

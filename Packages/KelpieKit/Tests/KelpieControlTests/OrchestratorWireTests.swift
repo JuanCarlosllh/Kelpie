@@ -24,4 +24,21 @@ struct OrchestratorWireTests {
         #expect(text.contains(#"{"agent":"waiting","branch":"ACME-1/fix","project":"app","terminal":7,"worktree":"/w/app/acme-1"}"#))
         #expect(try LineCodec.decode(ControlResponse.self, from: line, maxBytes: LineCodec.maxResponseBytes) == response)
     }
+
+    @Test(arguments: [
+        ControlResponse.events(events: [WorkerEvent(.turnFinished, terminal: TerminalID(rawValue: 7), details: ["note": "a b"])]),
+        .events(events: []),
+    ])
+    func eventsSurviveTheWire(_ response: ControlResponse) throws {
+        let line = try LineCodec.encode(response)
+
+        #expect(try LineCodec.decode(ControlResponse.self, from: line, maxBytes: LineCodec.maxResponseBytes) == response)
+    }
+
+    @Test func waitIsItsOwnRequest() throws {
+        let line = try LineCodec.encode(ControlRequest.wait)
+
+        #expect(String(bytes: line, encoding: .utf8) == "{\"wait\":{}}\n")
+        #expect(try LineCodec.decode(ControlRequest.self, from: line, maxBytes: LineCodec.maxRequestBytes) == .wait)
+    }
 }

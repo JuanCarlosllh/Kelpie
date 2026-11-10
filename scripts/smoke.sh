@@ -891,7 +891,7 @@ GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -C "$crew" init -q -b main
 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -c user.name=Kelpie -c user.email=kelpie@example.invalid -C "$crew" commit -q --allow-empty -m first
 bin/kelpie invoke project.add "path=$crew" >/dev/null || fail "project.add of the workers' repository failed"
 # The stand-in serves the orchestrator and its workers. Only the orchestrator finds kelpie and a socket.
-# A worker reports like Claude Code's hooks and prints each line typed into it.
+# A worker reports like Claude Code's hooks and prints each line typed into it. A line that ends in finish ends its turn.
 cat > "$KELPIE_ORCHESTRATOR_CLAUDE" <<'CLAUDE'
 #!/bin/sh
 printf "orchestrator=%s=end\n" "$*"
@@ -899,7 +899,7 @@ printf "socket=[%s]\n" "$KELPIE_SOCKET"
 [ -z "$KELPIE_SOCKET" ] || { printf "workers=%s=listed\n" "$(kelpie worker list 2>&1)"; exec sleep 300; }
 report() { printf '{"session_id":"smoke-worker","hook_event_name":"%s"}' "$1" | "$KELPIE_SESSION_TOOL" report claude $$; }
 report SessionStart
-while IFS= read -r line; do printf "got[%s]\n" "$line"; report UserPromptSubmit; done
+while IFS= read -r line; do printf "got[%s]\n" "$line"; report UserPromptSubmit; case "$line" in *finish) report Stop ;; esac; done
 CLAUDE
 chmod +x "$KELPIE_ORCHESTRATOR_CLAUDE"
 bin/kelpie invoke space.select space=orchestrator >/dev/null || fail "space.select of the orchestrator failed"
@@ -950,6 +950,13 @@ wait_text "$worker_terminal" "got[next step]"
 fails_with "is running, so interrupt it first" worker.send "terminal=$worker_terminal" text=more
 bin/kelpie worker interrupt --socket "$orchestrator_socket" "$worker_terminal" >/dev/null || fail "kelpie worker interrupt failed"
 [[ "$(worker_show '[.agent, (.seconds | type)] | tostring')" == '["idle","number"]' ]] || fail "the worker was not idle after an interrupt"
+waited="$(dirname "$KELPIE_SESSIONS")/waited.txt"
+bin/kelpie wait --socket "$orchestrator_socket" --timeout 30 >"$waited" 2>&1 &
+wait_pid=$!
+sleep 0.5
+bin/kelpie worker send --socket "$orchestrator_socket" "$worker_terminal" --text 'then finish' >/dev/null || fail "kelpie worker send of finish failed"
+wait "$wait_pid" || fail "kelpie wait failed: $(cat "$waited")"
+[[ "$(cat "$waited")" == "turn-finished terminal=$worker_terminal" ]] || fail "kelpie wait did not wake with the finished turn: $(cat "$waited")"
 
 must_fail orchestrator.new
 bin/kelpie invoke orchestrator.new force=true >/dev/null || fail "orchestrator.new failed"
@@ -957,11 +964,18 @@ wait_state '.orchestrator.terminals | length' 1 "orchestrator.new did not start 
 fresh_orchestrator="$(state '.orchestrator.terminals[0]')"
 [[ "$fresh_orchestrator" != "$orchestrator_terminal" ]] && ! has_terminal "$orchestrator_terminal" || fail "orchestrator.new kept the old session"
 wait_text "$fresh_orchestrator" "\"terminal\":$worker_terminal,"
+bin/kelpie wait --socket "$orchestrator_socket" --timeout 60 >"$waited" 2>&1 &
+wait_pid=$!
+sleep 0.5
 scripts/stop.sh "$app" >/dev/null
 launch
+wait "$wait_pid" || fail "kelpie wait across a relaunch failed: $(cat "$waited")"
+[[ "$(cat "$waited")" == restarted ]] || fail "kelpie wait did not report the relaunch: $(cat "$waited")"
 wait_state '.orchestrator.workers | map(.terminal) | tostring' "[$worker_terminal]" "the worker was not owned after a relaunch"
 bin/kelpie worker stop --socket "$orchestrator_socket" "$worker_terminal" >/dev/null || fail "kelpie worker stop failed"
 [[ "$(bin/kelpie worker list --socket "$orchestrator_socket")" == "[]" ]] || fail "a stopped worker is still listed"
+bin/kelpie wait --socket "$orchestrator_socket" --timeout 10 >"$waited" 2>&1 || fail "kelpie wait after a stop failed: $(cat "$waited")"
+[[ "$(tail -n 1 "$waited")" == "stopped terminal=$worker_terminal" ]] || fail "kelpie wait did not return the queued stop: $(cat "$waited")"
 has_terminal "$worker_terminal" && [[ "$(terminal "$worker_terminal" .agent)" == null ]] || fail "kelpie worker stop closed the terminal or left the agent"
 fails_with "not a worker of the orchestrator" worker.show "terminal=$worker_terminal"
 bin/kelpie invoke terminal.close "terminal=$worker_terminal" force=true >/dev/null || fail "terminal.close of the worker failed"
