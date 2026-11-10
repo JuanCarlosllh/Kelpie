@@ -33,6 +33,7 @@ public struct ClaudeCode: AgentIntegration {
             options: hook.agentArguments.flatMap(Self.options(from:)),
             detail: Self.detail(of: event),
             toolUse: event.toolUseId,
+            subagent: Self.subagent(of: event),
         )
     }
 
@@ -46,6 +47,9 @@ public struct ClaudeCode: AgentIntegration {
         var message: String?
         var toolInput: ClaudeToolInput?
         var toolUseId: String?
+        /// Set on the events of a subagent, which share the session of the agent that started it.
+        var agentId: String?
+        var toolResponse: ClaudeToolResponse?
     }
 
     /// The session ID comes from a hook, so it must be a plain ID before it reaches a shell.
@@ -97,12 +101,17 @@ public struct ClaudeCode: AgentIntegration {
         return kept
     }
 
+    /// A subagent's tools are its own work. Its hand-back tool only delivers its report.
     static func change(of hook: Hook) -> AgentChange? {
-        switch hook.hookEventName {
+        if Self.toolEvents.contains(hook.hookEventName), hook.agentId != nil {
+            return hook.toolName == "SubagentHandback" ? nil : .background
+        }
+        return switch hook.hookEventName {
         case "SessionStart": hook.source == "compact" ? nil : .idle
         case "UserPromptSubmit": .running
         case "PreToolUse": hook.toolName == "AskUserQuestion" ? .waiting : .working
         case "PostToolUse", "PostToolUseFailure": .working
+        case "SubagentStop": hook.agentId == nil ? nil : .background
         case "Notification": ["permission_prompt": .waiting, "elicitation_dialog": .waiting, "idle_prompt": .settled][hook.notificationType ?? ""]
         case "Stop", "StopFailure": .done
         case "SessionEnd": .ended
@@ -110,10 +119,12 @@ public struct ClaudeCode: AgentIntegration {
         }
     }
 
+    static let toolEvents: Set<String> = ["PreToolUse", "PostToolUse", "PostToolUseFailure"]
+
     static func detail(of hook: Hook) -> AgentDetail? {
         switch hook.hookEventName {
         case "UserPromptSubmit":
-            hook.prompt.map { AgentDetail(prompt: $0) }
+            hook.prompt.flatMap { Self.handsBack($0) ? nil : AgentDetail(prompt: $0) }
         case "PreToolUse":
             hook.toolName.map { tool in
                 let input = hook.toolInput
@@ -127,6 +138,30 @@ public struct ClaudeCode: AgentIntegration {
             hook.message.map { AgentDetail(question: $0) }
         default:
             nil
+        }
+    }
+
+    /// A subagent's report reaches its agent as a prompt, which is no prompt of the user.
+    static func handsBack(_ prompt: String) -> Bool {
+        prompt.hasPrefix("<agent-message") || prompt.hasPrefix("<task-notification")
+    }
+
+    static func subagent(of hook: Hook) -> SubagentChange? {
+        let spawns = hook.toolName == "Agent" || hook.toolName == "Task"
+        switch (hook.hookEventName, hook.toolUseId) {
+        case let ("PreToolUse", call?) where spawns:
+            return .started(Subagent(id: call, type: hook.toolInput?.subagentType, task: hook.toolInput?.description))
+        case let ("PostToolUse", call?) where spawns:
+            guard let response = hook.toolResponse, response.isAsync == true || response.status == "async_launched",
+                  let agent = response.agentId
+            else { return .finished(call: call) }
+            return .launched(call: call, agent: agent)
+        case let ("PostToolUseFailure", call?) where spawns:
+            return .finished(call: call)
+        case ("SubagentStop", _):
+            return hook.agentId.map { .stopped(agent: $0) }
+        default:
+            return nil
         }
     }
 
@@ -161,6 +196,7 @@ struct ClaudeToolInput: Decodable {
     var url: String?
     var query: String?
     var description: String?
+    var subagentType: String?
     var question: String?
     /// The option labels when the input asks exactly one single-choice question.
     var options: [String]?
@@ -176,6 +212,7 @@ struct ClaudeToolInput: Decodable {
         url = text(.url)
         query = text(.query)
         description = text(.description)
+        subagentType = text(.subagentType)
         let questions = (try? fields?.decodeIfPresent([Question].self, forKey: .questions)) ?? nil
         question = questions?.first?.question
         if let only = questions?.first, questions?.count == 1, only.multiSelect != true {
@@ -184,7 +221,7 @@ struct ClaudeToolInput: Decodable {
     }
 
     private enum Keys: String, CodingKey {
-        case filePath, command, pattern, url, query, description, questions
+        case filePath, command, pattern, url, query, description, subagentType, questions
     }
 
     private struct Question: Decodable {
@@ -195,5 +232,23 @@ struct ClaudeToolInput: Decodable {
 
     private struct Option: Decodable {
         let label: String
+    }
+}
+
+/// Only an Agent call's response is read, and a background launch returns the subagent's ID in it.
+struct ClaudeToolResponse: Decodable {
+    var isAsync: Bool?
+    var status: String?
+    var agentId: String?
+
+    init(from decoder: any Decoder) {
+        let fields = try? decoder.container(keyedBy: Keys.self)
+        isAsync = (try? fields?.decodeIfPresent(Bool.self, forKey: .isAsync)) ?? nil
+        status = (try? fields?.decodeIfPresent(String.self, forKey: .status)) ?? nil
+        agentId = (try? fields?.decodeIfPresent(String.self, forKey: .agentId)) ?? nil
+    }
+
+    private enum Keys: String, CodingKey {
+        case isAsync, status, agentId
     }
 }

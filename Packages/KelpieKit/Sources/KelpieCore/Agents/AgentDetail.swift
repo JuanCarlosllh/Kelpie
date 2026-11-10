@@ -14,6 +14,7 @@ public struct AgentDetail: Codable, Equatable, Sendable {
     public let toolUse: String?
     public let asking: String?
     public let toolAt: Date?
+    public let subagents: [Subagent]
 
     public init(
         prompt: String? = nil,
@@ -24,6 +25,7 @@ public struct AgentDetail: Codable, Equatable, Sendable {
         toolUse: String? = nil,
         asking: String? = nil,
         toolAt: Date? = nil,
+        subagents: [Subagent] = [],
     ) {
         self.prompt = Self.clipped(prompt)
         self.tool = Self.clipped(tool)
@@ -33,6 +35,23 @@ public struct AgentDetail: Codable, Equatable, Sendable {
         self.toolUse = toolUse
         self.asking = asking
         self.toolAt = toolAt
+        self.subagents = subagents
+    }
+
+    /// A host of an older build sends no subagents.
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            prompt: try container.decodeIfPresent(String.self, forKey: .prompt),
+            tool: try container.decodeIfPresent(String.self, forKey: .tool),
+            target: try container.decodeIfPresent(String.self, forKey: .target),
+            question: try container.decodeIfPresent(String.self, forKey: .question),
+            choices: try container.decodeIfPresent(AgentChoices.self, forKey: .choices),
+            toolUse: try container.decodeIfPresent(String.self, forKey: .toolUse),
+            asking: try container.decodeIfPresent(String.self, forKey: .asking),
+            toolAt: try container.decodeIfPresent(Date.self, forKey: .toolAt),
+            subagents: try container.decodeIfPresent([Subagent].self, forKey: .subagents) ?? [],
+        )
     }
 
     public var isEmpty: Bool {
@@ -53,7 +72,7 @@ public extension AgentDetail {
     /// so a parallel tool or a later notification of the same wait never replaces it.
     func merged(into current: AgentDetail, now: Date) -> AgentDetail {
         if prompt != nil {
-            return AgentDetail(prompt: prompt)
+            return AgentDetail(prompt: prompt, subagents: current.subagents.filter(\.isRunning))
         } else if tool != nil {
             let asks = question != nil
             return AgentDetail(
@@ -65,6 +84,7 @@ public extension AgentDetail {
                 toolUse: toolUse,
                 asking: asks ? toolUse : current.asking,
                 toolAt: now,
+                subagents: current.subagents,
             )
         } else if question != nil, current.question == nil {
             return AgentDetail(
@@ -76,6 +96,7 @@ public extension AgentDetail {
                 toolUse: current.toolUse,
                 asking: current.toolUse,
                 toolAt: current.toolAt,
+                subagents: current.subagents,
             )
         }
         return current
@@ -83,8 +104,9 @@ public extension AgentDetail {
 
     /// A question, its choices and the tool that asked belong to their wait and go when the wait ends.
     func kept(in state: AgentState) -> AgentDetail {
-        guard state != .waiting, question != nil || choices != nil || asking != nil else { return self }
-        return AgentDetail(prompt: prompt, tool: tool, target: target, toolUse: toolUse, toolAt: toolAt)
+        let subagents = subagents(in: state)
+        guard state != .waiting, question != nil || choices != nil || asking != nil else { return with(subagents: subagents) }
+        return AgentDetail(prompt: prompt, tool: tool, target: target, toolUse: toolUse, toolAt: toolAt, subagents: subagents)
     }
 }
 

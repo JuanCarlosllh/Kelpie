@@ -24,6 +24,7 @@ struct AgentCardView: View {
                         .truncationMode(.middle)
                 }
                 stateLines
+                if !card.detail.subagents.isEmpty { SubagentList(subagents: card.detail.subagents) }
                 footer
             }
             .padding(.horizontal, 12)
@@ -156,7 +157,8 @@ struct AgentCardView: View {
     }
 
     private var spokenLabel: String {
-        let parts = [card.title, card.state.spokenName, card.projectName, card.branch, card.state == .waiting ? card.detail.question : nil]
+        let subagents = card.detail.subagents.isEmpty ? nil : Subagent.summary(of: card.detail.subagents)
+        let parts = [card.title, card.state.spokenName, card.projectName, card.branch, card.state == .waiting ? card.detail.question : nil, subagents]
         return parts.compactMap(\.self).joined(separator: ", ")
     }
 }
