@@ -13,7 +13,6 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "AskUserQuestion",
         "hooks": [{ "type": "command", "timeout": 5, "command": "k=\"${KELPIE_SESSION_TOOL:-}\"; [ -x \"$k\" ] || exit 0; exec \"$k\" report claude \"$PPID\"" }]
       }
     ],

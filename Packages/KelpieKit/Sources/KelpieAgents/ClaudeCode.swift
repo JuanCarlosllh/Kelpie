@@ -31,15 +31,19 @@ public struct ClaudeCode: AgentIntegration {
             change: change,
             folder: hook.environment["CLAUDE_PROJECT_DIR"].flatMap { $0.isEmpty ? nil : $0 },
             options: hook.agentArguments.flatMap(Self.options(from:)),
+            detail: Self.detail(of: event),
         )
     }
 
     struct Hook: Decodable {
         let hookEventName: String
         let sessionId: String
-        let notificationType: String?
-        let toolName: String?
-        let source: String?
+        var notificationType: String?
+        var toolName: String?
+        var source: String?
+        var prompt: String?
+        var message: String?
+        var toolInput: ClaudeToolInput?
     }
 
     /// The session ID comes from a hook, so it must be a plain ID before it reaches a shell.
@@ -95,12 +99,73 @@ public struct ClaudeCode: AgentIntegration {
         switch hook.hookEventName {
         case "SessionStart": hook.source == "compact" ? nil : .idle
         case "UserPromptSubmit": .running
-        case "PreToolUse": hook.toolName == "AskUserQuestion" ? .waiting : nil
+        case "PreToolUse": hook.toolName == "AskUserQuestion" ? .waiting : .working
         case "PostToolUse", "PostToolUseFailure": .working
         case "Notification": ["permission_prompt": .waiting, "elicitation_dialog": .waiting, "idle_prompt": .settled][hook.notificationType ?? ""]
         case "Stop", "StopFailure": .done
         case "SessionEnd": .ended
         default: nil
         }
+    }
+
+    static func detail(of hook: Hook) -> AgentDetail? {
+        switch hook.hookEventName {
+        case "UserPromptSubmit":
+            hook.prompt.map { AgentDetail(prompt: $0) }
+        case "PreToolUse":
+            hook.toolName.map { tool in
+                let input = hook.toolInput
+                return tool == "AskUserQuestion" ? AgentDetail(tool: tool, question: input?.question) : AgentDetail(tool: tool, target: target(of: tool, input))
+            }
+        case "Notification" where hook.notificationType == "permission_prompt" || hook.notificationType == "elicitation_dialog":
+            hook.message.map { AgentDetail(question: $0) }
+        default:
+            nil
+        }
+    }
+
+    static func target(of tool: String, _ input: ClaudeToolInput?) -> String? {
+        switch tool {
+        case "Read", "Edit", "MultiEdit", "Write": input?.filePath
+        case "Bash": input?.command
+        case "Grep", "Glob": input?.pattern
+        case "WebFetch": input?.url
+        case "WebSearch": input?.query
+        case "Task", "Agent": input?.description
+        default: nil
+        }
+    }
+}
+
+/// Tool input has a shape per tool, so a field of another type reads as missing instead of failing the hook.
+struct ClaudeToolInput: Decodable {
+    var filePath: String?
+    var command: String?
+    var pattern: String?
+    var url: String?
+    var query: String?
+    var description: String?
+    var question: String?
+
+    init(from decoder: any Decoder) {
+        let fields = try? decoder.container(keyedBy: Keys.self)
+        func text(_ key: Keys) -> String? {
+            (try? fields?.decodeIfPresent(String.self, forKey: key)) ?? nil
+        }
+        filePath = text(.filePath)
+        command = text(.command)
+        pattern = text(.pattern)
+        url = text(.url)
+        query = text(.query)
+        description = text(.description)
+        question = (try? fields?.decodeIfPresent([Question].self, forKey: .questions))??.first?.question
+    }
+
+    private enum Keys: String, CodingKey {
+        case filePath, command, pattern, url, query, description, questions
+    }
+
+    private struct Question: Decodable {
+        let question: String
     }
 }

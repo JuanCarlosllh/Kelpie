@@ -99,6 +99,13 @@ struct ClaudePluginTests {
         }
     }
 
+    /// The board shows the tool an agent runs now, so every tool reports when it starts.
+    @Test func everyToolReportsItsStart() throws {
+        let entries = try #require(try registered()["PreToolUse"])
+
+        #expect(entries.map(\.matcher) == [nil])
+    }
+
     @Test func dialogEventsThatOtherHooksCanAnswerAreNotRegistered() throws {
         let hooks = try registered()
 

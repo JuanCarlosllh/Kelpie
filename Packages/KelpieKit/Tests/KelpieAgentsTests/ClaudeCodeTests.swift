@@ -25,6 +25,7 @@ struct ClaudeCodeTests {
         ("SessionStart", #""source":"clear""#, .idle),
         ("UserPromptSubmit", #""prompt":"fix the bug""#, .running),
         ("PreToolUse", #""tool_name":"AskUserQuestion","tool_input":{},"tool_use_id":"t1""#, .waiting),
+        ("PreToolUse", #""tool_name":"Bash","tool_input":{"command":"make"},"tool_use_id":"t2""#, .working),
         ("PostToolUse", #""tool_name":"Bash","tool_input":{"command":"make"},"tool_response":{"stdout":"ok"}"#, .working),
         ("PostToolUseFailure", #""tool_name":"Bash","error":"exit 1""#, .working),
         ("Notification", #""message":"Claude needs your permission","notification_type":"permission_prompt""#, .waiting),
@@ -37,13 +38,15 @@ struct ClaudeCodeTests {
     func eachHookMapsToItsChange(event: String, extra: String, change: AgentChange) {
         let report = report(["4242"], hook(event, extra))
 
-        #expect(report == AgentReport(kind: AgentKind(rawValue: "claude"), agentSession: "abc123", processID: 4242, change: change))
+        #expect(report?.kind == AgentKind(rawValue: "claude"))
+        #expect(report?.agentSession == "abc123")
+        #expect(report?.processID == 4242)
+        #expect(report?.change == change)
     }
 
     /// Compaction starts a session in the middle of a turn, and the dialog events can be answered by other hooks.
     @Test(arguments: [
         ("SessionStart", #""source":"compact""#),
-        ("PreToolUse", #""tool_name":"Bash","tool_input":{}"#),
         ("Notification", #""notification_type":"auth_success""#),
         ("Notification", ""),
         ("PermissionRequest", #""tool_name":"Bash""#),
@@ -53,6 +56,50 @@ struct ClaudeCodeTests {
     ])
     func otherEventsGiveNoReport(event: String, extra: String) {
         #expect(report(["4242"], hook(event, extra)) == nil)
+    }
+
+    @Test(arguments: [
+        ("UserPromptSubmit", #""prompt":"fix the bug\nin the parser""#, AgentDetail(prompt: "fix the bug")),
+        ("PreToolUse", #""tool_name":"Read","tool_input":{"file_path":"/a/b.swift"}"#, AgentDetail(tool: "Read", target: "/a/b.swift")),
+        ("PreToolUse", #""tool_name":"Edit","tool_input":{"file_path":"/a/b.swift","old_string":"x"}"#, AgentDetail(tool: "Edit", target: "/a/b.swift")),
+        ("PreToolUse", #""tool_name":"Write","tool_input":{"file_path":"/a/c.md","content":"x"}"#, AgentDetail(tool: "Write", target: "/a/c.md")),
+        ("PreToolUse", #""tool_name":"Bash","tool_input":{"command":"make test","timeout":5}"#, AgentDetail(tool: "Bash", target: "make test")),
+        ("PreToolUse", #""tool_name":"Grep","tool_input":{"pattern":"TODO","path":"."}"#, AgentDetail(tool: "Grep", target: "TODO")),
+        ("PreToolUse", #""tool_name":"Glob","tool_input":{"pattern":"**/*.swift"}"#, AgentDetail(tool: "Glob", target: "**/*.swift")),
+        ("PreToolUse", #""tool_name":"WebFetch","tool_input":{"url":"https://x.dev","prompt":"y"}"#, AgentDetail(tool: "WebFetch", target: "https://x.dev")),
+        ("PreToolUse", #""tool_name":"Task","tool_input":{"description":"Find callers","prompt":"y"}"#, AgentDetail(tool: "Task", target: "Find callers")),
+        ("PreToolUse", #""tool_name":"TodoWrite","tool_input":{"todos":[]}"#, AgentDetail(tool: "TodoWrite")),
+        ("PreToolUse", #""tool_name":"Bash","tool_input":{"command":42}"#, AgentDetail(tool: "Bash")),
+        ("PreToolUse", #""tool_name":"Bash","tool_input":[1]"#, AgentDetail(tool: "Bash")),
+        (
+            "PreToolUse",
+            #""tool_name":"AskUserQuestion","tool_input":{"questions":[{"question":"Which port?","options":[]},{"question":"No"}]}"#,
+            AgentDetail(tool: "AskUserQuestion", question: "Which port?"),
+        ),
+        ("Notification", #""message":"Allow Bash?","notification_type":"permission_prompt""#, AgentDetail(question: "Allow Bash?")),
+    ])
+    func eachEventCarriesItsDetail(event: String, extra: String, detail: AgentDetail) {
+        #expect(report(["4242"], hook(event, extra))?.detail == detail)
+    }
+
+    @Test(arguments: [
+        ("PostToolUse", #""tool_name":"Bash","tool_input":{"command":"make"}"#),
+        ("Notification", #""message":"Claude is waiting for your input","notification_type":"idle_prompt""#),
+        ("Stop", ""),
+        ("SessionStart", #""source":"startup""#),
+    ])
+    func otherEventsKeepTheDetail(event: String, extra: String) {
+        #expect(report(["4242"], hook(event, extra))?.detail == nil)
+    }
+
+    @Test func longTextKeepsItsFirstLineUpToTheLimit() {
+        let long = String(repeating: "a", count: 400)
+
+        #expect(AgentDetail.clipped(long)?.count == AgentDetail.limit)
+        #expect(AgentDetail.clipped(long)?.hasSuffix("…") == true)
+        #expect(AgentDetail.clipped("\n  \n  second line \nthird") == "second line")
+        #expect(AgentDetail.clipped(" \n ") == nil)
+        #expect(AgentDetail(prompt: long).prompt?.count == AgentDetail.limit)
     }
 
     @Test(arguments: [[], ["claude"], ["0"], ["-3"]] as [[String]])
