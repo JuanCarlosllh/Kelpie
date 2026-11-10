@@ -97,6 +97,10 @@ struct AgentBoardTests {
         #expect(lanes.map(\.id) == ["scratchpad", "project-2"])
     }
 
+    @Test func onlyDoneAndIdleAgentsAreBetweenTurns() {
+        #expect(AgentState.allCases.filter { card(1, $0, at: 1).isBetweenTurns } == [.idle, .done])
+    }
+
     @Test func theSummaryCountsEveryLaneAndNamesWaitingOnlyWhenSomeoneWaits() {
         let cards = [card(1, .waiting, at: 1), card(2, .waiting, at: 2, project: api), card(3, .running, at: 3), card(4, .idle, at: 4)]
         let lanes = AgentBoard.lanes(of: cards, filter: BoardFilter(), by: .project)

@@ -19,6 +19,11 @@ public struct BoardCard: Equatable, Sendable, Identifiable {
         terminal
     }
 
+    /// A done or idle agent waits for a prompt, so the board offers to close its tab.
+    public var isBetweenTurns: Bool {
+        state == .done || state == .idle
+    }
+
     public init(
         terminal: TerminalID,
         space: Space,
