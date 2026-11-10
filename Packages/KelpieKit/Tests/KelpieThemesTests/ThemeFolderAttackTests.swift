@@ -180,8 +180,7 @@ private func atkEntries(_ url: URL) -> [String] {
     }
 }
 
-
-@Suite struct TerminalOnlyImportAttackTests {
+struct TerminalOnlyImportAttackTests {
     private static let ansi = [
         "Black", "Red", "Green", "Yellow", "Blue", "Magenta", "Cyan", "White",
         "BrightBlack", "BrightRed", "BrightGreen", "BrightYellow", "BrightBlue", "BrightMagenta", "BrightCyan", "BrightWhite",
@@ -224,7 +223,7 @@ private func atkEntries(_ url: URL) -> [String] {
     @Test func everyTerminalOnlyIdTakesItsVSCodeColoursAndSurvivesRelaunch() throws {
         let (store, root) = try folder()
         defer { try? FileManager.default.removeItem(at: root) }
-        let labels = terminalOnlyIDs.map { $0.split(separator: "-").map { $0.capitalized }.joined(separator: "  ") }
+        let labels = terminalOnlyIDs.map { $0.split(separator: "-").map(\.capitalized).joined(separator: "  ") }
         let result = try store.save(download("pub.all", labels, background: "#102030", withTerminal: true))
         #expect(Set(result.added) == Set(terminalOnlyIDs), "Catches: one terminal-only id still refused as built in; skipped \(result.skipped)")
         let relaunched = ThemeFolder(root: root)
