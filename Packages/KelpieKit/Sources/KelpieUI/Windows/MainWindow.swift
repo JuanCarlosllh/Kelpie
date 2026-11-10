@@ -19,7 +19,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
     let sourceControlTasks: SourceControlTasks
     let claudeUsage = ClaudeUsageTasks()
     let usagePopover = UsagePopover()
-    private let workspacesRoot: String
+    let workspacesRoot: String
     let model: WorkspaceModel
     let toolbar = WindowToolbar()
     let stack: TerminalStack

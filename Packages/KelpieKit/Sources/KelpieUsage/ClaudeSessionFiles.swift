@@ -8,6 +8,7 @@ public actor ClaudeSessionFiles: ClaudeActivityReading {
         let hour: Date
         let folder: String
         let model: String
+        let branch: String?
     }
 
     private struct FileState {
@@ -39,7 +40,7 @@ public actor ClaudeSessionFiles: ClaudeActivityReading {
         }
         return files.values.flatMap { state in
             state.tokens.compactMap { key, tokens in
-                key.hour >= since ? TokenUse(hour: key.hour, folder: key.folder, model: key.model, tokens: tokens) : nil
+                key.hour >= since ? TokenUse(hour: key.hour, folder: key.folder, model: key.model, tokens: tokens, branch: key.branch) : nil
             }
         }
     }
@@ -90,7 +91,7 @@ public actor ClaudeSessionFiles: ClaudeActivityReading {
     private static func add(_ line: Data, to state: inout FileState) {
         guard line.range(of: marker) != nil, let reply = SessionLine.reply(from: line), !state.seen.contains(reply.id) else { return }
         state.seen.insert(reply.id)
-        state.tokens[Key(hour: reply.hour, folder: reply.folder, model: reply.model), default: 0] += reply.tokens
+        state.tokens[Key(hour: reply.hour, folder: reply.folder, model: reply.model, branch: reply.branch), default: 0] += reply.tokens
     }
 }
 
@@ -102,6 +103,7 @@ struct SessionLine: Decodable {
         let folder: String
         let model: String
         let tokens: Int
+        let branch: String?
     }
 
     private struct Message: Decodable {
@@ -119,6 +121,7 @@ struct SessionLine: Decodable {
     private let type: String?
     private let timestamp: String?
     private let cwd: String?
+    private let gitBranch: String?
     private let message: Message?
 
     static let synthetic = "<synthetic>"
@@ -132,7 +135,7 @@ struct SessionLine: Decodable {
               let usage = message.usage, let folder = parsed.cwd, let date = parsed.timestamp.flatMap(Self.date) else { return nil }
         let tokens = (usage.inputTokens ?? 0) + (usage.outputTokens ?? 0) + (usage.cacheCreationInputTokens ?? 0)
         let hour = Date(timeIntervalSince1970: (date.timeIntervalSince1970 / 3600).rounded(.down) * 3600)
-        return Reply(id: id, hour: hour, folder: folder, model: model, tokens: tokens)
+        return Reply(id: id, hour: hour, folder: folder, model: model, tokens: tokens, branch: parsed.gitBranch)
     }
 
     private static func date(_ text: String) -> Date? {

@@ -25,6 +25,8 @@ final class UsagePopover {
         content.sizingOptions = .preferredContentSize
         popover.contentViewController = content
         popover.show(relativeTo: anchor.bounds, of: anchor, preferredEdge: anchor.isFlipped ? .maxY : .minY)
+        // An animated resize slides the whole popover, so a change of tab or an expanded project snaps instead.
+        popover.animates = false
         self.popover = popover
     }
 

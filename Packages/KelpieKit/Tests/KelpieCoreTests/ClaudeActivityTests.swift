@@ -17,11 +17,13 @@ struct ClaudeActivityTests {
         TokenUse(hour: monday.addingTimeInterval(-hoursAgo * 3600), folder: folder, model: model, tokens: tokens)
     }
 
-    @Test func foldersAndModelsSumSinceTheStartAndTheGridTakesAll() {
+    @Test func projectsAndModelsSumSinceTheStartAndTheGridTakesAll() {
         let uses = [use("/a", 100), use("/a/sub", 50), use("/b", 30, model: "claude-sonnet-4-5-20250929"), use("/a", 999, hoursAgo: 24 * 10)]
-        let activity = ClaudeActivity(uses: uses, since: monday.addingTimeInterval(-24 * 3600), calendar: calendar) { $0.hasPrefix("/a") ? "A" : "B" }
+        let activity = ClaudeActivity(uses: uses, since: monday.addingTimeInterval(-24 * 3600), calendar: calendar) {
+            ClaudeActivity.Place(repo: $0.hasPrefix("/a") ? "A" : "B")
+        }
         #expect(activity.total == 180)
-        #expect(activity.folders == [ClaudeActivity.Share(name: "A", tokens: 150), ClaudeActivity.Share(name: "B", tokens: 30)])
+        #expect(activity.projects == [ClaudeActivity.Project(name: "A", tokens: 150), ClaudeActivity.Project(name: "B", tokens: 30)])
         #expect(activity.models.map(\.name) == ["Opus 5.5", "Sonnet 4.5"])
         #expect(activity.cells.count == 7 * 24)
         #expect(activity.cells.first { $0.day == 0 && $0.hour == 13 }?.tokens == 180)
@@ -30,10 +32,23 @@ struct ClaudeActivityTests {
 
     @Test func pastTheTopTheRestIsOther() {
         let uses = (1 ... 7).map { use("/f\($0)", $0 * 10) }
-        let activity = ClaudeActivity(uses: uses, since: .distantPast, calendar: calendar) { $0 }
-        #expect(activity.folders.count == ClaudeActivity.topCount)
-        #expect(activity.folders.first?.name == "/f7")
-        #expect(activity.folders.last == ClaudeActivity.Share(name: "Other", tokens: 10 + 20 + 30))
+        let activity = ClaudeActivity(uses: uses, since: .distantPast, calendar: calendar) { ClaudeActivity.Place(repo: $0) }
+        #expect(activity.projects.count == ClaudeActivity.topCount)
+        #expect(activity.projects.first?.name == "/f7")
+        #expect(activity.projects.last == ClaudeActivity.Project(name: "Other", tokens: 10 + 20 + 30))
+    }
+
+    @Test func branchesGroupUnderTheirRepo() {
+        let uses = [use("/r/main", 50), use("/r/one", 40), use("/r/two", 30), use("/r/three", 20), use("/elsewhere", 5)]
+        let activity = ClaudeActivity(uses: uses, since: .distantPast, calendar: calendar) { folder in
+            folder.hasPrefix("/r/") ? ClaudeActivity.Place(repo: "R", branch: String(folder.dropFirst(3))) : ClaudeActivity.Place(repo: "E")
+        }
+        #expect(activity.projects.map(\.name) == ["R", "E"])
+        #expect(activity.projects[0].tokens == 140)
+        #expect(activity.projects[0].branches == [
+            ClaudeActivity.Share(name: "main", tokens: 50), ClaudeActivity.Share(name: "one", tokens: 40), ClaudeActivity.Share(name: "Other", tokens: 50),
+        ])
+        #expect(activity.projects[1].branches.isEmpty)
     }
 
     @Test(arguments: zip(
@@ -44,15 +59,26 @@ struct ClaudeActivityTests {
         #expect(ModelName.display(id) == name)
     }
 
-    @Test func foldersTakeTheNamesOfProjectsAndWorktrees() throws {
+    @Test func foldersTakeTheProjectAndBranchOfTheirCheckout() throws {
         var workspace = Workspace()
         let project = workspace.add(folder: "/tmp/kelpie-activity")
         let name = try #require(workspace.project(project)?.name)
         let main = Worktree(path: "/tmp/kelpie-activity", head: "a", branch: "main", isPrunable: false)
         let feature = Worktree(path: "/tmp/kelpie-activity-feature", head: "b", branch: "feature", isPrunable: false)
         workspace.update([main, feature], of: project)
-        #expect(workspace.activityName(of: "/tmp/kelpie-activity/Sources") == name)
-        #expect(workspace.activityName(of: "/tmp/kelpie-activity-feature") == "\(name) · kelpie-activity-feature")
-        #expect(workspace.activityName(of: "/Users/someone/elsewhere") == "elsewhere")
+        let place = { (folder: String) in workspace.activityPlace(of: folder, workspaces: "/w") }
+        #expect(place("/tmp/kelpie-activity/Sources") == ClaudeActivity.Place(repo: name, branch: "main"))
+        #expect(place("/tmp/kelpie-activity-feature") == ClaudeActivity.Place(repo: name, branch: "feature"))
+        #expect(place("/w/Kelpie/gone/Sources") == ClaudeActivity.Place(repo: "Kelpie", branch: "gone"))
+        #expect(place("/Users/someone/elsewhere") == ClaudeActivity.Place(repo: "elsewhere"))
+    }
+
+    @Test func theRecordedBranchWinsOverTheFolder() {
+        let uses = [
+            TokenUse(hour: monday, folder: "/r", model: "m", tokens: 5, branch: "ACME-1/fix"),
+            TokenUse(hour: monday, folder: "/r", model: "m", tokens: 1, branch: "HEAD"),
+        ]
+        let activity = ClaudeActivity(uses: uses, since: .distantPast, calendar: calendar) { _ in ClaudeActivity.Place(repo: "R", branch: "acme-1-fix") }
+        #expect(activity.projects.first?.branches.map(\.name) == ["ACME-1/fix", "acme-1-fix"])
     }
 }

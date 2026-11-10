@@ -10,7 +10,7 @@ struct UsageActivityTab: View {
         if let activity, activity.total > 0 || activity.cells.contains(where: { $0.tokens > 0 }) {
             VStack(alignment: .leading, spacing: 18) {
                 UsageChartSection(title: "Projects", caption: "\(UsageText.tokens(activity.total)) tokens this week") {
-                    ProjectChart(shares: activity.folders, total: activity.total)
+                    ProjectList(projects: activity.projects, total: activity.total)
                 }
                 UsageChartSection(title: "Models", caption: "This week") {
                     ModelChart(shares: activity.models, total: activity.total)
@@ -37,29 +37,101 @@ private func share(_ tokens: Int, of total: Int) -> String {
     return (Double(tokens) / Double(total)).formatted(.percent.precision(.fractionLength(0)))
 }
 
-private struct ProjectChart: View {
-    let shares: [ClaudeActivity.Share]
+private struct ProjectList: View {
+    let projects: [ClaudeActivity.Project]
     let total: Int
 
+    @State private var expanded: Set<String> = []
+
     var body: some View {
-        Chart(shares) { item in
-            BarMark(x: .value("Tokens", item.tokens), y: .value("Project", item.name), height: .ratio(0.6))
-                .foregroundStyle(Color.accentColor.gradient)
-                .cornerRadius(3)
-                .annotation(position: .trailing, spacing: 4) {
-                    Text(share(item.tokens, of: total))
-                        .font(.caption2)
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                }
-        }
-        .chartXAxis(.hidden)
-        .chartYAxis {
-            AxisMarks(position: .leading) { _ in
-                AxisValueLabel()
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(projects) { project in
+                ProjectRow(project: project, total: total, isExpanded: Binding(
+                    get: { expanded.contains(project.name) },
+                    set: { isOn in
+                        if isOn { expanded.insert(project.name) } else { expanded.remove(project.name) }
+                    },
+                ))
             }
         }
-        .frame(height: CGFloat(max(shares.count, 1)) * 24)
+    }
+}
+
+private struct ProjectRow: View {
+    let project: ClaudeActivity.Project
+    let total: Int
+    @Binding var isExpanded: Bool
+
+    private var fraction: Double {
+        total > 0 ? Double(project.tokens) / Double(total) : 0
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Button {
+                isExpanded.toggle()
+            } label: {
+                header
+            }
+            .buttonStyle(.plain)
+            .disabled(project.branches.isEmpty)
+            if isExpanded {
+                ForEach(project.branches) { branch in
+                    BranchRow(branch: branch, projectTokens: project.tokens)
+                }
+            }
+        }
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 4) {
+                Image(systemName: "chevron.right")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+                    .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                    .opacity(project.branches.isEmpty ? 0 : 1)
+                Text(project.name)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .help(project.name)
+                Spacer(minLength: 8)
+                Text(share(project.tokens, of: total))
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+            }
+            .font(.callout)
+            GeometryReader { proxy in
+                Capsule()
+                    .fill(Color.accentColor.gradient)
+                    .frame(width: max(proxy.size.width * fraction, 3))
+            }
+            .frame(height: 4)
+        }
+        .contentShape(Rectangle())
+    }
+}
+
+private struct BranchRow: View {
+    let branch: ClaudeActivity.Share
+    let projectTokens: Int
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: "arrow.triangle.branch")
+                .imageScale(.small)
+                .foregroundStyle(.tertiary)
+            Text(branch.name)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .help(branch.name)
+            Spacer(minLength: 8)
+            Text(share(branch.tokens, of: projectTokens))
+                .monospacedDigit()
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .padding(.leading, 16)
     }
 }
 
@@ -105,7 +177,8 @@ private struct ModelChart: View {
 private struct HourChart: View {
     let cells: [ClaudeActivity.Cell]
 
-    private static let hours = (0 ..< 24).map(String.init)
+    private static let labelWidth: CGFloat = 30
+    private static let gap: CGFloat = 2
 
     private var days: [String] {
         let calendar = Calendar.current
@@ -113,34 +186,51 @@ private struct HourChart: View {
         return (0 ..< 7).map { symbols[($0 + calendar.firstWeekday - 1) % 7] }
     }
 
-    private var busiest: Int {
-        cells.map(\.tokens).max() ?? 0
+    private var grid: [[Int]] {
+        var grid = Array(repeating: Array(repeating: 0, count: 24), count: 7)
+        for cell in cells where grid.indices.contains(cell.day) && grid[cell.day].indices.contains(cell.hour) {
+            grid[cell.day][cell.hour] = cell.tokens
+        }
+        return grid
     }
 
-    private func fill(_ tokens: Int) -> Color {
+    private func fill(_ tokens: Int, busiest: Int) -> Color {
         guard tokens > 0, busiest > 0 else { return Color.secondary.opacity(0.08) }
         return Color.accentColor.opacity(0.2 + 0.8 * (Double(tokens) / Double(busiest)).squareRoot())
     }
 
     var body: some View {
-        Chart(cells, id: \.self) { cell in
-            RectangleMark(x: .value("Hour", String(cell.hour)), y: .value("Day", days[cell.day]), width: .ratio(0.86), height: .ratio(0.86))
-                .foregroundStyle(fill(cell.tokens))
-                .cornerRadius(2)
-        }
-        .chartXScale(domain: Self.hours)
-        .chartYScale(domain: days)
-        .chartXAxis {
-            AxisMarks(values: ["0", "6", "12", "18"]) { _ in
-                AxisValueLabel()
+        let grid = grid
+        let busiest = grid.joined().max() ?? 0
+        VStack(alignment: .leading, spacing: Self.gap) {
+            ForEach(days.indices, id: \.self) { day in
+                HStack(spacing: 0) {
+                    Text(days[day])
+                        .frame(width: Self.labelWidth, alignment: .leading)
+                    HStack(spacing: Self.gap) {
+                        ForEach(0 ..< 24, id: \.self) { hour in
+                            RoundedRectangle(cornerRadius: 2)
+                                .fill(fill(grid[day][hour], busiest: busiest))
+                                .frame(height: 11)
+                        }
+                    }
+                }
             }
-        }
-        .chartYAxis {
-            AxisMarks(position: .leading) { _ in
-                AxisValueLabel()
+            HStack(spacing: 0) {
+                Color.clear.frame(width: Self.labelWidth, height: 1)
+                HStack(spacing: Self.gap) {
+                    ForEach(0 ..< 24, id: \.self) { hour in
+                        Text(hour % 6 == 0 ? String(hour) : "")
+                            .fixedSize()
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
             }
+            .padding(.top, 2)
         }
-        .frame(height: 120)
+        .font(.caption2)
+        .foregroundStyle(.secondary)
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel("Claude use by weekday and hour")
     }
 }

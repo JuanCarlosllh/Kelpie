@@ -70,21 +70,21 @@ final class ClaudeUsageTasks {
     }
 
     /// The session files are large, so they are read again at most every few minutes, and only for the Activity tab.
-    func readActivity(now: Date = .now, name: @escaping (String) -> String) async {
+    func readActivity(now: Date = .now, place: @escaping (String) -> ClaudeActivity.Place) async {
         guard let reader, !isReadingActivity else { return }
         if let activityRead, now.timeIntervalSince(activityRead) < Self.activityAge { return }
         isReadingActivity = true
         defer { isReadingActivity = false }
         let uses = await reader.uses(since: now.addingTimeInterval(-Double(ClaudeActivity.gridDays) * 24 * 3600))
         let weekStart = usage?.week.flatMap { UsagePace($0, period: .week, now: now)?.start } ?? now.addingTimeInterval(-UsagePeriod.week.length)
-        activity = ClaudeActivity(uses: uses, since: weekStart, calendar: .current, name: name)
+        activity = ClaudeActivity(uses: uses, since: weekStart, calendar: .current, place: place)
         activityRead = now
     }
 
     func snapshot(popover: Int?) -> ClaudeUsageSnapshot {
         ClaudeUsageSnapshot(
             isShown: visibility.isShown, usage: refresh.usage, updatedAt: refresh.updatedAt, problem: refresh.error?.description, popover: popover,
-            tab: tab, samples: history.samples.count, activity: activity?.folders,
+            tab: tab, samples: history.samples.count, activity: activity?.projects,
         )
     }
 }

@@ -25,7 +25,7 @@ struct ClaudeSessionFilesTests {
     private func reply(_ id: String, input: Int = 10, output: Int = 5, model: String = "claude-opus-5-5", type: String = "assistant") -> String {
         let usage = #""usage":{"input_tokens":\#(input),"output_tokens":\#(output),"cache_creation_input_tokens":2,"cache_read_input_tokens":1000}"#
         let message = #"{"id":"\#(id)","model":"\#(model)","content":[{"type":"text","text":"x"}],\#(usage)}"#
-        return #"{"type":"\#(type)","timestamp":"2026-11-09T12:29:20.097Z","cwd":"/tmp/work","message":\#(message)}"# + "\n"
+        return #"{"type":"\#(type)","timestamp":"2026-11-09T12:29:20.097Z","cwd":"/tmp/work","gitBranch":"main","message":\#(message)}"# + "\n"
     }
 
     private func write(_ text: String) throws {
@@ -46,7 +46,13 @@ struct ClaudeSessionFilesTests {
     @Test func eachReplyCountsOnceWithoutCacheReads() async throws {
         try write(reply("a") + reply("a") + reply("b", model: "<synthetic>") + reply("c", type: "user") + #"{"type":"mode"}"# + "\n")
         let uses = await reader().uses(since: since)
-        #expect(uses == [TokenUse(hour: Date(timeIntervalSince1970: 1_794_229_200 - 3600), folder: "/tmp/work", model: "claude-opus-5-5", tokens: 17)])
+        #expect(uses == [TokenUse(
+            hour: Date(timeIntervalSince1970: 1_794_229_200 - 3600),
+            folder: "/tmp/work",
+            model: "claude-opus-5-5",
+            tokens: 17,
+            branch: "main",
+        )])
     }
 
     @Test func aLaterReadAddsOnlyTheNewLinesAndWaitsForAnUnfinishedOne() async throws {

@@ -52,9 +52,11 @@ extension MainWindow: ClaudeUsageConfiguring {
 
     private func readActivityIfShown() {
         guard usagePopover.isShown, claudeUsage.tab == .activity else { return }
+        let workspaces = workspacesRoot
         Task { [weak self] in
             await self?.claudeUsage.readActivity { folder in
-                self?.workspace.activityName(of: folder) ?? URL(fileURLWithPath: folder).lastPathComponent
+                self?.workspace.activityPlace(of: folder, workspaces: workspaces)
+                    ?? ClaudeActivity.Place(repo: URL(fileURLWithPath: folder).lastPathComponent)
             }
         }
     }

@@ -59,11 +59,12 @@ struct ClaudeUsageHistoryTests {
         let tasks = ClaudeUsageTasks()
         tasks.start(finder: FakeUsage([.failure(.notSignedIn)]), activity: reader) { false }
         let now = Date.now
-        await tasks.readActivity(now: now) { _ in "Kelpie" }
-        await tasks.readActivity(now: now.addingTimeInterval(60)) { _ in "Kelpie" }
+        await tasks.readActivity(now: now) { _ in ClaudeActivity.Place(repo: "Kelpie", branch: "main") }
+        await tasks.readActivity(now: now.addingTimeInterval(60)) { _ in ClaudeActivity.Place(repo: "Kelpie", branch: "main") }
         #expect(reader.count == 1)
-        #expect(tasks.snapshot(popover: nil).activity == [ClaudeActivity.Share(name: "Kelpie", tokens: 40)])
-        await tasks.readActivity(now: now.addingTimeInterval(400)) { _ in "Kelpie" }
+        let kelpie = ClaudeActivity.Project(name: "Kelpie", tokens: 40, branches: [ClaudeActivity.Share(name: "main", tokens: 40)])
+        #expect(tasks.snapshot(popover: nil).activity == [kelpie])
+        await tasks.readActivity(now: now.addingTimeInterval(400)) { _ in ClaudeActivity.Place(repo: "Kelpie", branch: "main") }
         #expect(reader.count == 2)
     }
 

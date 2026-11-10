@@ -10,12 +10,12 @@ public struct ClaudeUsageSnapshot: Codable, Sendable, Equatable {
     public let tab: UsageTab
     /// How many reads the history holds.
     public let samples: Int
-    /// The projects of the current week by tokens, once the Activity tab has read them.
-    public let activity: [ClaudeActivity.Share]?
+    /// The projects and branches of the current week by tokens, once the Activity tab has read them.
+    public let activity: [ClaudeActivity.Project]?
 
     public init(
         isShown: Bool, usage: ClaudeUsage?, updatedAt: Date?, problem: String?, popover: Int?,
-        tab: UsageTab = .now, samples: Int = 0, activity: [ClaudeActivity.Share]? = nil,
+        tab: UsageTab = .now, samples: Int = 0, activity: [ClaudeActivity.Project]? = nil,
     ) {
         self.isShown = isShown
         self.usage = usage
