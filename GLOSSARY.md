@@ -24,12 +24,12 @@ _Avoid_: Manager, lead, coordinator
 An agent in its own worktree that belongs to the orchestrator, which may message, interrupt or stop it.
 _Avoid_: Child, subagent, teammate
 
-**Inbox**:
-The single place that lists the pending questions, permission prompts and approvals of every agent in Kelpie, where the user answers them.
-_Avoid_: Queue, notifications
+**Control Panel**:
+The board of every agent in every space, where the user answers waiting agents from one place.
+_Avoid_: Inbox, queue
 
 **Approval**:
-A request that the orchestrator raises in the inbox before a worker moves on, which only the user can grant or refuse.
+A request that the orchestrator raises before a worker moves on, which only the user can grant or refuse.
 _Avoid_: Gate, sign-off, checkpoint
 
 **Workflow**:

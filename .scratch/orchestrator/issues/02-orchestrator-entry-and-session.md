@@ -1,6 +1,6 @@
 # 02: Orchestrator entry and session
 
-**What to build:** a fixed Orchestrator entry at the top of the sidebar, above the projects. The first time the user opens it, Kelpie starts the orchestrator: Claude Code in its own folder outside every project, with an orchestrator-only plugin that carries the system prompt and the commands skill. After that, the orchestrator resumes on every relaunch like other agents. See the Orchestrator section of the spec.
+**What to build:** a fixed Orchestrator row at the top of the sidebar, next to the Control Panel row, as a space of its own. The first time the user opens it, Kelpie starts the orchestrator: Claude Code in its own folder outside every project, with an orchestrator-only plugin that carries the system prompt and the commands skill. After that, the orchestrator resumes on every relaunch like other agents. See the Orchestrator section of the spec.
 
 **Blocked by:** None (can start immediately).
 

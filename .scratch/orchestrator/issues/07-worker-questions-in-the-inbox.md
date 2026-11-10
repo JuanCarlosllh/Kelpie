@@ -4,7 +4,9 @@
 
 **Blocked by:** 01, 03
 
-**Status:** ready-for-agent
+**Status:** wontfix
+
+Superseded by ADR 0004: main's Control Panel answers waiting agents by typing through the session host, so there are no waiting hooks.
 
 - [ ] A worker's question shows in the inbox with its questions and options, and `state` reports it.
 - [ ] An answer given in the inbox reaches the worker, which continues without a prompt in its terminal.

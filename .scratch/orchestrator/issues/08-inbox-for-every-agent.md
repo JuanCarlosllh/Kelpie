@@ -4,7 +4,9 @@
 
 **Blocked by:** 07
 
-**Status:** ready-for-agent
+**Status:** wontfix
+
+Superseded by ADR 0004: main's Control Panel answers waiting agents by typing through the session host, so there are no waiting hooks.
 
 - [ ] Permission prompts show the tool and its input, and the user can allow or deny them in the inbox.
 - [ ] MCP questions show their message and fields, and the user can accept, decline or cancel them.

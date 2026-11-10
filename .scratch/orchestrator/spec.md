@@ -4,14 +4,14 @@ Status: ready-for-agent
 
 ## Goal
 
-One place to start agents on tasks, follow their progress, and answer all their questions. A Claude Code session, the orchestrator, drives other agents, the workers, through user-written workflows. Kelpie owns the state: workers, steps, the inbox and approvals. The orchestrator, the interface and `bin/kelpie` are clients of that state.
+One place to start agents on tasks, follow their progress, and answer their questions. A Claude Code session, the orchestrator, drives other agents, the workers, through user-written workflows. Kelpie owns the state: workers, steps and approvals. Waiting agents are answered from the Control Panel that main already has. The orchestrator, the interface and `bin/kelpie` are clients of that state.
 
-Terms follow `GLOSSARY.md`. Decisions with trade-offs are in `docs/adr/0001` to `0003`.
+Terms follow `GLOSSARY.md`. Decisions with trade-offs are in `docs/adr/`. ADR 0004 supersedes ADR 0002.
 
 ## Orchestrator
 
-- There is one orchestrator for the whole app. It is a fixed entry at the top of the sidebar, above the projects, like the scratchpad.
-- Selecting the entry shows the orchestrator's terminal, the worker dashboard and the inbox.
+- There is one orchestrator for the whole app. It is a space of its own, a fixed row at the top of the sidebar next to the Control Panel row.
+- Selecting the row shows the orchestrator's terminal and the worker dashboard section.
 - Kelpie starts it the first time the user opens the entry, then resumes it on every relaunch like other agents.
 - It runs Claude Code in its own folder, outside every project.
 - A bundled plugin loads into its terminal only. The plugin holds:
@@ -49,9 +49,9 @@ Terms follow `GLOSSARY.md`. Decisions with trade-offs are in `docs/adr/0001` to 
 | interrupt | Interrupts a worker |
 | stop | Stops a worker, as Workers describes |
 | step | Records the worker's current step name |
-| inbox | Lists inbox items |
-| answer | Answers a worker's question, never a permission prompt or an approval |
-| approve | Raises an approval request with a summary and a link to the worker |
+| questions | Lists the waiting questions of owned workers with their choices |
+| answer | Answers a question choice of an owned worker through the Control Panel's answer path, never a permission prompt |
+| approve | Raises an approval for an owned worker with a summary |
 | wait | Runs in the background and exits with one line on the next event |
 
 The orchestrator sees the status of every agent, but acts only on its own workers. Each command is a `CommandRegistry` command, so the interface and the socket share one path.
@@ -61,25 +61,18 @@ The orchestrator sees the status of every agent, but acts only on its own worker
 - A workflow is a skill in the `workflows` folder of the orchestrator's folder. Settings has a button that opens the folder.
 - The user's global skills and plugins, such as kit, load in the orchestrator as usual. A workflow can tell it to send their slash commands to a worker.
 - Kelpie does not parse workflows. It records the step name that the orchestrator reports, as `docs/adr/0001` explains.
-- An approval appears in the inbox. Only the user can grant or refuse it, and the orchestrator learns the decision through `wait`.
+- An approval shows on the worker's row in the dashboard and counts in the waiting badge. Only the user can grant or refuse it, and the orchestrator learns the decision through `wait`.
 - The start form in the orchestrator section uses the same start command, then hands the worker to the orchestrator as an event with the workflow name. Without a running orchestrator, the form starts workers with no workflow only.
 - Kelpie reads no files of any workflow tool and turns on no unattended mode.
 
-## Inbox
+## Answering waiting agents
 
-- The inbox lists pending questions, permission prompts, MCP questions and approvals of every agent in Kelpie.
-- The hooks of Kelpie's plugin hold each prompt open through the session host until it is answered, as `docs/adr/0002` describes:
-  - `PreToolUse` for `AskUserQuestion`;
-  - `PermissionRequest`;
-  - `Elicitation`.
-- A prompt is released to its terminal in these cases:
-  - the user chooses "Answer in terminal";
-  - the agent's terminal is on screen in the active window, or the user opens it;
-  - ten minutes pass with no answer.
-- A worker's question goes to the inbox and to the orchestrator's `wait` at the same time. The first answer wins, and the inbox shows who answered.
+- Main's Control Panel is where the user answers: its Needs You column lists every waiting agent, and its cards answer permission dialogs and single questions by typing the option's digit through the session host. ADR 0004 records why this replaced the waiting hooks.
+- Prompts the Control Panel cannot answer stay in the terminal: several questions, multiple choice, a typed reason and MCP forms.
+- A worker's question also wakes the orchestrator through `wait`. The orchestrator may answer question choices of its own workers. The first answer wins, because the host drops a late answer.
 - Permission prompts and approvals go only to the user. A message from another agent never grants consent.
-- A title bar badge counts waiting items and opens the inbox in a popover, like the Claude usage badge.
-- A system notification fires for a new item while Kelpie is not active. A setting turns it off.
+- A title bar badge counts waiting agents and pending approvals, and opens the Control Panel.
+- A system notification fires for a new waiting agent or approval while Kelpie is not active. A setting turns it off.
 
 ## Events
 
@@ -90,7 +83,7 @@ The orchestrator sees the status of every agent, but acts only on its own worker
 - a worker ended or stopped;
 - a worker was handed over from the start form.
 
-The orchestrator fetches details with `show` or `inbox`, as `docs/adr/0003` describes.
+The orchestrator fetches details with `show` or `questions`, as `docs/adr/0003` describes.
 
 ## Dashboard
 
@@ -126,10 +119,10 @@ One file per ticket in `issues/`, each with its blockers.
 | 04 Read and steer workers | 03 |
 | 05 Wait for events | 03 |
 | 06 Dashboard and step names | 04 |
-| 07 Worker questions in the inbox | 01, 03 |
-| 08 Inbox for every agent | 07 |
-| 09 The orchestrator answers questions | 05, 07 |
-| 10 Inbox badge and notifications | 07 |
+| 07 Worker questions in the inbox | wontfix, see ADR 0004 |
+| 08 Inbox for every agent | wontfix, see ADR 0004 |
+| 09 The orchestrator answers questions | 04, 05 |
+| 10 Waiting badge and notifications | None |
 | 11 Workflows folder | 02 |
 | 12 Start form | 05, 11 |
-| 13 Approvals | 05, 07 |
+| 13 Approvals | 05, 06 |
