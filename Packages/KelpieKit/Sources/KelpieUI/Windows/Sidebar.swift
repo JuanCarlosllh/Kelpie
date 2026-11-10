@@ -20,6 +20,7 @@ struct Sidebar: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
+                    controlPanelItem(isSelected: highlighted == SidebarRow.controlPanelID)
                     SidebarItem(isSelected: highlighted == SidebarRow.scratchpadID, isEmphasized: isEmphasized) {
                         SpaceAgents(model: model, space: .scratchpad, indent: 0) {
                             Label("Scratchpad", systemImage: "note.text")
@@ -101,16 +102,22 @@ struct Sidebar: View {
                 return press.modifiers.contains(.option) ? moveProject(offset) : move(offset)
             }
             .onKeyPress(.leftArrow) {
+                if model.isControlPanelShown { return .handled }
                 if let fold = SidebarRow.collapsing(model.selected, in: rows, model: model) { self.fold(fold) }
                 return .handled
             }
             .onKeyPress(.rightArrow) {
+                if model.isControlPanelShown { return .handled }
                 if let fold = SidebarRow.expanding(model.selected, in: rows, model: model) { self.fold(fold) }
                 return .handled
             }
             .onKeyPress(.space) { previewPullRequest() }
             .onKeyPress(keys: [.return, .tab, .escape]) { _ in
-                leave(to: model.selected)
+                if model.isControlPanelShown {
+                    model.controlPanelFocusRequested = true
+                } else {
+                    leave(to: model.selected)
+                }
                 return .handled
             }
             .onChange(of: highlighted) { _, id in
@@ -131,7 +138,16 @@ struct Sidebar: View {
     }
 
     private var highlightedID: String? {
-        SidebarRow.highlighted(model.selected, in: rows, model: model)
+        model.isControlPanelShown ? SidebarRow.controlPanelID : SidebarRow.highlighted(model.selected, in: rows, model: model)
+    }
+
+    private func controlPanelItem(isSelected: Bool) -> some View {
+        SidebarItem(isSelected: isSelected, isEmphasized: isEmphasized) {
+            ControlPanelRow(waiting: model.waitingAgents)
+        }
+        .onTapGesture(perform: showControlPanel)
+        .accessibilityAction { showControlPanel() }
+        .id(SidebarRow.controlPanelID)
     }
 
     private var isEmphasized: Bool {
@@ -229,43 +245,53 @@ struct Sidebar: View {
         case .status, .pullRequest: Self.childIndent
         }
     }
+}
 
-    private func tap(_ row: SidebarRow) {
+private extension Sidebar {
+    func tap(_ row: SidebarRow) {
         guard !row.isDeleting else { return }
         if let fold = row.fold { return self.fold(fold) }
         if let space = row.space { leave(to: space) }
     }
 
-    private func toggle(_ project: ProjectID) {
+    func toggle(_ project: ProjectID) {
         fold(.project(project))
     }
 
-    private func fold(_ fold: SidebarFold) {
+    func fold(_ fold: SidebarFold) {
         withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { model.toggle(fold) }
     }
 
     /// A failed window command shows an alert, so a row without a pull request leaves Space alone.
-    private func previewPullRequest() -> KeyPress.Result {
+    func previewPullRequest() -> KeyPress.Result {
         guard rows.first(where: { $0.id == highlightedID })?.pullRequest != nil else { return .ignored }
         model.run(.previewPullRequest, ["space": model.selected.argument])
         return .handled
     }
 
-    private func move(_ offset: Int) -> KeyPress.Result {
-        if let space = SidebarRow.moving(offset, from: model.selected, in: rows, model: model) {
-            model.run(.selectSpace, ["space": space.argument])
+    func move(_ offset: Int) -> KeyPress.Result {
+        let stop = model.isControlPanelShown ? SidebarStop.controlPanel : .space(model.selected)
+        switch SidebarStop.moving(offset, from: stop, in: rows, model: model) {
+        case .controlPanel: model.run(.showControlPanel)
+        case let .space(space): model.run(.selectSpace, ["space": space.argument])
+        case nil: break
         }
         return .handled
     }
 
-    private func moveProject(_ offset: Int) -> KeyPress.Result {
+    func showControlPanel() {
+        model.sidebarHasFocus = false
+        model.run(.showControlPanel)
+    }
+
+    func moveProject(_ offset: Int) -> KeyPress.Result {
         if let project = SidebarRow.owner(of: model.selected, in: model) { model.moveProject(project, by: offset) }
         return .handled
     }
 
     /// Writing `isFocused = false` here would resign the terminal too, so the terminal takes the keys and SwiftUI follows.
-    private func leave(to space: Space) {
-        guard space != model.selected else { return model.focusTerminal() }
+    func leave(to space: Space) {
+        guard space != model.selected || model.isControlPanelShown else { return model.focusTerminal() }
         model.sidebarHasFocus = false
         model.run(.selectSpace, ["space": space.argument])
     }
@@ -332,64 +358,5 @@ private struct ProjectHeader: View {
         .animation(reduceMotion ? nil : .easeOut(duration: 0.1), value: isHovered)
         .contentShape(.rect)
         .onHover { isHovered = $0 }
-    }
-}
-
-private struct OpenPullRequestButton: View {
-    let row: SidebarRow
-    let model: WorkspaceModel
-
-    var body: some View {
-        if let pullRequest = row.pullRequest, let space = row.space {
-            Button(pullRequest.openTitle) {
-                model.run(.openPullRequest, ["space": space.argument])
-            }
-        }
-    }
-}
-
-private struct OpenJiraIssueButton: View {
-    let row: SidebarRow
-    let model: WorkspaceModel
-
-    var body: some View {
-        if let jira = row.jiraIssue, let space = row.space {
-            Button(jira.issue.openTitle) {
-                model.run(.openJiraIssue, ["space": space.argument])
-            }
-        }
-    }
-}
-
-private struct RemoveProjectButton: View {
-    let project: Project
-    let model: WorkspaceModel
-
-    var body: some View {
-        Button(CommandDescriptor.removeProject.title) {
-            model.removeProject(project.id)
-        }
-    }
-}
-
-private struct DeleteWorktreeButton: View {
-    let path: String
-    let model: WorkspaceModel
-
-    var body: some View {
-        Button(CommandDescriptor.deleteWorktree.title, role: .destructive) {
-            model.deleteWorktree(path)
-        }
-    }
-}
-
-/// Outside the project tree no header shows, so the base row offers what the header does.
-private struct ProjectButtons: View {
-    let project: Project
-    let model: WorkspaceModel
-
-    var body: some View {
-        Button(CommandDescriptor.createWorktree.title) { model.createWorktree(in: project.id) }
-        RemoveProjectButton(project: project, model: model)
     }
 }

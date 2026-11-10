@@ -145,6 +145,7 @@ extension MainWindow {
             sync()
             throw error
         }
+        hideControlPanel()
         sync()
         show()
         return id
