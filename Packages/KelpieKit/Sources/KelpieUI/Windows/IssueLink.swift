@@ -8,6 +8,7 @@ enum IssueLink {
     static func url(item: IssueItem, panel: IssuePanel) throws(CommandError) -> URL {
         guard case let .shown(_, summary, details, _) = panel else {
             if case .absent(.scratchpad) = panel { throw .invalidArguments("the Scratchpad has no issue") }
+            if case .absent(.orchestrator) = panel { throw .invalidArguments("the Orchestrator has no issue") }
             throw .invalidArguments("this space has no issue")
         }
         let base = summary.url

@@ -11,6 +11,7 @@ enum JiraIssueLink {
     ) throws(CommandError) -> URL {
         let space = space ?? workspace.selected
         if space == .scratchpad { throw .invalidArguments("the Scratchpad has no Jira issue") }
+        if space == .orchestrator { throw .invalidArguments("the Orchestrator has no Jira issue") }
         let candidates = workspace.worktree(of: space)?.branch.map(JiraIssueKey.candidates(in:)) ?? []
         guard let requested = candidates.first(where: { issue($0) != nil }), let found = issue(requested) else {
             throw .invalidArguments("this space has no Jira issue")

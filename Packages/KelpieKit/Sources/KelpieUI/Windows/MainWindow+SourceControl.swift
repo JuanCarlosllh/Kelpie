@@ -8,7 +8,7 @@ extension MainWindow {
         var followed: [Space: String] = [:]
         if window.isVisible {
             let watched = allSpaces.filter(hasDiffs) + (model.shownInspectorSection == .sourceControl ? [space] : [])
-            for other in watched where other != .scratchpad && !workspace.isDeleting(other) {
+            for other in watched where ![.scratchpad, .orchestrator].contains(other) && !workspace.isDeleting(other) {
                 followed[other] = workspace.startFolder(of: other, home: home)
             }
         }

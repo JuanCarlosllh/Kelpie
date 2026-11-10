@@ -163,7 +163,7 @@ public final class WorkspaceModel {
 
     func pullRequest(of space: Space) -> PullRequest? {
         switch space {
-        case .scratchpad: nil
+        case .orchestrator, .scratchpad: nil
         case let .project(id): repositories[id]?.basePullRequest
         case let .worktree(path): repositories.values.lazy.flatMap(\.worktrees).first { $0.path == path }?.pullRequest
         }

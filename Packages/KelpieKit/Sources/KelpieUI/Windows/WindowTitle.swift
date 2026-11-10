@@ -10,6 +10,8 @@ extension WindowTitle {
     init(of space: Space, in workspace: Workspace) {
         let project = workspace.project(of: space).flatMap { workspace.project($0) }
         switch space {
+        case .orchestrator:
+            self.init(title: "Orchestrator", subtitle: "")
         case .scratchpad:
             self.init(title: "Scratchpad", subtitle: "")
         case let .project(id):

@@ -66,6 +66,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         watcher: watcher,
         model: model,
     )
+    private lazy var orchestrator = OrchestratorFolder(
+        folder: OrchestratorFolder.resolve(environment: Self.environment, home: NSHomeDirectory(), variant: Self.variant.rawValue),
+        socket: (try? SocketPath.resolve(environment: Self.environment, home: NSHomeDirectory(), variant: Self.variant))?.orchestrator.value ?? "",
+        command: ClaudeCode.orchestratorCommand(
+            program: Self.environment[ClaudeCode.orchestratorProgramKey].flatMap { $0.isEmpty ? nil : $0 } ?? "claude",
+            resources: Bundle.main.resourcePath ?? "",
+        ),
+    )
     private var server: ControlServer?
     private var activity: NSObjectProtocol?
 
@@ -82,6 +90,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         AppCommands.register(in: registry, window: window, settings: settings)
+        window.useOrchestrator(orchestrator)
         window.apply(FileVisibility(values: savedSettings))
         window.apply(DiffLayout(values: savedSettings))
         window.apply(DiffOptions(values: savedSettings))

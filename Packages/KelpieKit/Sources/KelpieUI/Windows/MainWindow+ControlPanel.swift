@@ -54,7 +54,7 @@ extension MainWindow {
     func controlPanelCards() -> [BoardCard] {
         allSpaces.flatMap { space in
             let project = workspace.project(of: space)
-            let name = project.flatMap { workspace.project($0)?.name } ?? "Scratchpad"
+            let name = project.flatMap { workspace.project($0)?.name } ?? (space == .orchestrator ? "Orchestrator" : "Scratchpad")
             return workspace.layout(of: space).terminals.compactMap { id -> BoardCard? in
                 guard let status = agents.live[id] else { return nil }
                 let usage = sessionTokens.tokens[status.agentSession]

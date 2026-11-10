@@ -4,12 +4,12 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The entry is a space of its own, selectable from the sidebar, the socket and history, and `state` reports it.
-- [ ] Opening the entry for the first time starts the orchestrator. Opening it again shows the same session.
-- [ ] The system prompt is appended at launch, so it survives resume, and Claude Code's file-editing tools are disabled.
-- [ ] The orchestrator folder's Claude Code settings allow the Kelpie command-line tool without a prompt and allow the orchestrator socket in the sandbox.
-- [ ] The orchestrator plugin loads only into the orchestrator's terminal. Other terminals keep only Kelpie's hook plugin.
-- [ ] After a quit and relaunch, the orchestrator resumes its conversation.
-- [ ] The orchestrator feature doc exists and the features table in AGENTS.md lists it.
+- [x] The entry is a space of its own, selectable from the sidebar, the socket and history, and `state` reports it.
+- [x] Opening the entry for the first time starts the orchestrator. Opening it again shows the same session.
+- [x] The system prompt is appended at launch, so it survives resume, and Claude Code's file-editing tools are disabled.
+- [x] The orchestrator folder's Claude Code settings allow the Kelpie command-line tool without a prompt and allow the orchestrator socket in the sandbox.
+- [x] The orchestrator plugin loads only into the orchestrator's terminal. Other terminals keep only Kelpie's hook plugin.
+- [x] After a quit and relaunch, the orchestrator resumes its conversation.
+- [x] The orchestrator feature doc exists and the features table in AGENTS.md lists it.

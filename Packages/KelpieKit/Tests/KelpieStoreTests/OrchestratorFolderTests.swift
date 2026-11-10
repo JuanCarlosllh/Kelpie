@@ -1,0 +1,73 @@
+import Foundation
+import KelpieCore
+import KelpieStore
+import Testing
+
+@MainActor
+struct OrchestratorFolderTests {
+    private let root: URL
+    private let folder: String
+    private let socket = "/tmp/k-orchestrator.sock"
+
+    init() throws {
+        root = try FileManager.default.url(
+            for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: URL(fileURLWithPath: NSTemporaryDirectory()), create: true,
+        )
+        folder = root.appendingPathComponent("Kelpie/orchestrator").path
+    }
+
+    private func settings() throws -> [String: Any] {
+        let data = try Data(contentsOf: URL(fileURLWithPath: folder + "/.claude/settings.json"))
+        return try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    }
+
+    @Test func preparingCreatesTheFolderAndItsClaudeSettings() throws {
+        let orchestrator = OrchestratorFolder(folder: folder, socket: socket, command: "'claude' '--plugin-dir' '/p'")
+
+        _ = try orchestrator.prepare()
+
+        let written = try settings()
+        #expect((written["permissions"] as? [String: Any])?["allow"] as? [String] == ["Bash(kelpie)", "Bash(kelpie *)"])
+        #expect(((written["sandbox"] as? [String: Any])?["network"] as? [String: Any])?["allowUnixSockets"] as? [String] == [socket])
+    }
+
+    @Test func theLaunchRunsTheCommandInTheFolderAndKeepsTheTabWhenClaudeQuits() throws {
+        let orchestrator = OrchestratorFolder(folder: folder, socket: socket, command: "'claude' '--plugin-dir' '/p'")
+
+        let launch = try orchestrator.prepare()
+
+        #expect(launch == TerminalLaunch.resuming("'claude' '--plugin-dir' '/p'", in: folder))
+        #expect(orchestrator.folder == folder)
+    }
+
+    /// Kelpie owns the file, so a stale socket from another build never survives a launch.
+    @Test func preparingAgainReplacesWhatTheFileHeld() throws {
+        try FileManager.default.createDirectory(atPath: folder + "/.claude", withIntermediateDirectories: true)
+        try Data(#"{"sandbox":{"network":{"allowUnixSockets":["/old.sock"]}},"model":"opus"}"#.utf8)
+            .write(to: URL(fileURLWithPath: folder + "/.claude/settings.json"))
+
+        _ = try OrchestratorFolder(folder: folder, socket: socket, command: "claude").prepare()
+
+        let written = try settings()
+        #expect(((written["sandbox"] as? [String: Any])?["network"] as? [String: Any])?["allowUnixSockets"] as? [String] == [socket])
+        #expect(written["model"] == nil)
+    }
+
+    @Test func aFolderThatCannotBeCreatedFails() throws {
+        let blocker = root.appendingPathComponent("file")
+        try Data().write(to: blocker)
+
+        #expect(throws: OrchestratorError.folderNotWritable) {
+            try OrchestratorFolder(folder: blocker.path + "/orchestrator", socket: socket, command: "claude").prepare()
+        }
+    }
+
+    @Test(arguments: [
+        (["KELPIE_ORCHESTRATOR": "/tmp/o"], "/tmp/o"),
+        (["KELPIE_ORCHESTRATOR": ""], "/Users/me/Library/Application Support/Kelpie/orchestrator-debug"),
+        ([:], "/Users/me/Library/Application Support/Kelpie/orchestrator-debug"),
+    ])
+    func theFolderComesFromTheEnvironmentOrSitsWithTheOtherFilesOfTheVariant(environment: [String: String], expected: String) {
+        #expect(OrchestratorFolder.resolve(environment: environment, home: "/Users/me", variant: "debug") == expected)
+    }
+}

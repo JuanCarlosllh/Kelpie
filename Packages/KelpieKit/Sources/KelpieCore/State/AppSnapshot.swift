@@ -14,6 +14,7 @@ public struct AppSnapshot: Codable, Sendable, Equatable {
     public var extensions: [ExtensionSnapshot]?
     public var extensionPopup: ExtensionPopupSnapshot?
     public var claudeUsage: ClaudeUsageSnapshot?
+    public var orchestrator: OrchestratorSnapshot?
 
     public init(
         version: String,

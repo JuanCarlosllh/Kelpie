@@ -26,6 +26,9 @@ targets:
       - path: Agents/kelpie-claude-plugin
         type: folder
         buildPhase: resources
+      - path: Agents/kelpie-orchestrator-plugin
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: KelpieKit
         products: [KelpieCore, KelpieControl, KelpieUI, KelpieTerminal, KelpieStore, KelpieGit, KelpieJira, KelpieUsage, KelpieSession, KelpieAgents, KelpieThemes]

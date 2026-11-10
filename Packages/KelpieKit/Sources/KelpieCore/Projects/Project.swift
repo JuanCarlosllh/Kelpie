@@ -15,11 +15,20 @@ public struct SavedWorkspace: Codable, Sendable, Equatable {
     public var projects: [Project]
     public var selectedProject: ProjectID?
     public var selectedWorktree: String?
+    /// Nil rather than false, so a file without the orchestrator selected reads as older builds wrote it.
+    public var isOrchestratorSelected: Bool?
 
-    public init(lastProjectID: Int = 0, projects: [Project] = [], selectedProject: ProjectID? = nil, selectedWorktree: String? = nil) {
+    public init(
+        lastProjectID: Int = 0,
+        projects: [Project] = [],
+        selectedProject: ProjectID? = nil,
+        selectedWorktree: String? = nil,
+        isOrchestratorSelected: Bool? = nil,
+    ) {
         self.lastProjectID = lastProjectID
         self.projects = projects
         self.selectedProject = selectedProject
         self.selectedWorktree = selectedWorktree
+        self.isOrchestratorSelected = isOrchestratorSelected
     }
 }

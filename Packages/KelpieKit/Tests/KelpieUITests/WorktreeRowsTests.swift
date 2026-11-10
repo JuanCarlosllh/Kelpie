@@ -122,6 +122,6 @@ struct DetachedWorktreeOrderTests {
     func sidebarRowsMatchSpaces() {
         let model = model([wt("d"), wt("b", branch: "feat")])
         let stops = SidebarRow.stops(in: SidebarRow.rows(for: model, collapsed: [], openDetached: [ProjectID(rawValue: 1)])).map(\.space)
-        #expect(stops == [.scratchpad, .project(ProjectID(rawValue: 1)), .worktree("/w/b"), .worktree("/w/d")])
+        #expect(stops == [.orchestrator, .scratchpad, .project(ProjectID(rawValue: 1)), .worktree("/w/b"), .worktree("/w/d")])
     }
 }

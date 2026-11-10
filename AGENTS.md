@@ -68,6 +68,7 @@ Each file in `docs/features/` describes one feature: its commands and arguments,
 | `source-control-and-diffs.md` | The Source Control section, reviews, gutter marks and highlighting | `SourceControl*`, `Diff*`, `SplitDiffView`, `GitChanges*`, `GitChangeOutput*`, `GitFolders`, `Grammar`, `Highlighter` |
 | `claude-usage.md` | The Claude usage badge and popover in the title bar | KelpieCore/Usage, KelpieUsage, KelpieUI/Usage, `MainWindow+ClaudeUsage` |
 | `control-panel.md` | The Control Panel board of agents, its filter, swimlanes and cards | `AgentBoard`, `BoardCard`, `ToolActivity`, `ControlPanelSnapshot`, `SessionTokens`, KelpieUI/ControlPanel, `MainWindow+ControlPanel` |
+| `orchestrator.md` | The orchestrator space, its folder, settings, socket path, plugin and launch | `Space.orchestrator`, KelpieCore/Orchestrator, `OrchestratorFolder`, `OrchestratorSnapshot`, `ClaudeCode+Orchestrator`, `SocketPath+Orchestrator`, `Agents/kelpie-orchestrator-plugin`, `MainWindow+Orchestrator` |
 
 ## Verifying a UI change
 

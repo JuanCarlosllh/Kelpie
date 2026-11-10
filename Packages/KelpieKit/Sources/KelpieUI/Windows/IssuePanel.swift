@@ -13,7 +13,7 @@ enum IssuePanel: Equatable {
         branchIssue: (String) -> BranchIssue,
         details: IssueDetailsRefresh,
     ) -> IssuePanel {
-        guard workspace.project(of: space) != nil else { return .absent(.scratchpad) }
+        guard workspace.project(of: space) != nil else { return .absent(space == .orchestrator ? .orchestrator : .scratchpad) }
         guard let branch = workspace.worktree(of: space)?.branch else { return .absent(.noBranch) }
         switch branchIssue(branch) {
         case .none: return .absent(.noIssue)

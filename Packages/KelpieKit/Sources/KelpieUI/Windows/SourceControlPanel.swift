@@ -7,6 +7,7 @@ enum SourceControlPanel: Equatable {
 
     static func resolve(_ space: Space, refresh: SourceControlRefresh) -> SourceControlPanel {
         guard space != .scratchpad else { return .absent(.scratchpad) }
+        guard space != .orchestrator else { return .absent(.orchestrator) }
         let error = refresh.errors[space]
         guard let changes = refresh.changes[space] else {
             switch error {

@@ -1,6 +1,6 @@
 # Control Panel
 
-The Control Panel is a board of every agent in every space. It opens from the Control Panel row above the Scratchpad, from View > Show Control Panel with ⇧⌘A, or with `invoke controlPanel.show`. It covers the terminals of the selected space, which keep running behind it. Selecting a space or a terminal, opening a new tab, a click on a card and Escape all leave it. Opening it is no step of the back and forward history, and the inspector keeps showing the selected space.
+The Control Panel is a board of every agent in every space. It opens from the Control Panel row at the top of the sidebar, from View > Show Control Panel with ⇧⌘A, or with `invoke controlPanel.show`. It covers the terminals of the selected space, which keep running behind it. Selecting a space or a terminal, opening a new tab, a click on a card and Escape all leave it. Opening it is no step of the back and forward history, and the inspector keeps showing the selected space.
 
 Board: the header shows Agents with a summary such as "2 need you · 4 working · 1 done · 1 idle". The columns are Needs You, Working, Done and Idle, each with its count. Needs You is tinted orange and lists the longest wait first. The other columns list the latest change first. With swimlanes by project each project with a shown agent gets a lane, in sidebar order, and agents of the Scratchpad get a lane of their own.
 

@@ -21,6 +21,15 @@ struct Sidebar: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     controlPanelItem(isSelected: highlighted == SidebarRow.controlPanelID)
+                    SidebarItem(isSelected: highlighted == SidebarRow.orchestratorID, isEmphasized: isEmphasized) {
+                        SpaceAgents(model: model, space: .orchestrator, indent: 0) {
+                            Label("Orchestrator", systemImage: "point.3.connected.trianglepath.dotted")
+                        }
+                    }
+                    .onTapGesture { leave(to: .orchestrator) }
+                    .accessibilityAction { leave(to: .orchestrator) }
+                    .accessibilityActions { AgentActions(model: model, space: .orchestrator) }
+                    .id(SidebarRow.orchestratorID)
                     SidebarItem(isSelected: highlighted == SidebarRow.scratchpadID, isEmphasized: isEmphasized) {
                         SpaceAgents(model: model, space: .scratchpad, indent: 0) {
                             Label("Scratchpad", systemImage: "note.text")
@@ -291,7 +300,10 @@ private extension Sidebar {
 
     /// Writing `isFocused = false` here would resign the terminal too, so the terminal takes the keys and SwiftUI follows.
     func leave(to space: Space) {
-        guard space != model.selected || model.isControlPanelShown else { return model.focusTerminal() }
+        guard space != model.selected || model.isControlPanelShown else {
+            if space == .orchestrator { model.run(.selectSpace, ["space": space.argument]) }
+            return model.focusTerminal()
+        }
         model.sidebarHasFocus = false
         model.run(.selectSpace, ["space": space.argument])
     }

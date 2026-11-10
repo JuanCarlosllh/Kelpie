@@ -23,6 +23,9 @@ extension MainWindow {
         restoredTerminals = [:]
         sync()
         saveLayout(now: true)
+        if workspace.selected == .orchestrator {
+            do { try await startOrchestrator() } catch { Log.orchestrator.error("orchestrator not started: \(String(describing: error), privacy: .public)") }
+        }
     }
 
     private func restore(_ id: TerminalID, pane: PaneID, layout: PaneLayout, space: Space) async {

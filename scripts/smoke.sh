@@ -25,6 +25,11 @@ KELPIE_THEMES="$(dirname "$KELPIE_SESSIONS")/themes"
 export KELPIE_THEMES
 KELPIE_EXTENSIONS="$(dirname "$KELPIE_SESSIONS")/extensions"
 export KELPIE_EXTENSIONS
+KELPIE_ORCHESTRATOR="$(dirname "$KELPIE_SESSIONS")/orchestrator"
+export KELPIE_ORCHESTRATOR
+# A script stands in for Claude Code in the orchestrator, so the smoke needs no Claude login.
+KELPIE_ORCHESTRATOR_CLAUDE="$(dirname "$KELPIE_SESSIONS")/orchestrator-claude.sh"
+export KELPIE_ORCHESTRATOR_CLAUDE
 # One fixed store for every run, so smoke never touches the user's cookies and leaves one store behind.
 export KELPIE_BROWSER_STORE=6B656C70-6965-4000-8000-736D6F6B6501
 # A copy on its own socket keeps the smoke away from a Kelpie that runs from this checkout.
@@ -877,5 +882,24 @@ for _ in $(seq 50); do [[ "$(ps -o args= -p "$resume_child")" == -* ]] && break;
 # The host names the foreground program once a second, so the exited agent can still guard the tab for a moment.
 wait_state "[.terminals[] | select(.id == $resume_terminal)][0].foreground" null "the resumed tab still reported a program at its prompt"
 bin/kelpie invoke terminal.close "terminal=$resume_terminal" >/dev/null || fail "terminal.close of the resumed tab failed"
+
+printf '#!/bin/sh\nprintf "orchestrator=%%s=end\\n" "$*"\nexec sleep 300\n' > "$KELPIE_ORCHESTRATOR_CLAUDE"
+chmod +x "$KELPIE_ORCHESTRATOR_CLAUDE"
+bin/kelpie invoke space.select space=orchestrator >/dev/null || fail "space.select of the orchestrator failed"
+wait_state '.orchestrator.terminals | length' 1 "opening the orchestrator did not start it"
+orchestrator_terminal="$(state '.orchestrator.terminals[0]')"
+[[ "$(state '.orchestrator.isSelected')" == true && "$(state '.windows[0].title')" == Orchestrator ]] || fail "the orchestrator is not the selected space"
+wait_text "$orchestrator_terminal" "/Contents/Resources/kelpie-orchestrator-plugin --append-system-prompt-file "
+wait_text "$orchestrator_terminal" "/kelpie-orchestrator-plugin/system-prompt.md --disallowedTools Edit,MultiEdit,Write,NotebookEdit=end"
+orchestrator_record="$KELPIE_SESSIONS/$(session_of "$orchestrator_terminal").json"
+[[ "$(jq -r .folder "$orchestrator_record")" == "$(cd "$KELPIE_ORCHESTRATOR" && pwd -P)" ]] || fail "the orchestrator did not start in its own folder"
+orchestrator_settings="$KELPIE_ORCHESTRATOR/.claude/settings.json"
+[[ "$(jq -r '.sandbox.network.allowUnixSockets[0]' "$orchestrator_settings")" == "$(state .orchestrator.socket)" ]] \
+    || fail "the orchestrator settings do not allow its socket in the sandbox"
+[[ "$(jq -c '.permissions.allow' "$orchestrator_settings")" == '["Bash(kelpie)","Bash(kelpie *)"]' ]] || fail "the orchestrator settings do not allow kelpie"
+bin/kelpie invoke space.select space=scratchpad >/dev/null || fail "space.select of the Scratchpad after the orchestrator failed"
+bin/kelpie invoke space.select space=orchestrator >/dev/null || fail "space.select of the orchestrator the second time failed"
+[[ "$(state '.orchestrator.terminals | tostring')" == "[$orchestrator_terminal]" ]] || fail "opening the orchestrator again started another one"
+bin/kelpie invoke terminal.close "terminal=$orchestrator_terminal" force=true >/dev/null || fail "terminal.close of the orchestrator failed"
 
 jq -cn --arg screenshot "$shot" --argjson quit "$quit_seconds" '{smoke: "passed", screenshot: $screenshot, quitSeconds: $quit}'

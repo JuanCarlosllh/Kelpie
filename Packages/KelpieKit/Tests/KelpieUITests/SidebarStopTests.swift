@@ -16,14 +16,16 @@ struct SidebarStopTests {
         return model
     }
 
-    /// The Control Panel sits above the Scratchpad, so Up from the Scratchpad opens it and Down leaves it.
+    /// The Control Panel sits above the Orchestrator, so Up from the Orchestrator opens it and Down leaves it.
     @Test func theControlPanelIsTheFirstStop() {
         let model = model()
         let rows = SidebarRow.rows(for: model, collapsed: [])
 
-        #expect(SidebarStop.moving(-1, from: .space(.scratchpad), in: rows, model: model) == .controlPanel)
-        #expect(SidebarStop.moving(1, from: .controlPanel, in: rows, model: model) == .space(.scratchpad))
+        #expect(SidebarStop.moving(-1, from: .space(.orchestrator), in: rows, model: model) == .controlPanel)
+        #expect(SidebarStop.moving(1, from: .controlPanel, in: rows, model: model) == .space(.orchestrator))
         #expect(SidebarStop.moving(-1, from: .controlPanel, in: rows, model: model) == nil)
+        #expect(SidebarStop.moving(1, from: .space(.orchestrator), in: rows, model: model) == .space(.scratchpad))
+        #expect(SidebarStop.moving(-1, from: .space(.scratchpad), in: rows, model: model) == .space(.orchestrator))
         #expect(SidebarStop.moving(1, from: .space(.scratchpad), in: rows, model: model) == .space(.project(app.id)))
         #expect(SidebarStop.moving(-1, from: .space(.project(app.id)), in: rows, model: model) == .space(.scratchpad))
     }

@@ -35,7 +35,7 @@ struct SavedLayoutTests {
     private func space(_ kind: SavedSpace.Kind, _ root: PaneNode, focused: Int = 1, zoomed: Int? = nil) -> SavedSpace {
         let layout = PaneLayout(root: root, focused: pane(focused), zoomed: zoomed.map(pane))
         return switch kind {
-        case .scratchpad: SavedSpace(kind: kind, folder: nil, path: nil, layout: layout)
+        case .orchestrator, .scratchpad: SavedSpace(kind: kind, folder: nil, path: nil, layout: layout)
         case .project: SavedSpace(kind: kind, folder: folder, path: nil, layout: layout)
         case .worktree: SavedSpace(kind: kind, folder: folder, path: feature, layout: layout)
         }

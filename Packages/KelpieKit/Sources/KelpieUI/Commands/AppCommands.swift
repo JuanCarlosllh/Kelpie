@@ -163,7 +163,7 @@ public enum AppCommands {
             try window.moveProject(ProjectMoveRequest(arguments: arguments))
         }
         registry.register(.selectSpace) { arguments in
-            try await window.select(Space.target(in: arguments))
+            try await window.open(Space.target(in: arguments))
         }
         registry.register(.createWorktree) { arguments in
             try await window.createWorktree(WorktreeRequest(arguments: arguments))

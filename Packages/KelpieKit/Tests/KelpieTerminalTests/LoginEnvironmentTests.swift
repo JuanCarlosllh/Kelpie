@@ -48,6 +48,8 @@ struct LoginEnvironmentTests {
             "KELPIE_THEMES",
             "KELPIE_EXTENSIONS",
             "KELPIE_BROWSER_STORE",
+            "KELPIE_ORCHESTRATOR",
+            "KELPIE_ORCHESTRATOR_CLAUDE",
         ]
         .map { (
             $0,

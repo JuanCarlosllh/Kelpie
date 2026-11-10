@@ -63,7 +63,7 @@ enum SidebarRow: Identifiable, Equatable {
     @MainActor
     private static func row(for space: Space, in model: WorkspaceModel) -> SidebarRow? {
         switch space {
-        case .scratchpad:
+        case .orchestrator, .scratchpad:
             return nil
         case let .project(id):
             guard let project = model.projects.first(where: { $0.id == id }) else { return nil }
@@ -75,7 +75,7 @@ enum SidebarRow: Identifiable, Equatable {
     }
 }
 
-/// Where Up and Down land: the Control Panel above the Scratchpad, or a space.
+/// Where Up and Down land: the Control Panel above the Orchestrator, or a space.
 enum SidebarStop: Equatable {
     case controlPanel
     case space(Space)
@@ -87,7 +87,7 @@ enum SidebarStop: Equatable {
             return offset > 0 ? SidebarRow.stops(in: rows).first.map { .space($0.space) } : nil
         case let .space(selected):
             if let space = SidebarRow.moving(offset, from: selected, in: rows, model: model) { return .space(space) }
-            let isFirst = SidebarRow.highlighted(selected, in: rows, model: model) == SidebarRow.scratchpadID
+            let isFirst = SidebarRow.highlighted(selected, in: rows, model: model) == SidebarRow.orchestratorID
             return offset < 0 && isFirst ? .controlPanel : nil
         }
     }
@@ -95,6 +95,7 @@ enum SidebarStop: Equatable {
 
 extension SidebarRow {
     static let scratchpadID = "scratchpad"
+    static let orchestratorID = "orchestrator"
     static let controlPanelID = "control-panel"
 
     var space: Space? {
@@ -132,7 +133,7 @@ extension SidebarRow {
 
     /// A collapsed header or Detached row stands for its hidden rows, so a keyboard user can reach and open it.
     static func stops(in rows: [SidebarRow]) -> [(id: String, space: Space)] {
-        [(scratchpadID, .scratchpad)] + rows.filter { !$0.isDeleting }.compactMap { row in
+        [(orchestratorID, .orchestrator), (scratchpadID, .scratchpad)] + rows.filter { !$0.isDeleting }.compactMap { row in
             if case let .header(project, false, _) = row { return (row.id, .project(project.id)) }
             if case let .detached(_, paths, false) = row, let first = paths.first { return (row.id, .worktree(first)) }
             return row.space.map { (row.id, $0) }
@@ -253,7 +254,7 @@ extension SidebarRow {
     @MainActor
     static func owner(of space: Space, in model: WorkspaceModel) -> ProjectID? {
         switch space {
-        case .scratchpad: nil
+        case .orchestrator, .scratchpad: nil
         case let .project(id): id
         case let .worktree(path): model.repositories.first { $0.value.worktrees.contains { $0.path == path } }?.key
         }

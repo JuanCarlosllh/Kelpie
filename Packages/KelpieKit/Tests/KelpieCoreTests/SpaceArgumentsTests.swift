@@ -3,16 +3,17 @@ import Testing
 
 struct SpaceArgumentsTests {
     @Test func spacesRoundTripThroughTheirArgument() throws {
-        for space in [Space.scratchpad, .project(ProjectID(rawValue: 3)), .worktree("/work/kelpie-x")] {
+        for space in [Space.scratchpad, .orchestrator, .project(ProjectID(rawValue: 3)), .worktree("/work/kelpie-x")] {
             #expect(try Space(argument: space.argument) == space)
         }
+        #expect(try Space(argument: "orchestrator") == .orchestrator)
         #expect(try Space(argument: "3") == .project(ProjectID(rawValue: 3)))
         #expect(try Space(argument: "/work/kelpie-x") == .worktree("/work/kelpie-x"))
     }
 
-    @Test(arguments: ["0", "-1", "x", "", "Scratchpad", "work/kelpie-x", "~/kelpie-x"])
+    @Test(arguments: ["0", "-1", "x", "", "Scratchpad", "Orchestrator", "work/kelpie-x", "~/kelpie-x"])
     func anythingElseIsNotASpace(argument: String) {
-        #expect(throws: CommandError.invalidArguments("space must be scratchpad, a project ID or a worktree path from kelpie state")) {
+        #expect(throws: CommandError.invalidArguments("space must be orchestrator, scratchpad, a project ID or a worktree path from kelpie state")) {
             try Space(argument: argument)
         }
     }

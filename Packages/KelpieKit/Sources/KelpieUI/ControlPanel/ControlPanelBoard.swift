@@ -25,7 +25,7 @@ struct ControlPanelBoard: Equatable {
 extension WorkspaceModel {
     func branch(of space: Space) -> String? {
         switch space {
-        case .scratchpad: nil
+        case .orchestrator, .scratchpad: nil
         case let .project(id): repositories[id]?.baseLabel
         case let .worktree(path): worktreeRow(path)?.detail
         }
@@ -33,7 +33,7 @@ extension WorkspaceModel {
 
     func jiraIssue(of space: Space) -> JiraRowIssue? {
         switch space {
-        case .scratchpad: nil
+        case .orchestrator, .scratchpad: nil
         case let .project(id): repositories[id]?.baseJiraIssue
         case let .worktree(path): worktreeRow(path)?.jiraIssue
         }

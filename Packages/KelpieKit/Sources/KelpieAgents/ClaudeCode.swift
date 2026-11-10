@@ -54,12 +54,13 @@ public struct ClaudeCode: AgentIntegration {
         return (["claude"] + agent.options + ["--resume", agent.session]).map(ShellWords.quoted).joined(separator: " ")
     }
 
-    /// Flags of `claude --help` 2.1.314 by the words they take, as Commander reads them.
+    /// Flags of `claude --help` 2.1.322 by the words they take, as Commander reads them, plus the prompt-file flags that help hides.
     static let valued: Set<String> = [
-        "--agent", "--agents", "--append-system-prompt", "--autocompact", "--debug-file", "--effort", "--environment",
-        "--fallback-model", "--input-format", "--json-schema", "--max-budget-usd", "--model", "--output-format",
+        "--agent", "--agents", "--append-system-prompt", "--append-system-prompt-file", "--autocompact", "--debug-file", "--effort",
+        "--environment", "--fallback-model", "--input-format", "--json-schema", "--max-budget-usd", "--model", "--output-format",
         "--permission-mode", "--permission-prompts", "--plugin-dir", "--plugin-url", "--remote-control-session-name-prefix",
-        "--session-id", "--setting-sources", "--settings", "--system-prompt", "--system-prompt-snapshot", "-n", "--name",
+        "--session-id", "--setting-sources", "--settings", "--system-prompt", "--system-prompt-file", "--system-prompt-snapshot", "-n",
+        "--name",
     ]
     static let listed: Set<String> = [
         "--add-dir", "--allowedTools", "--allowed-tools", "--betas", "--disallowedTools", "--disallowed-tools", "--file", "--mcp-config", "--tools",
