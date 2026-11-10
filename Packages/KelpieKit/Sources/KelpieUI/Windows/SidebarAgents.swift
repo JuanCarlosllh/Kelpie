@@ -81,6 +81,10 @@ extension WorkspaceModel {
         if agentsCollapsed.remove(space) == nil { agentsCollapsed.insert(space) }
     }
 
+    func answerAgent(_ id: TerminalID, option: Int) {
+        run(.answerAgent, ["terminal": String(id.rawValue), "option": String(option)])
+    }
+
     func selectAgent(_ id: TerminalID) {
         sidebarHasFocus = false
         run(.selectTerminal, ["terminal": String(id.rawValue)])

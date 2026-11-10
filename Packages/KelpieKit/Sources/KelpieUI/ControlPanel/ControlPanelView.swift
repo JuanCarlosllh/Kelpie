@@ -41,6 +41,13 @@ struct ControlPanelView: View {
             model.selectAgent(selection)
             return .handled
         }
+        .onKeyPress(characters: .decimalDigits, phases: .down) { press in
+            guard let option = Int(press.characters), let card = lanes.flatMap(\.columns).flatMap(\.cards).first(where: { $0.id == selection }),
+                  card.state == .waiting, card.detail.choices?.labels.indices.contains(option - 1) == true
+            else { return .ignored }
+            model.answerAgent(card.id, option: option)
+            return .handled
+        }
         .onKeyPress(.escape) {
             model.run(.selectSpace, ["space": model.selected.argument])
             return .handled
