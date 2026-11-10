@@ -61,8 +61,8 @@ extension HostLoop {
             guard client.role == .reporter else { return }
             apply(report)
             drop(client)
-        case let .answer(answer):
-            self.answer(answer, from: client)
+        case .answer, .steer:
+            command(frame, from: client)
         case .output, .exited, .agent, .foreground:
             break
         }
@@ -74,9 +74,16 @@ extension HostLoop {
         if role == .control { enqueue([SessionFrame.agent(agent).encoded, SessionFrame.foreground(foreground).encoded], to: client) }
     }
 
+    /// Only the app answers and steers, never a reporter, since every program here can reach the socket.
+    private func command(_ frame: SessionFrame, from client: Client) {
+        guard client.role == .control else { return }
+        if case let .answer(answer) = frame { self.answer(answer) }
+        if case let .steer(steer) = frame { self.steer(steer) }
+    }
+
     /// The app answers what its board showed, so the keys only go out while that same wait is open.
-    private func answer(_ answer: AgentAnswer, from client: Client) {
-        guard client.role == .control, let next = agent?.after(answer, now: Date()) else { return }
+    private func answer(_ answer: AgentAnswer) {
+        guard let next = agent?.after(answer, now: Date()) else { return }
         queueInput(answer.keys)
         setAgent(next)
     }

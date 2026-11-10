@@ -2,8 +2,8 @@ import KelpieCore
 
 public extension MainWindow {
     /// Set before `restore()`, so the orchestrator's tabs restart in its folder and its workers are known.
-    func useOrchestrator(_ orchestrator: any OrchestratorPreparing, workers: any WorkerStoring) {
-        orchestration = Orchestration(folder: orchestrator, store: workers)
+    func useOrchestrator(_ orchestrator: any OrchestratorPreparing, workers: any WorkerStoring, transcripts: any TranscriptReading) {
+        orchestration = Orchestration(folder: orchestrator, store: workers, transcripts: transcripts)
         workspace.orchestratorFolder = orchestrator.folder
     }
 

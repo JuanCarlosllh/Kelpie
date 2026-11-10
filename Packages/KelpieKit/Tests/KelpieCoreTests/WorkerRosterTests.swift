@@ -63,4 +63,23 @@ struct WorkerRosterTests {
         #expect(WorkerError.capReached(4).description
             == "the orchestrator already owns 4 workers, the most that Maximum workers in Settings > Orchestrator allows")
     }
+
+    /// The message of a turn outlives the next turn, so show reads the last finished one while the worker runs again.
+    @Test func aFinishedTurnKeepsItsMessageUntilTheNextOneFinishes() throws {
+        let owned = try #require(SessionID(rawValue: "aaaaaaaaaaaa"))
+        let stranger = try #require(SessionID(rawValue: "cccccccccccc"))
+        var roster = WorkerRoster([worker("aaaaaaaaaaaa"), worker("bbbbbbbbbbbb")])
+        let first = Date(timeIntervalSince1970: 2000)
+        let second = Date(timeIntervalSince1970: 3000)
+
+        let planned = roster.finish(owned, message: "Planned.", at: first)
+        let silent = roster.finish(owned, message: nil, at: second)
+        let unknown = roster.finish(stranger, message: "x", at: second)
+
+        #expect(planned && silent && !unknown)
+
+        #expect(roster.workers[0].lastMessage == "Planned.")
+        #expect(roster.workers[0].finished == second)
+        #expect(roster.workers[1].lastMessage == nil)
+    }
 }

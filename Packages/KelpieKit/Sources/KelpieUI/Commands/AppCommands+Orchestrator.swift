@@ -10,6 +10,18 @@ extension AppCommands {
             try arguments.rejectUnknown()
             return .workers(window.workerSnapshots())
         }
+        registry.register(answering: .showWorker) { arguments in
+            try .workerDetails(window.workerDetails(WorkerTarget(arguments: arguments)))
+        }
+        registry.register(.sendToWorker) { arguments in
+            try await window.send(arguments["text"] ?? "", to: WorkerTarget(arguments: arguments, allowing: "text"))
+        }
+        registry.register(.interruptWorker) { arguments in
+            try await window.interrupt(WorkerTarget(arguments: arguments))
+        }
+        registry.register(.stopWorker) { arguments in
+            try await window.stop(WorkerTarget(arguments: arguments))
+        }
         registry.register(.newOrchestratorSession) { arguments in
             var rest = arguments
             let force = try rest.takeFlag("force")

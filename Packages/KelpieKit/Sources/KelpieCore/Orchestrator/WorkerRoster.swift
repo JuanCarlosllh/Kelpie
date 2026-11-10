@@ -8,25 +8,37 @@ public struct OwnedWorker: Codable, Equatable, Sendable {
     public let worktree: String
     public let branch: String
     public let started: Date
+    /// What the agent said at the end of its most recent finished turn, from its transcript.
+    public var lastMessage: String?
+    public var finished: Date?
 
-    public init(session: SessionID, project: String, worktree: String, branch: String, started: Date) {
+    public init(
+        session: SessionID, project: String, worktree: String, branch: String, started: Date, lastMessage: String? = nil, finished: Date? = nil,
+    ) {
         self.session = session
         self.project = project
         self.worktree = worktree
         self.branch = branch
         self.started = started
+        self.lastMessage = lastMessage
+        self.finished = finished
     }
 }
 
 public enum WorkerError: Error, Equatable, CustomStringConvertible {
     case capReached(Int)
     case noOrchestrator
+    case notTaken(TerminalID, AgentState?)
+    case didNotEnd(TerminalID)
 
     public var description: String {
         switch self {
         case let .capReached(cap):
             "the orchestrator already owns \(cap) workers, the most that Maximum workers in Settings > Orchestrator allows"
         case .noOrchestrator: "this Kelpie has no orchestrator"
+        case let .notTaken(terminal, state):
+            "the worker in terminal \(terminal.rawValue) is \(state?.rawValue ?? "without an agent") and its session host took nothing, see kelpie worker show"
+        case let .didNotEnd(terminal): "the agent in terminal \(terminal.rawValue) did not end, so it stays a worker"
         }
     }
 }
@@ -58,6 +70,14 @@ public struct WorkerRoster: Equatable, Sendable {
         let before = workers.count
         workers.removeAll { $0.session == session }
         return workers.count != before
+    }
+
+    /// A transcript that gave no message keeps the one before, so show never loses what the worker last said.
+    public mutating func finish(_ session: SessionID, message: String?, at date: Date) -> Bool {
+        guard let index = workers.firstIndex(where: { $0.session == session }) else { return false }
+        workers[index].lastMessage = message ?? workers[index].lastMessage
+        workers[index].finished = date
+        return true
     }
 
     /// Returns whether a worker left, so the caller saves only a change.

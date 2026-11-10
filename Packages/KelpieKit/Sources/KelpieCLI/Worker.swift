@@ -5,9 +5,9 @@ import KelpieCore
 
 struct Worker: ParsableCommand {
     static let configuration = CommandConfiguration(
-        abstract: "Start and list the orchestrator's workers.",
-        discussion: "In the orchestrator's terminal these reach Kelpie through the orchestrator's own socket.",
-        subcommands: [Start.self, List.self],
+        abstract: "Start, list, read and steer the orchestrator's workers.",
+        discussion: "In the orchestrator's terminal these reach Kelpie through the orchestrator's own socket. A worker is named by its terminal ID.",
+        subcommands: [Start.self, List.self, Show.self, Send.self, Interrupt.self, Stop.self],
     )
 
     struct Start: ParsableCommand {
@@ -37,7 +37,7 @@ struct Worker: ParsableCommand {
         @OptionGroup var connection: Connection
 
         func run() {
-            var arguments = ["project": project, "prompt": prompt == "-" ? Self.standardInput() : prompt]
+            var arguments = ["project": project, "prompt": prompt == "-" ? Worker.standardInput() : prompt]
             arguments["name"] = name
             arguments["issue"] = issue
             arguments["model"] = model
@@ -45,12 +45,6 @@ struct Worker: ParsableCommand {
             let response = connection.send(.invoke(id: CommandDescriptor.startWorker.id, arguments: arguments), defaultTimeout: 60)
             guard case let .answered(_, .worker(worker)) = response else { unexpected(response) }
             Output.print(worker)
-        }
-
-        /// A heredoc ends with a newline that is no part of the prompt.
-        private static func standardInput() -> String {
-            let text = String(bytes: FileHandle.standardInput.readDataToEndOfFile(), encoding: .utf8) ?? ""
-            return text.hasSuffix("\n") ? String(text.dropLast()) : text
         }
     }
 
@@ -64,5 +58,82 @@ struct Worker: ParsableCommand {
             guard case let .answered(_, .workers(workers)) = response else { unexpected(response) }
             Output.print(workers)
         }
+    }
+
+    struct Show: ParsableCommand {
+        static let configuration = CommandConfiguration(
+            abstract: "Print a worker's agent state, seconds in that state, and the last message of its most recent finished turn.",
+        )
+
+        @Argument(help: "The worker's terminal ID, from kelpie worker list.")
+        var terminal: Int
+
+        @OptionGroup var connection: Connection
+
+        func run() {
+            let response = connection.send(.invoke(id: CommandDescriptor.showWorker.id, arguments: ["terminal": String(terminal)]))
+            guard case let .answered(_, .workerDetails(details)) = response else { unexpected(response) }
+            Output.print(details)
+        }
+    }
+
+    struct Send: ParsableCommand {
+        static let configuration = CommandConfiguration(
+            abstract: "Type text into an idle or done worker and submit it. A running or waiting worker fails with its state.",
+            discussion: "Pass --text - to read the text from standard input, for example from a heredoc.",
+        )
+
+        @Argument(help: "The worker's terminal ID, from kelpie worker list.")
+        var terminal: Int
+
+        @Option(help: "The text to send, or - to read it from standard input.")
+        var text: String
+
+        @OptionGroup var connection: Connection
+
+        func run() {
+            let arguments = ["terminal": String(terminal), "text": text == "-" ? Worker.standardInput() : text]
+            Worker.invoke(CommandDescriptor.sendToWorker, arguments, connection: connection)
+        }
+    }
+
+    struct Interrupt: ParsableCommand {
+        static let configuration = CommandConfiguration(abstract: "Stop a worker's current turn, as Escape does, and leave its agent idle.")
+
+        @Argument(help: "The worker's terminal ID, from kelpie worker list.")
+        var terminal: Int
+
+        @OptionGroup var connection: Connection
+
+        func run() {
+            Worker.invoke(CommandDescriptor.interruptWorker, ["terminal": String(terminal)], connection: connection)
+        }
+    }
+
+    struct Stop: ParsableCommand {
+        static let configuration = CommandConfiguration(
+            abstract: "End a worker's agent and drop it from the list. Its terminal and worktree stay.",
+        )
+
+        @Argument(help: "The worker's terminal ID, from kelpie worker list.")
+        var terminal: Int
+
+        @OptionGroup var connection: Connection
+
+        func run() {
+            Worker.invoke(CommandDescriptor.stopWorker, ["terminal": String(terminal)], connection: connection, timeout: 10)
+        }
+    }
+
+    private static func invoke(_ command: CommandDescriptor, _ arguments: [String: String], connection: Connection, timeout: Double = 5) {
+        let response = connection.send(.invoke(id: command.id, arguments: arguments), defaultTimeout: timeout)
+        guard case let .invoked(id) = response else { unexpected(response) }
+        Output.print(["invoked": id.rawValue])
+    }
+
+    /// A heredoc ends with a newline that is no part of the text.
+    static func standardInput() -> String {
+        let text = String(bytes: FileHandle.standardInput.readDataToEndOfFile(), encoding: .utf8) ?? ""
+        return text.hasSuffix("\n") ? String(text.dropLast()) : text
     }
 }

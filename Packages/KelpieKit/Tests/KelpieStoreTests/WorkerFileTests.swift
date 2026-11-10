@@ -24,9 +24,21 @@ struct WorkerFileTests {
     }
 
     @Test func workersSavedByOneLaunchAreOwnedByTheNext() {
-        WorkerFile(url: url).save([worker])
+        var finished = worker
+        finished.lastMessage = "Opened the pull request."
+        finished.finished = Date(timeIntervalSince1970: 1_800_000_600)
+        WorkerFile(url: url).save([finished])
 
-        #expect(WorkerFile(url: url).load() == [worker])
+        #expect(WorkerFile(url: url).load() == [finished])
+    }
+
+    @Test func aWorkerSavedBeforeItFinishedATurnLoadsWithoutAMessage() throws {
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let saved = #"{"version":1,"workers":[{"branch":"b","project":"/p","session":"0123456789ab","started":"2027-01-15T08:00:00Z","worktree":"/w"}]}"#
+        try Data(saved.utf8).write(to: url)
+
+        #expect(WorkerFile(url: url).load().first?.lastMessage == nil)
+        #expect(WorkerFile(url: url).load().count == 1)
     }
 
     @Test func anUnreadableFileStartsWithNoWorkers() throws {

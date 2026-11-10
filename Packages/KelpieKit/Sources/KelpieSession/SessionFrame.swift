@@ -12,6 +12,7 @@ public enum SessionFrame: Equatable, Sendable {
     case agent(AgentStatus?)
     case foreground(String?)
     case answer(AgentAnswer)
+    case steer(AgentSteer)
 
     public enum Role: UInt8, Sendable {
         case relay = 1
@@ -43,6 +44,7 @@ public extension SessionFrame {
         case let .agent(status): (8, status.map(Self.json) ?? [])
         case let .foreground(name): (9, name.map { Array($0.utf8) } ?? [])
         case let .answer(answer): (10, Self.json(answer))
+        case let .steer(steer): (11, Self.json(steer))
         }
         return [type] + UInt32(payload.count).bigEndianBytes + payload
     }
@@ -96,7 +98,7 @@ public struct SessionFrameDecoder: Sendable {
             try fixed(type, payload, size: 4) { .exited(Int32(bitPattern: UInt32(bigEndian: $0, at: 0))) }
         case 6:
             try fixed(type, payload, size: 0) { _ in .end }
-        case 7, 8, 10:
+        case 7, 8, 10, 11:
             try agentFrame(type: type, payload: payload)
         case 9:
             try foreground(payload)
@@ -109,7 +111,8 @@ public struct SessionFrameDecoder: Sendable {
         switch type {
         case 7: try .report(json(AgentReport.self, payload, type: type))
         case 8: try .agent(payload.isEmpty ? nil : json(AgentStatus.self, payload, type: type))
-        default: try .answer(json(AgentAnswer.self, payload, type: type))
+        case 10: try .answer(json(AgentAnswer.self, payload, type: type))
+        default: try .steer(json(AgentSteer.self, payload, type: type))
         }
     }
 

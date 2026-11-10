@@ -26,6 +26,7 @@ extension CommandOutput {
         switch self {
         case let .worker(worker): worker
         case let .workers(workers): workers
+        case let .workerDetails(details): details
         }
     }
 }

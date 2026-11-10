@@ -91,7 +91,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         AppCommands.register(in: registry, window: window, settings: settings)
         window.useOrchestrator(
-            orchestrator, workers: WorkerFile.resolve(environment: Self.environment, home: NSHomeDirectory(), variant: Self.variant.rawValue),
+            orchestrator,
+            workers: WorkerFile.resolve(environment: Self.environment, home: NSHomeDirectory(), variant: Self.variant.rawValue),
+            transcripts: ClaudeTranscripts { [terminals] in await terminals.shellEnvironment() },
         )
         window.apply(FileVisibility(values: savedSettings))
         window.apply(DiffLayout(values: savedSettings))

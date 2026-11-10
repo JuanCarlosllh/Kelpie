@@ -41,7 +41,7 @@ extension MainWindow {
         orchestration.keep(sessions: Set(orchestration.roster.workers.map(\.session).filter { workspace.terminal(holding: $0) != nil }))
     }
 
-    private func snapshot(of worker: OwnedWorker) -> WorkerSnapshot? {
+    func snapshot(of worker: OwnedWorker) -> WorkerSnapshot? {
         guard let terminal = workspace.terminal(holding: worker.session) else { return nil }
         let project = workspace.projects.first { $0.folder == worker.project }?.name ?? (worker.project as NSString).lastPathComponent
         let branch = workspace.worktree(of: .worktree(worker.worktree))?.branch ?? worker.branch

@@ -48,18 +48,37 @@ bin/kelpie worker list
 
 Cap: `orchestrator.max-workers` in Settings > Orchestrator, 1 to 20 and 4 by default, caps the workers the orchestrator owns. A start past it fails with "the orchestrator already owns N workers" before any worktree is made, and a start in flight holds its place, so two starts cannot take the last one. Lowering the cap keeps the running workers. There is no queue.
 
-Ownership: `WorkerFile` keeps the owned workers in `KELPIE_WORKERS`, which `scripts/run.sh` sets to `<socket without .sock>-workers.json` and `CheckoutEnvironment` derives the same way, else `~/Library/Application Support/Kelpie/workers-<variant>.json`. Each record holds the terminal's session ID, the project folder, the worktree, the branch and the start time. The session finds the terminal again after a relaunch renumbers the tabs. A worker leaves the list when its terminal ends, by a close, a project removal or a worktree deletion, and at launch when its terminal did not come back. Ownership belongs to the orchestrator role, so a quit, a relaunch and a new orchestrator session keep it.
+Ownership: `WorkerFile` keeps the owned workers in `KELPIE_WORKERS`, which `scripts/run.sh` sets to `<socket without .sock>-workers.json` and `CheckoutEnvironment` derives the same way, else `~/Library/Application Support/Kelpie/workers-<variant>.json`. Each record holds the terminal's session ID, the project folder, the worktree, the branch and the start time, and once a turn finished, `lastMessage` and `finished`. The session finds the terminal again after a relaunch renumbers the tabs. A worker leaves the list when its terminal ends, by a close, a project removal or a worktree deletion, and at launch when its terminal did not come back. Ownership belongs to the orchestrator role, so a quit, a relaunch and a new orchestrator session keep it.
 
 `worker.start` answers the new worker, and `worker.list` the owned workers in the order they started. Each has `terminal`, `project` (the project's name), `worktree`, `branch` (git's current branch, else the one it started on) and `agent` (idle, running, waiting or done, missing until the agent reports). The socket sends them as an `answered` reply, which `kelpie invoke` prints as the bare value.
+
+Read and steer: these commands act only on owned workers, named by terminal, and fail for any other terminal with "terminal N is not a worker of the orchestrator":
+
+```
+bin/kelpie invoke worker.show terminal=N
+bin/kelpie invoke worker.send terminal=N text=TEXT
+bin/kelpie invoke worker.interrupt terminal=N
+bin/kelpie invoke worker.stop terminal=N
+bin/kelpie worker show N
+bin/kelpie worker send N --text TEXT|-
+bin/kelpie worker interrupt N
+bin/kelpie worker stop N
+```
+
+`worker.show` answers the worker with `agent`, `since` and `seconds` in that state, `lastMessage` and `finished`, both times as ISO 8601 text. When an owned worker's agent turns done, `noteWorkerTurn` in `MainWindow+WorkerSteering` reads the last message through the `TranscriptReading` port and saves it with the time in the worker's record, so it survives a relaunch and shows while the next turn runs. `ClaudeTranscripts` in KelpieUsage finds the session file as the Control Panel's token count does, the file that the hook payload names as `transcript_path`, and reads only its tail, from 256 KiB doubling up to 32 MiB, until it finds the last reply of the main conversation. The message is the text blocks of that reply joined by blank lines. An interrupted turn runs no Stop hook, so the message of the turn before stays.
+
+`worker.send` fails unless the agent is idle or done, with an error that names the state, for example "the worker in terminal 7 is running, so interrupt it first or wait until it is done". `worker.interrupt` does nothing for an idle or done agent. `worker.stop` sends SIGTERM to the agent's process, waits up to 5 s for it to end, then drops the worker from the list. The terminal and the worktree stay, and the login shell takes the tab. A worker without an agent is dropped at once. All three go to the session host as a `steer` frame, which [sessions-and-agents.md](sessions-and-agents.md) describes, and the command waits up to 2 s for the host's new status. A host that dropped the steer, because the agent moved on, fails the command with "its session host took nothing". `kelpie worker send --text -` reads the text from standard input without its final newline, and `kelpie worker stop` waits 10 s for the reply by default.
 
 `state` reports `orchestrator` with `isSelected`, `folder`, `socket`, `terminals`, the IDs of its terminal tabs, and `workers`, as `worker.list` answers. Its terminals and layouts report no `project` and no `worktree`, as the Scratchpad's do, so tell them apart by that list. On the Control Panel its card names Orchestrator as the project.
 
 ## Gotchas
 
-- `KELPIE_ORCHESTRATOR_CLAUDE` replaces `claude` in the start command. `make smoke` points it at a script that prints its arguments, so the smoke needs no Claude login. `scripts/run.sh` forwards it, and terminals get it blanked like the other `KELPIE_*` variables.
+- `KELPIE_ORCHESTRATOR_CLAUDE` replaces `claude` in the start command. `make smoke` points it at a script that prints its arguments, so the smoke needs no Claude login. In a worker the script reports like Claude Code's hooks and prints each line typed into it, so the smoke drives send, interrupt and stop. It has no transcript, so the smoke never sees a last message. `scripts/run.sh` forwards it, and terminals get it blanked like the other `KELPIE_*` variables.
 - The saved flags hold paths into the app bundle. A resume after the app moved points at the old bundle, and Claude Code fails on the missing prompt file.
 - Claude Code asks once whether to trust the folder, and it applies the folder's settings only after that.
 - The allow rules match `kelpie` by name, so the orchestrator must run the bundled tool through its `PATH`, never by a full path.
 - The orchestrator's socket starts after the restore. An orchestrator whose host was gone starts during the restore, so a `kelpie` call in its first instant can find no socket.
 - The sidebar selects a space on Up and Down, so arrowing onto the Orchestrator row starts the orchestrator.
+- Claude Code collapses a long paste into a placeholder in its input box, and the text still reaches the agent whole.
+- A worker the user types into is still a worker. Text the user typed but did not submit stays in the input box, and `worker.send` adds to it.
 - With swimlanes by project the board groups cards by project, so the orchestrator's card shares the lane without a project with the Scratchpad's agents, under the name of the first card.

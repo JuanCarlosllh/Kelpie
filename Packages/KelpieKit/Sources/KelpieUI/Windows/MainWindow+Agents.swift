@@ -10,6 +10,7 @@ extension MainWindow {
             agents.apply(update, to: id)
             let after = agents.live[id]
             noteAgent(after, after: before, of: id)
+            noteWorkerTurn(after, after: before, of: id)
             refreshSourceControl(after: before?.state, of: id)
             foregrounds.apply(update, to: id)
             if let before, let after, after.differsOnlyInDetail(from: before) { return syncControlPanel() }

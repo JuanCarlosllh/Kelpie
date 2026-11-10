@@ -891,12 +891,15 @@ GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -C "$crew" init -q -b main
 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -c user.name=Kelpie -c user.email=kelpie@example.invalid -C "$crew" commit -q --allow-empty -m first
 bin/kelpie invoke project.add "path=$crew" >/dev/null || fail "project.add of the workers' repository failed"
 # The stand-in serves the orchestrator and its workers. Only the orchestrator finds kelpie and a socket.
+# A worker reports like Claude Code's hooks and prints each line typed into it.
 cat > "$KELPIE_ORCHESTRATOR_CLAUDE" <<'CLAUDE'
 #!/bin/sh
 printf "orchestrator=%s=end\n" "$*"
 printf "socket=[%s]\n" "$KELPIE_SOCKET"
-[ -z "$KELPIE_SOCKET" ] || printf "workers=%s=listed\n" "$(kelpie worker list 2>&1)"
-exec sleep 300
+[ -z "$KELPIE_SOCKET" ] || { printf "workers=%s=listed\n" "$(kelpie worker list 2>&1)"; exec sleep 300; }
+report() { printf '{"session_id":"smoke-worker","hook_event_name":"%s"}' "$1" | "$KELPIE_SESSION_TOOL" report claude $$; }
+report SessionStart
+while IFS= read -r line; do printf "got[%s]\n" "$line"; report UserPromptSubmit; done
 CLAUDE
 chmod +x "$KELPIE_ORCHESTRATOR_CLAUDE"
 bin/kelpie invoke space.select space=orchestrator >/dev/null || fail "space.select of the orchestrator failed"
@@ -921,7 +924,7 @@ wait_text "$orchestrator_terminal" "workers=[]=listed"
 if bin/kelpie state --socket "$orchestrator_socket" >/dev/null 2>&1; then fail "the orchestrator socket answered state"; fi
 if bin/kelpie invoke app.quit --socket "$orchestrator_socket" >/dev/null 2>&1; then fail "the orchestrator socket ran app.quit"; fi
 bin/kelpie ping >/dev/null || fail "app.quit on the orchestrator socket quit the app"
-[[ "$(bin/kelpie commands --socket "$orchestrator_socket" | jq -c '[.[].id]')" == '["worker.start","worker.list"]' ]] \
+[[ "$(bin/kelpie commands --socket "$orchestrator_socket" | jq -c '[.[].id]')" == '["worker.start","worker.list","worker.show","worker.send","worker.interrupt","worker.stop"]' ]] \
     || fail "the orchestrator socket lists more than the orchestration commands"
 fails_with "skips permissions" worker.start project=crew name=skip prompt=go mode=bypassPermissions
 worker="$(bin/kelpie worker start --socket "$orchestrator_socket" --project crew --name smoke-worker --mode plan --prompt - <<<'-do the task')" \
@@ -938,6 +941,15 @@ bin/kelpie invoke settings.set key=orchestrator.max-workers value=1 >/dev/null |
 fails_with "already owns 1 workers" --timeout 60 worker.start project=crew name=over-cap prompt=go
 [[ ! -e "$KELPIE_WORKSPACES/crew/over-cap" ]] || fail "a start past the cap made a worktree"
 bin/kelpie invoke settings.reset key=orchestrator.max-workers >/dev/null || fail "settings.reset of the worker cap failed"
+worker_show() { bin/kelpie worker show --socket "$orchestrator_socket" "$worker_terminal" | jq -r "$1"; }
+wait_state ".orchestrator.workers[0].agent" idle "the worker's agent never showed idle"
+fails_with "not a worker of the orchestrator" worker.send "terminal=$orchestrator_terminal" text=hi
+bin/kelpie worker send --socket "$orchestrator_socket" "$worker_terminal" --text 'next step' >/dev/null || fail "kelpie worker send failed"
+wait_text "$worker_terminal" "got[next step]"
+[[ "$(worker_show .agent)" == running ]] || fail "the worker did not run after kelpie worker send"
+fails_with "is running, so interrupt it first" worker.send "terminal=$worker_terminal" text=more
+bin/kelpie worker interrupt --socket "$orchestrator_socket" "$worker_terminal" >/dev/null || fail "kelpie worker interrupt failed"
+[[ "$(worker_show '[.agent, (.seconds | type)] | tostring')" == '["idle","number"]' ]] || fail "the worker was not idle after an interrupt"
 
 must_fail orchestrator.new
 bin/kelpie invoke orchestrator.new force=true >/dev/null || fail "orchestrator.new failed"
@@ -948,8 +960,11 @@ wait_text "$fresh_orchestrator" "\"terminal\":$worker_terminal,"
 scripts/stop.sh "$app" >/dev/null
 launch
 wait_state '.orchestrator.workers | map(.terminal) | tostring' "[$worker_terminal]" "the worker was not owned after a relaunch"
+bin/kelpie worker stop --socket "$orchestrator_socket" "$worker_terminal" >/dev/null || fail "kelpie worker stop failed"
+[[ "$(bin/kelpie worker list --socket "$orchestrator_socket")" == "[]" ]] || fail "a stopped worker is still listed"
+has_terminal "$worker_terminal" && [[ "$(terminal "$worker_terminal" .agent)" == null ]] || fail "kelpie worker stop closed the terminal or left the agent"
+fails_with "not a worker of the orchestrator" worker.show "terminal=$worker_terminal"
 bin/kelpie invoke terminal.close "terminal=$worker_terminal" force=true >/dev/null || fail "terminal.close of the worker failed"
-[[ "$(bin/kelpie worker list --socket "$orchestrator_socket")" == "[]" ]] || fail "a worker whose terminal closed is still listed"
 bin/kelpie invoke terminal.close "terminal=$fresh_orchestrator" force=true >/dev/null || fail "terminal.close of the orchestrator failed"
 
 jq -cn --arg screenshot "$shot" --argjson quit "$quit_seconds" '{smoke: "passed", screenshot: $screenshot, quitSeconds: $quit}'

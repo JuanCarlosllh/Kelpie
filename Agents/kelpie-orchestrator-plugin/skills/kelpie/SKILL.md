@@ -41,6 +41,53 @@ It prints a JSON array of the workers you own, oldest first, each with `terminal
 
 Your workers belong to the orchestrator role, not to this conversation. After a new orchestrator session or a relaunch of Kelpie, run `kelpie worker list` to find them again.
 
+## Read a worker
+
+```
+kelpie worker show <terminal>
+```
+
+It prints the worker with `agent`, `since` and `seconds`, the time in that state, and `lastMessage`, what the worker said at the end of its most recent finished turn, with `finished`, when that turn ended:
+
+```
+{"agent":"done","branch":"ACME-12/fix-login","finished":"2026-11-10T16:40:12Z","lastMessage":"Fixed the login form. Tests pass.","project":"kelpie","seconds":42,"since":"2026-11-10T16:40:12Z","terminal":7,"worktree":"/Users/me/kelpie/workspaces/kelpie/acme-12-fix-login"}
+```
+
+- **`lastMessage` is missing until the worker finishes its first turn.** An interrupted turn leaves the message of the turn before.
+- **`waiting` means the worker asks the user something.** The user answers in Kelpie's Control Panel or the worker's terminal. Do not answer for them.
+
+## Send a worker text
+
+```
+kelpie worker send <terminal> --text - <<'TEXT'
+<the follow-up, in full>
+TEXT
+```
+
+- **Kelpie types the text into the worker's Claude Code and submits it**, as if the user typed it. The worker then runs.
+- **Only an `idle` or `done` worker takes text.** A `running` or `waiting` worker fails with an error that names its state. Wait until it is done, or interrupt it first.
+- **Send a slash command the same way**, for example `--text '/review'`.
+
+## Interrupt a worker
+
+```
+kelpie worker interrupt <terminal>
+```
+
+It stops the worker's current turn, as Escape does, and leaves it `idle`, ready for text. An `idle` or `done` worker has no turn to stop, so nothing happens.
+
+## Stop a worker
+
+```
+kelpie worker stop <terminal>
+```
+
+It ends the worker's Claude Code and removes the worker from your list. The terminal and the worktree stay for the user. A stopped worker is no longer yours, and you cannot start it again.
+
+## Only your own workers
+
+Show, send, interrupt and stop act only on the workers you own. Any other terminal fails with "not a worker of the orchestrator". Never act on the user's own agents.
+
 ## Not available yet
 
-Reading a worker's last message, sending it text, interrupting or stopping it, and waiting for events are not available in this version. Tell the user to check on a worker in its terminal.
+Waiting for events is not available in this version. Check on a worker with `kelpie worker show` when the user asks.

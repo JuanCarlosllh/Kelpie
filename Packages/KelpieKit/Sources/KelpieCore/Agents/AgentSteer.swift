@@ -1,0 +1,71 @@
+import Foundation
+
+/// What the orchestrator does to a worker's agent through its host, for the state the app saw at `since`.
+public struct AgentSteer: Codable, Equatable, Sendable {
+    public enum Action: Codable, Equatable, Sendable {
+        case send(String)
+        case interrupt
+        case stop
+    }
+
+    public let agentSession: String
+    public let since: Date
+    public let action: Action
+
+    public init(agentSession: String, since: Date, action: Action) {
+        self.agentSession = agentSession
+        self.since = since
+        self.action = action
+    }
+
+    public static func send(_ text: String, to status: AgentStatus?, of terminal: TerminalID) throws(CommandError) -> AgentSteer {
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw .invalidArguments("text is required") }
+        guard let status else { throw .invalidArguments("the worker in terminal \(terminal.rawValue) has no agent") }
+        guard status.state == .idle || status.state == .done else {
+            let state = status.state.rawValue
+            throw .invalidArguments("the worker in terminal \(terminal.rawValue) is \(state), so interrupt it first or wait until it is done")
+        }
+        return AgentSteer(agentSession: status.agentSession, since: status.since, action: .send(text))
+    }
+
+    /// Nil when no turn runs, so an interrupt before a send never fails on a turn that just ended.
+    public static func interrupt(_ status: AgentStatus?) -> AgentSteer? {
+        guard let status, status.state == .running || status.state == .waiting else { return nil }
+        return AgentSteer(agentSession: status.agentSession, since: status.since, action: .interrupt)
+    }
+
+    public static func stop(_ status: AgentStatus?) -> AgentSteer? {
+        status.map { AgentSteer(agentSession: $0.agentSession, since: $0.since, action: .stop) }
+    }
+}
+
+public extension AgentStatus {
+    /// Nil when the host must drop the steer. Text goes only into the same idle or done state the app saw, so it never lands in a turn.
+    func after(_ steer: AgentSteer, now: Date) -> AgentStatus? {
+        guard agentSession == steer.agentSession else { return nil }
+        switch steer.action {
+        case .send:
+            guard state == .idle || state == .done, abs(since.timeIntervalSince(steer.since)) < 0.001 else { return nil }
+            return moved(to: .running, now: now)
+        case .interrupt:
+            guard state == .running || state == .waiting else { return nil }
+            return moved(to: .idle, now: now)
+        case .stop:
+            return self
+        }
+    }
+
+    private func moved(to next: AgentState, now: Date) -> AgentStatus {
+        AgentStatus(
+            kind: kind,
+            state: next,
+            since: now,
+            processID: processID,
+            agentSession: agentSession,
+            folder: folder,
+            options: options,
+            detail: detail.kept(in: next),
+            started: started,
+        )
+    }
+}

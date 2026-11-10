@@ -1,0 +1,31 @@
+import Foundation
+
+/// What `worker.show` answers. Times are ISO 8601 text, since the orchestrator reads them, not the app.
+public struct WorkerDetails: Codable, Sendable, Equatable {
+    public let terminal: TerminalID
+    public let project: String
+    public let worktree: String
+    public let branch: String
+    public let agent: AgentState?
+    public let since: String?
+    /// Whole seconds in the current state.
+    public let seconds: Int?
+    public let lastMessage: String?
+    public let finished: String?
+
+    public init(worker: WorkerSnapshot, status: AgentStatus?, owned: OwnedWorker, now: Date) {
+        terminal = worker.terminal
+        project = worker.project
+        worktree = worker.worktree
+        branch = worker.branch
+        agent = status?.state
+        since = status.map { Self.text($0.since) }
+        seconds = status.map { max(0, Int(now.timeIntervalSince($0.since))) }
+        lastMessage = owned.lastMessage
+        finished = owned.finished.map(Self.text)
+    }
+
+    private static func text(_ date: Date) -> String {
+        date.formatted(.iso8601)
+    }
+}

@@ -23,4 +23,6 @@ public protocol SessionHosting: AnyObject {
     func unwatch(_ session: SessionID)
     /// Types the answer through the watched session, whose host drops it unless the agent still waits on that question.
     func answer(_ session: SessionID, _ answer: AgentAnswer)
+    /// Sends the orchestrator's text, interrupt or stop through the watched session, whose host drops it unless the agent is still as the app saw it.
+    func steer(_ session: SessionID, _ steer: AgentSteer)
 }

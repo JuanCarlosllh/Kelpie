@@ -90,6 +90,10 @@ public final class SessionHosts: SessionHosting {
         channels[session]?.send(.answer(answer))
     }
 
+    public func steer(_ session: SessionID, _ steer: AgentSteer) {
+        channels[session]?.send(.steer(steer))
+    }
+
     public func unwatch(_ session: SessionID) {
         channels.removeValue(forKey: session)?.cancel()
     }
