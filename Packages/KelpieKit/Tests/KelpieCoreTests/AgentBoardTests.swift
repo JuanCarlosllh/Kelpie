@@ -183,3 +183,12 @@ struct AgentBoardKeysTests {
         #expect(!done.differsOnlyInDetail(from: base))
     }
 }
+
+struct AgentBoardAgeTests {
+    @Test(arguments: [(0.0, "0s"), (42, "42s"), (60, "1m"), (3599, "59m"), (3900, "1h 5m"), (90000, "1d"), (-5, "0s")])
+    func theAgeCountsSecondsThenMinutesThenHours(seconds: Double, text: String) {
+        let since = Date(timeIntervalSince1970: 1000)
+
+        #expect(AgentBoard.age(from: since, to: since.addingTimeInterval(seconds)) == text)
+    }
+}

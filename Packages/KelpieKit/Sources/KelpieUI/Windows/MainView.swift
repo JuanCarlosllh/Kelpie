@@ -255,6 +255,9 @@ struct MainView: View {
                         )
                     }
                 }
+                .overlay {
+                    if model.isControlPanelShown { ControlPanelView(model: model) }
+                }
         }
         .inspector(isPresented: Bindable(model).isInspectorPresented) {
             Inspector(model: model)

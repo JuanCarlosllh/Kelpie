@@ -67,6 +67,7 @@ Each file in `docs/features/` describes one feature: its commands and arguments,
 | `jira-and-issues.md` | Jira settings, the issue badge, worktrees from issues and the Issue section | KelpieJira, `Jira*`, `Issue*`, `KeychainSecrets` |
 | `source-control-and-diffs.md` | The Source Control section, reviews, gutter marks and highlighting | `SourceControl*`, `Diff*`, `SplitDiffView`, `GitChanges*`, `GitChangeOutput*`, `GitFolders`, `Grammar`, `Highlighter` |
 | `claude-usage.md` | The Claude usage badge and popover in the title bar | KelpieCore/Usage, KelpieUsage, KelpieUI/Usage, `MainWindow+ClaudeUsage` |
+| `control-panel.md` | The Control Panel board of agents, its filter, swimlanes and cards | `AgentBoard`, `BoardCard`, `ToolActivity`, `ControlPanelSnapshot`, KelpieUI/ControlPanel, `MainWindow+ControlPanel` |
 
 ## Verifying a UI change
 

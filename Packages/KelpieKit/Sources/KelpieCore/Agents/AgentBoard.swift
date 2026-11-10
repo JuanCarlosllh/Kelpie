@@ -161,3 +161,16 @@ public extension AgentStatus {
             && agentSession == other.agentSession && folder == other.folder && options == other.options
     }
 }
+
+public extension AgentBoard {
+    /// Seconds count while an agent waits, so the time in state reads "42s", "7m" or "1h 5m".
+    static func age(from since: Date, to now: Date) -> String {
+        let seconds = max(0, Int(now.timeIntervalSince(since)))
+        return switch seconds {
+        case ..<60: "\(seconds)s"
+        case ..<3600: "\(seconds / 60)m"
+        case ..<86400: "\(seconds / 3600)h \(seconds % 3600 / 60)m"
+        default: "\(seconds / 86400)d"
+        }
+    }
+}
