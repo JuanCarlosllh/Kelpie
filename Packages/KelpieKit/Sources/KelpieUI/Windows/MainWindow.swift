@@ -27,6 +27,8 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
     var workspace: Workspace
     var activity = TerminalActivity()
     var agents = TerminalAgents()
+    var controlPanel = ControlPanelBoard()
+    let sessionTokens = SessionTokenTasks()
     var foregrounds = TerminalForegrounds()
     let agentIntegrations: [any AgentIntegration]
     let documentKinds: [any DocumentKind]
@@ -202,18 +204,6 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         return try await WindowRender.png(of: window)
     }
 
-    private func choose(_ space: Space) throws(CommandError) {
-        var next = workspace
-        try next.select(space)
-        apply(selection: next)
-    }
-
-    private func apply(selection next: Workspace) {
-        save(next)
-        sync()
-        show()
-    }
-
     func save(_ next: Workspace) {
         do {
             try store.commit(next, to: &workspace)
@@ -257,7 +247,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         followHistory()
         let layout = workspace.layout(of: workspace.selected)
         let keepsSidebarFocus = model.sidebarHasFocus && workspace.selected != model.selected
-        stack.show(layout, views: tabs.views(of: layout.terminals), takesFocus: !keepsSidebarFocus)
+        stack.show(layout, views: tabs.views(of: layout.terminals), takesFocus: !keepsSidebarFocus && !controlPanel.isShown)
         let title = WindowTitle(of: workspace.selected, in: workspace)
         window.title = title.title
         window.subtitle = title.subtitle
@@ -271,6 +261,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         syncExtensions()
         model.busy = worktreeTasks.busy
         model.agents = agentLines()
+        syncControlPanel()
         showFiles()
         model.panes = layout.panes.reduce(into: [:]) { strips, pane in
             strips[pane.id] = PaneStrip(tabs: pane.tabs.map(tab), selected: pane.selected, isFocused: pane.id == layout.focused)
@@ -343,6 +334,7 @@ public extension MainWindow {
     }
 
     func selectTab(offset: Int) {
+        hideControlPanel()
         workspace.selectTab(offset: offset)
         sync()
     }
@@ -372,6 +364,22 @@ public extension MainWindow {
     func toggleZoom(_ pane: PaneID?) throws(CommandError) {
         try workspace.toggleZoom(pane)
         sync()
+    }
+}
+
+private extension MainWindow {
+    func choose(_ space: Space) throws(CommandError) {
+        var next = workspace
+        try next.select(space)
+        apply(selection: next)
+    }
+
+    func apply(selection next: Workspace) {
+        let leaves = hideControlPanel()
+        save(next)
+        sync()
+        show()
+        if leaves, !model.sidebarHasFocus { focusTerminal() }
     }
 }
 

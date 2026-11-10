@@ -6,10 +6,13 @@ extension MainWindow {
         guard let session = workspace.session(of: id) else { return }
         sessions.watch(session) { [weak self] update in
             guard let self, workspace.session(of: id) == session else { return }
-            let before = agents.live[id]?.state
+            let before = agents.live[id]
             agents.apply(update, to: id)
-            refreshSourceControl(after: before, of: id)
+            let after = agents.live[id]
+            noteAgent(after, after: before, of: id)
+            refreshSourceControl(after: before?.state, of: id)
             foregrounds.apply(update, to: id)
+            if let before, let after, after.differsOnlyInDetail(from: before) { return syncControlPanel() }
             sync()
         }
     }
@@ -26,6 +29,7 @@ extension MainWindow {
     func forgetSession(_ id: TerminalID) {
         if let session = workspace.session(of: id) { sessions.unwatch(session) }
         agents.forget(id)
+        controlPanel.activity.forget(id)
         foregrounds.forget(id)
     }
 }

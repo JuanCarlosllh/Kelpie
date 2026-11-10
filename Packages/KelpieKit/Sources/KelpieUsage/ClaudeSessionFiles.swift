@@ -3,7 +3,7 @@ import KelpieCore
 
 /// Sums the tokens of each Claude Code reply from its session files, `<config>/projects/<folder>/<session>.jsonl`.
 /// The files reach gigabytes, so each is read once and then only from where the last read stopped.
-public actor ClaudeSessionFiles: ClaudeActivityReading {
+public actor ClaudeSessionFiles: ClaudeActivityReading, SessionTokenReading {
     private struct Key: Hashable {
         let hour: Date
         let folder: String
@@ -15,11 +15,14 @@ public actor ClaudeSessionFiles: ClaudeActivityReading {
         var offset: UInt64 = 0
         var seen: Set<String> = []
         var tokens: [Key: Int] = [:]
+        var model: String?
+        var total = 0
     }
 
     private let home: String
     private let environment: @Sendable () async -> [String: String]
     private var files: [String: FileState] = [:]
+    private var watched: Set<String> = []
 
     public init(home: String = NSHomeDirectory(), environment: @escaping @Sendable () async -> [String: String]) {
         self.home = home
@@ -34,7 +37,7 @@ public actor ClaudeSessionFiles: ClaudeActivityReading {
     public func uses(since: Date) async -> [TokenUse] {
         let root = await Self.folder(environment: environment(), home: home)
         let paths = Self.sessionFiles(in: root, since: since)
-        files = files.filter { paths[$0.key] != nil }
+        files = files.filter { paths[$0.key] != nil || watched.contains($0.key) }
         for (path, size) in paths {
             read(path, size: size)
         }
@@ -43,6 +46,35 @@ public actor ClaudeSessionFiles: ClaudeActivityReading {
                 key.hour >= since ? TokenUse(hour: key.hour, folder: key.folder, model: key.model, tokens: tokens, branch: key.branch) : nil
             }
         }
+    }
+
+    /// The session ID names the file, so only a plain ID may reach a path.
+    public func tokens(of sessions: Set<String>) async -> [String: SessionTokens] {
+        let ids = sessions.filter { $0.wholeMatch(of: /[A-Za-z0-9-]{1,64}/) != nil }
+        guard !ids.isEmpty else { return [:] }
+        let found = await Self.sessionFiles(named: ids, in: Self.folder(environment: environment(), home: home))
+        watched = Set(found.values.map(\.path))
+        var result: [String: SessionTokens] = [:]
+        for (id, file) in found {
+            read(file.path, size: file.size)
+            if let state = files[file.path], let model = state.model { result[id] = SessionTokens(model: model, tokens: state.total) }
+        }
+        return result
+    }
+
+    /// A resume from another folder can leave one session in two project folders, and the larger file is the live one.
+    private static func sessionFiles(named ids: Set<String>, in root: URL) -> [String: (path: String, size: UInt64)] {
+        let manager = FileManager.default
+        let folders = (try? manager.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
+        var found: [String: (path: String, size: UInt64)] = [:]
+        for folder in folders {
+            for id in ids {
+                let path = folder.appendingPathComponent("\(id).jsonl").path
+                guard let size = (try? manager.attributesOfItem(atPath: path))?[.size] as? UInt64, size > found[id]?.size ?? 0 else { continue }
+                found[id] = (path, size)
+            }
+        }
+        return found
     }
 
     private static func sessionFiles(in root: URL, since: Date) -> [String: UInt64] {
@@ -92,6 +124,8 @@ public actor ClaudeSessionFiles: ClaudeActivityReading {
         guard line.range(of: marker) != nil, let reply = SessionLine.reply(from: line), !state.seen.contains(reply.id) else { return }
         state.seen.insert(reply.id)
         state.tokens[Key(hour: reply.hour, folder: reply.folder, model: reply.model, branch: reply.branch), default: 0] += reply.tokens
+        state.model = reply.model
+        state.total += reply.tokens
     }
 }
 

@@ -84,4 +84,31 @@ struct ClaudeSessionFilesTests {
         #expect(ClaudeSessionFiles.folder(environment: [:], home: "/h").path == "/h/.claude/projects")
         #expect(ClaudeSessionFiles.folder(environment: ["CLAUDE_CONFIG_DIR": "/c"], home: "/h").path == "/c/projects")
     }
+
+    /// The board shows the model of the latest reply and the tokens of the whole session, read on from the last offset.
+    @Test func aSessionGivesItsLatestModelAndAllItsTokens() async throws {
+        let files = reader()
+        try write(reply("a") + reply("a") + reply("b", input: 100, model: "claude-sonnet-5-5"))
+        #expect(await files.tokens(of: ["session", "missing"]) == ["session": SessionTokens(model: "claude-sonnet-5-5", tokens: 17 + 107)])
+        try append(reply("c", model: "claude-opus-5-5"))
+        #expect(await files.tokens(of: ["session"]) == ["session": SessionTokens(model: "claude-opus-5-5", tokens: 17 + 107 + 17)])
+    }
+
+    @Test func aSessionFileWithoutRepliesOrAnIDThatIsNoPlainIDGivesNothing() async throws {
+        try write(reply("c", type: "user"))
+        let other = config.appendingPathComponent("projects/session.jsonl")
+        try Data(reply("a").utf8).write(to: other)
+
+        #expect(await reader().tokens(of: ["session", "../session", "", "a/b"]).isEmpty)
+    }
+
+    /// The board keeps reading an old session that the activity grid no longer lists, without starting over.
+    @Test func theActivityReadKeepsTheOffsetOfAWatchedSession() async throws {
+        let files = reader()
+        try write(reply("a", input: 10))
+        _ = await files.tokens(of: ["session"])
+        #expect(await files.uses(since: Date()).isEmpty)
+        try write(reply("a", input: 20))
+        #expect(await files.tokens(of: ["session"])["session"]?.tokens == 17)
+    }
 }

@@ -75,8 +75,27 @@ enum SidebarRow: Identifiable, Equatable {
     }
 }
 
+/// Where Up and Down land: the Control Panel above the Scratchpad, or a space.
+enum SidebarStop: Equatable {
+    case controlPanel
+    case space(Space)
+
+    @MainActor
+    static func moving(_ offset: Int, from stop: SidebarStop, in rows: [SidebarRow], model: WorkspaceModel) -> SidebarStop? {
+        switch stop {
+        case .controlPanel:
+            return offset > 0 ? SidebarRow.stops(in: rows).first.map { .space($0.space) } : nil
+        case let .space(selected):
+            if let space = SidebarRow.moving(offset, from: selected, in: rows, model: model) { return .space(space) }
+            let isFirst = SidebarRow.highlighted(selected, in: rows, model: model) == SidebarRow.scratchpadID
+            return offset < 0 && isFirst ? .controlPanel : nil
+        }
+    }
+}
+
 extension SidebarRow {
     static let scratchpadID = "scratchpad"
+    static let controlPanelID = "control-panel"
 
     var space: Space? {
         switch self {
