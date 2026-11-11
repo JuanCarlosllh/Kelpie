@@ -30,7 +30,7 @@ Terms follow `GLOSSARY.md`. Decisions with trade-offs are in `docs/adr/`. ADR 00
 - Its first instruction is the starting prompt of Claude Code, not typed text.
 - The start command accepts a model and a permission mode. Without them, the user's Claude Code defaults apply. Kelpie refuses any flag that skips permissions.
 - Text reaches a worker only when its agent is idle or done. A running worker returns an error with its state, unless the orchestrator interrupts it first.
-- When a step finishes, Kelpie saves the worker's last message, read from the transcript path in the hook payload. Workers get no Kelpie socket and no reporting contract.
+- When a step finishes, Kelpie saves the worker's last message, read from the Claude Code session file that the agent's session ID names. Workers get no Kelpie socket and no reporting contract.
 - Stop interrupts and ends the agent, keeps the terminal and the worktree, and removes the worker from the orchestrator's list.
 - Kelpie never merges, closes or deletes. A workflow ends at an open pull request at the latest.
 - A setting caps the number of workers the orchestrator owns, default 4. Starting one past the cap fails with a clear error. There is no queue.
