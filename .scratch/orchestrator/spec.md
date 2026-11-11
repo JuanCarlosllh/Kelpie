@@ -45,6 +45,8 @@ Terms follow `GLOSSARY.md`. Decisions with trade-offs are in `docs/adr/`. ADR 00
 | start | Starts a worker: workflow, project, issue or name, optional prompt, model, permission mode |
 | list | Lists owned workers |
 | agents | Lists every agent with its project, branch, state, since and whether it is a worker, never its prompt or question |
+| projects | Lists the projects with name, folder and remote, so the orchestrator matches a task to its repository |
+| request-clone | Asks the user to clone a repository into the projects folder of Settings, which adds it as a project |
 | show | State, step, since, last message of one worker |
 | send | Sends text to an idle or done worker |
 | interrupt | Interrupts a worker |

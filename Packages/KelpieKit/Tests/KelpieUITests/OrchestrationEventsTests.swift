@@ -8,6 +8,11 @@ private struct NoTranscripts: TranscriptReading {
     func lastMessage(of _: String) async -> String? { nil }
 }
 
+private struct NoRepositories: RepositoryCloning {
+    func clone(_: String, to _: String) async throws(CloneError) {}
+    func remote(of _: String) async -> String? { nil }
+}
+
 @MainActor
 final class OrchestrationEventsTests {
     private let directory = FileManager.default.temporaryDirectory.appendingPathComponent("kelpie-events-\(UUID().uuidString)")
@@ -20,6 +25,7 @@ final class OrchestrationEventsTests {
         store: store,
         transcripts: NoTranscripts(),
         events: events,
+        repositories: NoRepositories(),
     )
 
     deinit {
@@ -42,6 +48,18 @@ final class OrchestrationEventsTests {
 
         #expect(await queued() == ["turn-finished terminal=6"])
         #expect(store.load().first?.lastMessage == "done")
+    }
+
+    /// A second request for the same repository replaces the first, so the user decides once.
+    @Test func aCloneDecisionWakesTheOrchestratorOnceWithTheProject() async {
+        orchestration.askClone(CloneRequest(url: "git@github.com:acme/app.git", reason: "first", raised: Date()))
+        orchestration.askClone(CloneRequest(url: "git@github.com:acme/app", reason: "again", raised: Date()))
+
+        orchestration.settleClone("git@github.com:acme/app.git", details: ["decision": "granted", "project": "app"])
+        orchestration.settleClone("git@github.com:acme/app.git", details: ["decision": "refused"])
+
+        #expect(await queued() == ["clone decision=granted project=app url=git@github.com:acme/app"])
+        #expect(orchestration.cloneRequests.isEmpty)
     }
 
     @Test func aTerminalThatEndsEndsItsWorker() async {

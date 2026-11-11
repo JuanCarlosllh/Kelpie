@@ -1,6 +1,6 @@
 ---
 name: kelpie
-description: Kelpie's orchestration commands for workers. Use before starting, listing, steering, answering or stopping a worker, waiting on one, or checking the state of every agent in Kelpie.
+description: Kelpie's orchestration commands for workers. Use before starting, listing, steering, answering or stopping a worker, waiting on one, checking the state of every agent in Kelpie, or finding or cloning the project for a task.
 ---
 
 # Kelpie orchestration commands
@@ -24,7 +24,7 @@ PROMPT
 - **Kelpie refuses any way to skip permissions.** Never try `bypassPermissions` or a dangerous flag.
 - **The worker cap** is a setting, 4 by default. A start past it fails with an error that names the cap. Tell the user and wait for a worker to finish instead of retrying.
 - **`--workflow`** names the workflow skill you follow for this worker. The user's dashboard shows it.
-- **The project** is the user's project name, such as `kelpie`. An unknown name fails with the list of projects.
+- **The project** is the user's project name, such as `kelpie`. `kelpie projects` lists them. An unknown name fails with the list of projects.
 
 The result is the new worker:
 
@@ -72,6 +72,31 @@ It prints a JSON array of every agent in Kelpie, yours and the user's, each with
 
 - **Use it to see what else runs**, for example before you start a worker in a project where the user already has an agent.
 - **It is read-only.** It never shows what an agent was asked or asks, and you act only on the agents with `worker` true.
+
+## Find the project for a task
+
+```
+kelpie projects
+```
+
+It prints a JSON array of the user's projects, each with `name`, `folder` and `remote`, the URL of its `origin`, missing when it has none:
+
+```
+[{"folder":"/Users/me/code/app","name":"app","remote":"git@github.com:acme/app.git"}]
+```
+
+- **Match a task to the project whose remote holds its code**, then start the worker with that `name`. When two projects could fit, ask the user.
+- **Never guess a project.** When none fits, ask the user, or ask to clone the repository.
+
+## Ask the user to clone a repository
+
+```
+kelpie projects request-clone --url <git URL> --reason "<why, such as the issue whose code lives there>"
+```
+
+- **Only the user clones.** The request shows on the dashboard with Clone and Refuse. Kelpie clones into the user's projects folder and adds the clone as a project.
+- **The URL** must be an https, ssh or file URL, such as `git@github.com:acme/app.git`. Ask the user for it when the task does not name it.
+- **`kelpie wait` wakes with a `clone` line** when the user decides. A relaunch of Kelpie drops a request that waits, so ask again after `restarted`.
 
 ## Read a worker
 
@@ -176,7 +201,7 @@ Run it with the Bash tool's `run_in_background`, never in the foreground. It pri
 - **Events are queued while no wait runs**, so the next wait prints them at once, oldest first. Nothing is lost between two waits.
 - **Never poll** with `kelpie worker show` or `sleep` to find out whether a worker is done.
 
-Each line is the event's kind, then `terminal=<N>`, then any details as `key=value`, sorted by key. A value with a space, a quote or an equals sign is a JSON string.
+Each line is the event's kind, then `terminal=<N>` for a worker's event, then any details as `key=value`, sorted by key. A value with a space, a quote or an equals sign is a JSON string.
 
 ```
 turn-finished terminal=7
@@ -185,6 +210,7 @@ approval terminal=7 decision=refused note="split story 2"
 question terminal=7 options=2 wait=1762850000123
 ended terminal=9
 handover terminal=8 workflow=plan-work-review
+clone decision=granted project=app url=git@github.com:acme/app.git
 restarted
 ```
 
@@ -197,6 +223,8 @@ restarted
 | `stopped terminal=N` | You stopped the worker. | Nothing. It is no longer yours. |
 | `ended terminal=N` | The user closed the worker's terminal, removed its project or deleted its worktree. | Tell the user. It is no longer yours. |
 | `handover terminal=N workflow=W` | The user started worker N from Kelpie's form and handed it to you. It already runs its starting prompt. | Load the `workflows:W` skill, record the step the worker is in, and take it through the workflow. Without `workflow`, follow the worker and report to the user when it is done. |
+| `clone decision=granted project=P url=U` | The user cloned the repository as project P. | Start the worker that needed it in project P. |
+| `clone decision=refused url=U` | The user does not want the repository cloned. | Ask the user how to go on with the task that needed it. |
 | `restarted` | Kelpie quit or was unreachable and answers again. Terminal numbers may have changed. | `kelpie worker list` to learn the new numbers, then start a new wait. |
 
 An unknown kind may appear in a later Kelpie. Read its terminal and run `kelpie worker show`.

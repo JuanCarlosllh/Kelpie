@@ -939,7 +939,7 @@ wait_text "$orchestrator_terminal" "workers=[]=listed"
 if bin/kelpie state --socket "$orchestrator_socket" >/dev/null 2>&1; then fail "the orchestrator socket answered state"; fi
 if bin/kelpie invoke app.quit --socket "$orchestrator_socket" >/dev/null 2>&1; then fail "the orchestrator socket ran app.quit"; fi
 bin/kelpie ping >/dev/null || fail "app.quit on the orchestrator socket quit the app"
-[[ "$(bin/kelpie commands --socket "$orchestrator_socket" | jq -c '[.[].id]')" == '["worker.start","worker.list","worker.show","worker.send","worker.interrupt","worker.stop","worker.step","worker.approve","worker.questions","worker.answer","worker.workflows","agent.list"]' ]] \
+[[ "$(bin/kelpie commands --socket "$orchestrator_socket" | jq -c '[.[].id]')" == '["worker.start","worker.list","worker.show","worker.send","worker.interrupt","worker.stop","worker.step","worker.approve","worker.questions","worker.answer","worker.workflows","agent.list","project.list","project.requestClone"]' ]] \
     || fail "the orchestrator socket lists more than the orchestration commands"
 fails_with "skips permissions" worker.start project=crew name=skip prompt=go mode=bypassPermissions
 [[ "$(readlink "$KELPIE_ORCHESTRATOR/.kelpie/workflows-plugin/skills")" == "$KELPIE_WORKFLOWS" ]] || fail "the workflows plugin does not load the workflows folder"
@@ -1036,6 +1036,22 @@ bin/kelpie worker stop --socket "$orchestrator_socket" "$form_terminal" >/dev/nu
 bin/kelpie wait --socket "$orchestrator_socket" --timeout 10 >"$waited" 2>&1 || fail "kelpie wait after the handover's stop failed: $(cat "$waited")"
 grep -qx "stopped terminal=$form_terminal" "$waited" || fail "kelpie wait did not return the stop of the handed-over worker: $(cat "$waited")"
 bin/kelpie invoke terminal.close "terminal=$form_terminal" force=true >/dev/null || fail "terminal.close of the handed-over worker failed"
+library="$(dirname "$crew")/library"
+GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git init -q -b main "$library"
+GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -c user.name=Kelpie -c user.email=kelpie@example.invalid -C "$library" commit -q --allow-empty -m first
+library_url="file://$library"
+[[ "$(bin/kelpie projects --socket "$orchestrator_socket" | jq -c '[.[] | select(.name == "crew") | .remote]')" == '[null]' ]] \
+    || fail "kelpie projects did not list the workers' repository"
+bin/kelpie projects request-clone --socket "$orchestrator_socket" --url "$library_url" --reason "smoke needs it" >/dev/null \
+    || fail "kelpie projects request-clone failed"
+if bin/kelpie invoke project.clone --socket "$orchestrator_socket" "url=$library_url" >/dev/null 2>&1; then fail "the orchestrator socket cloned"; fi
+fails_with "projects folder" --timeout 60 project.clone "url=$library_url"
+bin/kelpie invoke settings.set key=orchestrator.projects-folder "value=$(dirname "$crew")/cloned" >/dev/null || fail "settings.set of the projects folder failed"
+bin/kelpie invoke --timeout 60 project.clone "url=$library_url" >/dev/null || fail "project.clone failed"
+bin/kelpie wait --socket "$orchestrator_socket" --timeout 10 >"$waited" 2>&1 || fail "kelpie wait after a clone failed: $(cat "$waited")"
+grep -qx "clone decision=granted project=library url=$library_url" "$waited" || fail "kelpie wait did not wake with the clone: $(cat "$waited")"
+[[ "$(bin/kelpie projects --socket "$orchestrator_socket" | jq -r '[.[] | select(.name == "library")][0].remote')" == "$library_url" ]] \
+    || fail "the clone is not a project with its remote"
 bin/kelpie wait --socket "$orchestrator_socket" --timeout 60 >"$waited" 2>&1 &
 wait_pid=$!
 sleep 0.5

@@ -13,6 +13,13 @@ struct WorkerDashboardView: View {
         VStack(alignment: .leading, spacing: 0) {
             Divider()
             header(groups)
+            if !model.cloneRequests.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(model.cloneRequests, id: \.url) { CloneBox(request: $0, model: model) }
+                }
+                .padding(.horizontal, 12)
+                .padding(.bottom, 8)
+            }
             if !groups.isEmpty {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 10) {
@@ -229,5 +236,61 @@ private struct ApprovalBox: View {
 
     private func decide(granted: Bool) {
         model.decideApproval(of: terminal, granted: granted, note: note)
+    }
+}
+
+/// Only the user clones. A failure stays in the box, so the user can fix its cause and clone again.
+private struct CloneBox: View {
+    let request: CloneRequest
+    let model: WorkspaceModel
+    @State private var isCloning = false
+    @State private var problem: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Image(systemName: "square.and.arrow.down.fill").foregroundStyle(.orange).accessibilityHidden(true)
+                Text("Clone").font(.callout.weight(.semibold))
+                Text(request.url).font(.callout.monospaced()).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
+            }
+            Text(request.reason).font(.callout).foregroundStyle(.secondary).lineLimit(3).textSelection(.enabled)
+            HStack(spacing: 6) {
+                Button("Clone", action: clone)
+                    .buttonStyle(.borderedProminent)
+                    .tint(.orange)
+                    .controlSize(.small)
+                    .disabled(isCloning)
+                    .help("Clone the repository into the projects folder of Settings > Orchestrator and add it as a project")
+                Button("Refuse", role: .destructive) { model.refuseClone(request.url) }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .disabled(isCloning)
+                    .help("Tell the orchestrator that you do not want this repository")
+                if isCloning {
+                    ProgressView().controlSize(.small)
+                    Text("Cloning…").foregroundStyle(.secondary)
+                } else if let problem {
+                    Text(problem).foregroundStyle(.red).lineLimit(3).textSelection(.enabled)
+                }
+            }
+        }
+        .padding(8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.orange.opacity(0.12), in: .rect(cornerRadius: 7, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Clone request: \(request.url)")
+    }
+
+    private func clone() {
+        problem = nil
+        isCloning = true
+        Task {
+            defer { isCloning = false }
+            do {
+                try await model.cloneProject(request.url)
+            } catch {
+                problem = FailureText.of(error, from: .cloneProject)?.details ?? String(describing: error)
+            }
+        }
     }
 }

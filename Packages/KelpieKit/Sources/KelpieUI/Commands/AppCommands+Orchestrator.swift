@@ -1,3 +1,4 @@
+import Foundation
 import KelpieCore
 
 extension AppCommands {
@@ -36,12 +37,32 @@ extension AppCommands {
             try await window.answerWorker(WorkerAnswerRequest(arguments: arguments))
         }
         registerApprovalsAndWorkflows(in: registry, window: window)
+        registerProjects(in: registry, window: window, settings: settings)
         registerStartForm(in: registry, window: window)
         registry.register(.newOrchestratorSession) { arguments in
             var rest = arguments
             let force = try rest.takeFlag("force")
             try rest.rejectUnknown()
             try await window.newOrchestratorSession(force: force)
+        }
+    }
+
+    private static func registerProjects(in registry: CommandRegistry, window: MainWindow, settings: SettingsWindow) {
+        registry.register(answering: .listProjects) { arguments in
+            try arguments.rejectUnknown()
+            return try await .projects(window.projectListings())
+        }
+        registry.register(.requestClone) { arguments in
+            try window.requestClone(CloneRequest(arguments: arguments))
+        }
+        registry.register(answering: .cloneProject) { arguments in
+            try arguments.rejectUnknown(allowing: "url")
+            let folder = ProjectsFolder.path(values: settings.model.values, home: NSHomeDirectory())
+            return try await .projects([window.cloneProject(CloneRequest.url(in: arguments), into: folder)])
+        }
+        registry.register(.refuseClone) { arguments in
+            try arguments.rejectUnknown(allowing: "url")
+            try window.refuseClone(CloneRequest.url(in: arguments))
         }
     }
 

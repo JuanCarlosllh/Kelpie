@@ -99,6 +99,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             workers: WorkerFile.resolve(environment: Self.environment, home: NSHomeDirectory(), variant: Self.variant.rawValue),
             transcripts: ClaudeTranscripts { [terminals] in await terminals.shellEnvironment() },
             events: workerEvents,
+            repositories: GitRepositories { [terminals] in await terminals.shellEnvironment() },
         )
         window.apply(FileVisibility(values: savedSettings))
         window.apply(DiffLayout(values: savedSettings))

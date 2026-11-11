@@ -5,8 +5,9 @@ public extension MainWindow {
     /// Set before `restore()`, so the orchestrator's tabs restart in its folder and its workers are known.
     func useOrchestrator(
         _ orchestrator: any OrchestratorPreparing, workers: any WorkerStoring, transcripts: any TranscriptReading, events: WorkerEvents,
+        repositories: any RepositoryCloning,
     ) {
-        let orchestration = Orchestration(folder: orchestrator, store: workers, transcripts: transcripts, events: events)
+        let orchestration = Orchestration(folder: orchestrator, store: workers, transcripts: transcripts, events: events, repositories: repositories)
         orchestration.onChange = { [weak self] in self?.syncWorkerRows() }
         self.orchestration = orchestration
         workspace.orchestratorFolder = orchestrator.folder

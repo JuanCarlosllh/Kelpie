@@ -104,6 +104,21 @@ bin/kelpie agents
 
 `agent.list` is an orchestration command. It answers every terminal with an agent, in the order of the Control Panel's spaces and tabs, each with `terminal`, `project`, the project's name, or Orchestrator or Scratchpad, `branch` when the space has one, `agent`, `since` as ISO 8601 text, and `worker`, true for a worker the orchestrator owns. `AgentListing` in KelpieCore keeps only those fields, so no prompt or question text of any agent, worker or not, leaves through it. `agentListings` in `MainWindow+Workers` builds it.
 
+Projects and clones: the orchestrator matches a task to a project by the project's remote, and only the user clones a repository it lacks:
+
+```
+bin/kelpie invoke project.list
+bin/kelpie projects
+bin/kelpie invoke project.requestClone url=URL reason=TEXT
+bin/kelpie projects request-clone --url URL --reason TEXT
+bin/kelpie invoke --timeout 600 project.clone url=URL
+bin/kelpie invoke project.refuseClone url=URL
+```
+
+`project.list` and `project.requestClone` are orchestration commands. `project.list` answers every project in the user's order with `name`, `folder` and `remote`, the URL of `origin` that `git remote get-url` reads in 5 s, missing outside git or without one. `project.requestClone` needs a `url` and a `reason`, and keeps the request in `Orchestration` until the user decides. A second request for the same repository replaces the first. Requests live as long as the app process, so a relaunch drops them, and the orchestrator asks again after `restarted`. Each shows on the dashboard below its header as an orange box with the URL, the reason, Clone and Refuse. The oldest counts as an approval of the orchestrator's first terminal, so it adds one to the waiting badge and posts the approval notification.
+
+`project.clone` and `project.refuseClone` are the box's buttons and stay off the orchestrator's socket, as `approval.grant` does. `project.clone` clones into the Projects folder of Settings > Orchestrator, `orchestrator.projects-folder`, where `~` is the home folder and a relative path counts as unset. The folder is the repository's name from the URL without `.git`. A folder that already holds a clone with the same remote is added without a clone, and any other folder fails. Kelpie adds the clone as a project, answers it as `project.list` does, drops the request and raises `clone decision=granted project=NAME url=URL`. A failure, such as an unset folder or a clone that git refuses, keeps the request and shows in red in the box, so the user can fix the cause and clone again. `project.refuseClone` raises `clone decision=refused url=URL`. A clone event carries no terminal. `CloneRequest` in KelpieCore accepts only https, ssh, scp-like `user@host:path` and file URLs, so neither a transport that runs a command, such as `ext::`, nor a leading dash that git would read as an option gets through. `GitRepositories` in KelpieGit runs `git clone -- URL PATH` with no timeout and `GIT_TERMINAL_PROMPT=0`, in the login environment, so the user's SSH keys and credential helpers work.
+
 Read and steer: these commands act only on owned workers, named by terminal, and fail for any other terminal with "terminal N is not a worker of the orchestrator":
 
 ```
