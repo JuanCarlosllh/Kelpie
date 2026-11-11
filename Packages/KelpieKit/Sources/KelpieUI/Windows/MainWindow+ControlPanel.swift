@@ -79,6 +79,8 @@ extension MainWindow {
     func controlPanelSnapshot() -> ControlPanelSnapshot {
         var board = controlPanel
         board.cards = controlPanelCards()
-        return ControlPanelSnapshot(isShown: board.isShown, filter: board.filter, lanes: board.lanes, board: board.shownLanes)
+        return ControlPanelSnapshot(
+            isShown: board.isShown, filter: board.filter, lanes: board.lanes, board: board.shownLanes, waiting: waitingItems().count,
+        )
     }
 }

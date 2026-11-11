@@ -885,6 +885,8 @@ for _ in $(seq 50); do [[ "$(ps -o args= -p "$resume_child")" == -* ]] && break;
 wait_state "[.terminals[] | select(.id == $resume_terminal)][0].foreground" null "the resumed tab still reported a program at its prompt"
 bin/kelpie invoke terminal.close "terminal=$resume_terminal" >/dev/null || fail "terminal.close of the resumed tab failed"
 
+# The copy runs in the background, so a waiting worker would ask macOS for notification permission on the user's screen.
+bin/kelpie invoke settings.set key=general.notify-waiting value=false >/dev/null || fail "settings.set of the notifications failed"
 crew="$(mktemp -d)/crew"
 mkdir "$crew"
 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -C "$crew" init -q -b main
@@ -954,6 +956,7 @@ bin/kelpie worker step --socket "$orchestrator_socket" "$worker_terminal" "plan 
 bin/kelpie worker approve --socket "$orchestrator_socket" "$worker_terminal" --summary - <<<'Plan ready' >/dev/null || fail "kelpie worker approve failed"
 [[ "$(state '[.orchestrator.pendingApprovals, .orchestrator.workers[0].approval] | tostring')" == '[1,"Plan ready"]' ]] \
     || fail "state did not report the pending approval"
+[[ "$(state '.windows[0].controlPanel.waiting')" == 1 ]] || fail "the waiting badge did not count the approval"
 if bin/kelpie invoke approval.grant "terminal=$worker_terminal" --socket "$orchestrator_socket" >/dev/null 2>&1; then fail "the orchestrator socket granted an approval"; fi
 wait_state ".orchestrator.workers[0].agent" idle "the worker's agent never showed idle"
 fails_with "not a worker of the orchestrator" worker.send "terminal=$orchestrator_terminal" text=hi
@@ -980,6 +983,7 @@ grep -qE "^question terminal=$worker_terminal options=2 wait=[0-9]+$" "$waited" 
 question="$(bin/kelpie worker questions --socket "$orchestrator_socket")" || fail "kelpie worker questions failed"
 [[ "$(jq -c '[.[0].terminal, .[0].question, .[0].options]' <<<"$question")" == "[$worker_terminal,\"Which colour?\",[\"Red\",\"Blue\"]]" ]] \
     || fail "kelpie worker questions did not list the question: $question"
+[[ "$(state '.windows[0].controlPanel.waiting')" == 2 ]] || fail "the waiting badge did not count the question and the approval"
 fails_with "has options 1 to 2, not 3" worker.answer "terminal=$worker_terminal" option=3
 fails_with "now waits on another question" worker.answer "terminal=$worker_terminal" option=1 wait=1
 bin/kelpie worker answer --socket "$orchestrator_socket" "$worker_terminal" 2 --wait "$(jq -r '.[0].wait' <<<"$question")" >/dev/null \

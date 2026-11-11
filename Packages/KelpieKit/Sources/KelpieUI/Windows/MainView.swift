@@ -39,6 +39,7 @@ public final class WorkspaceModel {
     var agentsCollapsed: Set<Space> = []
     var controlPanel = ControlPanelBoard()
     var workerRows: [WorkerRow] = []
+    var waitingBadge = 0
     var controlPanelFocusRequested = false
     var panes: [PaneID: PaneStrip] = [:]
     var sidebar = NavigationSplitViewVisibility.all

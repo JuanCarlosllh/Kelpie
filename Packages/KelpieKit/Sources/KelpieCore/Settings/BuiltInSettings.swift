@@ -13,6 +13,12 @@ public extension SettingDescriptor {
         key: "general.claude-usage", title: "Show Claude usage", keywords: ["quota", "limit", "toolbar", "anthropic"], section: .general,
         group: "Toolbar", kind: .toggle, note: "Reads the login of Claude Code to show its 5 hour and weekly limits.", fallback: .bool(true),
     )
+    static let notifyWaiting = SettingDescriptor(
+        key: "general.notify-waiting", title: "Notify when an agent waits", keywords: ["notification", "alert", "question", "permission", "approval"],
+        section: .general, group: "Notifications", kind: .toggle,
+        note: "Shows a macOS notification when an agent or an approval starts waiting on you while Kelpie is in the background.",
+        fallback: .bool(true),
+    )
     static let fontFamily = SettingDescriptor(
         key: "terminal.font-family", title: "Font family", keywords: ["typeface"], section: .terminal, group: "Font", kind: .fontFamily,
     )
@@ -92,7 +98,7 @@ public extension SettingDescriptor {
 
 public enum BuiltInSettings {
     public static let all: [SettingDescriptor] = [
-        .appIcon, .showClaudeUsage,
+        .appIcon, .showClaudeUsage, .notifyWaiting,
         .fontFamily, .fontSize, .fontThicken,
         .themeLight, .themeDark,
         .cursorStyle, .cursorBlink,

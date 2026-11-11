@@ -30,6 +30,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
     var controlPanel = ControlPanelBoard()
     var orchestration: Orchestration?
     let sessionTokens = SessionTokenTasks()
+    let waitingAlerts = WaitingAlerts()
     var foregrounds = TerminalForegrounds()
     let agentIntegrations: [any AgentIntegration]
     let documentKinds: [any DocumentKind]

@@ -105,14 +105,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         dockIcon.apply(AppIconStyle(values: savedSettings))
         window.onJiraProblem = { [weak settings] in settings?.model.showJiraProblem($0) }
         window.apply(JiraAccount(values: savedSettings))
-        let sessionFiles = ClaudeSessionFiles { [terminals] in await terminals.shellEnvironment() }
-        window.startClaudeUsage(
-            ClaudeUsageAPI { [terminals] in await terminals.shellEnvironment() },
-            history: UsageHistoryFile.resolve(environment: Self.environment, home: NSHomeDirectory(), variant: Self.variant.rawValue),
-            activity: sessionFiles,
-            visibility: ClaudeUsageVisibility(values: savedSettings),
-        )
-        window.startSessionTokens(sessionFiles)
+        startClaudeUsage()
+        window.notifyWaiting(through: WaitingNotifications { [window] in window.openWaiting($0) }) { [settings] in
+            WaitingNotices.isOn(settings.model.values)
+        }
         window.show()
         #if DEBUG
             activity = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "Kelpie control channel")
@@ -129,6 +125,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             await window.refreshWorktrees()
             window.startPullRequestPolling()
         }
+    }
+
+    private func startClaudeUsage() {
+        let sessionFiles = ClaudeSessionFiles { [terminals] in await terminals.shellEnvironment() }
+        window.startClaudeUsage(
+            ClaudeUsageAPI { [terminals] in await terminals.shellEnvironment() },
+            history: UsageHistoryFile.resolve(environment: Self.environment, home: NSHomeDirectory(), variant: Self.variant.rawValue),
+            activity: sessionFiles,
+            visibility: ClaudeUsageVisibility(values: savedSettings),
+        )
+        window.startSessionTokens(sessionFiles)
     }
 
     func applicationShouldTerminate(_: NSApplication) -> NSApplication.TerminateReply {

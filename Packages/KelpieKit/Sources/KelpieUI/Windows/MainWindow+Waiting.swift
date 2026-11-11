@@ -1,0 +1,53 @@
+import AppKit
+import KelpieCore
+import SwiftUI
+
+/// Without a notifier, as in tests, only the badge shows.
+@MainActor
+final class WaitingAlerts {
+    var notices = WaitingNotices(launched: Date())
+    var notifier: (any WaitingNotifying)?
+    var isOn: () -> Bool = { true }
+}
+
+public extension MainWindow {
+    func notifyWaiting(through notifier: any WaitingNotifying, isOn: @escaping () -> Bool) {
+        waitingAlerts.notifier = notifier
+        waitingAlerts.isOn = isOn
+    }
+
+    /// The Control Panel answers agents, and only the orchestrator's dashboard grants or refuses an approval.
+    func openWaiting(_ kind: WaitingItem.Kind) {
+        switch kind {
+        case .agent: run(.showControlPanel)
+        case .approval: run(.selectSpace, ["space": "orchestrator"])
+        }
+        if !window.isVisible { show() }
+    }
+}
+
+extension MainWindow {
+    func syncWaiting() {
+        let items = waitingItems()
+        if model.waitingBadge != items.count { model.waitingBadge = items.count }
+        toolbar.showWaiting(waitingBadgeView(), count: items.count)
+        guard let notifier = waitingAlerts.notifier else { return }
+        for item in waitingAlerts.notices.new(in: items, isActive: NSApp.isActive, isOn: waitingAlerts.isOn()) {
+            notifier.notify(item, place: workspace.space(of: item.terminal).map { WindowTitle(of: $0, in: workspace).title } ?? "Kelpie")
+        }
+    }
+
+    func waitingItems() -> [WaitingItem] {
+        let approvals = (orchestration?.roster.workers ?? []).reduce(into: [TerminalID: PendingApproval]()) { found, worker in
+            if let approval = worker.approval, let terminal = workspace.terminal(holding: worker.session) { found[terminal] = approval }
+        }
+        return WaitingItem.all(agents: agents.live, approvals: approvals)
+    }
+
+    private func waitingBadgeView() -> NSView {
+        let badge = NSHostingView(rootView: WaitingBadge(model: model) { [weak self] in self?.run(.showControlPanel) })
+        badge.sizingOptions = .intrinsicContentSize
+        badge.setFrameSize(badge.fittingSize)
+        return badge
+    }
+}
