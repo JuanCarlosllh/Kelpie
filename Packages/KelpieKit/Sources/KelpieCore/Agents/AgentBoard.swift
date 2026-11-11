@@ -19,6 +19,11 @@ public struct BoardCard: Equatable, Sendable, Identifiable {
         terminal
     }
 
+    /// A done or idle agent waits for a prompt, so the board offers to close its tab.
+    public var isBetweenTurns: Bool {
+        state == .done || state == .idle
+    }
+
     public init(
         terminal: TerminalID,
         space: Space,
@@ -155,10 +160,11 @@ public extension AgentBoard {
 }
 
 public extension AgentStatus {
-    /// A new tool or prompt in the same state, which the board shows and nothing else needs.
+    /// A new tool or prompt in the same state, which the board shows and nothing else needs. The sidebar shows subagents too.
     func differsOnlyInDetail(from other: AgentStatus) -> Bool {
         self != other && kind == other.kind && state == other.state && since == other.since && processID == other.processID
             && agentSession == other.agentSession && folder == other.folder && options == other.options
+            && detail.subagents == other.detail.subagents
     }
 }
 
