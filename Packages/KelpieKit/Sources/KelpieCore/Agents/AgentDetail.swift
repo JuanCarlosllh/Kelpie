@@ -41,16 +41,16 @@ public struct AgentDetail: Codable, Equatable, Sendable {
     /// A host of an older build sends no subagents.
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.init(
-            prompt: try container.decodeIfPresent(String.self, forKey: .prompt),
-            tool: try container.decodeIfPresent(String.self, forKey: .tool),
-            target: try container.decodeIfPresent(String.self, forKey: .target),
-            question: try container.decodeIfPresent(String.self, forKey: .question),
-            choices: try container.decodeIfPresent(AgentChoices.self, forKey: .choices),
-            toolUse: try container.decodeIfPresent(String.self, forKey: .toolUse),
-            asking: try container.decodeIfPresent(String.self, forKey: .asking),
-            toolAt: try container.decodeIfPresent(Date.self, forKey: .toolAt),
-            subagents: try container.decodeIfPresent([Subagent].self, forKey: .subagents) ?? [],
+        try self.init(
+            prompt: container.decodeIfPresent(String.self, forKey: .prompt),
+            tool: container.decodeIfPresent(String.self, forKey: .tool),
+            target: container.decodeIfPresent(String.self, forKey: .target),
+            question: container.decodeIfPresent(String.self, forKey: .question),
+            choices: container.decodeIfPresent(AgentChoices.self, forKey: .choices),
+            toolUse: container.decodeIfPresent(String.self, forKey: .toolUse),
+            asking: container.decodeIfPresent(String.self, forKey: .asking),
+            toolAt: container.decodeIfPresent(Date.self, forKey: .toolAt),
+            subagents: container.decodeIfPresent([Subagent].self, forKey: .subagents) ?? [],
         )
     }
 

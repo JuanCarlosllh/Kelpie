@@ -13,7 +13,10 @@ struct ClaudeSubagentTests {
     }
 
     @Test func anAgentCallStartsASubagentWithItsTypeAndTask() {
-        let started = report("PreToolUse", #""tool_name":"Agent","tool_use_id":"t1","tool_input":{"description":"Find callers","subagent_type":"Explore","prompt":"p"}"#)
+        let started = report(
+            "PreToolUse",
+            #""tool_name":"Agent","tool_use_id":"t1","tool_input":{"description":"Find callers","subagent_type":"Explore","prompt":"p"}"#,
+        )
 
         #expect(started?.change == .working)
         #expect(started?.subagent == .started(Subagent(id: "t1", type: "Explore", task: "Find callers")))

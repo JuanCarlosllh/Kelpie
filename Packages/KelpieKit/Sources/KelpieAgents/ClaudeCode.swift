@@ -105,7 +105,7 @@ public struct ClaudeCode: AgentIntegration {
 
     /// A subagent's tools are its own work. Its hand-back tool only delivers its report.
     static func change(of hook: Hook) -> AgentChange? {
-        if Self.toolEvents.contains(hook.hookEventName), hook.agentId != nil {
+        if toolEvents.contains(hook.hookEventName), hook.agentId != nil {
             return hook.toolName == "SubagentHandback" ? nil : .background
         }
         return switch hook.hookEventName {
