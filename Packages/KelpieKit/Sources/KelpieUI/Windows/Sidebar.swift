@@ -18,7 +18,7 @@ struct Sidebar: View {
         let spaced = SidebarRow.spaced(in: rows, byProject: model.groupBy == .project)
         let groups = ProjectDrag.groups(of: rows, frames: frames)
         ScrollViewReader { proxy in
-            ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 0) {
                     controlPanelItem(isSelected: highlighted == SidebarRow.controlPanelID)
                     SidebarItem(isSelected: highlighted == SidebarRow.orchestratorID, isEmphasized: isEmphasized) {
@@ -38,57 +38,61 @@ struct Sidebar: View {
                     .onTapGesture { leave(to: .scratchpad) }
                     .accessibilityAction { leave(to: .scratchpad) }
                     .accessibilityActions { AgentActions(model: model, space: .scratchpad) }
-                    .id(SidebarRow.scratchpadID)
                     ProjectsHeader(model: model)
-                    if model.projectOrder == .activity, rows.isEmpty {
-                        Text("No agents in projects")
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 8)
-                            .padding(.top, 6)
-                    }
-                    ForEach(rows) { row in
-                        if case let .group(group, count) = row {
-                            SidebarGroupHeader(group: group, count: count)
-                                .padding(.top, spaced.contains(row.id) ? Self.projectGap : 0)
-                                .id(row.id)
-                                .transition(.opacity)
-                                .zIndex(1)
-                        } else {
-                            SidebarItem(isSelected: highlighted == row.id, isEmphasized: isEmphasized) {
-                                SpaceAgents(model: model, space: row.space, state: model.rowState(of: row), indent: indent(of: row)) {
-                                    content(of: row)
-                                        .padding(.leading, indent(of: row))
-                                }
-                            }
-                            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.coordinates)) } action: { frames[row.id] = $0 }
-                            .modifier(ProjectDragSource(project: movable(row)?.id))
-                            .padding(.top, spaced.contains(row.id) ? Self.projectGap : 0)
-                            .disabled(row.isDeleting)
-                            .onTapGesture { tap(row) }
-                            .accessibilityAction { tap(row) }
-                            .accessibilityValue(row.accessibilityValue)
-                            .accessibilityActions { if !row.isDeleting { actions(for: row) } }
-                            .contextMenu { if !row.isDeleting { menu(for: row) } }
-                            .id(row.id)
-                            .transition(.opacity.combined(with: .move(edge: .top)))
-                            // Rows slide in from under their header, so the header keeps the hover.
-                            .zIndex(row.isHeader ? 1 : 0)
-                        }
-                    }
                 }
                 .padding(.horizontal, 8)
-                .coordinateSpace(.named(Self.coordinates))
-                .overlay(alignment: .topLeading) {
-                    if let slot = marker.slot, let line = ProjectDrag.markerY(slot: slot, in: groups) {
-                        ProjectInsertionMarker()
-                            .padding(.horizontal, 8)
-                            .offset(y: line - 1)
-                            .allowsHitTesting(false)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        if model.projectOrder == .activity, rows.isEmpty {
+                            Text("No agents in projects")
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                                .padding(.horizontal, 8)
+                                .padding(.top, 6)
+                        }
+                        ForEach(rows) { row in
+                            if case let .group(group, count) = row {
+                                SidebarGroupHeader(group: group, count: count)
+                                    .padding(.top, spaced.contains(row.id) ? Self.projectGap : 0)
+                                    .id(row.id)
+                                    .transition(.opacity)
+                                    .zIndex(1)
+                            } else {
+                                SidebarItem(isSelected: highlighted == row.id, isEmphasized: isEmphasized) {
+                                    SpaceAgents(model: model, space: row.space, state: model.rowState(of: row), indent: indent(of: row)) {
+                                        content(of: row)
+                                            .padding(.leading, indent(of: row))
+                                    }
+                                }
+                                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.coordinates)) } action: { frames[row.id] = $0 }
+                                .modifier(ProjectDragSource(project: movable(row)?.id))
+                                .padding(.top, spaced.contains(row.id) ? Self.projectGap : 0)
+                                .disabled(row.isDeleting)
+                                .onTapGesture { tap(row) }
+                                .accessibilityAction { tap(row) }
+                                .accessibilityValue(row.accessibilityValue)
+                                .accessibilityActions { if !row.isDeleting { actions(for: row) } }
+                                .contextMenu { if !row.isDeleting { menu(for: row) } }
+                                .id(row.id)
+                                .transition(.opacity.combined(with: .move(edge: .top)))
+                                // Rows slide in from under their header, so the header keeps the hover.
+                                .zIndex(row.isHeader ? 1 : 0)
+                            }
+                        }
                     }
+                    .padding(.horizontal, 8)
+                    .coordinateSpace(.named(Self.coordinates))
+                    .overlay(alignment: .topLeading) {
+                        if let slot = marker.slot, let line = ProjectDrag.markerY(slot: slot, in: groups) {
+                            ProjectInsertionMarker()
+                                .padding(.horizontal, 8)
+                                .offset(y: line - 1)
+                                .allowsHitTesting(false)
+                        }
+                    }
+                    .onDrop(of: [ProjectDrag.type], delegate: ProjectDrop(model: model, groups: groups, marker: $marker))
+                    .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: rows.map(\.id))
                 }
-                .onDrop(of: [ProjectDrag.type], delegate: ProjectDrop(model: model, groups: groups, marker: $marker))
-                .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: rows.map(\.id))
             }
             .focusable(interactions: .edit)
             .focusEffectDisabled()
@@ -156,7 +160,6 @@ struct Sidebar: View {
         }
         .onTapGesture(perform: showControlPanel)
         .accessibilityAction { showControlPanel() }
-        .id(SidebarRow.controlPanelID)
     }
 
     private var isEmphasized: Bool {

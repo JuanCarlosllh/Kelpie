@@ -9,7 +9,7 @@ Sorting and grouping: `invoke sidebar.sort mode=manual|activity|added|name` and 
 ## Gotchas
 
 - SwiftUI writes the sidebar's `NSSplitViewItem` limits from `navigationSplitViewColumnWidth` on every update, so limits set on the item are lost. `SidebarSplit` only reads the width after a drag. lldb stops on an exception inside `setPosition:ofDividerAt:`, so test a drag in the running app with mouse events.
-- The sidebar is our own `ScrollView` and `VStack`, not a `List`. On macOS 26 a `List` does not animate inserted or removed rows. `SidebarRow.rows` builds one flat list with stable IDs for transitions, scrolling and keyboard stops.
+- The sidebar is our own `ScrollView` and `VStack`, not a `List`. On macOS 26 a `List` does not animate inserted or removed rows. `SidebarRow.rows` builds one flat list with stable IDs for transitions, scrolling and keyboard stops. Control Panel, Scratchpad and the Projects header sit above the `ScrollView`, so only the project rows scroll and the others stay visible.
 - `TerminalStack` gives the keys to the focused terminal when it changes. It does not when the sidebar has focus and the space changed, so arrow keys stay in the sidebar.
 - To give the keys back from the sidebar, make the terminal first responder and let SwiftUI follow. Writing `isFocused = false` resigns the terminal too, and the window keeps the keys.
 - A sidebar focus request during the hide animation lands, then the collapse takes it away. `make smoke` waits after a hide. Showing the sidebar without animation is worse: the finished hide hides it again.
