@@ -12,7 +12,7 @@ A worker is named by its `terminal` number. Use that number whenever a command a
 ## Start a worker
 
 ```
-kelpie worker start --project <name|folder|id> --name <branch> --prompt - [--model <model>] [--mode <mode>] <<'PROMPT'
+kelpie worker start --project <name|folder|id> --name <branch> --prompt - [--model <model>] [--mode <mode>] [--workflow <name>] <<'PROMPT'
 <the task, in full>
 PROMPT
 ```
@@ -23,6 +23,7 @@ PROMPT
 - **`--model`** takes a Claude model such as `opus` or `sonnet`. **`--mode`** takes `acceptEdits`, `auto`, `dontAsk`, `manual` or `plan`. Leave both out to use the user's defaults.
 - **Kelpie refuses any way to skip permissions.** Never try `bypassPermissions` or a dangerous flag.
 - **The worker cap** is a setting, 4 by default. A start past it fails with an error that names the cap. Tell the user and wait for a worker to finish instead of retrying.
+- **`--workflow`** names the workflow skill you follow for this worker. The user's dashboard shows it.
 - **The project** is the user's project name, such as `kelpie`. An unknown name fails with the list of projects.
 
 The result is the new worker:
@@ -37,7 +38,7 @@ The result is the new worker:
 kelpie worker list
 ```
 
-It prints a JSON array of the workers you own, oldest first, each with `terminal`, `project`, `worktree`, `branch` and `agent`. The agent is `idle`, `running`, `waiting` or `done`, and missing until the worker's Claude Code reports. A worker whose terminal the user closed is no longer yours.
+It prints a JSON array of the workers you own, oldest first, each with `terminal`, `project`, `worktree`, `branch`, `agent`, `since`, `workflow`, `step` and `lastMessageLine`, the first line of its last message. A field without a value is missing. The agent is `idle`, `running`, `waiting` or `done`, and missing until the worker's Claude Code reports. A worker whose terminal the user closed is no longer yours.
 
 Your workers belong to the orchestrator role, not to this conversation. After a new orchestrator session or a relaunch of Kelpie, run `kelpie worker list` to find them again.
 
@@ -47,7 +48,7 @@ Your workers belong to the orchestrator role, not to this conversation. After a 
 kelpie worker show <terminal>
 ```
 
-It prints the worker with `agent`, `since` and `seconds`, the time in that state, and `lastMessage`, what the worker said at the end of its most recent finished turn, with `finished`, when that turn ended:
+It prints the worker with `agent`, `since` and `seconds`, the time in that state, and `lastMessage`, what the worker said at the end of its most recent finished turn, with `finished`, when that turn ended, and the `workflow` and `step` you recorded:
 
 ```
 {"agent":"done","branch":"ACME-12/fix-login","finished":"2026-11-10T16:40:12Z","lastMessage":"Fixed the login form. Tests pass.","project":"kelpie","seconds":42,"since":"2026-11-10T16:40:12Z","terminal":7,"worktree":"/Users/me/kelpie/workspaces/kelpie/acme-12-fix-login"}
@@ -55,6 +56,14 @@ It prints the worker with `agent`, `since` and `seconds`, the time in that state
 
 - **`lastMessage` is missing until the worker finishes its first turn.** An interrupted turn leaves the message of the turn before.
 - **`waiting` means the worker asks the user something.** The user answers in Kelpie's Control Panel or the worker's terminal. Do not answer for them.
+
+## Record a worker's step
+
+```
+kelpie worker step <terminal> <step name>
+```
+
+Run it each time a worker moves to another step of its workflow, such as `plan`, `stories`, `work` or `review`. The name is free text. The user's dashboard shows it, `kelpie worker show` and `kelpie worker list` report it, and it survives a relaunch. Kelpie enforces no order, so follow your workflow.
 
 ## Send a worker text
 

@@ -22,6 +22,9 @@ extension AppCommands {
         registry.register(.stopWorker) { arguments in
             try await window.stop(WorkerTarget(arguments: arguments))
         }
+        registry.register(.stepWorker) { arguments in
+            try window.recordStep(WorkerStep(arguments: arguments))
+        }
         registry.register(.newOrchestratorSession) { arguments in
             var rest = arguments
             let force = try rest.takeFlag("force")

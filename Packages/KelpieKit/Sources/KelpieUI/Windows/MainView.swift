@@ -38,6 +38,7 @@ public final class WorkspaceModel {
     var agents: [Space: [AgentLine]] = [:]
     var agentsCollapsed: Set<Space> = []
     var controlPanel = ControlPanelBoard()
+    var workerRows: [WorkerRow] = []
     var controlPanelFocusRequested = false
     var panes: [PaneID: PaneStrip] = [:]
     var sidebar = NavigationSplitViewVisibility.all
@@ -244,20 +245,23 @@ struct MainView: View {
                     max: SidebarSplit.widths.upperBound,
                 )
         } detail: {
-            TerminalStackPane(stack: stack)
-                .overlay(alignment: .top) { Divider().allowsHitTesting(false) }
-                .overlay {
-                    if model.panes.isEmpty {
-                        ContentUnavailableView(
-                            "No Terminals",
-                            systemImage: "pawprint",
-                            description: Text("Open a terminal here with Command-T."),
-                        )
+            VStack(spacing: 0) {
+                TerminalStackPane(stack: stack)
+                    .overlay(alignment: .top) { Divider().allowsHitTesting(false) }
+                    .overlay {
+                        if model.panes.isEmpty {
+                            ContentUnavailableView(
+                                "No Terminals",
+                                systemImage: "pawprint",
+                                description: Text("Open a terminal here with Command-T."),
+                            )
+                        }
                     }
-                }
-                .overlay {
-                    if model.isControlPanelShown { ControlPanelView(model: model) }
-                }
+                if model.selected == .orchestrator { WorkerDashboardView(model: model) }
+            }
+            .overlay {
+                if model.isControlPanelShown { ControlPanelView(model: model) }
+            }
         }
         .inspector(isPresented: Bindable(model).isInspectorPresented) {
             Inspector(model: model)

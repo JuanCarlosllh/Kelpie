@@ -7,7 +7,7 @@ struct Worker: ParsableCommand {
     static let configuration = CommandConfiguration(
         abstract: "Start, list, read and steer the orchestrator's workers.",
         discussion: "In the orchestrator's terminal these reach Kelpie through the orchestrator's own socket. A worker is named by its terminal ID.",
-        subcommands: [Start.self, List.self, Show.self, Send.self, Interrupt.self, Stop.self],
+        subcommands: [Start.self, List.self, Show.self, Send.self, Interrupt.self, Stop.self, Step.self],
     )
 
     struct Start: ParsableCommand {
@@ -34,6 +34,9 @@ struct Worker: ParsableCommand {
         @Option(help: "Claude Code's permission mode: acceptEdits, auto, dontAsk, manual or plan. Defaults to the user's.")
         var mode: String?
 
+        @Option(help: "The workflow that takes the worker through its task, which the dashboard shows.")
+        var workflow: String?
+
         @OptionGroup var connection: Connection
 
         func run() {
@@ -42,6 +45,7 @@ struct Worker: ParsableCommand {
             arguments["issue"] = issue
             arguments["model"] = model
             arguments["mode"] = mode
+            arguments["workflow"] = workflow
             let response = connection.send(.invoke(id: CommandDescriptor.startWorker.id, arguments: arguments), defaultTimeout: 60)
             guard case let .answered(_, .worker(worker)) = response else { unexpected(response) }
             Output.print(worker)
@@ -122,6 +126,24 @@ struct Worker: ParsableCommand {
 
         func run() {
             Worker.invoke(CommandDescriptor.stopWorker, ["terminal": String(terminal)], connection: connection, timeout: 10)
+        }
+    }
+
+    struct Step: ParsableCommand {
+        static let configuration = CommandConfiguration(
+            abstract: "Record the step of its workflow that a worker is in, such as plan or review. The dashboard and show report it.",
+        )
+
+        @Argument(help: "The worker's terminal ID, from kelpie worker list.")
+        var terminal: Int
+
+        @Argument(help: "The step name, free text.")
+        var name: String
+
+        @OptionGroup var connection: Connection
+
+        func run() {
+            Worker.invoke(CommandDescriptor.stepWorker, ["terminal": String(terminal), "name": name], connection: connection)
         }
     }
 

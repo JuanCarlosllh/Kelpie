@@ -261,7 +261,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         updateIssuePanel()
         syncExtensions()
         model.busy = worktreeTasks.busy
-        model.agents = agentLines()
+        syncAgents()
         syncControlPanel()
         showFiles()
         model.panes = layout.panes.reduce(into: [:]) { strips, pane in

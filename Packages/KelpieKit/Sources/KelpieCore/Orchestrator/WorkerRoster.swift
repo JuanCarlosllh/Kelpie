@@ -11,17 +11,19 @@ public struct OwnedWorker: Codable, Equatable, Sendable {
     /// What the agent said at the end of its most recent finished turn, from its transcript.
     public var lastMessage: String?
     public var finished: Date?
+    public var workflow: String?
+    /// The step of its workflow, as the orchestrator last reported it.
+    public var step: String?
 
     public init(
-        session: SessionID, project: String, worktree: String, branch: String, started: Date, lastMessage: String? = nil, finished: Date? = nil,
+        session: SessionID, project: String, worktree: String, branch: String, started: Date, workflow: String? = nil,
     ) {
         self.session = session
         self.project = project
         self.worktree = worktree
         self.branch = branch
         self.started = started
-        self.lastMessage = lastMessage
-        self.finished = finished
+        self.workflow = workflow
     }
 }
 
@@ -77,6 +79,12 @@ public struct WorkerRoster: Equatable, Sendable {
         guard let index = workers.firstIndex(where: { $0.session == session }) else { return false }
         workers[index].lastMessage = message ?? workers[index].lastMessage
         workers[index].finished = date
+        return true
+    }
+
+    public mutating func step(_ session: SessionID, to name: String) -> Bool {
+        guard let index = workers.firstIndex(where: { $0.session == session }) else { return false }
+        workers[index].step = name
         return true
     }
 

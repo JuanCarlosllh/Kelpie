@@ -76,7 +76,10 @@ public extension CommandDescriptor {
     static let sendToWorker = CommandDescriptor(id: "worker.send", title: "Send to Worker")
     static let interruptWorker = CommandDescriptor(id: "worker.interrupt", title: "Interrupt Worker")
     static let stopWorker = CommandDescriptor(id: "worker.stop", title: "Stop Worker")
+    static let stepWorker = CommandDescriptor(id: "worker.step", title: "Record Worker Step")
     static let newOrchestratorSession = CommandDescriptor(id: "orchestrator.new", title: "New Orchestrator Session")
     /// The only commands that the orchestrator's socket runs.
-    static let orchestration: [CommandDescriptor] = [.startWorker, .listWorkers, .showWorker, .sendToWorker, .interruptWorker, .stopWorker]
+    static let orchestration: [CommandDescriptor] = [
+        .startWorker, .listWorkers, .showWorker, .sendToWorker, .interruptWorker, .stopWorker, .stepWorker,
+    ]
 }

@@ -20,11 +20,14 @@ public struct WorkerStartRequest: Equatable, Sendable {
     public let project: String
     public let source: WorktreeRequest.Source
     public let agent: WorkerAgent
+    /// The orchestrator's skill that takes the worker through its task. Kelpie only shows its name.
+    public let workflow: String?
 
-    public init(project: String, source: WorktreeRequest.Source, agent: WorkerAgent) {
+    public init(project: String, source: WorktreeRequest.Source, agent: WorkerAgent, workflow: String? = nil) {
         self.project = project
         self.source = source
         self.agent = agent
+        self.workflow = workflow
     }
 
     public init(arguments: [String: String]) throws(CommandError) {
@@ -36,6 +39,7 @@ public struct WorkerStartRequest: Equatable, Sendable {
         let prompt = rest.removeValue(forKey: "prompt") ?? ""
         let model = rest.removeValue(forKey: "model")
         let mode = rest.removeValue(forKey: "mode")
+        let workflow = rest.removeValue(forKey: "workflow")?.trimmingCharacters(in: .whitespacesAndNewlines)
         let worktree = rest.filter { $0.key == "name" || $0.key == "issue" }
         try rest.filter { worktree[$0.key] == nil }.rejectUnknown()
         guard !project.isEmpty else { throw .invalidArguments("project is required") }
@@ -47,7 +51,8 @@ public struct WorkerStartRequest: Equatable, Sendable {
         if let mode, !Self.modes.contains(mode) {
             throw .invalidArguments("mode must be one of \(Self.modes.dropLast().joined(separator: ", ")) or \(Self.modes.last ?? "")")
         }
-        self.init(project: project, source: source, agent: WorkerAgent(prompt: prompt, model: model, mode: mode))
+        let agent = WorkerAgent(prompt: prompt, model: model, mode: mode)
+        self.init(project: project, source: source, agent: agent, workflow: workflow?.isEmpty == false ? workflow : nil)
     }
 
     private static func namesSkipping(_ key: String) -> Bool {

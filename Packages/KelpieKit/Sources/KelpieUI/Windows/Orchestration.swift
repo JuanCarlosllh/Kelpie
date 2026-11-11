@@ -9,6 +9,8 @@ final class Orchestration {
     let events: WorkerEvents
     private let store: any WorkerStoring
     private(set) var roster: WorkerRoster
+    /// Runs after each saved change, so the dashboard follows steps and finished turns.
+    var onChange: (() -> Void)?
 
     init(folder: any OrchestratorPreparing, store: any WorkerStoring, transcripts: any TranscriptReading, events: WorkerEvents) {
         self.folder = folder
@@ -28,22 +30,31 @@ final class Orchestration {
 
     func add(_ worker: OwnedWorker) {
         roster.add(worker)
-        store.save(roster.workers)
+        saved()
     }
 
     func remove(_ session: SessionID, of terminal: TerminalID, as kind: WorkerEvent.Kind) {
         guard roster.remove(session) else { return }
-        store.save(roster.workers)
+        saved()
         events.raise(WorkerEvent(kind, terminal: terminal))
     }
 
     func finish(_ session: SessionID, of terminal: TerminalID, message: String?, at date: Date) {
         guard roster.finish(session, message: message, at: date) else { return }
-        store.save(roster.workers)
+        saved()
         events.raise(WorkerEvent(.turnFinished, terminal: terminal))
     }
 
+    func step(_ session: SessionID, to name: String) {
+        if roster.step(session, to: name) { saved() }
+    }
+
     func keep(sessions: Set<SessionID>) {
-        if roster.keep(sessions: sessions) { store.save(roster.workers) }
+        if roster.keep(sessions: sessions) { saved() }
+    }
+
+    private func saved() {
+        store.save(roster.workers)
+        onChange?()
     }
 }

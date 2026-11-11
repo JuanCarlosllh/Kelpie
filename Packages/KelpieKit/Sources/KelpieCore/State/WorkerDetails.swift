@@ -12,6 +12,8 @@ public struct WorkerDetails: Codable, Sendable, Equatable {
     public let seconds: Int?
     public let lastMessage: String?
     public let finished: String?
+    public let workflow: String?
+    public let step: String?
 
     public init(worker: WorkerSnapshot, status: AgentStatus?, owned: OwnedWorker, now: Date) {
         terminal = worker.terminal
@@ -23,6 +25,8 @@ public struct WorkerDetails: Codable, Sendable, Equatable {
         seconds = status.map { max(0, Int(now.timeIntervalSince($0.since))) }
         lastMessage = owned.lastMessage
         finished = owned.finished.map(Self.text)
+        workflow = owned.workflow
+        step = owned.step
     }
 
     private static func text(_ date: Date) -> String {

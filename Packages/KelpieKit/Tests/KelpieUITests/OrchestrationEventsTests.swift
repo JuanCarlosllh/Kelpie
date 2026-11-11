@@ -61,6 +61,18 @@ final class OrchestrationEventsTests {
         #expect(await queued() == ["stopped terminal=6"])
     }
 
+    @Test func aStepIsSavedForTheNextLaunchAndWakesNobody() async {
+        own()
+        var changes = 0
+        orchestration.onChange = { changes += 1 }
+
+        orchestration.step(session, to: "review")
+
+        #expect(await queued() == [])
+        #expect(store.load().first?.step == "review")
+        #expect(changes == 1)
+    }
+
     @Test func terminalsAndTurnsOfOtherAgentsRaiseNothing() async {
         orchestration.finish(session, of: terminal, message: "done", at: Date())
         orchestration.remove(session, of: terminal, as: .ended)

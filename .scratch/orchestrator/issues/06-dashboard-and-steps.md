@@ -4,11 +4,11 @@
 
 **Blocked by:** 04
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] A step command records a free-text step name for an owned worker, and `state` reports it.
-- [ ] Each row shows project, branch, workflow, step, agent state, time in state, the pull request badge and the first line of the last message.
-- [ ] Rows are grouped in this order: needs you, running, done. Needs you means the agent is waiting.
-- [ ] A click on a row opens the worker's space.
-- [ ] Rows update live as states and steps change.
-- [ ] The feature doc describes the dashboard and the step command.
+- [x] A step command records a free-text step name for an owned worker, and `state` reports it.
+- [x] Each row shows project, branch, workflow, step, agent state, time in state, the pull request badge and the first line of the last message.
+- [x] Rows are grouped in this order: needs you, running, done. Needs you means the agent is waiting.
+- [x] A click on a row opens the worker's space.
+- [x] Rows update live as states and steps change.
+- [x] The feature doc describes the dashboard and the step command.

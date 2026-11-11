@@ -18,6 +18,11 @@ extension MainWindow {
         }
     }
 
+    func syncAgents() {
+        model.agents = agentLines()
+        syncWorkerRows()
+    }
+
     func agentLines() -> [Space: [AgentLine]] {
         allSpaces.reduce(into: [:]) { lines, space in
             let tabs = workspace.layout(of: space).terminals

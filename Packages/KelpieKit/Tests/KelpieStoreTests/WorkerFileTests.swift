@@ -27,6 +27,8 @@ struct WorkerFileTests {
         var finished = worker
         finished.lastMessage = "Opened the pull request."
         finished.finished = Date(timeIntervalSince1970: 1_800_000_600)
+        finished.workflow = "kit"
+        finished.step = "review"
         WorkerFile(url: url).save([finished])
 
         #expect(WorkerFile(url: url).load() == [finished])
@@ -38,6 +40,7 @@ struct WorkerFileTests {
         try Data(saved.utf8).write(to: url)
 
         #expect(WorkerFile(url: url).load().first?.lastMessage == nil)
+        #expect(WorkerFile(url: url).load().first?.step == nil)
         #expect(WorkerFile(url: url).load().count == 1)
     }
 

@@ -13,7 +13,9 @@ extension MainWindow {
         let launch = orchestration.folder.workerLaunch(request.agent, in: worktree.path)
         let id = try await start(launch, in: space, pane: nil) { id in workspace.attach(id, to: space) }
         guard let session = workspace.session(of: id) else { throw TerminalError.unknown(id) }
-        let worker = OwnedWorker(session: session, project: project.folder, worktree: worktree.path, branch: worktree.branch, started: Date())
+        let worker = OwnedWorker(
+            session: session, project: project.folder, worktree: worktree.path, branch: worktree.branch, started: Date(), workflow: request.workflow,
+        )
         orchestration.add(worker)
         Log.orchestrator.info("started a worker in terminal \(id.rawValue, privacy: .public)")
         sync()
@@ -45,6 +47,27 @@ extension MainWindow {
         guard let terminal = workspace.terminal(holding: worker.session) else { return nil }
         let project = workspace.projects.first { $0.folder == worker.project }?.name ?? (worker.project as NSString).lastPathComponent
         let branch = workspace.worktree(of: .worktree(worker.worktree))?.branch ?? worker.branch
-        return WorkerSnapshot(terminal: terminal, project: project, worktree: worker.worktree, branch: branch, agent: agents.live[terminal]?.state)
+        let status = agents.live[terminal]
+        return WorkerSnapshot(
+            terminal: terminal, project: project, worktree: worker.worktree, branch: branch, agent: status?.state,
+            since: status?.since.formatted(.iso8601), workflow: worker.workflow, step: worker.step,
+            lastMessageLine: worker.lastMessage?.split(whereSeparator: \.isNewline).lazy
+                .map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty },
+        )
+    }
+
+    /// The dashboard reads the same snapshots as `worker.list`, with the time each agent entered its state.
+    func syncWorkerRows() {
+        let rows = (orchestration?.roster.workers ?? []).compactMap { worker in
+            snapshot(of: worker).map { WorkerRow(worker: $0, since: agents.live[$0.terminal]?.since) }
+        }
+        if model.workerRows != rows { model.workerRows = rows }
+    }
+
+    func recordStep(_ step: WorkerStep) throws {
+        guard let orchestration else { throw WorkerError.noOrchestrator }
+        let worker = try orchestration.roster.worker(holding: workspace.session(of: step.terminal), terminal: step.terminal)
+        orchestration.step(worker.session, to: step.name)
+        Log.orchestrator.info("recorded a step of the worker in terminal \(step.terminal.rawValue, privacy: .public)")
     }
 }

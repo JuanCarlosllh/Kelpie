@@ -24,6 +24,12 @@ struct WorkerStartRequestTests {
         #expect(request.agent == WorkerAgent(prompt: "Fix the login form", model: "opus[1m]", mode: "plan"))
     }
 
+    @Test func theWorkflowIsRecordedWhenGiven() throws {
+        #expect(try WorkerStartRequest(arguments: base).workflow == nil)
+        #expect(try WorkerStartRequest(arguments: base.merging(["workflow": " kit "]) { $1 }).workflow == "kit")
+        #expect(try WorkerStartRequest(arguments: base.merging(["workflow": " "]) { $1 }).workflow == nil)
+    }
+
     @Test(arguments: [
         (["name": "x", "prompt": "p"], "project is required"),
         (["project": " ", "name": "x", "prompt": "p"], "project is required"),

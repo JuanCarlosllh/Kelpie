@@ -82,4 +82,25 @@ struct WorkerRosterTests {
         #expect(roster.workers[0].finished == second)
         #expect(roster.workers[1].lastMessage == nil)
     }
+
+    @Test func aStepIsRecordedOnlyForAnOwnedWorker() throws {
+        let owned = try #require(SessionID(rawValue: "aaaaaaaaaaaa"))
+        let stranger = try #require(SessionID(rawValue: "cccccccccccc"))
+        var roster = WorkerRoster([worker("aaaaaaaaaaaa")])
+
+        let planned = roster.step(owned, to: "plan")
+        let worked = roster.step(owned, to: "work")
+        let unknown = roster.step(stranger, to: "plan")
+
+        #expect(planned && worked && !unknown)
+        #expect(roster.workers[0].step == "work")
+    }
+
+    @Test func aStepNeedsATerminalAndAName() throws {
+        #expect(try WorkerStep(arguments: ["terminal": "7", "name": " review "]) == WorkerStep(terminal: TerminalID(rawValue: 7), name: "review"))
+        #expect(throws: CommandError.invalidArguments("name is required, such as plan or review")) {
+            try WorkerStep(arguments: ["terminal": "7", "name": " "])
+        }
+        #expect(throws: CommandError.invalidArguments("unknown argument step")) { try WorkerStep(arguments: ["terminal": "7", "step": "x"]) }
+    }
 }

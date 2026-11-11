@@ -5,7 +5,9 @@ public extension MainWindow {
     func useOrchestrator(
         _ orchestrator: any OrchestratorPreparing, workers: any WorkerStoring, transcripts: any TranscriptReading, events: WorkerEvents,
     ) {
-        orchestration = Orchestration(folder: orchestrator, store: workers, transcripts: transcripts, events: events)
+        let orchestration = Orchestration(folder: orchestrator, store: workers, transcripts: transcripts, events: events)
+        orchestration.onChange = { [weak self] in self?.syncWorkerRows() }
+        self.orchestration = orchestration
         workspace.orchestratorFolder = orchestrator.folder
     }
 

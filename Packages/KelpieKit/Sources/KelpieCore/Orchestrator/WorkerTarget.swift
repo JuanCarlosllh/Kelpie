@@ -13,6 +13,24 @@ public struct WorkerTarget: Equatable, Sendable {
     }
 }
 
+/// Kelpie records the name and enforces no order, as `docs/adr/0001` explains.
+public struct WorkerStep: Equatable, Sendable {
+    public let terminal: TerminalID
+    public let name: String
+
+    public init(terminal: TerminalID, name: String) {
+        self.terminal = terminal
+        self.name = name
+    }
+
+    public init(arguments: [String: String]) throws(CommandError) {
+        let target = try WorkerTarget(arguments: arguments, allowing: "name")
+        let name = arguments["name"]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard !name.isEmpty else { throw .invalidArguments("name is required, such as plan or review") }
+        self.init(terminal: target.terminal, name: name)
+    }
+}
+
 public extension WorkerRoster {
     /// The orchestrator sees every agent but acts only on the workers its role owns.
     func worker(holding session: SessionID?, terminal: TerminalID) throws(CommandError) -> OwnedWorker {
