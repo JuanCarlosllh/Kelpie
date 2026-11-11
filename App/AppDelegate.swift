@@ -67,9 +67,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model: model,
     )
     private lazy var orchestrator = OrchestratorFolder(
-        folder: OrchestratorFolder.resolve(environment: Self.environment, home: NSHomeDirectory(), variant: Self.variant.rawValue),
+        folder: Self.orchestratorFolder,
         socket: Self.orchestratorSocket?.value ?? "",
-        command: ClaudeCode.orchestratorCommand(program: Self.claude, resources: Bundle.main.resourcePath ?? ""),
+        command: ClaudeCode.orchestratorCommand(
+            program: Self.claude, resources: Bundle.main.resourcePath ?? "", workflows: OrchestratorFolder.workflowsPlugin(in: Self.orchestratorFolder),
+        ),
         tools: Bundle.main.bundlePath + "/Contents/Helpers",
         worker: { ClaudeCode.workerCommand(program: Self.claude, agent: $0) },
     )
@@ -194,6 +196,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return nil
         }
     }
+
+    private static let orchestratorFolder = OrchestratorFolder.resolve(environment: environment, home: NSHomeDirectory(), variant: variant.rawValue)
 
     private static var orchestratorSocket: SocketPath? {
         (try? SocketPath.resolve(environment: environment, home: NSHomeDirectory(), variant: variant))?.orchestrator

@@ -82,6 +82,58 @@ struct OrchestratorFolderTests {
         }
     }
 
+    @Test func preparingCreatesTheWorkflowsFolderAndThePluginThatLoadsIt() throws {
+        let orchestrator = OrchestratorFolder(folder: folder, socket: socket, command: "claude")
+
+        _ = try orchestrator.prepare()
+
+        let plugin = OrchestratorFolder.workflowsPlugin(in: folder)
+        let manifest = try JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: plugin + "/.claude-plugin/plugin.json"))) as? [String: Any]
+        #expect(plugin == folder + "/.kelpie/workflows-plugin")
+        #expect(manifest?["name"] as? String == "workflows")
+        #expect(orchestrator.workflowsFolder == folder + "/workflows")
+        #expect(URL(fileURLWithPath: plugin + "/skills").resolvingSymlinksInPath().path == URL(fileURLWithPath: folder + "/workflows").resolvingSymlinksInPath()
+            .path)
+    }
+
+    @Test func workflowsAreListedByFolderWithTheDescriptionOfTheirFrontMatter() throws {
+        let orchestrator = OrchestratorFolder(folder: folder, socket: socket, command: "claude")
+        try write("---\ndescription: Plan, work, review.\n---\n", to: "workflows/review-loop/SKILL.md")
+        try write("---\nname: broken\n", to: "workflows/arrange/SKILL.md")
+        try write("notes", to: "workflows/no-skill/README.md")
+        try write("loose", to: "workflows/loose.md")
+
+        #expect(try orchestrator.workflows() == [
+            Workflow(name: "arrange", description: nil),
+            Workflow(name: "review-loop", description: "Plan, work, review."),
+        ])
+    }
+
+    @Test func listingBeforeAnyStartCreatesTheEmptyFolder() throws {
+        let orchestrator = OrchestratorFolder(folder: folder, socket: socket, command: "claude")
+
+        #expect(try orchestrator.workflows() == [])
+        #expect(FileManager.default.fileExists(atPath: folder + "/workflows"))
+        #expect(try orchestrator.prepareWorkflows() == folder + "/workflows")
+    }
+
+    @Test func preparingAgainKeepsTheUsersWorkflows() throws {
+        let orchestrator = OrchestratorFolder(folder: folder, socket: socket, command: "claude")
+        try write("---\ndescription: d\n---\n", to: "workflows/mine/SKILL.md")
+
+        _ = try orchestrator.prepare()
+        _ = try orchestrator.prepare()
+
+        #expect(try orchestrator.workflows() == [Workflow(name: "mine", description: "d")])
+        #expect(FileManager.default.fileExists(atPath: OrchestratorFolder.workflowsPlugin(in: folder) + "/skills/mine/SKILL.md"))
+    }
+
+    private func write(_ text: String, to path: String) throws {
+        let url = URL(fileURLWithPath: folder).appending(path: path)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(text.utf8).write(to: url)
+    }
+
     @Test(arguments: [
         (["KELPIE_ORCHESTRATOR": "/tmp/o"], "/tmp/o"),
         (["KELPIE_ORCHESTRATOR": ""], "/Users/me/Library/Application Support/Kelpie/orchestrator-debug"),

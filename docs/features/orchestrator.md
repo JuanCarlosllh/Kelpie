@@ -8,6 +8,7 @@ Start: selecting the space starts the orchestrator when the space holds no termi
 
 ```
 'claude' '--plugin-dir' '<Resources>/kelpie-orchestrator-plugin' \
+  '--plugin-dir' '<folder>/.kelpie/workflows-plugin' \
   '--append-system-prompt-file' '<Resources>/kelpie-orchestrator-plugin/system-prompt.md' \
   '--disallowedTools' 'Edit,MultiEdit,Write,NotebookEdit'; exec <login shell>
 ```
@@ -16,9 +17,43 @@ The login shell takes the tab when Claude Code quits, as on resume. `terminal.ne
 
 New session: `invoke orchestrator.new [force=true]`, and File > New Orchestrator Session, end the orchestrator's terminals and start a fresh conversation in a new one, then select the space. Without `force=true` the command fails while Claude Code or a program runs there, and the menu asks first. The workers stay, because they belong to the orchestrator role, so the new conversation finds them with `kelpie worker list`.
 
-Resume: the hooks of Kelpie's own plugin report the flags, and `ClaudeCode` keeps all three in its flag tables, so a relaunch runs `'claude' <the same flags> '--resume' <id>` through the resume of [sessions-and-agents.md](sessions-and-agents.md). `--append-system-prompt-file` and `--system-prompt-file` are missing from `claude --help` 2.1.322 but take a value, so the tables list them by hand.
+Resume: the hooks of Kelpie's own plugin report the flags, and `ClaudeCode` keeps all of them in its flag tables, so a relaunch runs `'claude' <the same flags> '--resume' <id>` through the resume of [sessions-and-agents.md](sessions-and-agents.md). `--append-system-prompt-file` and `--system-prompt-file` are missing from `claude --help` 2.1.322 but take a value, so the tables list them by hand.
 
 Plugin: `Agents/kelpie-orchestrator-plugin` is bundled in `Contents/Resources`. It holds `system-prompt.md` and the `kelpie` skill in `skills/kelpie/SKILL.md`, which documents the orchestration commands. It has no hooks. Only the orchestrator loads it, through `--plugin-dir`. Every terminal, the orchestrator's included, keeps Kelpie's hook plugin through `CLAUDE_CODE_PLUGIN_DIRS`. A ticket that adds an orchestration command documents it in the skill.
+
+Workflows: a workflow is a skill that the user writes for the orchestrator, as `docs/adr/0001` decides. Each one is a folder with a `SKILL.md` in `<folder>/workflows`, and Kelpie bundles none. Kelpie creates the folder at launch, on each start of the orchestrator, and when the folder is listed or shown. It also writes a plugin of its own in `<folder>/.kelpie/workflows-plugin`, named `workflows`, whose `skills` is a symlink to `../../workflows`, and the orchestrator loads it with a second `--plugin-dir`. Only the orchestrator gets that flag, so no worker and no other terminal sees the workflows. Claude Code reads the plugin's skills when a session starts or resumes, so a workflow added later reaches a resumed orchestrator too, which a run of Claude Code 2.1.322 confirmed. Claude Code names a plugin's skill by its folder, whatever the `name` of its front matter says, so the orchestrator loads `workflows/review-loop/SKILL.md` as `workflows:review-loop`. An orchestrator that started before Kelpie had workflows lacks the flag in its saved options, and `orchestrator.new` gives it one.
+
+```
+bin/kelpie invoke worker.workflows
+bin/kelpie workflows
+bin/kelpie invoke orchestrator.showWorkflows
+```
+
+`worker.workflows` is an orchestration command. It answers each workflow in the order of its folder name, with `name`, the folder's name, and `description`, read from the front matter of its `SKILL.md` and missing when the front matter lacks it, is not closed, or is empty. `Workflow` in KelpieCore reads a plain, quoted, folded or literal description and nothing else of the file, and a folder without a `SKILL.md` is no workflow. `orchestrator.showWorkflows` is the Show Workflows in Finder button in Settings > Orchestrator, which opens the folder in Finder and so brings Finder to the front. It is not an orchestration command.
+
+An example workflow, which drives the team's slash commands in a worker and asks the user to approve the plan. Save it as `<folder>/workflows/plan-work-review/SKILL.md` and replace the slash commands with your own:
+
+````markdown
+---
+name: plan-work-review
+description: Takes a Jira issue to an open pull request in one worker, through /plan-issue, /implement and /review-branch, with the user's approval after the plan.
+---
+
+# Plan, work, review
+
+Follow this workflow when the user hands you a Jira issue to deliver. Keep one `kelpie wait` running in the background throughout, as the kelpie skill says.
+
+1. **Plan.** Start the worker and record the step:
+   kelpie worker start --project <project> --issue <KEY> --workflow plan-work-review --prompt '/plan-issue <KEY>'
+   kelpie worker step <N> plan
+2. **Ask for approval.** On `turn-finished terminal=<N>` in the plan step, read the plan with `kelpie worker show <N>`. Summarise it in a few lines and run `kelpie worker approve <N> --summary -` with the summary on standard input. Send the worker nothing until the user decides.
+3. **On the decision.** On `approval terminal=<N> decision=granted`, run `kelpie worker step <N> work` and `kelpie worker send <N> --text '/implement'`, adding the user's note when there is one. On `decision=refused`, send `/plan-issue <KEY>` with the note as what to change, stay in the plan step, and ask again at step 2.
+4. **Review.** On `turn-finished` in the work step, run `kelpie worker step <N> review` and `kelpie worker send <N> --text '/review-branch'`.
+5. **Fix or finish.** On `turn-finished` in the review step, read the findings with `kelpie worker show <N>`. When the review found problems, go back to the work step and send the worker the findings to fix. Otherwise run `kelpie worker step <N> pull request` and send `Push the branch and open a draft pull request with gh pr create.`
+6. **Report.** When the pull request is open, tell the user its link and stop there. Never merge it, close it or delete the branch.
+
+Answer a worker's question only when the plan already decides it. Permission prompts are always the user's.
+````
 
 Folder: `KELPIE_ORCHESTRATOR`, which `scripts/run.sh` sets to `<socket without .sock>-orchestrator` for each checkout and `CheckoutEnvironment` derives the same way. Without it the folder is `~/Library/Application Support/Kelpie/orchestrator-<variant>`. `make smoke` uses a temporary folder. Kelpie owns `<folder>/.claude/settings.json` and rewrites it whole on each start:
 

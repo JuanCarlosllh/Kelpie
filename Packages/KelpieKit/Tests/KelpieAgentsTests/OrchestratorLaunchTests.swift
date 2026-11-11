@@ -6,6 +6,7 @@ import Testing
 struct OrchestratorLaunchTests {
     private let resources = "/Applications/Kelpie.app/Contents/Resources"
     private let plugin = "/Applications/Kelpie.app/Contents/Resources/kelpie-orchestrator-plugin"
+    private let workflows = "/Users/me/Library/Application Support/Kelpie/orchestrator-release/.kelpie/workflows-plugin"
 
     private static let bundled = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -15,24 +16,25 @@ struct OrchestratorLaunchTests {
     private var flags: [String] {
         [
             "--plugin-dir", plugin,
+            "--plugin-dir", workflows,
             "--append-system-prompt-file", plugin + "/system-prompt.md",
             "--disallowedTools", "Edit,MultiEdit,Write,NotebookEdit",
         ]
     }
 
-    @Test func theOrchestratorLoadsItsPluginAndPromptAndCannotEditFiles() {
-        let command = ClaudeCode.orchestratorCommand(program: "claude", resources: resources)
+    @Test func theOrchestratorLoadsItsPluginItsWorkflowsAndPromptAndCannotEditFiles() {
+        let command = ClaudeCode.orchestratorCommand(program: "claude", resources: resources, workflows: workflows)
 
         #expect(command == (["claude"] + flags).map(ShellWords.quoted).joined(separator: " "))
     }
 
     @Test func anotherProgramStandsInForClaude() {
-        let command = ClaudeCode.orchestratorCommand(program: "/tmp/fake claude", resources: resources)
+        let command = ClaudeCode.orchestratorCommand(program: "/tmp/fake claude", resources: resources, workflows: workflows)
 
         #expect(command.hasPrefix("'/tmp/fake claude' '--plugin-dir' "))
     }
 
-    /// Resume repeats the reported flags, so a flag that the tables misread would lose the prompt or the plugin.
+    /// Resume repeats the reported flags, so a flag that the tables misread would lose the prompt, the plugin or the workflows.
     @Test func everyFlagOfTheOrchestratorSurvivesResume() {
         let options = ClaudeCode.options(from: ["claude"] + flags)
         let agent = SavedAgent(kind: ClaudeCode().kind, session: "abc-123", folder: "/o", options: options ?? [])

@@ -9,6 +9,6 @@ struct Kelpie: ParsableCommand {
         Results print as one JSON line on stdout. Errors print as JSON on stderr.
         Exit codes: 1 app failure, 2 unreachable, 3 timeout, 4 protocol, 5 local I/O, 64 usage.
         """,
-        subcommands: [Ping.self, State.self, Commands.self, Invoke.self, Screenshot.self, Text.self, Worker.self, Wait.self],
+        subcommands: [Ping.self, State.self, Commands.self, Invoke.self, Screenshot.self, Text.self, Worker.self, Workflows.self, Wait.self],
     )
 }

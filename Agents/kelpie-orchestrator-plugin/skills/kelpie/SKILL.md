@@ -32,6 +32,22 @@ The result is the new worker:
 {"branch":"ACME-12/fix-login","project":"kelpie","terminal":7,"worktree":"/Users/me/kelpie/workspaces/kelpie/acme-12-fix-login"}
 ```
 
+## List the workflows
+
+```
+kelpie workflows
+```
+
+It prints a JSON array of the user's workflows, each with `name` and `description`, a missing description left out:
+
+```
+[{"description":"Takes a Jira issue to an open pull request, with an approval after the plan.","name":"plan-work-review"}]
+```
+
+- **Each workflow is a skill you already have**, named `workflows:<name>`. Load it before you start a worker on it, and follow it.
+- **Pass `--workflow <name>`** to `kelpie worker start`, so the user's dashboard shows it, and record each step with `kelpie worker step`.
+- **The user writes the workflows.** One they add while you run is listed at once but may not be a skill until you resume. Then read `workflows/<name>/SKILL.md` in your folder instead.
+
 ## List your workers
 
 ```

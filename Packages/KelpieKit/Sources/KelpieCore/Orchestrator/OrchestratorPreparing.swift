@@ -19,4 +19,7 @@ public protocol OrchestratorPreparing: AnyObject {
     func prepare() throws(OrchestratorError) -> TerminalLaunch
     /// The worker's agent in its worktree, with no Kelpie socket.
     func workerLaunch(_ agent: WorkerAgent, in folder: String) -> TerminalLaunch
+    /// Creates the workflows folder and the plugin that loads it into the orchestrator, and returns the folder.
+    func prepareWorkflows() throws(OrchestratorError) -> String
+    func workflows() throws(OrchestratorError) -> [Workflow]
 }

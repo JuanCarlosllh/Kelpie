@@ -8,12 +8,13 @@ public extension ClaudeCode {
     /// The system prompt also forbids editing through the shell, which no tool list can stop.
     static let editingTools = ["Edit", "MultiEdit", "Write", "NotebookEdit"]
 
-    /// Every flag is one `options(from:)` keeps, so the resume of the orchestrator loads the same plugin and prompt.
-    static func orchestratorCommand(program: String, resources: String) -> String {
+    /// Every flag is one `options(from:)` keeps, so the resume of the orchestrator loads the same plugins and prompt.
+    static func orchestratorCommand(program: String, resources: String, workflows: String) -> String {
         let plugin = "\(resources)/\(orchestratorPluginFolder)"
         let words = [
             program,
             "--plugin-dir", plugin,
+            "--plugin-dir", workflows,
             "--append-system-prompt-file", "\(plugin)/\(orchestratorPromptFile)",
             "--disallowedTools", editingTools.joined(separator: ","),
         ]

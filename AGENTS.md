@@ -46,7 +46,7 @@ bin/kelpie text [--terminal N] [--lines N]  terminal text with scrollback, cappe
 - **Pass `--timeout 60`** to `worktree.create` and `worktree.delete`. Hooks and LFS can make git slower than the 5 s reply timeout.
 - **`force=true` stops the user's programs and agents** on `terminal.close`, `terminal.closeOthers`, `project.remove` and `worktree.delete`. In the user's app, pass it only after the user agrees. In `make smoke` or a copy with its own socket, pass it freely.
 - **Never take the focus from the user.** `scripts/run.sh` opens the app with `open -g` when its output is not a terminal, as from an agent or `make smoke`, and the app never activates itself. Do not activate it with lldb, `osascript` or a plain `open` without asking first.
-- **Some commands bring another app to the front:** `files.showInFinder`, `files.openWith`, `pullRequest.open`, `jiraIssue.open`, `issue.open`, and `markdown.follow` with a web link. Run them only in cases that fail, or ask first.
+- **Some commands bring another app to the front:** `files.showInFinder`, `orchestrator.showWorkflows`, `files.openWith`, `pullRequest.open`, `jiraIssue.open`, `issue.open`, and `markdown.follow` with a web link. Run them only in cases that fail, or ask first.
 
 ## Features
 
@@ -68,7 +68,7 @@ Each file in `docs/features/` describes one feature: its commands and arguments,
 | `source-control-and-diffs.md` | The Source Control section, reviews, gutter marks and highlighting | `SourceControl*`, `Diff*`, `SplitDiffView`, `GitChanges*`, `GitChangeOutput*`, `GitFolders`, `Grammar`, `Highlighter` |
 | `claude-usage.md` | The Claude usage badge and popover in the title bar | KelpieCore/Usage, KelpieUsage, KelpieUI/Usage, `MainWindow+ClaudeUsage` |
 | `control-panel.md` | The Control Panel board of agents, its filter, swimlanes and cards, the waiting badge and notifications | `AgentBoard`, `BoardCard`, `ToolActivity`, `ControlPanelSnapshot`, `SessionTokens`, `WaitingNotices`, KelpieUI/ControlPanel, `MainWindow+ControlPanel`, `MainWindow+Waiting` |
-| `orchestrator.md` | The orchestrator space, its folder, settings, socket, plugin and launch, its workers and their cap | `Space.orchestrator`, KelpieCore/Orchestrator, `OrchestratorFolder`, `WorkerFile`, `OrchestratorSnapshot`, `WorkerSnapshot`, `WorkerDetails`, `AgentSteer`, `ClaudeTranscripts`, `ClaudeCode+Orchestrator`, `SocketPath+Orchestrator`, `OrchestratorResponder`, `Agents/kelpie-orchestrator-plugin`, `scripts/embed-cli.sh`, `MainWindow+Orchestrator`, `MainWindow+Workers`, `MainWindow+WorkerSteering`, `MainWindow+WorkerQuestions`, `MainWindow+Approvals`, `Orchestration`, `WorkerDashboard`, `WorkerApproval`, `WorkerQuestion`, KelpieUI/Orchestrator, `WorkerEvent`, `WorkerEvents`, KelpieCLI `Worker` and `Wait` |
+| `orchestrator.md` | The orchestrator space, its folder, settings, socket, plugin and launch, its workers and their cap | `Space.orchestrator`, KelpieCore/Orchestrator, `OrchestratorFolder`, `WorkerFile`, `OrchestratorSnapshot`, `WorkerSnapshot`, `WorkerDetails`, `AgentSteer`, `ClaudeTranscripts`, `ClaudeCode+Orchestrator`, `SocketPath+Orchestrator`, `OrchestratorResponder`, `Agents/kelpie-orchestrator-plugin`, `scripts/embed-cli.sh`, `MainWindow+Orchestrator`, `MainWindow+Workers`, `MainWindow+WorkerSteering`, `MainWindow+WorkerQuestions`, `MainWindow+Approvals`, `Orchestration`, `WorkerDashboard`, `WorkerApproval`, `WorkerQuestion`, KelpieUI/Orchestrator, `WorkerEvent`, `WorkerEvents`, `Workflow`, `WorkflowsSection`, KelpieCLI `Worker`, `Workflows` and `Wait` |
 
 ## Verifying a UI change
 

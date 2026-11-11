@@ -913,7 +913,7 @@ bin/kelpie invoke space.select space=orchestrator >/dev/null || fail "space.sele
 wait_state '.orchestrator.terminals | length' 1 "opening the orchestrator did not start it"
 orchestrator_terminal="$(state '.orchestrator.terminals[0]')"
 [[ "$(state '.orchestrator.isSelected')" == true && "$(state '.windows[0].title')" == Orchestrator ]] || fail "the orchestrator is not the selected space"
-wait_text "$orchestrator_terminal" "/Contents/Resources/kelpie-orchestrator-plugin --append-system-prompt-file "
+wait_text "$orchestrator_terminal" "/Contents/Resources/kelpie-orchestrator-plugin --plugin-dir $KELPIE_ORCHESTRATOR/.kelpie/workflows-plugin --append-system-prompt-file "
 wait_text "$orchestrator_terminal" "/kelpie-orchestrator-plugin/system-prompt.md --disallowedTools Edit,MultiEdit,Write,NotebookEdit=end"
 orchestrator_record="$KELPIE_SESSIONS/$(session_of "$orchestrator_terminal").json"
 [[ "$(jq -r .folder "$orchestrator_record")" == "$(cd "$KELPIE_ORCHESTRATOR" && pwd -P)" ]] || fail "the orchestrator did not start in its own folder"
@@ -931,9 +931,14 @@ wait_text "$orchestrator_terminal" "workers=[]=listed"
 if bin/kelpie state --socket "$orchestrator_socket" >/dev/null 2>&1; then fail "the orchestrator socket answered state"; fi
 if bin/kelpie invoke app.quit --socket "$orchestrator_socket" >/dev/null 2>&1; then fail "the orchestrator socket ran app.quit"; fi
 bin/kelpie ping >/dev/null || fail "app.quit on the orchestrator socket quit the app"
-[[ "$(bin/kelpie commands --socket "$orchestrator_socket" | jq -c '[.[].id]')" == '["worker.start","worker.list","worker.show","worker.send","worker.interrupt","worker.stop","worker.step","worker.approve","worker.questions","worker.answer"]' ]] \
+[[ "$(bin/kelpie commands --socket "$orchestrator_socket" | jq -c '[.[].id]')" == '["worker.start","worker.list","worker.show","worker.send","worker.interrupt","worker.stop","worker.step","worker.approve","worker.questions","worker.answer","worker.workflows"]' ]] \
     || fail "the orchestrator socket lists more than the orchestration commands"
 fails_with "skips permissions" worker.start project=crew name=skip prompt=go mode=bypassPermissions
+[[ "$(readlink "$KELPIE_ORCHESTRATOR/.kelpie/workflows-plugin/skills")" == ../../workflows ]] || fail "the workflows plugin does not load the workflows folder"
+mkdir -p "$KELPIE_ORCHESTRATOR/workflows/smoke-flow"
+printf -- '---\nname: smoke-flow\ndescription: Plan, then ask for an approval.\n---\nBody\n' >"$KELPIE_ORCHESTRATOR/workflows/smoke-flow/SKILL.md"
+[[ "$(bin/kelpie workflows --socket "$orchestrator_socket")" == '[{"description":"Plan, then ask for an approval.","name":"smoke-flow"}]' ]] \
+    || fail "kelpie workflows did not list the workflow in the folder"
 worker="$(bin/kelpie worker start --socket "$orchestrator_socket" --project crew --name smoke-worker --mode plan --workflow smoke --prompt - <<<'-do the task')" \
     || fail "kelpie worker start on the orchestrator socket failed"
 worker_terminal="$(jq -r .terminal <<<"$worker")"

@@ -35,17 +35,29 @@ extension AppCommands {
         registry.register(.answerWorker) { arguments in
             try await window.answerWorker(WorkerAnswerRequest(arguments: arguments))
         }
+        registerApprovalsAndWorkflows(in: registry, window: window)
+        registry.register(.newOrchestratorSession) { arguments in
+            var rest = arguments
+            let force = try rest.takeFlag("force")
+            try rest.rejectUnknown()
+            try await window.newOrchestratorSession(force: force)
+        }
+    }
+
+    private static func registerApprovalsAndWorkflows(in registry: CommandRegistry, window: MainWindow) {
         registry.register(.grantApproval) { arguments in
             try window.decide(ApprovalDecision(arguments: arguments, granted: true))
         }
         registry.register(.refuseApproval) { arguments in
             try window.decide(ApprovalDecision(arguments: arguments, granted: false))
         }
-        registry.register(.newOrchestratorSession) { arguments in
-            var rest = arguments
-            let force = try rest.takeFlag("force")
-            try rest.rejectUnknown()
-            try await window.newOrchestratorSession(force: force)
+        registry.register(answering: .listWorkflows) { arguments in
+            try arguments.rejectUnknown()
+            return try .workflows(window.workflows())
+        }
+        registry.register(.showWorkflows) { arguments in
+            try arguments.rejectUnknown()
+            try window.showWorkflowsFolder()
         }
     }
 }

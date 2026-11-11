@@ -43,13 +43,58 @@ public final class OrchestratorFolder: OrchestratorPreparing {
         do {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             let data = try JSONSerialization.data(withJSONObject: settings, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
-            if (try? Data(contentsOf: url)) != data {
-                try data.write(to: url, options: .atomic)
-            }
+            try Self.write(data, to: url)
         } catch {
             Log.orchestrator.error("orchestrator folder not prepared: \(String(describing: error), privacy: .private)")
             throw .folderNotWritable
         }
+        _ = try prepareWorkflows()
         return TerminalLaunch.resuming(command, in: folder).reaching(access)
+    }
+
+    public var workflowsFolder: String {
+        "\(folder)/workflows"
+    }
+
+    /// Kelpie owns the plugin, whose skills are the workflows folder, so a resume with its `--plugin-dir` loads new workflows too.
+    public static func workflowsPlugin(in folder: String) -> String {
+        "\(folder)/.kelpie/workflows-plugin"
+    }
+
+    public func prepareWorkflows() throws(OrchestratorError) -> String {
+        let plugin = URL(fileURLWithPath: Self.workflowsPlugin(in: folder))
+        let skills = plugin.appending(path: "skills")
+        let target = "../../workflows"
+        let manifest = #"{"name":"workflows","description":"The user's workflows for the Kelpie orchestrator, written by Kelpie."}"#
+        let files = FileManager.default
+        do {
+            try files.createDirectory(atPath: workflowsFolder, withIntermediateDirectories: true)
+            try files.createDirectory(at: plugin.appending(path: ".claude-plugin"), withIntermediateDirectories: true)
+            try Self.write(Data(manifest.utf8), to: plugin.appending(path: ".claude-plugin/plugin.json"))
+            if (try? files.destinationOfSymbolicLink(atPath: skills.path)) != target {
+                try? files.removeItem(at: skills)
+                try files.createSymbolicLink(atPath: skills.path, withDestinationPath: target)
+            }
+        } catch {
+            Log.orchestrator.error("workflows folder not prepared: \(String(describing: error), privacy: .private)")
+            throw .folderNotWritable
+        }
+        return workflowsFolder
+    }
+
+    /// Each subfolder with a `SKILL.md` is a workflow, in the order of its name.
+    public func workflows() throws(OrchestratorError) -> [Workflow] {
+        let root = try URL(fileURLWithPath: prepareWorkflows())
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? []
+        return names.sorted().compactMap { name in
+            guard let data = try? Data(contentsOf: root.appending(path: "\(name)/SKILL.md")) else { return nil }
+            return Workflow(folder: name, skill: String(bytes: data, encoding: .utf8) ?? "")
+        }
+    }
+
+    private static func write(_ data: Data, to url: URL) throws {
+        if (try? Data(contentsOf: url)) != data {
+            try data.write(to: url, options: .atomic)
+        }
     }
 }

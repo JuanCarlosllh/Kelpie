@@ -1,3 +1,4 @@
+import AppKit
 import KelpieCore
 
 public extension MainWindow {
@@ -9,6 +10,19 @@ public extension MainWindow {
         orchestration.onChange = { [weak self] in self?.syncWorkerRows() }
         self.orchestration = orchestration
         workspace.orchestratorFolder = orchestrator.folder
+        // A resumed orchestrator loads the workflows plugin from its saved flags, without a new prepare.
+        _ = try? orchestrator.prepareWorkflows()
+    }
+
+    func workflows() throws -> [Workflow] {
+        guard let orchestration else { throw WorkerError.noOrchestrator }
+        return try orchestration.folder.workflows()
+    }
+
+    func showWorkflowsFolder() throws {
+        guard let orchestration else { throw WorkerError.noOrchestrator }
+        let folder = try orchestration.folder.prepareWorkflows()
+        NSWorkspace.shared.open(URL(fileURLWithPath: folder, isDirectory: true))
     }
 
     /// Opening the orchestrator starts it the first time, and later shows the same session.

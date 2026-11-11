@@ -28,6 +28,7 @@ extension CommandOutput {
         case let .workers(workers): workers
         case let .workerDetails(details): details
         case let .workerQuestions(questions): questions
+        case let .workflows(workflows): workflows
         }
     }
 }

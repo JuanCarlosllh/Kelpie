@@ -4,10 +4,10 @@
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Kelpie creates the workflows folder and loads its skills into the orchestrator only.
-- [ ] A workflows command lists each workflow's name and description.
-- [ ] A Settings button opens the folder.
-- [ ] Kelpie does not parse workflows beyond their name and description.
-- [ ] The feature doc shows an example workflow that drives slash commands in a worker and asks for an approval after the plan. Kelpie bundles no workflow.
+- [x] Kelpie creates the workflows folder and loads its skills into the orchestrator only.
+- [x] A workflows command lists each workflow's name and description.
+- [x] A Settings button opens the folder.
+- [x] Kelpie does not parse workflows beyond their name and description.
+- [x] The feature doc shows an example workflow that drives slash commands in a worker and asks for an approval after the plan. Kelpie bundles no workflow.

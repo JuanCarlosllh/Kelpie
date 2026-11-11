@@ -36,6 +36,17 @@ struct OrchestratorWireTests {
         #expect(try LineCodec.decode(ControlResponse.self, from: line, maxBytes: LineCodec.maxResponseBytes) == response)
     }
 
+    @Test func aWorkflowWithoutADescriptionLeavesItOut() throws {
+        let workflows = [Workflow(name: "review-loop", description: "Plan, then review."), Workflow(name: "bare", description: nil)]
+        let response = ControlResponse.answered(id: "worker.workflows", output: .workflows(workflows))
+
+        let line = try LineCodec.encode(response)
+        let text = try #require(String(bytes: line, encoding: .utf8))
+
+        #expect(text.contains(#"[{"description":"Plan, then review.","name":"review-loop"},{"name":"bare"}]"#))
+        #expect(try LineCodec.decode(ControlResponse.self, from: line, maxBytes: LineCodec.maxResponseBytes) == response)
+    }
+
     @Test(arguments: [
         ControlResponse.events(events: [WorkerEvent(.turnFinished, terminal: TerminalID(rawValue: 7), details: ["note": "a b"])]),
         .events(events: []),
