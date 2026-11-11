@@ -71,6 +71,7 @@ enum LoginEnvironment {
             "KELPIE_ORCHESTRATOR",
             "KELPIE_ORCHESTRATOR_CLAUDE",
             "KELPIE_WORKERS",
+            "KELPIE_WORKFLOWS",
         ] {
             environment[key] = ""
         }

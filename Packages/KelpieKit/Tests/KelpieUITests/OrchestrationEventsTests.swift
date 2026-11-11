@@ -16,7 +16,7 @@ final class OrchestrationEventsTests {
     private let terminal = TerminalID(rawValue: 6)
     private lazy var store = WorkerFile(url: directory.appendingPathComponent("workers.json"))
     private lazy var orchestration = Orchestration(
-        folder: OrchestratorFolder(folder: directory.path, socket: "/tmp/o.sock", command: "claude"),
+        folder: OrchestratorFolder(folder: directory.path, workflows: directory.path + "/workflows", socket: "/tmp/o.sock", command: "claude"),
         store: store,
         transcripts: NoTranscripts(),
         events: events,

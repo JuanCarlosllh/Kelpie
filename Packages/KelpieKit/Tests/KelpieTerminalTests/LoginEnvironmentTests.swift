@@ -52,6 +52,7 @@ struct LoginEnvironmentTests {
             "KELPIE_ORCHESTRATOR",
             "KELPIE_ORCHESTRATOR_CLAUDE",
             "KELPIE_WORKERS",
+            "KELPIE_WORKFLOWS",
         ]
         .map { (
             $0,
