@@ -68,6 +68,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     )
     private lazy var orchestrator = OrchestratorFolder(
         folder: Self.orchestratorFolder,
+        workflows: OrchestratorFolder.resolveWorkflows(environment: Self.environment, home: NSHomeDirectory()),
         socket: Self.orchestratorSocket?.value ?? "",
         command: ClaudeCode.orchestratorCommand(
             program: Self.claude, resources: Bundle.main.resourcePath ?? "", workflows: OrchestratorFolder.workflowsPlugin(in: Self.orchestratorFolder),

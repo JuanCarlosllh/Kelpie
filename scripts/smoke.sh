@@ -32,6 +32,8 @@ KELPIE_ORCHESTRATOR_CLAUDE="$(dirname "$KELPIE_SESSIONS")/orchestrator-claude.sh
 export KELPIE_ORCHESTRATOR_CLAUDE
 KELPIE_WORKERS="$(dirname "$KELPIE_SESSIONS")/workers.json"
 export KELPIE_WORKERS
+KELPIE_WORKFLOWS="$(dirname "$KELPIE_SESSIONS")/workflows"
+export KELPIE_WORKFLOWS
 # One fixed store for every run, so smoke never touches the user's cookies and leaves one store behind.
 export KELPIE_BROWSER_STORE=6B656C70-6965-4000-8000-736D6F6B6501
 # A copy on its own socket keeps the smoke away from a Kelpie that runs from this checkout.
@@ -940,9 +942,9 @@ bin/kelpie ping >/dev/null || fail "app.quit on the orchestrator socket quit the
 [[ "$(bin/kelpie commands --socket "$orchestrator_socket" | jq -c '[.[].id]')" == '["worker.start","worker.list","worker.show","worker.send","worker.interrupt","worker.stop","worker.step","worker.approve","worker.questions","worker.answer","worker.workflows","agent.list"]' ]] \
     || fail "the orchestrator socket lists more than the orchestration commands"
 fails_with "skips permissions" worker.start project=crew name=skip prompt=go mode=bypassPermissions
-[[ "$(readlink "$KELPIE_ORCHESTRATOR/.kelpie/workflows-plugin/skills")" == ../../workflows ]] || fail "the workflows plugin does not load the workflows folder"
-mkdir -p "$KELPIE_ORCHESTRATOR/workflows/smoke-flow"
-printf -- '---\nname: smoke-flow\ndescription: Plan, then ask for an approval.\n---\nBody\n' >"$KELPIE_ORCHESTRATOR/workflows/smoke-flow/SKILL.md"
+[[ "$(readlink "$KELPIE_ORCHESTRATOR/.kelpie/workflows-plugin/skills")" == "$KELPIE_WORKFLOWS" ]] || fail "the workflows plugin does not load the workflows folder"
+mkdir -p "$KELPIE_WORKFLOWS/smoke-flow"
+printf -- '---\nname: smoke-flow\ndescription: Plan, then ask for an approval.\n---\nBody\n' >"$KELPIE_WORKFLOWS/smoke-flow/SKILL.md"
 [[ "$(bin/kelpie workflows --socket "$orchestrator_socket")" == '[{"description":"Plan, then ask for an approval.","name":"smoke-flow"}]' ]] \
     || fail "kelpie workflows did not list the workflow in the folder"
 fails_with "needs a running orchestrator" --timeout 60 worker.handover project=crew name=form-worker prompt=go workflow=smoke-flow

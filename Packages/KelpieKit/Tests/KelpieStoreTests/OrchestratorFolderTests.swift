@@ -7,6 +7,7 @@ import Testing
 struct OrchestratorFolderTests {
     private let root: URL
     private let folder: String
+    private let workflows: String
     private let socket = "/tmp/k-orchestrator.sock"
 
     init() throws {
@@ -14,6 +15,7 @@ struct OrchestratorFolderTests {
             for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: URL(fileURLWithPath: NSTemporaryDirectory()), create: true,
         )
         folder = root.appendingPathComponent("Kelpie/orchestrator").path
+        workflows = root.appendingPathComponent("Kelpie/workflows").path
     }
 
     private func settings() throws -> [String: Any] {
@@ -22,7 +24,7 @@ struct OrchestratorFolderTests {
     }
 
     @Test func preparingCreatesTheFolderAndItsClaudeSettings() throws {
-        let orchestrator = OrchestratorFolder(folder: folder, socket: socket, command: "'claude' '--plugin-dir' '/p'")
+        let orchestrator = OrchestratorFolder(folder: folder, workflows: workflows, socket: socket, command: "'claude' '--plugin-dir' '/p'")
 
         _ = try orchestrator.prepare()
 
@@ -33,7 +35,7 @@ struct OrchestratorFolderTests {
 
     /// Without the sandbox, `kelpie --socket` or `KELPIE_SOCKET` reaches the main socket and grants the orchestrator's own approvals.
     @Test func theSandboxConfinesTheOrchestratorsShellToItsOwnSocketWithNoWayOut() throws {
-        _ = try OrchestratorFolder(folder: folder, socket: socket, command: "claude").prepare()
+        _ = try OrchestratorFolder(folder: folder, workflows: workflows, socket: socket, command: "claude").prepare()
 
         let written = try settings()
         let sandbox = try #require(written["sandbox"] as? [String: Any])
@@ -47,7 +49,7 @@ struct OrchestratorFolderTests {
     }
 
     @Test func theLaunchRunsTheCommandInTheFolderAndKeepsTheTabWhenClaudeQuits() throws {
-        let orchestrator = OrchestratorFolder(folder: folder, socket: socket, command: "'claude' '--plugin-dir' '/p'")
+        let orchestrator = OrchestratorFolder(folder: folder, workflows: workflows, socket: socket, command: "'claude' '--plugin-dir' '/p'")
 
         let launch = try orchestrator.prepare()
 
@@ -61,7 +63,7 @@ struct OrchestratorFolderTests {
         try Data(#"{"sandbox":{"network":{"allowUnixSockets":["/old.sock"]}},"model":"opus"}"#.utf8)
             .write(to: URL(fileURLWithPath: folder + "/.claude/settings.json"))
 
-        _ = try OrchestratorFolder(folder: folder, socket: socket, command: "claude").prepare()
+        _ = try OrchestratorFolder(folder: folder, workflows: workflows, socket: socket, command: "claude").prepare()
 
         let written = try settings()
         #expect(((written["sandbox"] as? [String: Any])?["network"] as? [String: Any])?["allowUnixSockets"] as? [String] == [socket])
@@ -71,7 +73,7 @@ struct OrchestratorFolderTests {
     /// The start command and the access come from the composition root, so this adapter needs no agent integration.
     @Test func workersStartInTheirWorktreeAndKeepTheTabWhenClaudeQuits() {
         let orchestrator = OrchestratorFolder(
-            folder: folder, socket: socket, command: "claude", tools: "/K.app/Contents/Helpers",
+            folder: folder, workflows: workflows, socket: socket, command: "claude", tools: "/K.app/Contents/Helpers",
             worker: { "'claude' '--' '\($0.prompt)'" },
         )
 
@@ -83,7 +85,14 @@ struct OrchestratorFolderTests {
     }
 
     @Test func theOrchestratorItselfReachesItsSocket() throws {
-        let orchestrator = OrchestratorFolder(folder: folder, socket: socket, command: "claude", tools: "/K.app/Contents/Helpers", worker: { _ in "" })
+        let orchestrator = OrchestratorFolder(
+            folder: folder,
+            workflows: workflows,
+            socket: socket,
+            command: "claude",
+            tools: "/K.app/Contents/Helpers",
+            worker: { _ in "" },
+        )
 
         #expect(try orchestrator.prepare().orchestrator == orchestrator.access)
     }
@@ -93,12 +102,12 @@ struct OrchestratorFolderTests {
         try Data().write(to: blocker)
 
         #expect(throws: OrchestratorError.folderNotWritable) {
-            try OrchestratorFolder(folder: blocker.path + "/orchestrator", socket: socket, command: "claude").prepare()
+            try OrchestratorFolder(folder: blocker.path + "/orchestrator", workflows: workflows, socket: socket, command: "claude").prepare()
         }
     }
 
     @Test func preparingCreatesTheWorkflowsFolderAndThePluginThatLoadsIt() throws {
-        let orchestrator = OrchestratorFolder(folder: folder, socket: socket, command: "claude")
+        let orchestrator = OrchestratorFolder(folder: folder, workflows: workflows, socket: socket, command: "claude")
 
         _ = try orchestrator.prepare()
 
@@ -106,17 +115,16 @@ struct OrchestratorFolderTests {
         let manifest = try JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: plugin + "/.claude-plugin/plugin.json"))) as? [String: Any]
         #expect(plugin == folder + "/.kelpie/workflows-plugin")
         #expect(manifest?["name"] as? String == "workflows")
-        #expect(orchestrator.workflowsFolder == folder + "/workflows")
-        #expect(URL(fileURLWithPath: plugin + "/skills").resolvingSymlinksInPath().path == URL(fileURLWithPath: folder + "/workflows").resolvingSymlinksInPath()
-            .path)
+        #expect(orchestrator.workflowsFolder == workflows)
+        #expect(try FileManager.default.destinationOfSymbolicLink(atPath: plugin + "/skills") == workflows)
     }
 
     @Test func workflowsAreListedByFolderWithTheDescriptionOfTheirFrontMatter() throws {
-        let orchestrator = OrchestratorFolder(folder: folder, socket: socket, command: "claude")
-        try write("---\ndescription: Plan, work, review.\n---\n", to: "workflows/review-loop/SKILL.md")
-        try write("---\nname: broken\n", to: "workflows/arrange/SKILL.md")
-        try write("notes", to: "workflows/no-skill/README.md")
-        try write("loose", to: "workflows/loose.md")
+        let orchestrator = OrchestratorFolder(folder: folder, workflows: workflows, socket: socket, command: "claude")
+        try write("---\ndescription: Plan, work, review.\n---\n", to: "review-loop/SKILL.md")
+        try write("---\nname: broken\n", to: "arrange/SKILL.md")
+        try write("notes", to: "no-skill/README.md")
+        try write("loose", to: "loose.md")
 
         #expect(try orchestrator.workflows() == [
             Workflow(name: "arrange", description: nil),
@@ -125,16 +133,16 @@ struct OrchestratorFolderTests {
     }
 
     @Test func listingBeforeAnyStartCreatesTheEmptyFolder() throws {
-        let orchestrator = OrchestratorFolder(folder: folder, socket: socket, command: "claude")
+        let orchestrator = OrchestratorFolder(folder: folder, workflows: workflows, socket: socket, command: "claude")
 
         #expect(try orchestrator.workflows() == [])
-        #expect(FileManager.default.fileExists(atPath: folder + "/workflows"))
-        #expect(try orchestrator.prepareWorkflows() == folder + "/workflows")
+        #expect(FileManager.default.fileExists(atPath: workflows))
+        #expect(try orchestrator.prepareWorkflows() == workflows)
     }
 
     @Test func preparingAgainKeepsTheUsersWorkflows() throws {
-        let orchestrator = OrchestratorFolder(folder: folder, socket: socket, command: "claude")
-        try write("---\ndescription: d\n---\n", to: "workflows/mine/SKILL.md")
+        let orchestrator = OrchestratorFolder(folder: folder, workflows: workflows, socket: socket, command: "claude")
+        try write("---\ndescription: d\n---\n", to: "mine/SKILL.md")
 
         _ = try orchestrator.prepare()
         _ = try orchestrator.prepare()
@@ -144,7 +152,7 @@ struct OrchestratorFolderTests {
     }
 
     private func write(_ text: String, to path: String) throws {
-        let url = URL(fileURLWithPath: folder).appending(path: path)
+        let url = URL(fileURLWithPath: workflows).appending(path: path)
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data(text.utf8).write(to: url)
     }
@@ -156,5 +164,14 @@ struct OrchestratorFolderTests {
     ])
     func theFolderComesFromTheEnvironmentOrSitsWithTheOtherFilesOfTheVariant(environment: [String: String], expected: String) {
         #expect(OrchestratorFolder.resolve(environment: environment, home: "/Users/me", variant: "debug") == expected)
+    }
+
+    /// A checkout's debug build sets `KELPIE_ORCHESTRATOR` but not this, so every build finds the same workflows.
+    @Test(arguments: [
+        (["KELPIE_WORKFLOWS": "/tmp/w"], "/tmp/w"),
+        (["KELPIE_WORKFLOWS": "", "KELPIE_ORCHESTRATOR": "/tmp/o"], "/Users/me/Library/Application Support/Kelpie/workflows"),
+    ])
+    func workflowsComeFromTheEnvironmentOrOneFolderSharedByEveryBuild(environment: [String: String], expected: String) {
+        #expect(OrchestratorFolder.resolveWorkflows(environment: environment, home: "/Users/me") == expected)
     }
 }

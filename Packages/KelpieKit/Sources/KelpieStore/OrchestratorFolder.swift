@@ -4,17 +4,22 @@ import KelpieCore
 @MainActor
 public final class OrchestratorFolder: OrchestratorPreparing {
     public static let environmentKey = "KELPIE_ORCHESTRATOR"
+    public static let workflowsKey = "KELPIE_WORKFLOWS"
     static let allowedCommands = ["Bash(kelpie)", "Bash(kelpie *)"]
     static let deniedCommands = ["Bash(kelpie *--socket*)"]
 
     public let folder: String
+    public let workflowsFolder: String
     public let socket: String
     private let command: String
     private let tools: String
     private let worker: (WorkerAgent) -> String
 
-    public init(folder: String, socket: String, command: String, tools: String = "", worker: @escaping (WorkerAgent) -> String = { _ in "" }) {
+    public init(
+        folder: String, workflows: String, socket: String, command: String, tools: String = "", worker: @escaping (WorkerAgent) -> String = { _ in "" },
+    ) {
         self.folder = folder
+        workflowsFolder = workflows
         self.socket = socket
         self.command = command
         self.tools = tools
@@ -32,6 +37,12 @@ public final class OrchestratorFolder: OrchestratorPreparing {
     public static func resolve(environment: [String: String], home: String, variant: String) -> String {
         if let override = environment[environmentKey], !override.isEmpty { return override }
         return "\(home)/Library/Application Support/Kelpie/orchestrator-\(variant)"
+    }
+
+    /// One folder for every build and checkout, because workflows are the user's writing, not the state of one app.
+    public static func resolveWorkflows(environment: [String: String], home: String) -> String {
+        if let override = environment[workflowsKey], !override.isEmpty { return override }
+        return "\(home)/Library/Application Support/Kelpie/workflows"
     }
 
     /// Kelpie owns `.claude/settings.json` and rewrites it whole. The user's own settings go in `settings.local.json`.
@@ -59,10 +70,6 @@ public final class OrchestratorFolder: OrchestratorPreparing {
         return TerminalLaunch.resuming(command, in: folder).reaching(access)
     }
 
-    public var workflowsFolder: String {
-        "\(folder)/workflows"
-    }
-
     /// Kelpie owns the plugin, whose skills are the workflows folder, so a resume with its `--plugin-dir` loads new workflows too.
     public static func workflowsPlugin(in folder: String) -> String {
         "\(folder)/.kelpie/workflows-plugin"
@@ -71,7 +78,7 @@ public final class OrchestratorFolder: OrchestratorPreparing {
     public func prepareWorkflows() throws(OrchestratorError) -> String {
         let plugin = URL(fileURLWithPath: Self.workflowsPlugin(in: folder))
         let skills = plugin.appending(path: "skills")
-        let target = "../../workflows"
+        let target = workflowsFolder
         let manifest = #"{"name":"workflows","description":"The user's workflows for the Kelpie orchestrator, written by Kelpie."}"#
         let files = FileManager.default
         do {

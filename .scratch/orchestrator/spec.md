@@ -59,7 +59,7 @@ The orchestrator sees the status of every agent, but acts only on its own worker
 
 ## Workflows and approvals
 
-- A workflow is a skill in the `workflows` folder of the orchestrator's folder. Settings has a button that opens the folder.
+- A workflow is a skill in the workflows folder, `~/Library/Application Support/Kelpie/workflows`, which every build and checkout shares. Settings has a button that opens the folder.
 - The user's global skills and plugins, such as kit, load in the orchestrator as usual. A workflow can tell it to send their slash commands to a worker.
 - Kelpie does not parse workflows. It records the step name that the orchestrator reports, as `docs/adr/0001` explains.
 - An approval shows on the worker's row in the dashboard and counts in the waiting badge. Only the user can grant or refuse it, and the orchestrator learns the decision through `wait`.
