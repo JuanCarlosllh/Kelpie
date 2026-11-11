@@ -114,7 +114,7 @@ public enum BuiltInSettings {
         .diffLayout, .diffIgnoreWhitespace, .diffContextLines,
         .markdownWidth,
         .jiraSite, .jiraEmail, .jiraToken,
-        .maxWorkers,
+        .maxWorkers, .projectsFolder,
     ]
 
     public static func descriptor(_ key: SettingKey) -> SettingDescriptor? {

@@ -7,15 +7,22 @@ final class Orchestration {
     let folder: any OrchestratorPreparing
     let transcripts: any TranscriptReading
     let events: WorkerEvents
+    let repositories: any RepositoryCloning
     private let store: any WorkerStoring
     private(set) var roster: WorkerRoster
+    /// Kept only while the app runs. After a relaunch the orchestrator sees `restarted` and asks again.
+    private(set) var cloneRequests: [CloneRequest] = []
     /// Runs after each saved change, so the dashboard follows steps and finished turns.
     var onChange: (() -> Void)?
     /// Workers whose agent `worker.stop` is ending, so the end raises `stopped` rather than `ended`.
     var stopping: Set<SessionID> = []
 
-    init(folder: any OrchestratorPreparing, store: any WorkerStoring, transcripts: any TranscriptReading, events: WorkerEvents) {
+    init(
+        folder: any OrchestratorPreparing, store: any WorkerStoring, transcripts: any TranscriptReading, events: WorkerEvents,
+        repositories: any RepositoryCloning,
+    ) {
         self.folder = folder
+        self.repositories = repositories
         self.store = store
         self.transcripts = transcripts
         self.events = events
@@ -72,6 +79,24 @@ final class Orchestration {
         _ = try roster.decide(session, of: decision.terminal)
         saved()
         events.raise(decision.event)
+    }
+
+    func askClone(_ request: CloneRequest) {
+        cloneRequests.removeAll { CloneRequest.sameRepository($0.url, request.url) }
+        cloneRequests.append(request)
+        onChange?()
+    }
+
+    func cloneRequest(for url: String) -> CloneRequest? {
+        cloneRequests.first { CloneRequest.sameRepository($0.url, url) }
+    }
+
+    /// Drops the request and wakes the orchestrator with the user's decision.
+    func settleClone(_ url: String, details: [String: String]) {
+        guard let request = cloneRequest(for: url) else { return }
+        cloneRequests.removeAll { $0 == request }
+        onChange?()
+        events.raise(WorkerEvent(.clone, terminal: nil, details: details.merging(["url": request.url]) { $1 }))
     }
 
     func keep(sessions: Set<SessionID>) {

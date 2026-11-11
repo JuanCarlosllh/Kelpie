@@ -38,8 +38,12 @@ extension MainWindow {
     }
 
     func waitingItems() -> [WaitingItem] {
-        let approvals = (orchestration?.roster.workers ?? []).reduce(into: [TerminalID: PendingApproval]()) { found, worker in
+        var approvals = (orchestration?.roster.workers ?? []).reduce(into: [TerminalID: PendingApproval]()) { found, worker in
             if let approval = worker.approval, let terminal = workspace.terminal(holding: worker.session) { found[terminal] = approval }
+        }
+        // A clone request has no worker, so the orchestrator's own terminal holds the oldest one.
+        if let clone = orchestration?.cloneRequests.first, let terminal = workspace.layout(of: .orchestrator).terminals.first {
+            approvals[terminal] = PendingApproval(summary: "Clone \(clone.url)", raised: clone.raised)
         }
         return WaitingItem.all(agents: agents.live, approvals: approvals)
     }

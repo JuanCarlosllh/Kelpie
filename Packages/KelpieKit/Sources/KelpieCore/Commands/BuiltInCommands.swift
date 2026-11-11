@@ -82,6 +82,11 @@ public extension CommandDescriptor {
     static let answerWorker = CommandDescriptor(id: "worker.answer", title: "Answer Worker")
     static let listWorkflows = CommandDescriptor(id: "worker.workflows", title: "List Workflows")
     static let listAgents = CommandDescriptor(id: "agent.list", title: "List Agents")
+    static let listProjects = CommandDescriptor(id: "project.list", title: "List Projects")
+    static let requestClone = CommandDescriptor(id: "project.requestClone", title: "Ask to Clone a Repository")
+    /// Only the user clones or refuses, so these two stay off the orchestrator's socket.
+    static let cloneProject = CommandDescriptor(id: "project.clone", title: "Clone Repository as Project")
+    static let refuseClone = CommandDescriptor(id: "project.refuseClone", title: "Refuse Clone")
     static let showWorkflows = CommandDescriptor(id: "orchestrator.showWorkflows", title: "Show Workflows in Finder")
     /// The orchestrator starts its own workers with `worker.start`, so only the user hands one over.
     static let handOverWorker = CommandDescriptor(id: "worker.handover", title: "Start Worker for the Orchestrator")
@@ -93,6 +98,6 @@ public extension CommandDescriptor {
     /// The only commands that the orchestrator's socket runs.
     static let orchestration: [CommandDescriptor] = [
         .startWorker, .listWorkers, .showWorker, .sendToWorker, .interruptWorker, .stopWorker, .stepWorker, .approveWorker,
-        .workerQuestions, .answerWorker, .listWorkflows, .listAgents,
+        .workerQuestions, .answerWorker, .listWorkflows, .listAgents, .listProjects, .requestClone,
     ]
 }

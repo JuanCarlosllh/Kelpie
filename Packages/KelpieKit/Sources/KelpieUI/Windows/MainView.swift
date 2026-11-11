@@ -39,6 +39,7 @@ public final class WorkspaceModel {
     var agentsCollapsed: Set<Space> = []
     var controlPanel = ControlPanelBoard()
     var workerRows: [WorkerRow] = []
+    var cloneRequests: [CloneRequest] = []
     var isOrchestratorRunning = false
     var isWorkerFormShown = false
     var workerForm = WorkerStartForm()

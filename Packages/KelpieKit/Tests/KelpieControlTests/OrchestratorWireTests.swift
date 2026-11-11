@@ -68,6 +68,29 @@ struct OrchestratorWireTests {
         #expect(try LineCodec.decode(ControlResponse.self, from: line, maxBytes: LineCodec.maxResponseBytes) == response)
     }
 
+    @Test func aProjectIsListedWithItsRemoteWhenItHasOne() throws {
+        let projects = [
+            ProjectListing(name: "app", folder: "/code/app", remote: "git@github.com:acme/app.git"),
+            ProjectListing(name: "notes", folder: "/code/notes", remote: nil),
+        ]
+        let response = ControlResponse.answered(id: "project.list", output: .projects(projects))
+
+        let line = try LineCodec.encode(response)
+        let text = try #require(String(bytes: line, encoding: .utf8))
+
+        #expect(text.contains(#"{"folder":"/code/app","name":"app","remote":"git@github.com:acme/app.git"}"#))
+        #expect(text.contains(#"{"folder":"/code/notes","name":"notes"}"#))
+        #expect(try LineCodec.decode(ControlResponse.self, from: line, maxBytes: LineCodec.maxResponseBytes) == response)
+    }
+
+    /// The orchestrator may only ask. Cloning and refusing are the user's, as granting an approval is.
+    @Test func theOrchestratorListsProjectsAndAsksToCloneButNeverClones() {
+        #expect(CommandDescriptor.orchestration.contains(.listProjects))
+        #expect(CommandDescriptor.orchestration.contains(.requestClone))
+        #expect(!CommandDescriptor.orchestration.contains(.cloneProject))
+        #expect(!CommandDescriptor.orchestration.contains(.refuseClone))
+    }
+
     @Test func theOrchestratorsSocketListsEveryAgent() {
         #expect(CommandDescriptor.orchestration.contains(.listAgents))
         #expect(CommandDescriptor.listAgents.id == "agent.list")
