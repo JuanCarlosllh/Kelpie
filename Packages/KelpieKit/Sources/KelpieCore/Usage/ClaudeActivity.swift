@@ -162,7 +162,7 @@ public extension Workspace {
             return name.map { ClaudeActivity.Place(repo: $0, branch: branch) } ?? ClaudeActivity.Place(repo: leaf)
         case .project:
             return ClaudeActivity.Place(repo: name ?? URL(fileURLWithPath: folder).lastPathComponent, branch: worktree(of: found)?.branch)
-        case .scratchpad:
+        case .orchestrator, .scratchpad:
             let inside = folder.hasPrefix(workspaces + "/") ? folder.dropFirst(workspaces.count + 1).split(separator: "/") : []
             if inside.count >= 2 { return ClaudeActivity.Place(repo: String(inside[0]), branch: String(inside[1])) }
             return ClaudeActivity.Place(repo: URL(fileURLWithPath: folder).lastPathComponent)

@@ -7,4 +7,12 @@ public enum ControlRequest: Codable, Sendable, Equatable {
     case invoke(id: CommandID, arguments: [String: String])
     case screenshot(window: Int?)
     case terminalText(terminal: TerminalID?, lines: Int?)
+    /// Stays open until the orchestrator has an event or the caller leaves, far past the deadline of other requests.
+    case wait
+}
+
+public extension ControlRequest {
+    var staysOpen: Bool {
+        self == .wait
+    }
 }

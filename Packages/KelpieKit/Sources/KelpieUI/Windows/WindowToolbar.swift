@@ -7,6 +7,7 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
     static let history = NSToolbarItem.Identifier("dev.kelpie.history")
     static let inspectorSections = NSToolbarItem.Identifier("dev.kelpie.inspector.sections")
     static let claudeUsage = NSToolbarItem.Identifier("dev.kelpie.claude.usage")
+    static let waiting = NSToolbarItem.Identifier("dev.kelpie.waiting")
 
     var toggleSidebar: () -> Void = {}
     var toggleInspector: () -> Void = {}
@@ -17,6 +18,7 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
     let forward = WindowToolbar.item(for: .forward)
     let sections = WindowToolbar.sectionGroup()
     let usage = WindowToolbar.usageItem()
+    let waitingBadge = WindowToolbar.waitingItem()
     private var canGoBack = false
     private var canGoForward = false
     private var shownSection: InspectorSection?
@@ -49,7 +51,7 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
 
     func toolbarDefaultItemIdentifiers(_: NSToolbar) -> [NSToolbarItem.Identifier] {
         [
-            Self.sidebarToggle, .sidebarTrackingSeparator, Self.history, .flexibleSpace, Self.claudeUsage,
+            Self.sidebarToggle, .sidebarTrackingSeparator, Self.history, .flexibleSpace, Self.waiting, Self.claudeUsage,
             .inspectorTrackingSeparator, .flexibleSpace, Self.inspectorSections,
         ]
     }
@@ -64,6 +66,7 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
         case Self.history: historyGroup()
         case Self.inspectorSections: sections
         case Self.claudeUsage: usage
+        case Self.waiting: waitingBadge
         default: nil
         }
     }
@@ -111,6 +114,20 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
     func showUsage(_ view: NSView?, isShown: Bool) {
         if let view { usage.view = view }
         usage.isHidden = !isShown || usage.view == nil
+    }
+
+    /// Hidden at zero. It folds away after the usage badge, because it says more.
+    private static func waitingItem() -> NSToolbarItem {
+        let item = NSToolbarItem(itemIdentifier: waiting)
+        item.label = "Waiting"
+        item.visibilityPriority = .standard
+        item.isHidden = true
+        return item
+    }
+
+    func showWaiting(_ view: @autoclosure () -> NSView, count: Int) {
+        if waitingBadge.view == nil, count > 0 { waitingBadge.view = view() }
+        waitingBadge.isHidden = count == 0 || waitingBadge.view == nil
     }
 
     private func historyGroup() -> NSToolbarItemGroup {

@@ -46,7 +46,7 @@ bin/kelpie text [--terminal N] [--lines N]  terminal text with scrollback, cappe
 - **Pass `--timeout 60`** to `worktree.create` and `worktree.delete`. Hooks and LFS can make git slower than the 5 s reply timeout.
 - **`force=true` stops the user's programs and agents** on `terminal.close`, `terminal.closeOthers`, `project.remove` and `worktree.delete`. In the user's app, pass it only after the user agrees. In `make smoke` or a copy with its own socket, pass it freely.
 - **Never take the focus from the user.** `scripts/run.sh` opens the app with `open -g` when its output is not a terminal, as from an agent or `make smoke`, and the app never activates itself. Do not activate it with lldb, `osascript` or a plain `open` without asking first.
-- **Some commands bring another app to the front:** `files.showInFinder`, `files.openWith`, `pullRequest.open`, `jiraIssue.open`, `issue.open`, and `markdown.follow` with a web link. Run them only in cases that fail, or ask first.
+- **Some commands bring another app to the front:** `files.showInFinder`, `orchestrator.showWorkflows`, `files.openWith`, `pullRequest.open`, `jiraIssue.open`, `issue.open`, and `markdown.follow` with a web link. Run them only in cases that fail, or ask first.
 
 ## Features
 
@@ -67,7 +67,8 @@ Each file in `docs/features/` describes one feature: its commands and arguments,
 | `jira-and-issues.md` | Jira settings, the issue badge, worktrees from issues and the Issue section | KelpieJira, `Jira*`, `Issue*`, `KeychainSecrets` |
 | `source-control-and-diffs.md` | The Source Control section, reviews, gutter marks and highlighting | `SourceControl*`, `Diff*`, `SplitDiffView`, `GitChanges*`, `GitChangeOutput*`, `GitFolders`, `Grammar`, `Highlighter` |
 | `claude-usage.md` | The Claude usage badge and popover in the title bar | KelpieCore/Usage, KelpieUsage, KelpieUI/Usage, `MainWindow+ClaudeUsage` |
-| `control-panel.md` | The Control Panel board of agents, its filter, swimlanes and cards | `AgentBoard`, `BoardCard`, `ToolActivity`, `ControlPanelSnapshot`, `SessionTokens`, KelpieUI/ControlPanel, `MainWindow+ControlPanel` |
+| `control-panel.md` | The Control Panel board of agents, its filter, swimlanes and cards, the waiting badge and notifications | `AgentBoard`, `BoardCard`, `ToolActivity`, `ControlPanelSnapshot`, `SessionTokens`, `WaitingNotices`, KelpieUI/ControlPanel, `MainWindow+ControlPanel`, `MainWindow+Waiting` |
+| `orchestrator.md` | The orchestrator space, its folder, settings, socket, plugin and launch, its workers and their cap | `Space.orchestrator`, KelpieCore/Orchestrator, `OrchestratorFolder`, `WorkerFile`, `OrchestratorSnapshot`, `WorkerSnapshot`, `WorkerDetails`, `AgentSteer`, `ClaudeTranscripts`, `ClaudeCode+Orchestrator`, `SocketPath+Orchestrator`, `OrchestratorResponder`, `Agents/kelpie-orchestrator-plugin`, `scripts/embed-cli.sh`, `MainWindow+Orchestrator`, `MainWindow+Workers`, `MainWindow+WorkerSteering`, `MainWindow+WorkerQuestions`, `MainWindow+Approvals`, `Orchestration`, `WorkerDashboard`, `WorkerApproval`, `WorkerQuestion`, KelpieUI/Orchestrator, `WorkerEvent`, `WorkerEvents`, `WorkerHandover`, `WorkerStartForm`, `MainWindow+Handover`, `Workflow`, `WorkflowsSection`, `AgentListing`, KelpieCLI `Worker`, `Workflows`, `Agents` and `Wait` |
 
 ## Verifying a UI change
 
@@ -105,22 +106,22 @@ scripts/crash.sh [--since EPOCH] [--wait N]   summary of the newest Kelpie crash
 - `App/` is the thin app target. `KelpieApp` is a SwiftUI App with only a Settings scene plus menu commands. `AppDelegate` is the composition root and owns graceful quit.
 - `Packages/KelpieKit` holds everything else:
   - `KelpieCore` is the domain: `CommandRegistry`, `AppSnapshot`, `Workspace`, `PaneLayout` with its tree rules and geometry, the setting catalog `BuiltInSettings`, `SettingValues` and `SettingsSearch`, the ports `AppStateReporting`, `WindowCapturing`, `TerminalHosting`, `ProjectStoring`, `WorktreeManaging`, `SettingsStoring` and `TerminalConfiguring`, and `Log`. It never imports AppKit or SwiftUI.
-  - `KelpieControl` holds the wire format, `SocketPath`, the POSIX `ControlServer` and `ControlClient`, and `ControlResponder`.
+  - `KelpieControl` holds the wire format, `SocketPath`, the POSIX `ControlServer` and `ControlClient`, `ControlResponder`, and `OrchestratorResponder` for the orchestrator's socket.
   - `KelpieTerminal` is the only module that imports GhosttyKit: `GhosttyRuntime`, `GhosttyTerminals`, the ported `SurfaceView` and `LoginEnvironment`.
   - `KelpieEditor` holds the TextKit 1 views: `EditorView` for file tabs, `DiffView` and `SplitDiffView` for reviews, `MarkdownView` for the reader, the tree-sitter `Grammar` and `Highlighter`, and `CommentMarkdown`.
   - `KelpieSession` holds the session socket and frames, the `Relay` and `AgentReporter`. `KelpieSessionHost` holds `SessionHost`, which owns the program and its pty. `KelpiePTY` is the C pty helper. `KelpieSessionCLI` is the `kelpie-session` executable.
   - `KelpieAgents` holds `AgentIntegrations` and `ClaudeCode`.
-  - `KelpieStore` holds `ProjectFile` and `SettingsFile`, the JSON adapters for `ProjectStoring` and `SettingsStoring`, and `KeychainSecrets`, the login Keychain adapter for `SecretStoring`, and `UsageHistoryFile` for `UsageHistoryStoring`.
+  - `KelpieStore` holds `ProjectFile` and `SettingsFile`, the JSON adapters for `ProjectStoring` and `SettingsStoring`, and `KeychainSecrets`, the login Keychain adapter for `SecretStoring`, `UsageHistoryFile` for `UsageHistoryStoring`, and `OrchestratorFolder` and `WorkerFile` for `OrchestratorPreparing` and `WorkerStoring`.
   - `KelpieGit` holds `GitWorktrees`, the git adapter for `WorktreeManaging`. It runs `/usr/bin/env git` with the login environment of the terminals, so hooks and git-lfs find their tools.
-  - `KelpieUsage` holds `ClaudeUsageAPI`, the URLSession adapter for `ClaudeUsageFinding`, which reads Claude Code's login through `/usr/bin/security`, and `ClaudeSessionFiles`, the adapter for `ClaudeActivityReading`, which sums tokens from Claude Code's session files.
+  - `KelpieUsage` holds `ClaudeUsageAPI`, the URLSession adapter for `ClaudeUsageFinding`, which reads Claude Code's login through `/usr/bin/security`, and `ClaudeSessionFiles`, the adapter for `ClaudeActivityReading`, which sums tokens from Claude Code's session files, and `ClaudeTranscripts`, the adapter for `TranscriptReading`, which reads a session's last reply.
   - `KelpieJira` holds `JiraCloud`, the URLSession adapter for `JiraIssueFinding`, with `JiraRequest`, `JiraReply`, `JiraDetailsReply` and `AtlassianDocument`.
   - `KelpieThemes` holds `VSCodeTheme` and `ScopeMap`, which read VS Code theme files, the vendored themes with `ThemeLibrary`, `ThemeFolder`, the adapter for `ThemeStoring`, and `ThemeDownloads`, the URLSession adapter for `ThemeImporting`.
   - `KelpieCore/Issues` holds the tracker-neutral `IssueDetails`, `BranchIssue`, `IssueAbsence` and `IssueDetailsRefresh`. A tracker conforms to `IssueTracking` in KelpieUI, as `JiraTasks` does, and joins `IssueTasks`.
   - `KelpieUI` holds `MainWindow`, which owns the one AppKit window hosting SwiftUI and implements the ports `AppStateReporting`, `WindowCapturing` and `TerminalHosting`, plus views and menu commands. `SettingsWindow` owns the settings window and `SettingsModel`, and `AppWindows` reports both windows to the socket.
-  - `KelpieCLI` is the `kelpie` executable.
+  - `KelpieCLI` is the `kelpie` executable. The app bundles it in `Contents/Helpers` for the orchestrator's terminal.
 - Ports live in KelpieCore, adapters in KelpieUI, KelpieControl, KelpieStore, KelpieGit and KelpieJira, and wiring only in `AppDelegate`.
 
-Every user action is a command in `CommandRegistry`. Menus, shortcuts and the socket all call `registry.run`, so never add a second path for the same action. A new command needs a descriptor in `KelpieCore/Commands/BuiltInCommands.swift`, a handler in `KelpieUI/Commands/AppCommands.swift`, and a menu entry in `RegistryCommands` if it belongs in a menu.
+Every user action is a command in `CommandRegistry`. Menus, shortcuts and the socket all call `registry.run`, so never add a second path for the same action. A command whose caller needs a result registers with `register(answering:)` and returns a `CommandOutput`. A new command needs a descriptor in `KelpieCore/Commands/BuiltInCommands.swift`, a handler in `KelpieUI/Commands/AppCommands.swift`, and a menu entry in `RegistryCommands` if it belongs in a menu.
 
 ## Conventions
 

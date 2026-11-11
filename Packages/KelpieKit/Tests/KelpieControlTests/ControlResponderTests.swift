@@ -93,6 +93,11 @@ struct ControlResponderTests {
         #expect(runs == 0)
     }
 
+    /// The events belong to the orchestrator, so a script on the main socket cannot take them.
+    @Test func onlyTheOrchestratorsSocketAnswersWait() async {
+        #expect(await respond(.wait) == .failure(reason: .commandFailed(reason: "only the orchestrator's socket answers wait")))
+    }
+
     @Test func screenshotReturnsTheCapturedWindow() async {
         #expect(await respond(.screenshot(window: 7)) == .screenshot(png: Data([0x89, 0x50])))
         #expect(capture.requestedWindow == .some(7))

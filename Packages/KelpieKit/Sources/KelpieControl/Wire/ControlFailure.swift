@@ -9,6 +9,7 @@ public enum ControlFailure: Error, Codable, Sendable, Equatable {
     case expired
     case noTerminal
     case unknownTerminal(id: TerminalID)
+    case orchestratorOnly(request: String)
 }
 
 public extension ControlFailure {

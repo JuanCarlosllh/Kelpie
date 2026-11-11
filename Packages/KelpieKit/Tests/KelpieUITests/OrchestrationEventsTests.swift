@@ -1,0 +1,162 @@
+import Foundation
+import KelpieCore
+import KelpieStore
+@testable import KelpieUI
+import Testing
+
+private struct NoTranscripts: TranscriptReading {
+    func lastMessage(of _: String) async -> String? { nil }
+}
+
+@MainActor
+final class OrchestrationEventsTests {
+    private let directory = FileManager.default.temporaryDirectory.appendingPathComponent("kelpie-events-\(UUID().uuidString)")
+    private let events = WorkerEvents()
+    private let session = SessionID(rawValue: "aaaaaaaaaaaa")!
+    private let terminal = TerminalID(rawValue: 6)
+    private lazy var store = WorkerFile(url: directory.appendingPathComponent("workers.json"))
+    private lazy var orchestration = Orchestration(
+        folder: OrchestratorFolder(folder: directory.path, socket: "/tmp/o.sock", command: "claude"),
+        store: store,
+        transcripts: NoTranscripts(),
+        events: events,
+    )
+
+    deinit {
+        try? FileManager.default.removeItem(at: directory)
+    }
+
+    private func own() {
+        orchestration.add(OwnedWorker(session: session, project: "/src/app", worktree: "/w/app/x", branch: "x", started: Date()))
+    }
+
+    private func queued() async -> [String] {
+        events.raise(WorkerEvent(.ended, terminal: TerminalID(rawValue: 999)))
+        return await events.next().dropLast().map(\.line)
+    }
+
+    @Test func aFinishedTurnIsSavedBeforeItWakesTheOrchestrator() async {
+        own()
+
+        orchestration.finish(session, of: terminal, message: "done", at: Date())
+
+        #expect(await queued() == ["turn-finished terminal=6"])
+        #expect(store.load().first?.lastMessage == "done")
+    }
+
+    @Test func aTerminalThatEndsEndsItsWorker() async {
+        own()
+
+        orchestration.remove(session, of: terminal, as: .ended)
+
+        #expect(await queued() == ["ended terminal=6"])
+        #expect(store.load().isEmpty)
+    }
+
+    @Test func aStoppedWorkerSaysSo() async {
+        own()
+
+        orchestration.remove(session, of: terminal, as: .stopped)
+
+        #expect(await queued() == ["stopped terminal=6"])
+    }
+
+    @Test func aStepIsSavedForTheNextLaunchAndWakesNobody() async {
+        own()
+        var changes = 0
+        orchestration.onChange = { changes += 1 }
+
+        orchestration.step(session, to: "review")
+
+        #expect(await queued() == [])
+        #expect(store.load().first?.step == "review")
+        #expect(changes == 1)
+    }
+
+    @Test func anApprovalWaitsAcrossALaunchAndItsDecisionWakesTheOrchestrator() async throws {
+        own()
+
+        try orchestration.ask(session, of: terminal, summary: "Plan ready")
+        #expect(store.load().first?.approval?.summary == "Plan ready")
+
+        try orchestration.decide(session, ApprovalDecision(terminal: terminal, granted: false, note: "Split story 2"))
+
+        #expect(await queued() == [#"approval terminal=6 decision=refused note="Split story 2""#])
+        #expect(store.load().first?.approval == nil)
+    }
+
+    @Test func aDecisionWithoutAnApprovalRaisesNothing() async {
+        own()
+
+        #expect(throws: CommandError.self) { try orchestration.decide(session, ApprovalDecision(terminal: terminal, granted: true, note: nil)) }
+        #expect(await queued() == [])
+    }
+
+    private func waiting(on kind: AgentChoices.Kind) -> AgentStatus {
+        let choices = AgentChoices(kind: kind, labels: ["Yes", "No"])
+        return AgentStatus(
+            kind: AgentKind(rawValue: "claude"), state: .waiting, since: Date(timeIntervalSince1970: 1_762_850_000.5), processID: 10,
+            agentSession: "one", detail: AgentDetail(question: "Ship it?", choices: choices),
+        )
+    }
+
+    @Test func aQuestionOfAWorkerWakesTheOrchestratorOncePerWait() async {
+        own()
+
+        orchestration.noteQuestion(session, of: terminal, waiting(on: .question), after: nil)
+        orchestration.noteQuestion(session, of: terminal, waiting(on: .question), after: waiting(on: .question))
+        orchestration.noteQuestion(session, of: terminal, waiting(on: .permission), after: nil)
+
+        #expect(await queued() == ["question terminal=6 options=2 wait=1762850000500"])
+    }
+
+    private let idle = AgentStatus(kind: AgentKind(rawValue: "claude"), state: .idle, since: Date(), processID: 10, agentSession: "one")
+
+    @Test func anAgentThatEndsWhileItsTerminalStaysEndsItsWorker() async {
+        own()
+
+        orchestration.noteAgent(session, of: terminal, .agent(nil), after: idle)
+
+        #expect(await queued() == ["ended terminal=6"])
+        #expect(store.load().isEmpty)
+    }
+
+    @Test func aLostHostKeepsTheWorkerForItsResume() async {
+        own()
+
+        orchestration.noteAgent(session, of: terminal, .lost, after: idle)
+
+        #expect(await queued() == [])
+        #expect(store.load().count == 1)
+    }
+
+    /// A relaunch starts with no agents, so its first reports, with or without an agent, end nothing.
+    @Test func aRelaunchEndsNoWorker() async {
+        own()
+
+        orchestration.noteAgent(session, of: terminal, .agent(nil), after: nil)
+        orchestration.noteAgent(session, of: terminal, .agent(idle), after: nil)
+
+        #expect(await queued() == [])
+        #expect(store.load().count == 1)
+    }
+
+    @Test func anAgentThatEndsBecauseOfAStopRaisesOnlyTheStop() async {
+        own()
+
+        orchestration.stopping.insert(session)
+        orchestration.noteAgent(session, of: terminal, .agent(nil), after: idle)
+        orchestration.remove(session, of: terminal, as: .stopped)
+
+        #expect(await queued() == ["stopped terminal=6"])
+    }
+
+    @Test func terminalsAndTurnsOfOtherAgentsRaiseNothing() async {
+        orchestration.finish(session, of: terminal, message: "done", at: Date())
+        orchestration.remove(session, of: terminal, as: .ended)
+        orchestration.noteQuestion(session, of: terminal, waiting(on: .question), after: nil)
+        orchestration.noteAgent(session, of: terminal, .agent(nil), after: idle)
+
+        #expect(await queued() == [])
+    }
+}

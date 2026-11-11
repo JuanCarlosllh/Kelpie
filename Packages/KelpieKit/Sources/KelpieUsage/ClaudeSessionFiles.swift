@@ -63,7 +63,7 @@ public actor ClaudeSessionFiles: ClaudeActivityReading, SessionTokenReading {
     }
 
     /// A resume from another folder can leave one session in two project folders, and the larger file is the live one.
-    private static func sessionFiles(named ids: Set<String>, in root: URL) -> [String: (path: String, size: UInt64)] {
+    static func sessionFiles(named ids: Set<String>, in root: URL) -> [String: (path: String, size: UInt64)] {
         let manager = FileManager.default
         let folders = (try? manager.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
         var found: [String: (path: String, size: UInt64)] = [:]

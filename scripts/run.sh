@@ -14,6 +14,8 @@ open "${flags[@]}" --env "KELPIE_SOCKET=$socket" --env "KELPIE_PROJECTS=${KELPIE
     --env "KELPIE_SESSIONS=${KELPIE_SESSIONS:-${socket%.sock}}" --env "KELPIE_LAYOUT=${KELPIE_LAYOUT:-${socket%.sock}-layout.json}" \
     --env "KELPIE_SETTINGS=${KELPIE_SETTINGS:-${socket%.sock}-settings.json}" --env "KELPIE_THEMES=${KELPIE_THEMES:-${socket%.sock}-themes}" \
     --env "KELPIE_EXTENSIONS=${KELPIE_EXTENSIONS:-${socket%.sock}-extensions}" --env "KELPIE_BROWSER_STORE=${KELPIE_BROWSER_STORE:-}" \
+    --env "KELPIE_ORCHESTRATOR=${KELPIE_ORCHESTRATOR:-${socket%.sock}-orchestrator}" --env "KELPIE_ORCHESTRATOR_CLAUDE=${KELPIE_ORCHESTRATOR_CLAUDE:-}" \
+    --env "KELPIE_WORKERS=${KELPIE_WORKERS:-${socket%.sock}-workers.json}" \
     --env "KELPIE_WORKSPACES=${KELPIE_WORKSPACES:-}" --env "KELPIE_GHOSTTY_USER_CONFIG=${KELPIE_GHOSTTY_USER_CONFIG:-on}" "$app"
 
 for _ in $(seq 100); do

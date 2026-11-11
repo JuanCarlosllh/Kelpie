@@ -1,14 +1,32 @@
 import Foundation
 
+/// The orchestrator's own socket and the folder of the bundled `kelpie` tool, which only its terminals get.
+public struct OrchestratorAccess: Sendable, Equatable {
+    public let socket: String
+    public let tools: String
+
+    public init(socket: String, tools: String) {
+        self.socket = socket
+        self.tools = tools
+    }
+}
+
 public struct TerminalLaunch: Sendable, Equatable {
     public let command: String?
     public let workingDirectory: String
     public let environment: [String: String]
+    /// Apart from `environment`, which a socket can set and which never reaches a Kelpie socket.
+    public let orchestrator: OrchestratorAccess?
 
-    public init(command: String?, workingDirectory: String, environment: [String: String]) {
+    public init(command: String?, workingDirectory: String, environment: [String: String], orchestrator: OrchestratorAccess? = nil) {
         self.command = command
         self.workingDirectory = workingDirectory
         self.environment = environment
+        self.orchestrator = orchestrator
+    }
+
+    public func reaching(_ access: OrchestratorAccess?) -> TerminalLaunch {
+        TerminalLaunch(command: command, workingDirectory: workingDirectory, environment: environment, orchestrator: access)
     }
 }
 

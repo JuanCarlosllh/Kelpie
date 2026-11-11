@@ -12,7 +12,7 @@ enum PullRequestPanel: Equatable {
         sidebar: (ProjectID) -> PullRequestRefresh?,
         activities: PullRequestActivityRefresh,
     ) -> PullRequestPanel {
-        guard let project = workspace.project(of: space) else { return .absent(.scratchpad) }
+        guard let project = workspace.project(of: space) else { return .absent(space == .orchestrator ? .orchestrator : .scratchpad) }
         guard let branch = workspace.worktree(of: space)?.branch else { return .absent(.noBranch) }
         guard let refresh = sidebar(project), refresh.hasAsked(branch) else { return .absent(.looking) }
         guard let pullRequest = refresh.pullRequests[branch] else {

@@ -68,3 +68,31 @@ public extension CommandDescriptor {
     static let showClaudeUsage = CommandDescriptor(id: "usage.show", title: "Claude Usage")
     static let refreshClaudeUsage = CommandDescriptor(id: "usage.refresh", title: "Refresh Claude Usage")
 }
+
+public extension CommandDescriptor {
+    static let startWorker = CommandDescriptor(id: "worker.start", title: "Start Worker")
+    static let listWorkers = CommandDescriptor(id: "worker.list", title: "List Workers")
+    static let showWorker = CommandDescriptor(id: "worker.show", title: "Show Worker")
+    static let sendToWorker = CommandDescriptor(id: "worker.send", title: "Send to Worker")
+    static let interruptWorker = CommandDescriptor(id: "worker.interrupt", title: "Interrupt Worker")
+    static let stopWorker = CommandDescriptor(id: "worker.stop", title: "Stop Worker")
+    static let stepWorker = CommandDescriptor(id: "worker.step", title: "Record Worker Step")
+    static let approveWorker = CommandDescriptor(id: "worker.approve", title: "Ask for Approval")
+    static let workerQuestions = CommandDescriptor(id: "worker.questions", title: "List Worker Questions")
+    static let answerWorker = CommandDescriptor(id: "worker.answer", title: "Answer Worker")
+    static let listWorkflows = CommandDescriptor(id: "worker.workflows", title: "List Workflows")
+    static let listAgents = CommandDescriptor(id: "agent.list", title: "List Agents")
+    static let showWorkflows = CommandDescriptor(id: "orchestrator.showWorkflows", title: "Show Workflows in Finder")
+    /// The orchestrator starts its own workers with `worker.start`, so only the user hands one over.
+    static let handOverWorker = CommandDescriptor(id: "worker.handover", title: "Start Worker for the Orchestrator")
+    static let showWorkerForm = CommandDescriptor(id: "orchestrator.newWorker", title: "New Worker…")
+    /// Only the user decides, so these two stay off the orchestrator's socket.
+    static let grantApproval = CommandDescriptor(id: "approval.grant", title: "Grant Approval")
+    static let refuseApproval = CommandDescriptor(id: "approval.refuse", title: "Refuse Approval")
+    static let newOrchestratorSession = CommandDescriptor(id: "orchestrator.new", title: "New Orchestrator Session")
+    /// The only commands that the orchestrator's socket runs.
+    static let orchestration: [CommandDescriptor] = [
+        .startWorker, .listWorkers, .showWorker, .sendToWorker, .interruptWorker, .stopWorker, .stepWorker, .approveWorker,
+        .workerQuestions, .answerWorker, .listWorkflows, .listAgents,
+    ]
+}

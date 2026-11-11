@@ -26,6 +26,12 @@ struct CLIFailure: Error, Equatable, Encodable {
                 kind: "timeout",
                 message: "Kelpie did not answer within \(timeout) s. Its main thread may be blocked, run scripts/debug.sh sample.",
             )
+        case .closed:
+            CLIFailure(
+                status: .protocolViolation,
+                kind: "protocol",
+                message: "Kelpie closed the connection without replying. It may have quit or crashed, run scripts/crash.sh.",
+            )
         case let .protocolViolation(detail):
             CLIFailure(
                 status: .protocolViolation,
@@ -45,6 +51,7 @@ struct CLIFailure: Error, Equatable, Encodable {
         case .expired: "Kelpie was too busy and dropped the request. Check scripts/debug.sh sample."
         case .noTerminal: "Kelpie has no terminal to read. Open one with kelpie invoke terminal.new."
         case let .unknownTerminal(id): "Kelpie has no terminal \(id.rawValue). List them with kelpie state."
+        case let .orchestratorOnly(request): "The orchestrator's socket does not answer \(request). It runs only what kelpie commands lists."
         }
         return CLIFailure(status: .appFailure, kind: "app", message: message)
     }

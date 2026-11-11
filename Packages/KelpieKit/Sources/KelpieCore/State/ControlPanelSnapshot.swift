@@ -5,6 +5,8 @@ public struct ControlPanelSnapshot: Codable, Sendable, Equatable {
     public let hidden: [ProjectID]
     public let lanes: BoardLanes
     public let board: [Lane]
+    /// What the title bar badge counts: waiting agents and pending approvals.
+    public let waiting: Int
 
     public struct Lane: Codable, Sendable, Equatable {
         public let project: ProjectID?
@@ -16,8 +18,9 @@ public struct ControlPanelSnapshot: Codable, Sendable, Equatable {
         public let terminals: [TerminalID]
     }
 
-    public init(isShown: Bool, filter: BoardFilter, lanes: BoardLanes, board: [BoardLane]) {
+    public init(isShown: Bool, filter: BoardFilter, lanes: BoardLanes, board: [BoardLane], waiting: Int = 0) {
         self.isShown = isShown
+        self.waiting = waiting
         query = filter.query
         hidden = filter.hidden.sorted { $0.rawValue < $1.rawValue }
         self.lanes = lanes

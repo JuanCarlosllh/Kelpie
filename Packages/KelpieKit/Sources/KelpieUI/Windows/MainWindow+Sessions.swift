@@ -21,8 +21,12 @@ extension MainWindow {
             }
         }
         restoredTerminals = [:]
+        forgetGoneWorkers()
         sync()
         saveLayout(now: true)
+        if workspace.selected == .orchestrator {
+            do { try await startOrchestrator() } catch { Log.orchestrator.error("orchestrator not started: \(String(describing: error), privacy: .public)") }
+        }
     }
 
     private func restore(_ id: TerminalID, pane: PaneID, layout: PaneLayout, space: Space) async {
@@ -30,7 +34,7 @@ extension MainWindow {
         let saved = restoredTerminals[id]
         let folder = saved.flatMap { Folder.exists($0.folder) ? $0.folder : nil } ?? workspace.startFolder(of: space, home: home)
         let launch = saved?.agent.flatMap { resuming($0, folder: folder) } ?? TerminalLaunch(command: nil, workingDirectory: folder, environment: [:])
-        let relay = sessions.relay(launch, session: session)
+        let relay = sessions.relay(reachingOrchestrator(launch, in: space), session: session)
         do {
             let view = try await terminals.open(relay, id: id, title: saved?.title ?? "Terminal", frame: stack.frame(for: pane, in: layout))
             stack.add(view)
@@ -109,6 +113,7 @@ extension MainWindow {
         forgetSession(id)
         workspace.detach(id)
         saveLayout(now: true)
+        if let session { orchestration?.remove(session, of: id, as: .ended) }
         tabs.end(id)
         if let session { sessions.end(session) }
     }
@@ -133,7 +138,8 @@ extension MainWindow {
         let layout = workspace.layout(of: space)
         let frame = layout.pane(of: id).flatMap { stack.frame(for: $0.id, in: layout) }
         do {
-            let view = try await terminals.open(sessions.relay(launch, session: session), id: id, frame: frame) { () throws(TerminalError) in
+            let relay = sessions.relay(reachingOrchestrator(launch, in: space), session: session)
+            let view = try await terminals.open(relay, id: id, frame: frame) { () throws(TerminalError) in
                 guard workspace.space(of: id) != nil else { throw .paneRemoved }
             }
             stack.add(view)

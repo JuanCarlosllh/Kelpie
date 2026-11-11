@@ -39,7 +39,7 @@ struct LayoutRestoreTests {
     private func space(_ kind: SavedSpace.Kind, _ root: PaneNode, focused: Int, owner: String? = nil) -> SavedSpace {
         let layout = PaneLayout(root: root, focused: pane(focused))
         return switch kind {
-        case .scratchpad: SavedSpace(kind: kind, folder: nil, path: nil, layout: layout)
+        case .orchestrator, .scratchpad: SavedSpace(kind: kind, folder: nil, path: nil, layout: layout)
         case .project: SavedSpace(kind: kind, folder: owner ?? folder, path: nil, layout: layout)
         case .worktree: SavedSpace(kind: kind, folder: owner ?? folder, path: feature, layout: layout)
         }
@@ -99,6 +99,18 @@ struct LayoutRestoreTests {
 
         #expect(result.fresh == [terminal(2)])
         #expect(result.layout.terminals.map(\.agent) == [nil, agent])
+    }
+
+    @Test func theOrchestratorWhoseHostIsGoneStaysInItsSpaceAndKeepsItsAgentToResume() {
+        let agent = SavedAgent(kind: AgentKind(rawValue: "claude"), session: "boss", folder: "/f", options: ["--plugin-dir", "/p"])
+        let entry = SavedTerminal(id: terminal(1), session: session(1), folder: "/f", title: "claude", hasExited: false, agent: agent)
+        let saved = SavedLayout(lastTerminalID: 1, lastPaneID: 1, spaces: [space(.orchestrator, leaf(1, [1]), focused: 1)], terminals: [entry])
+
+        let result = restoring(saved, running: [])
+
+        #expect(result.fresh == [terminal(1)])
+        #expect(result.layout.spaces.map(\.kind) == [.orchestrator])
+        #expect(result.layout.terminals.map(\.agent) == [agent])
     }
 
     @Test func anExitedTabWithoutAHostIsDroppedAndItsEmptyPaneCollapsesIntoTheSibling() {

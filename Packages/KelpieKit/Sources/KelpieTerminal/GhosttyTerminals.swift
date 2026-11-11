@@ -73,7 +73,7 @@ public final class GhosttyTerminals {
     ) async throws(TerminalError) -> NSView {
         guard !terminating else { throw .terminating }
         guard let runtime else { throw .unavailable }
-        let environment = await adjust(LoginEnvironment.childEnvironment(login: login.value, launch: launch.environment))
+        let environment = await adjust(LoginEnvironment.childEnvironment(login: login.value, launch: launch.environment, orchestrator: launch.orchestrator))
         guard !terminating else { throw .terminating }
         try admit()
         guard views[id] == nil else { throw .launchFailed }

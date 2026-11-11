@@ -56,7 +56,7 @@ enum LoginEnvironment {
         return variables
     }
 
-    static func childEnvironment(login: [String: String]?, launch: [String: String]) -> [String: String] {
+    static func childEnvironment(login: [String: String]?, launch: [String: String], orchestrator: OrchestratorAccess? = nil) -> [String: String] {
         var environment = (login ?? [:]).filter { !shellState.contains($0.key) }.merging(launch) { _, new in new }
         for key in [
             "KELPIE_SOCKET",
@@ -68,8 +68,15 @@ enum LoginEnvironment {
             "KELPIE_THEMES",
             "KELPIE_EXTENSIONS",
             "KELPIE_BROWSER_STORE",
+            "KELPIE_ORCHESTRATOR",
+            "KELPIE_ORCHESTRATOR_CLAUDE",
+            "KELPIE_WORKERS",
         ] {
             environment[key] = ""
+        }
+        if let orchestrator {
+            environment["KELPIE_SOCKET"] = orchestrator.socket
+            environment["PATH"] = orchestrator.tools + ":" + (environment["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin")
         }
         return environment
     }

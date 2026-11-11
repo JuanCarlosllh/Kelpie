@@ -25,7 +25,7 @@ struct ControlPanelBoard: Equatable {
 extension WorkspaceModel {
     func branch(of space: Space) -> String? {
         switch space {
-        case .scratchpad: nil
+        case .orchestrator, .scratchpad: nil
         case let .project(id): repositories[id]?.baseLabel
         case let .worktree(path): worktreeRow(path)?.detail
         }
@@ -33,7 +33,7 @@ extension WorkspaceModel {
 
     func jiraIssue(of space: Space) -> JiraRowIssue? {
         switch space {
-        case .scratchpad: nil
+        case .orchestrator, .scratchpad: nil
         case let .project(id): repositories[id]?.baseJiraIssue
         case let .worktree(path): worktreeRow(path)?.jiraIssue
         }
@@ -41,6 +41,14 @@ extension WorkspaceModel {
 
     var waitingAgents: Int {
         agents.values.joined().count { $0.state == .waiting }
+    }
+
+    var pendingApprovals: Int {
+        workerRows.count { $0.approval != nil }
+    }
+
+    func decideApproval(of terminal: TerminalID, granted: Bool, note: String) {
+        run(granted ? .grantApproval : .refuseApproval, ["terminal": String(terminal.rawValue), "note": note])
     }
 
     private func worktreeRow(_ path: String) -> WorktreeRow? {

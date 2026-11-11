@@ -48,6 +48,8 @@ struct SessionFrameTests {
         .answer(AgentAnswer(
             agentSession: "abc123", since: Date(timeIntervalSince1970: 1_800_000_000.25), reply: AgentReply(keys: [0x31], next: .running),
         )),
+        .steer(AgentSteer(agentSession: "abc123", since: Date(timeIntervalSince1970: 1_800_000_000.25), action: .send("next\nstep"))),
+        .steer(AgentSteer(agentSession: "abc123", since: Date(timeIntervalSince1970: 1_800_000_000), action: .stop)),
         .agent(nil),
         .foreground("npm"),
         .foreground(nil),

@@ -66,7 +66,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         watcher: watcher,
         model: model,
     )
+    private lazy var orchestrator = OrchestratorFolder(
+        folder: Self.orchestratorFolder,
+        socket: Self.orchestratorSocket?.value ?? "",
+        command: ClaudeCode.orchestratorCommand(
+            program: Self.claude, resources: Bundle.main.resourcePath ?? "", workflows: OrchestratorFolder.workflowsPlugin(in: Self.orchestratorFolder),
+        ),
+        tools: Bundle.main.bundlePath + "/Contents/Helpers",
+        worker: { ClaudeCode.workerCommand(program: Self.claude, agent: $0) },
+    )
+    private let workerEvents = WorkerEvents()
     private var server: ControlServer?
+    private var orchestratorServer: ControlServer?
     private var activity: NSObjectProtocol?
 
     func applicationDidFinishLaunching(_: Notification) {
@@ -82,6 +93,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         AppCommands.register(in: registry, window: window, settings: settings)
+        window.useOrchestrator(
+            orchestrator,
+            workers: WorkerFile.resolve(environment: Self.environment, home: NSHomeDirectory(), variant: Self.variant.rawValue),
+            transcripts: ClaudeTranscripts { [terminals] in await terminals.shellEnvironment() },
+            events: workerEvents,
+        )
         window.apply(FileVisibility(values: savedSettings))
         window.apply(DiffLayout(values: savedSettings))
         window.apply(DiffOptions(values: savedSettings))
@@ -90,18 +107,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         dockIcon.apply(AppIconStyle(values: savedSettings))
         window.onJiraProblem = { [weak settings] in settings?.model.showJiraProblem($0) }
         window.apply(JiraAccount(values: savedSettings))
-        let sessionFiles = ClaudeSessionFiles { [terminals] in await terminals.shellEnvironment() }
-        window.startClaudeUsage(
-            ClaudeUsageAPI { [terminals] in await terminals.shellEnvironment() },
-            history: UsageHistoryFile.resolve(environment: Self.environment, home: NSHomeDirectory(), variant: Self.variant.rawValue),
-            activity: sessionFiles,
-            visibility: ClaudeUsageVisibility(values: savedSettings),
-        )
-        window.startSessionTokens(sessionFiles)
+        startClaudeUsage()
+        window.notifyWaiting(through: WaitingNotifications { [window] in window.openWaiting($0) }) { [settings] in
+            WaitingNotices.isOn(settings.model.values)
+        }
         window.show()
         #if DEBUG
             activity = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "Kelpie control channel")
         #endif
+        // A resumed orchestrator can call kelpie while its tab is restored.
+        orchestratorServer = startOrchestratorServer()
         Task {
             extensions.onChange = { [settings] in settings.model.extensions = $0 }
             settings.model.chooseExtension = { [window] in window.chooseExtension() }
@@ -114,14 +129,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    private func startClaudeUsage() {
+        let sessionFiles = ClaudeSessionFiles { [terminals] in await terminals.shellEnvironment() }
+        window.startClaudeUsage(
+            ClaudeUsageAPI { [terminals] in await terminals.shellEnvironment() },
+            history: UsageHistoryFile.resolve(environment: Self.environment, home: NSHomeDirectory(), variant: Self.variant.rawValue),
+            activity: sessionFiles,
+            visibility: ClaudeUsageVisibility(values: savedSettings),
+        )
+        window.startSessionTokens(sessionFiles)
+    }
+
     func applicationShouldTerminate(_: NSApplication) -> NSApplication.TerminateReply {
         guard sessions != nil else { return .terminateNow }
         window.shutdownTerminals()
-        guard let server else { return .terminateNow }
+        let server = server
+        let orchestratorServer = orchestratorServer
+        guard server != nil || orchestratorServer != nil else { return .terminateNow }
         self.server = nil
+        self.orchestratorServer = nil
         // terminate(_:) may be running inside a main-queue job, so the reply must not need the main queue.
         Task.detached {
-            await server.shutdown()
+            await orchestratorServer?.shutdown()
+            await server?.shutdown()
             CFRunLoopPerformBlock(CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue) {
                 MainActor.assumeIsolated { NSApp.reply(toApplicationShouldTerminate: true) }
             }
@@ -150,6 +180,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Log.control.fault("control server not started: \(String(describing: error), privacy: .public)")
             return nil
         }
+    }
+
+    /// Only orchestration commands answer here, so the orchestrator's terminal never reaches the rest of the registry.
+    private func startOrchestratorServer() -> ControlServer? {
+        guard let path = Self.orchestratorSocket else { return nil }
+        let identity = AppIdentity(version: Self.version, pid: ProcessInfo.processInfo.processIdentifier, bundlePath: Bundle.main.bundlePath)
+        let responder = OrchestratorResponder(
+            registry: registry, identity: identity, commands: Set(CommandDescriptor.orchestration.map(\.id)), events: workerEvents,
+        )
+        do {
+            return try ControlServer.start(at: path, responder: responder)
+        } catch {
+            Log.orchestrator.fault("orchestrator socket not started: \(String(describing: error), privacy: .public)")
+            return nil
+        }
+    }
+
+    private static let orchestratorFolder = OrchestratorFolder.resolve(environment: environment, home: NSHomeDirectory(), variant: variant.rawValue)
+
+    private static var orchestratorSocket: SocketPath? {
+        (try? SocketPath.resolve(environment: environment, home: NSHomeDirectory(), variant: variant))?.orchestrator
+    }
+
+    /// `make smoke` points this at a script, so the orchestrator and its workers need no Claude login there.
+    private static var claude: String {
+        environment[ClaudeCode.orchestratorProgramKey].flatMap { $0.isEmpty ? nil : $0 } ?? "claude"
     }
 
     private static func resolveSessions() throws(SessionHostsError) -> SessionHosts {

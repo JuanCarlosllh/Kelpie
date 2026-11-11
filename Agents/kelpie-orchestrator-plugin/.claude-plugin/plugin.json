@@ -1,0 +1,5 @@
+{
+  "name": "kelpie-orchestrator",
+  "version": "1.0.0",
+  "description": "The system prompt and the commands skill of the Kelpie orchestrator. Kelpie loads it into the orchestrator's terminal only."
+}

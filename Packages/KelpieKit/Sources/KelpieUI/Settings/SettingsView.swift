@@ -53,6 +53,7 @@ struct SectionPage: View {
                     if section == .editor, group.name == "Colors" { ThemeImportRows(model: model) }
                 }
             }
+            if section == .orchestrator { WorkflowsSection(model: model) }
         }
         .formStyle(.grouped)
         .navigationTitle(section.title)

@@ -15,4 +15,6 @@ public enum Log {
     public static let themes = Logger(subsystem: subsystem, category: "themes")
     public static let extensions = Logger(subsystem: subsystem, category: "extensions")
     public static let usage = Logger(subsystem: subsystem, category: "usage")
+    public static let orchestrator = Logger(subsystem: subsystem, category: "orchestrator")
+    public static let notifications = Logger(subsystem: subsystem, category: "notifications")
 }

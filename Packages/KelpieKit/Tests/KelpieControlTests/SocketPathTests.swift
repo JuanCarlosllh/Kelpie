@@ -1,3 +1,4 @@
+import Darwin
 @testable import KelpieControl
 import Testing
 
@@ -37,5 +38,24 @@ struct SocketPathTests {
         #expect(throws: SocketPathError.tooLong(bytes: 201)) {
             try SocketPath.resolve(environment: ["KELPIE_SOCKET": override], home: home, variant: .debug)
         }
+    }
+
+    @Test(arguments: [
+        ("/tmp/k.sock", "/tmp/k-orchestrator.sock"),
+        (
+            "/Users/someone/Library/Application Support/Kelpie/control-debug.sock",
+            "/Users/someone/Library/Application Support/Kelpie/control-debug-orchestrator.sock",
+        ),
+    ])
+    func theOrchestratorSocketSitsBesideTheControlSocket(control: String, expected: String) throws {
+        #expect(try SocketPath(control).orchestrator.value == expected)
+    }
+
+    @Test func anOrchestratorSocketTooLongBesideItsControlSocketMovesToTmpWithoutSharingIt() throws {
+        let first = try SocketPath("/" + String(repeating: "a", count: 95) + ".sock").orchestrator.value
+        let second = try SocketPath("/" + String(repeating: "b", count: 95) + ".sock").orchestrator.value
+
+        #expect(first.hasPrefix("/private/tmp/kelpie-\(getuid())/orchestrator-") && first.hasSuffix(".sock"))
+        #expect(first != second)
     }
 }

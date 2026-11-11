@@ -10,11 +10,19 @@ extension MainWindow {
             agents.apply(update, to: id)
             let after = agents.live[id]
             noteAgent(after, after: before, of: id)
+            noteWorkerTurn(after, after: before, of: id)
+            orchestration?.noteQuestion(session, of: id, after, after: before)
+            orchestration?.noteAgent(session, of: id, update, after: before)
             refreshSourceControl(after: before?.state, of: id)
             foregrounds.apply(update, to: id)
             if let before, let after, after.differsOnlyInDetail(from: before) { return syncControlPanel() }
             sync()
         }
+    }
+
+    func syncAgents() {
+        model.agents = agentLines()
+        syncWorkerRows()
     }
 
     func agentLines() -> [Space: [AgentLine]] {
@@ -35,8 +43,13 @@ extension MainWindow {
         guard status.state == .waiting, let choices = status.detail.choices, choices.labels.indices.contains(request.option - 1) else {
             throw .invalidArguments("the agent of terminal \(terminal) is not waiting on a choice with option \(request.option)")
         }
-        guard let reply = agentIntegrations.first(where: { $0.kind == status.kind })?.reply(to: choices, option: request.option) else {
-            throw .invalidArguments("option \(request.option) of terminal \(terminal) can only be answered in the terminal")
+        try answer(status, choices, option: request.option, session: session, of: request.terminal)
+    }
+
+    /// The Control Panel's answer path: the host types the keys only while the agent still waits on the wait the app saw.
+    func answer(_ status: AgentStatus, _ choices: AgentChoices, option: Int, session: SessionID, of id: TerminalID) throws(CommandError) {
+        guard let reply = agentIntegrations.first(where: { $0.kind == status.kind })?.reply(to: choices, option: option) else {
+            throw .invalidArguments("option \(option) of terminal \(id.rawValue) can only be answered in the terminal")
         }
         sessions.answer(session, AgentAnswer(agentSession: status.agentSession, since: status.since, reply: reply))
     }

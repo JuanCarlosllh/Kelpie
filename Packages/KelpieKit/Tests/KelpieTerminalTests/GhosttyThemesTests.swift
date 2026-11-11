@@ -231,11 +231,10 @@ extension ImportedGhosttyThemesTests {
     }
 }
 
-
-@Suite struct TerminalOnlyGhosttyAttackTests {
+struct TerminalOnlyGhosttyAttackTests {
     private struct Imported: ThemeLoading {
         let palette: ThemeColours
-        func colours(of id: String) -> ThemeColours? { palette }
+        func colours(of _: String) -> ThemeColours? { palette }
     }
 
     private static let importedColours: ThemeColours = {

@@ -1,0 +1,160 @@
+import Foundation
+import KelpieCore
+import KelpieStore
+import Testing
+
+@MainActor
+struct OrchestratorFolderTests {
+    private let root: URL
+    private let folder: String
+    private let socket = "/tmp/k-orchestrator.sock"
+
+    init() throws {
+        root = try FileManager.default.url(
+            for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: URL(fileURLWithPath: NSTemporaryDirectory()), create: true,
+        )
+        folder = root.appendingPathComponent("Kelpie/orchestrator").path
+    }
+
+    private func settings() throws -> [String: Any] {
+        let data = try Data(contentsOf: URL(fileURLWithPath: folder + "/.claude/settings.json"))
+        return try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    }
+
+    @Test func preparingCreatesTheFolderAndItsClaudeSettings() throws {
+        let orchestrator = OrchestratorFolder(folder: folder, socket: socket, command: "'claude' '--plugin-dir' '/p'")
+
+        _ = try orchestrator.prepare()
+
+        let written = try settings()
+        #expect((written["permissions"] as? [String: Any])?["allow"] as? [String] == ["Bash(kelpie)", "Bash(kelpie *)"])
+        #expect(((written["sandbox"] as? [String: Any])?["network"] as? [String: Any])?["allowUnixSockets"] as? [String] == [socket])
+    }
+
+    /// Without the sandbox, `kelpie --socket` or `KELPIE_SOCKET` reaches the main socket and grants the orchestrator's own approvals.
+    @Test func theSandboxConfinesTheOrchestratorsShellToItsOwnSocketWithNoWayOut() throws {
+        _ = try OrchestratorFolder(folder: folder, socket: socket, command: "claude").prepare()
+
+        let written = try settings()
+        let sandbox = try #require(written["sandbox"] as? [String: Any])
+        #expect(sandbox["enabled"] as? Bool == true)
+        #expect(sandbox["failIfUnavailable"] as? Bool == true)
+        #expect(sandbox["allowUnsandboxedCommands"] as? Bool == false)
+        #expect(sandbox["autoAllowBashIfSandboxed"] as? Bool == false)
+        #expect(Set(sandbox.keys) == ["enabled", "failIfUnavailable", "allowUnsandboxedCommands", "autoAllowBashIfSandboxed", "network"])
+        #expect((sandbox["network"] as? [String: Any])?.keys.sorted() == ["allowUnixSockets"])
+        #expect((written["permissions"] as? [String: Any])?["deny"] as? [String] == ["Bash(kelpie *--socket*)"])
+    }
+
+    @Test func theLaunchRunsTheCommandInTheFolderAndKeepsTheTabWhenClaudeQuits() throws {
+        let orchestrator = OrchestratorFolder(folder: folder, socket: socket, command: "'claude' '--plugin-dir' '/p'")
+
+        let launch = try orchestrator.prepare()
+
+        #expect(launch == TerminalLaunch.resuming("'claude' '--plugin-dir' '/p'", in: folder).reaching(orchestrator.access))
+        #expect(orchestrator.folder == folder)
+    }
+
+    /// Kelpie owns the file, so a stale socket from another build never survives a launch.
+    @Test func preparingAgainReplacesWhatTheFileHeld() throws {
+        try FileManager.default.createDirectory(atPath: folder + "/.claude", withIntermediateDirectories: true)
+        try Data(#"{"sandbox":{"network":{"allowUnixSockets":["/old.sock"]}},"model":"opus"}"#.utf8)
+            .write(to: URL(fileURLWithPath: folder + "/.claude/settings.json"))
+
+        _ = try OrchestratorFolder(folder: folder, socket: socket, command: "claude").prepare()
+
+        let written = try settings()
+        #expect(((written["sandbox"] as? [String: Any])?["network"] as? [String: Any])?["allowUnixSockets"] as? [String] == [socket])
+        #expect(written["model"] == nil)
+    }
+
+    /// The start command and the access come from the composition root, so this adapter needs no agent integration.
+    @Test func workersStartInTheirWorktreeAndKeepTheTabWhenClaudeQuits() {
+        let orchestrator = OrchestratorFolder(
+            folder: folder, socket: socket, command: "claude", tools: "/K.app/Contents/Helpers",
+            worker: { "'claude' '--' '\($0.prompt)'" },
+        )
+
+        let launch = orchestrator.workerLaunch(WorkerAgent(prompt: "go", model: nil, mode: nil), in: "/w/app/x")
+
+        #expect(launch == TerminalLaunch.resuming("'claude' '--' 'go'", in: "/w/app/x"))
+        #expect(launch.orchestrator == nil)
+        #expect(orchestrator.access == OrchestratorAccess(socket: socket, tools: "/K.app/Contents/Helpers"))
+    }
+
+    @Test func theOrchestratorItselfReachesItsSocket() throws {
+        let orchestrator = OrchestratorFolder(folder: folder, socket: socket, command: "claude", tools: "/K.app/Contents/Helpers", worker: { _ in "" })
+
+        #expect(try orchestrator.prepare().orchestrator == orchestrator.access)
+    }
+
+    @Test func aFolderThatCannotBeCreatedFails() throws {
+        let blocker = root.appendingPathComponent("file")
+        try Data().write(to: blocker)
+
+        #expect(throws: OrchestratorError.folderNotWritable) {
+            try OrchestratorFolder(folder: blocker.path + "/orchestrator", socket: socket, command: "claude").prepare()
+        }
+    }
+
+    @Test func preparingCreatesTheWorkflowsFolderAndThePluginThatLoadsIt() throws {
+        let orchestrator = OrchestratorFolder(folder: folder, socket: socket, command: "claude")
+
+        _ = try orchestrator.prepare()
+
+        let plugin = OrchestratorFolder.workflowsPlugin(in: folder)
+        let manifest = try JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: plugin + "/.claude-plugin/plugin.json"))) as? [String: Any]
+        #expect(plugin == folder + "/.kelpie/workflows-plugin")
+        #expect(manifest?["name"] as? String == "workflows")
+        #expect(orchestrator.workflowsFolder == folder + "/workflows")
+        #expect(URL(fileURLWithPath: plugin + "/skills").resolvingSymlinksInPath().path == URL(fileURLWithPath: folder + "/workflows").resolvingSymlinksInPath()
+            .path)
+    }
+
+    @Test func workflowsAreListedByFolderWithTheDescriptionOfTheirFrontMatter() throws {
+        let orchestrator = OrchestratorFolder(folder: folder, socket: socket, command: "claude")
+        try write("---\ndescription: Plan, work, review.\n---\n", to: "workflows/review-loop/SKILL.md")
+        try write("---\nname: broken\n", to: "workflows/arrange/SKILL.md")
+        try write("notes", to: "workflows/no-skill/README.md")
+        try write("loose", to: "workflows/loose.md")
+
+        #expect(try orchestrator.workflows() == [
+            Workflow(name: "arrange", description: nil),
+            Workflow(name: "review-loop", description: "Plan, work, review."),
+        ])
+    }
+
+    @Test func listingBeforeAnyStartCreatesTheEmptyFolder() throws {
+        let orchestrator = OrchestratorFolder(folder: folder, socket: socket, command: "claude")
+
+        #expect(try orchestrator.workflows() == [])
+        #expect(FileManager.default.fileExists(atPath: folder + "/workflows"))
+        #expect(try orchestrator.prepareWorkflows() == folder + "/workflows")
+    }
+
+    @Test func preparingAgainKeepsTheUsersWorkflows() throws {
+        let orchestrator = OrchestratorFolder(folder: folder, socket: socket, command: "claude")
+        try write("---\ndescription: d\n---\n", to: "workflows/mine/SKILL.md")
+
+        _ = try orchestrator.prepare()
+        _ = try orchestrator.prepare()
+
+        #expect(try orchestrator.workflows() == [Workflow(name: "mine", description: "d")])
+        #expect(FileManager.default.fileExists(atPath: OrchestratorFolder.workflowsPlugin(in: folder) + "/skills/mine/SKILL.md"))
+    }
+
+    private func write(_ text: String, to path: String) throws {
+        let url = URL(fileURLWithPath: folder).appending(path: path)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(text.utf8).write(to: url)
+    }
+
+    @Test(arguments: [
+        (["KELPIE_ORCHESTRATOR": "/tmp/o"], "/tmp/o"),
+        (["KELPIE_ORCHESTRATOR": ""], "/Users/me/Library/Application Support/Kelpie/orchestrator-debug"),
+        ([:], "/Users/me/Library/Application Support/Kelpie/orchestrator-debug"),
+    ])
+    func theFolderComesFromTheEnvironmentOrSitsWithTheOtherFilesOfTheVariant(environment: [String: String], expected: String) {
+        #expect(OrchestratorFolder.resolve(environment: environment, home: "/Users/me", variant: "debug") == expected)
+    }
+}

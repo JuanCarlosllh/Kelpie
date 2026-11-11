@@ -33,6 +33,7 @@ public struct ChangeList: Codable, Equatable, Sendable {
 
 public enum SourceControlAbsence: Equatable, Sendable {
     case scratchpad
+    case orchestrator
     case looking
     case notRepository
     case noCommits
@@ -41,6 +42,7 @@ public enum SourceControlAbsence: Equatable, Sendable {
     public var reason: String {
         switch self {
         case .scratchpad: "scratchpad"
+        case .orchestrator: "orchestrator"
         case .looking: "looking"
         case .notRepository: "notRepository"
         case .noCommits: "noCommits"
@@ -51,6 +53,7 @@ public enum SourceControlAbsence: Equatable, Sendable {
     public var message: String {
         switch self {
         case .scratchpad: "The Scratchpad has no repository."
+        case .orchestrator: "The Orchestrator has no repository."
         case .looking: "Reading the changes…"
         case .notRepository: "This folder is not in a git repository."
         case .noCommits: "The repository has no commits yet."

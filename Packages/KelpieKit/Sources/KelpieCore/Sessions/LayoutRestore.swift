@@ -68,7 +68,7 @@ private struct LayoutReconciler {
 
     private func isPresent(_ space: SavedSpace) -> Bool {
         switch space.kind {
-        case .scratchpad: true
+        case .orchestrator, .scratchpad: true
         case .project: owns(space.folder)
         case .worktree: owns(space.folder) && space.path.map(exists) == true
         }
@@ -81,7 +81,7 @@ private struct LayoutReconciler {
     private func startFolder(of entry: SavedTerminal, in space: SavedSpace) -> String {
         if exists(entry.folder) { return entry.folder }
         let base = switch space.kind {
-        case .scratchpad: home
+        case .orchestrator, .scratchpad: home
         case .project: space.folder ?? home
         case .worktree: space.path ?? home
         }

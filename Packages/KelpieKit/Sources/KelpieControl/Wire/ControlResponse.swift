@@ -6,7 +6,9 @@ public enum ControlResponse: Codable, Sendable, Equatable {
     case state(snapshot: AppSnapshot)
     case commands(descriptors: [CommandDescriptor])
     case invoked(id: CommandID)
+    case answered(id: CommandID, output: CommandOutput)
     case screenshot(png: Data)
     case terminalText(text: String, truncated: Bool)
+    case events(events: [WorkerEvent])
     case failure(reason: ControlFailure)
 }

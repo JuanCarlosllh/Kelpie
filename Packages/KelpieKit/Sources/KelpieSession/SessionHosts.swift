@@ -39,6 +39,7 @@ public final class SessionHosts: SessionHosting {
             command: words.map(ShellWords.quoted).joined(separator: " "),
             workingDirectory: launch.workingDirectory,
             environment: launch.environment,
+            orchestrator: launch.orchestrator,
         )
     }
 
@@ -87,6 +88,10 @@ public final class SessionHosts: SessionHosting {
 
     public func answer(_ session: SessionID, _ answer: AgentAnswer) {
         channels[session]?.send(.answer(answer))
+    }
+
+    public func steer(_ session: SessionID, _ steer: AgentSteer) {
+        channels[session]?.send(.steer(steer))
     }
 
     public func unwatch(_ session: SessionID) {

@@ -26,12 +26,18 @@ targets:
       - path: Agents/kelpie-claude-plugin
         type: folder
         buildPhase: resources
+      - path: Agents/kelpie-orchestrator-plugin
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: KelpieKit
         products: [KelpieCore, KelpieControl, KelpieUI, KelpieTerminal, KelpieStore, KelpieGit, KelpieJira, KelpieUsage, KelpieSession, KelpieAgents, KelpieThemes]
     postBuildScripts:
       - name: Embed kelpie-session
         script: scripts/embed-session.sh "$TARGET_BUILD_DIR/$EXECUTABLE_FOLDER_PATH"
+        basedOnDependencyAnalysis: false
+      - name: Embed kelpie
+        script: scripts/embed-cli.sh "$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Helpers"
         basedOnDependencyAnalysis: false
       - name: Refresh icon cache
         script: touch "$TARGET_BUILD_DIR/$WRAPPER_NAME"

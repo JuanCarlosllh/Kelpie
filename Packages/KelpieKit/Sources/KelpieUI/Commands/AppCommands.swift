@@ -20,6 +20,7 @@ public enum AppCommands {
         registerExtensions(in: registry, window: window)
         registerClaudeUsage(in: registry, window: window)
         registerControlPanel(in: registry, window: window)
+        registerOrchestrator(in: registry, window: window, settings: settings)
         registerSettings(in: registry, settings: settings)
         registry.register(.quit) { _ in
             // Deferred so the control reply for app.quit is written before the quit drain starts.
@@ -163,7 +164,7 @@ public enum AppCommands {
             try window.moveProject(ProjectMoveRequest(arguments: arguments))
         }
         registry.register(.selectSpace) { arguments in
-            try await window.select(Space.target(in: arguments))
+            try await window.open(Space.target(in: arguments))
         }
         registry.register(.createWorktree) { arguments in
             try await window.createWorktree(WorktreeRequest(arguments: arguments))

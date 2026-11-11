@@ -1,6 +1,6 @@
 public struct SavedSpace: Codable, Equatable, Sendable {
     public enum Kind: String, Codable, Sendable {
-        case scratchpad, project, worktree
+        case orchestrator, scratchpad, project, worktree
     }
 
     public let kind: Kind

@@ -11,7 +11,7 @@ public extension Workspace {
     /// The checkout a space's diffs read: the worktree itself, or the base checkout of a project.
     func reviewRoot(of space: Space) -> String? {
         switch space {
-        case .scratchpad: nil
+        case .orchestrator, .scratchpad: nil
         case let .worktree(path): path
         case let .project(id): base(of: id)?.path
         }

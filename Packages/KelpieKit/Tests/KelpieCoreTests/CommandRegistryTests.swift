@@ -15,6 +15,16 @@ struct CommandRegistryTests {
         #expect(received == ["focus": "true"])
     }
 
+    @Test func aCommandCanAnswerWithOutputAndOthersAnswerWithNone() async throws {
+        let registry = CommandRegistry()
+        let worker = WorkerSnapshot(terminal: TerminalID(rawValue: 3), project: "app", worktree: "/w/app/x", branch: "x", agent: .idle)
+        registry.register(answering: CommandDescriptor(id: "worker.list", title: "List")) { _ in .workers([worker]) }
+        registry.register(CommandDescriptor(id: "window.new", title: "New Window")) { _ in }
+
+        #expect(try await registry.run("worker.list") == .workers([worker]))
+        #expect(try await registry.run("window.new") == nil)
+    }
+
     @Test func runRejectsUnknownCommandsSoCallersCanReportThem() async {
         let registry = CommandRegistry()
 

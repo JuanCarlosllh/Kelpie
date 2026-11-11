@@ -47,6 +47,7 @@ public struct ClaudeCode: AgentIntegration {
         var message: String?
         var toolInput: ClaudeToolInput?
         var toolUseId: String?
+        var reason: String?
         /// Set on the events of a subagent, which share the session of the agent that started it.
         var agentId: String?
         var toolResponse: ClaudeToolResponse?
@@ -58,12 +59,13 @@ public struct ClaudeCode: AgentIntegration {
         return (["claude"] + agent.options + ["--resume", agent.session]).map(ShellWords.quoted).joined(separator: " ")
     }
 
-    /// Flags of `claude --help` 2.1.314 by the words they take, as Commander reads them.
+    /// Flags of `claude --help` 2.1.322 by the words they take, as Commander reads them, plus the prompt-file flags that help hides.
     static let valued: Set<String> = [
-        "--agent", "--agents", "--append-system-prompt", "--autocompact", "--debug-file", "--effort", "--environment",
-        "--fallback-model", "--input-format", "--json-schema", "--max-budget-usd", "--model", "--output-format",
+        "--agent", "--agents", "--append-system-prompt", "--append-system-prompt-file", "--autocompact", "--debug-file", "--effort",
+        "--environment", "--fallback-model", "--input-format", "--json-schema", "--max-budget-usd", "--model", "--output-format",
         "--permission-mode", "--permission-prompts", "--plugin-dir", "--plugin-url", "--remote-control-session-name-prefix",
-        "--session-id", "--setting-sources", "--settings", "--system-prompt", "--system-prompt-snapshot", "-n", "--name",
+        "--session-id", "--setting-sources", "--settings", "--system-prompt", "--system-prompt-file", "--system-prompt-snapshot", "-n",
+        "--name",
     ]
     static let listed: Set<String> = [
         "--add-dir", "--allowedTools", "--allowed-tools", "--betas", "--disallowedTools", "--disallowed-tools", "--file", "--mcp-config", "--tools",
@@ -103,7 +105,7 @@ public struct ClaudeCode: AgentIntegration {
 
     /// A subagent's tools are its own work. Its hand-back tool only delivers its report.
     static func change(of hook: Hook) -> AgentChange? {
-        if Self.toolEvents.contains(hook.hookEventName), hook.agentId != nil {
+        if toolEvents.contains(hook.hookEventName), hook.agentId != nil {
             return hook.toolName == "SubagentHandback" ? nil : .background
         }
         return switch hook.hookEventName {
@@ -114,7 +116,7 @@ public struct ClaudeCode: AgentIntegration {
         case "SubagentStop": hook.agentId == nil ? nil : .background
         case "Notification": ["permission_prompt": .waiting, "elicitation_dialog": .waiting, "idle_prompt": .settled][hook.notificationType ?? ""]
         case "Stop", "StopFailure": .done
-        case "SessionEnd": .ended
+        case "SessionEnd": ["clear", "resume"].contains(hook.reason) ? nil : .ended
         default: nil
         }
     }

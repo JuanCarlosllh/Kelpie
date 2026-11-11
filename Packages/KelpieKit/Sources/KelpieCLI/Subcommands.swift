@@ -52,8 +52,11 @@ struct Invoke: ParsableCommand {
     func run() {
         let pairs = Dictionary(arguments.map { ($0.key, $0.value) }, uniquingKeysWith: { _, last in last })
         let response = connection.send(.invoke(id: CommandID(rawValue: id), arguments: pairs))
-        guard case let .invoked(invoked) = response else { unexpected(response) }
-        Output.print(["invoked": invoked.rawValue])
+        switch response {
+        case let .invoked(invoked): Output.print(["invoked": invoked.rawValue])
+        case let .answered(_, output): Output.print(output.payload)
+        default: unexpected(response)
+        }
     }
 }
 

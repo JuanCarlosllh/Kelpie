@@ -1,9 +1,9 @@
 import KelpieCore
 
 extension MainWindow {
-    /// The Scratchpad, then each project with the worktree spaces it owns.
+    /// The orchestrator, the Scratchpad, then each project with the worktree spaces it owns.
     var allSpaces: [Space] {
-        [Space.scratchpad] + workspace.projects.flatMap { project in
+        [Space.orchestrator, .scratchpad] + workspace.projects.flatMap { project in
             [Space.project(project.id)] + ownedWorktrees(of: project.id).map { Space.worktree($0.path) }
         }
     }
@@ -54,6 +54,7 @@ extension MainWindow {
         snapshot.extensions = host?.snapshots()
         snapshot.extensionPopup = host?.popup?.snapshot
         snapshot.claudeUsage = claudeUsage.snapshot(popover: usagePopover.window)
+        snapshot.orchestrator = orchestratorSnapshot()
         return snapshot
     }
 

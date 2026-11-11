@@ -1,13 +1,19 @@
 public enum Space: Hashable, Sendable {
+    case orchestrator
     case scratchpad
     case project(ProjectID)
     case worktree(String)
 
     private static let scratchpadArgument = "scratchpad"
+    private static let orchestratorArgument = "orchestrator"
 
     public init(argument: String) throws(CommandError) {
         if argument == Self.scratchpadArgument {
             self = .scratchpad
+            return
+        }
+        if argument == Self.orchestratorArgument {
+            self = .orchestrator
             return
         }
         if argument.hasPrefix("/") {
@@ -15,7 +21,7 @@ public enum Space: Hashable, Sendable {
             return
         }
         guard let number = Int(argument), number > 0 else {
-            throw .invalidArguments("space must be scratchpad, a project ID or a worktree path from kelpie state")
+            throw .invalidArguments("space must be orchestrator, scratchpad, a project ID or a worktree path from kelpie state")
         }
         self = .project(ProjectID(rawValue: number))
     }
@@ -30,6 +36,7 @@ public enum Space: Hashable, Sendable {
 
     public var argument: String {
         switch self {
+        case .orchestrator: Self.orchestratorArgument
         case .scratchpad: Self.scratchpadArgument
         case let .project(id): String(id.rawValue)
         case let .worktree(path): path

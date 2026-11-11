@@ -6,9 +6,10 @@ public struct Workspace: Sendable, Equatable {
     private var lists: [ProjectID: [Worktree]] = [:]
     private var lastPaneID = 0
     private var lastTerminalID = 0
-    private var sessions: [TerminalID: SessionID] = [:]
+    private(set) var sessions: [TerminalID: SessionID] = [:]
     private(set) var documents: [TabID: SavedDocument] = [:]
     private var deleting: Set<String> = []
+    public var orchestratorFolder: String?
 
     public init(saved: SavedWorkspace = SavedWorkspace(), layout: SavedLayout = SavedLayout()) {
         self.saved = saved
@@ -25,6 +26,7 @@ public struct Workspace: Sendable, Equatable {
 
     /// A saved worktree stays selected only while git lists it for the selected project.
     public var selected: Space {
+        if saved.isOrchestratorSelected == true { return .orchestrator }
         if let path = saved.selectedWorktree, let id = saved.selectedProject, project(holding: path) == id {
             return .worktree(path)
         }
@@ -41,7 +43,7 @@ public struct Workspace: Sendable, Equatable {
 
     public func contains(_ space: Space) -> Bool {
         switch space {
-        case .scratchpad: true
+        case .orchestrator, .scratchpad: true
         case let .project(id): project(id) != nil
         case let .worktree(path): project(holding: path) != nil
         }
@@ -49,7 +51,7 @@ public struct Workspace: Sendable, Equatable {
 
     public func project(of space: Space) -> ProjectID? {
         switch space {
-        case .scratchpad: nil
+        case .orchestrator, .scratchpad: nil
         case let .project(id): id
         case let .worktree(path): project(holding: path)
         }
@@ -63,10 +65,10 @@ public struct Workspace: Sendable, Equatable {
             .max { $0.path.count < $1.path.count }
     }
 
-    /// The checkout a space shows. The Scratchpad has none.
+    /// The checkout a space shows. The Scratchpad and the orchestrator have none.
     public func worktree(of space: Space) -> Worktree? {
         switch space {
-        case .scratchpad: nil
+        case .orchestrator, .scratchpad: nil
         case let .project(id): base(of: id)
         case let .worktree(path): project(holding: path).flatMap { lists[$0]?.first { $0.path == path } }
         }
@@ -81,7 +83,7 @@ public struct Workspace: Sendable, Equatable {
 
     public func targetProject(_ id: ProjectID?) throws(CommandError) -> Project {
         guard let target = id ?? saved.selectedProject else {
-            throw .invalidArguments("the Scratchpad is selected, so pass project=N")
+            throw .invalidArguments("the \(selected == .orchestrator ? "Orchestrator" : "Scratchpad") is selected, so pass project=N")
         }
         guard let project = project(target) else { throw .invalidArguments("no project \(target.rawValue)") }
         return project
@@ -118,6 +120,7 @@ public struct Workspace: Sendable, Equatable {
 
     public func startFolder(of space: Space, home: String) -> String {
         switch space {
+        case .orchestrator: orchestratorFolder ?? home
         case .scratchpad: home
         case let .project(id): project(id)?.folder ?? home
         case let .worktree(path): path
@@ -239,6 +242,7 @@ public struct Workspace: Sendable, Equatable {
     private mutating func choose(_ space: Space) {
         saved.selectedProject = project(of: space)
         saved.selectedWorktree = if case let .worktree(path) = space { path } else { nil }
+        saved.isOrchestratorSelected = space == .orchestrator ? true : nil
     }
 
     private func space(for pane: PaneID?) throws(CommandError) -> Space {
@@ -364,8 +368,8 @@ public extension Workspace {
     private func target(of space: SavedSpace) -> (space: Space, owner: ProjectID?)? {
         let owner = space.folder.flatMap { folder in saved.projects.first { $0.folder == folder }?.id }
         switch space.kind {
-        case .scratchpad:
-            return (.scratchpad, nil)
+        case .orchestrator: return (.orchestrator, nil)
+        case .scratchpad: return (.scratchpad, nil)
         case .project:
             return owner.map { (.project($0), $0) }
         case .worktree:
@@ -377,6 +381,7 @@ public extension Workspace {
     private func savedSpace(_ space: Space) -> SavedSpace? {
         let layout = layout(of: space)
         return switch space {
+        case .orchestrator: SavedSpace(kind: .orchestrator, folder: nil, path: nil, layout: layout)
         case .scratchpad: SavedSpace(kind: .scratchpad, folder: nil, path: nil, layout: layout)
         case let .project(id): project(id).map { SavedSpace(kind: .project, folder: $0.folder, path: nil, layout: layout) }
         case let .worktree(path): project(of: space).flatMap(project).map { SavedSpace(kind: .worktree, folder: $0.folder, path: path, layout: layout) }
@@ -385,6 +390,7 @@ public extension Workspace {
 
     private func order(_ space: Space) -> (Int, String) {
         switch space {
+        case .orchestrator: (-1, "")
         case .scratchpad: (0, "")
         case let .project(id): (1 + (saved.projects.firstIndex { $0.id == id } ?? 0), "")
         case let .worktree(path): (Int.max, path)

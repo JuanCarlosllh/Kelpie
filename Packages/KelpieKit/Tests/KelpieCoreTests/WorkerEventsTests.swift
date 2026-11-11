@@ -1,0 +1,91 @@
+import Foundation
+@testable import KelpieCore
+import Testing
+
+@MainActor
+struct WorkerEventsTests {
+    private func event(_ kind: WorkerEvent.Kind, _ terminal: Int) -> WorkerEvent {
+        WorkerEvent(kind, terminal: TerminalID(rawValue: terminal))
+    }
+
+    @Test func eventsRaisedWhileNoWaitRunsComeBackInOrderOnTheNextWait() async {
+        let events = WorkerEvents()
+
+        events.raise(event(.turnFinished, 3))
+        events.raise(event(.ended, 5))
+
+        #expect(await events.next() == [event(.turnFinished, 3), event(.ended, 5)])
+    }
+
+    @Test func aRunningWaitWakesWithTheNextEventAndLeavesLaterOnesQueued() async {
+        let events = WorkerEvents()
+        let wait = Task { await events.next() }
+        await Task.yield()
+
+        events.raise(event(.stopped, 2))
+        events.raise(event(.ended, 4))
+
+        #expect(await wait.value == [event(.stopped, 2)])
+        #expect(await events.next() == [event(.ended, 4)])
+    }
+
+    @Test func aCancelledWaitTakesNothing() async {
+        let events = WorkerEvents()
+        let wait = Task { await events.next() }
+        await Task.yield()
+
+        wait.cancel()
+        #expect(await wait.value == [])
+        events.raise(event(.turnFinished, 1))
+
+        #expect(await events.next() == [event(.turnFinished, 1)])
+    }
+
+    @Test func eventsAWaitCouldNotDeliverComeBeforeNewerOnes() async {
+        let events = WorkerEvents()
+        events.raise(event(.ended, 9))
+
+        events.putBack([event(.turnFinished, 7), event(.stopped, 8)])
+
+        #expect(await events.next() == [event(.turnFinished, 7), event(.stopped, 8), event(.ended, 9)])
+    }
+
+    @Test func eventsPutBackWakeAWaitThatRunsMeanwhile() async {
+        let events = WorkerEvents()
+        let wait = Task { await events.next() }
+        await Task.yield()
+
+        events.putBack([event(.turnFinished, 7), event(.stopped, 8)])
+
+        #expect(await wait.value == [event(.turnFinished, 7), event(.stopped, 8)])
+    }
+
+    @Test func twoWaitsTakeEventsInTheOrderTheyStarted() async {
+        let events = WorkerEvents()
+        let first = Task { await events.next() }
+        await Task.yield()
+        let second = Task { await events.next() }
+        await Task.yield()
+
+        events.raise(event(.turnFinished, 1))
+        events.raise(event(.turnFinished, 2))
+
+        #expect(await first.value == [event(.turnFinished, 1)])
+        #expect(await second.value == [event(.turnFinished, 2)])
+    }
+
+    @Test(arguments: [
+        (WorkerEvent(.turnFinished, terminal: TerminalID(rawValue: 7)), "turn-finished terminal=7"),
+        (
+            WorkerEvent(.stopped, terminal: TerminalID(rawValue: 12), details: ["workflow": "plan", "decision": "granted"]),
+            "stopped terminal=12 decision=granted workflow=plan",
+        ),
+        (
+            WorkerEvent(.ended, terminal: TerminalID(rawValue: 3), details: ["note": "looks \"fine\" now", "empty": ""]),
+            #"ended terminal=3 empty="" note="looks \"fine\" now""#,
+        ),
+    ])
+    func eachEventIsOneParseableLine(event: WorkerEvent, line: String) {
+        #expect(event.line == line)
+    }
+}

@@ -1,6 +1,7 @@
 import Darwin
 import Foundation
 import KelpieCore
+import Synchronization
 
 public enum ControlServerError: Error, Equatable {
     case alreadyRunning(path: String)
@@ -9,7 +10,7 @@ public enum ControlServerError: Error, Equatable {
     case system(operation: String, errno: Int32)
 }
 
-// @unchecked: stored properties are immutable; the listener is only touched on `acceptQueue`.
+// @unchecked: stored properties are immutable or locked; the listener is only touched on `acceptQueue`.
 public final class ControlServer: @unchecked Sendable {
     public static let connectionTimeout: Duration = .seconds(2)
 
@@ -20,6 +21,7 @@ public final class ControlServer: @unchecked Sendable {
     private let acceptQueue = DispatchQueue(label: "dev.kelpie.control.accept")
     private let ioQueue = DispatchQueue(label: "dev.kelpie.control.io", attributes: .concurrent)
     private let inflight = DispatchGroup()
+    private let open = Mutex(OpenRequests())
 
     private init(path: SocketPath, listener: Int32, inode: ino_t, responder: any ControlResponding) {
         self.path = path
@@ -45,6 +47,10 @@ public final class ControlServer: @unchecked Sendable {
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             acceptQueue.async { [self] in
                 source.cancel()
+                for request in open.withLock({ $0.close() }) {
+                    request.task.cancel()
+                    request.departure.cancel()
+                }
                 if inflight.wait(timeout: .now() + .seconds(2)) == .timedOut {
                     Log.control.error("control server shut down with requests still in flight")
                 }
@@ -84,19 +90,56 @@ public final class ControlServer: @unchecked Sendable {
             finish(client)
             return
         }
+        if request.staysOpen { return serveOpen(request, receivedAt: receivedAt, to: client) }
         Task { [responder] in
             let response = await responder.respond(to: request, receivedAt: receivedAt)
             ioQueue.async { self.reply(response, to: client) }
         }
     }
 
-    private func reply(_ response: ControlResponse, to client: Int32) {
+    /// The caller sends nothing after its request, so its socket turns readable only when it leaves, which ends the request.
+    /// A shutdown closes it with no reply, because its response may need the main actor, which a quit can hold.
+    private func serveOpen(_ request: ControlRequest, receivedAt: ContinuousClock.Instant, to client: Int32) {
+        let id = UUID()
+        let task = Task { [responder] in await responder.respond(to: request, receivedAt: receivedAt) }
+        let departure = DispatchSource.makeReadSource(fileDescriptor: client, queue: ioQueue)
+        let added = open.withLock { $0.add(OpenRequest(task: task, departure: departure), as: id) }
+        departure.setEventHandler { [weak departure] in
+            task.cancel()
+            departure?.cancel()
+        }
+        departure.setCancelHandler { [responder] in
+            guard !self.open.withLock({ $0.isClosing }) else { return self.finish(client) }
+            Task {
+                let response = await task.value
+                self.open.withLock { $0.remove(id) }
+                self.ioQueue.async {
+                    guard !self.reply(response, to: client) else { return }
+                    Task { await responder.undelivered(response) }
+                }
+            }
+        }
+        departure.resume()
+        guard added else {
+            task.cancel()
+            return departure.cancel()
+        }
+        Task {
+            _ = await task.value
+            departure.cancel()
+        }
+    }
+
+    @discardableResult
+    private func reply(_ response: ControlResponse, to client: Int32) -> Bool {
+        defer { finish(client) }
         do {
             try POSIXSocket.writeAll(client, LineCodec.encode(response))
+            return true
         } catch {
             Log.control.error("control reply failed: \(String(describing: error), privacy: .public)")
+            return false
         }
-        finish(client)
     }
 
     private func finish(_ client: Int32) {
@@ -156,5 +199,30 @@ public final class ControlServer: @unchecked Sendable {
         _ = fcntl(fd, F_SETFD, FD_CLOEXEC)
         _ = fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK)
         return fd
+    }
+}
+
+private struct OpenRequest {
+    let task: Task<ControlResponse, Never>
+    let departure: any DispatchSourceRead
+}
+
+private struct OpenRequests: ~Copyable {
+    private var requests: [UUID: OpenRequest] = [:]
+    private(set) var isClosing = false
+
+    mutating func add(_ request: OpenRequest, as id: UUID) -> Bool {
+        guard !isClosing else { return false }
+        requests[id] = request
+        return true
+    }
+
+    mutating func remove(_ id: UUID) {
+        requests[id] = nil
+    }
+
+    mutating func close() -> [OpenRequest] {
+        isClosing = true
+        return Array(requests.values)
     }
 }

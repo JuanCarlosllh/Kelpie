@@ -6,11 +6,12 @@ struct Connection: ParsableArguments {
     @Option(help: "Control socket path. Defaults to KELPIE_SOCKET, then the per-variant path.")
     var socket: String?
 
-    @Option(help: "Seconds to wait for a reply.")
-    var timeout: Double = 5
+    @Option(help: "Seconds to wait for a reply, 5 unless the command says otherwise.")
+    var timeout: Double?
 
-    func send(_ request: ControlRequest) -> ControlResponse {
+    func send(_ request: ControlRequest, defaultTimeout: Double = 5) -> ControlResponse {
         let path = resolvePath()
+        let timeout = timeout ?? defaultTimeout
         let client = ControlClient(path: path, timeout: .milliseconds(Int(timeout * 1000)))
         let response: ControlResponse
         do {
@@ -22,7 +23,12 @@ struct Connection: ParsableArguments {
         return response
     }
 
-    private func resolvePath() -> SocketPath {
+    func attempt(_ request: ControlRequest, timeout: Duration) -> Result<ControlResponse, ControlClientError> {
+        let client = ControlClient(path: resolvePath(), timeout: timeout)
+        return Result { () throws(ControlClientError) in try client.send(request) }
+    }
+
+    func resolvePath() -> SocketPath {
         do {
             if let socket { return try SocketPath(socket) }
             return try SocketPath.resolve(environment: ProcessInfo.processInfo.environment, home: NSHomeDirectory(), variant: Self.variant)

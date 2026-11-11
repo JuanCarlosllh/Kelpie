@@ -40,10 +40,17 @@ struct SidebarDetachedKeysTests {
     @Test func aClosedRowIsOneStopForItsFirstWorktreeAndAnOpenRowIsNone() {
         let model = model
 
-        #expect(SidebarRow.stops(in: rows(of: model)).map(\.id) == [SidebarRow.scratchpadID, "base-1", "worktree-\(feature)", "detached-1", "project-2"])
-        #expect(SidebarRow.stops(in: rows(of: model)).map(\.space)[3] == .worktree(first))
+        #expect(SidebarRow.stops(in: rows(of: model)).map(\.id) == [
+            SidebarRow.orchestratorID,
+            SidebarRow.scratchpadID,
+            "base-1",
+            "worktree-\(feature)",
+            "detached-1",
+            "project-2",
+        ])
+        #expect(SidebarRow.stops(in: rows(of: model)).map(\.space)[4] == .worktree(first))
         #expect(SidebarRow.stops(in: rows(of: model, isOpen: true)).map(\.space) == [
-            .scratchpad, .project(app.id), .worktree(feature), .worktree(first), .worktree(second), .project(notes.id),
+            .orchestrator, .scratchpad, .project(app.id), .worktree(feature), .worktree(first), .worktree(second), .project(notes.id),
         ])
     }
 
@@ -144,7 +151,7 @@ struct SidebarDetachedKeysTests {
             let model = deletingModel(deleting: [first, second], isOpen: isOpen)
             let rows = deletingRows(model)
 
-            #expect(SidebarRow.stops(in: rows).map(\.space) == [.scratchpad, .project(app.id)])
+            #expect(SidebarRow.stops(in: rows).map(\.space) == [.orchestrator, .scratchpad, .project(app.id)])
             #expect(SidebarRow.moving(1, from: .project(app.id), in: rows, model: model) == nil)
             #expect(SidebarRow.collapsing(.project(app.id), in: rows, model: model) == .project(app.id))
             #expect(SidebarRow.expanding(.project(app.id), in: rows, model: model) == nil)

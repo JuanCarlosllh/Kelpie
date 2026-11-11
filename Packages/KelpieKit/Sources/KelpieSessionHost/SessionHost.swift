@@ -72,6 +72,7 @@ final class HostLoop {
     static let killTimer: UInt = 1
     static let flushTimer: UInt = 2
     static let reapTimer: UInt = 3
+    static let submitTimer: UInt = 4
 
     let options: SessionHostOptions
     let queue: KQueue
@@ -88,6 +89,7 @@ final class HostLoop {
     var foreground: String?
     var foregroundGroup: pid_t = 0
     var pendingInput: [UInt8] = []
+    var pendingSubmit: [UInt8]?
     var exitCode: Int32?
     var ending = false
     var exitWhenFlushed = false
@@ -160,6 +162,7 @@ final class HostLoop {
         case EVFILT_PROC where event.ident == UInt(child): childExited(buffer: &buffer)
         case EVFILT_PROC: agentExited(pid_t(event.ident))
         case EVFILT_TIMER where event.ident == Self.killTimer: signalChildren(SIGKILL)
+        case EVFILT_TIMER where event.ident == Self.submitTimer: submit()
         case EVFILT_TIMER where event.ident == Self.reapTimer:
             reapIfExited(buffer: &buffer)
             checkForeground(rescan: true)

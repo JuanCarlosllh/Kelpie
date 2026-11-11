@@ -25,6 +25,13 @@ KELPIE_THEMES="$(dirname "$KELPIE_SESSIONS")/themes"
 export KELPIE_THEMES
 KELPIE_EXTENSIONS="$(dirname "$KELPIE_SESSIONS")/extensions"
 export KELPIE_EXTENSIONS
+KELPIE_ORCHESTRATOR="$(dirname "$KELPIE_SESSIONS")/orchestrator"
+export KELPIE_ORCHESTRATOR
+# A script stands in for Claude Code in the orchestrator, so the smoke needs no Claude login.
+KELPIE_ORCHESTRATOR_CLAUDE="$(dirname "$KELPIE_SESSIONS")/orchestrator-claude.sh"
+export KELPIE_ORCHESTRATOR_CLAUDE
+KELPIE_WORKERS="$(dirname "$KELPIE_SESSIONS")/workers.json"
+export KELPIE_WORKERS
 # One fixed store for every run, so smoke never touches the user's cookies and leaves one store behind.
 export KELPIE_BROWSER_STORE=6B656C70-6965-4000-8000-736D6F6B6501
 # A copy on its own socket keeps the smoke away from a Kelpie that runs from this checkout.
@@ -877,5 +884,177 @@ for _ in $(seq 50); do [[ "$(ps -o args= -p "$resume_child")" == -* ]] && break;
 # The host names the foreground program once a second, so the exited agent can still guard the tab for a moment.
 wait_state "[.terminals[] | select(.id == $resume_terminal)][0].foreground" null "the resumed tab still reported a program at its prompt"
 bin/kelpie invoke terminal.close "terminal=$resume_terminal" >/dev/null || fail "terminal.close of the resumed tab failed"
+
+# The copy runs in the background, so a waiting worker would ask macOS for notification permission on the user's screen.
+bin/kelpie invoke settings.set key=general.notify-waiting value=false >/dev/null || fail "settings.set of the notifications failed"
+crew="$(mktemp -d)/crew"
+mkdir "$crew"
+GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -C "$crew" init -q -b main
+GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -c user.name=Kelpie -c user.email=kelpie@example.invalid -C "$crew" commit -q --allow-empty -m first
+bin/kelpie invoke project.add "path=$crew" >/dev/null || fail "project.add of the workers' repository failed"
+# The stand-in serves the orchestrator and its workers. Only the orchestrator finds kelpie and a socket.
+# A worker reports like Claude Code's hooks and prints each line typed into it. A line that ends in finish ends its turn.
+cat > "$KELPIE_ORCHESTRATOR_CLAUDE" <<'CLAUDE'
+#!/bin/sh
+printf "orchestrator=%s=end\n" "$*"
+printf "socket=[%s]\n" "$KELPIE_SOCKET"
+report() { printf '{"session_id":"%s","hook_event_name":"%s"}' "${2:-smoke-worker}" "$1" | "$KELPIE_SESSION_TOOL" report claude $$; }
+[ -z "$KELPIE_SOCKET" ] || {
+    [ ! -e smoke-agent ] || report SessionStart smoke-orchestrator
+    printf "workers=%s=listed\n" "$(kelpie worker list 2>&1)"
+    exec sleep 300
+}
+report SessionStart
+ask='{"session_id":"smoke-worker","hook_event_name":"PreToolUse","tool_name":"AskUserQuestion","tool_use_id":"ask-1","tool_input":{"questions":[{"question":"Which colour?","options":[{"label":"Red"},{"label":"Blue"}]}]}}'
+while IFS= read -r line; do
+    printf "got[%s]\n" "$line"
+    report UserPromptSubmit
+    case "$line" in *finish) report Stop ;; *ask) printf '%s' "$ask" | "$KELPIE_SESSION_TOOL" report claude $$ ;; esac
+done
+CLAUDE
+chmod +x "$KELPIE_ORCHESTRATOR_CLAUDE"
+bin/kelpie invoke space.select space=orchestrator >/dev/null || fail "space.select of the orchestrator failed"
+wait_state '.orchestrator.terminals | length' 1 "opening the orchestrator did not start it"
+orchestrator_terminal="$(state '.orchestrator.terminals[0]')"
+[[ "$(state '.orchestrator.isSelected')" == true && "$(state '.windows[0].title')" == Orchestrator ]] || fail "the orchestrator is not the selected space"
+wait_text "$orchestrator_terminal" "/Contents/Resources/kelpie-orchestrator-plugin --plugin-dir $KELPIE_ORCHESTRATOR/.kelpie/workflows-plugin --append-system-prompt-file "
+wait_text "$orchestrator_terminal" "/kelpie-orchestrator-plugin/system-prompt.md --disallowedTools Edit,MultiEdit,Write,NotebookEdit=end"
+orchestrator_record="$KELPIE_SESSIONS/$(session_of "$orchestrator_terminal").json"
+[[ "$(jq -r .folder "$orchestrator_record")" == "$(cd "$KELPIE_ORCHESTRATOR" && pwd -P)" ]] || fail "the orchestrator did not start in its own folder"
+orchestrator_settings="$KELPIE_ORCHESTRATOR/.claude/settings.json"
+[[ "$(jq -r '.sandbox.network.allowUnixSockets[0]' "$orchestrator_settings")" == "$(state .orchestrator.socket)" ]] \
+    || fail "the orchestrator settings do not allow its socket in the sandbox"
+[[ "$(jq -c '.permissions.allow' "$orchestrator_settings")" == '["Bash(kelpie)","Bash(kelpie *)"]' ]] || fail "the orchestrator settings do not allow kelpie"
+[[ "$(jq -c '[.sandbox.enabled, .sandbox.allowUnsandboxedCommands]' "$orchestrator_settings")" == '[true,false]' ]] \
+    || fail "the orchestrator settings do not keep its shell in the sandbox"
+bin/kelpie invoke space.select space=scratchpad >/dev/null || fail "space.select of the Scratchpad after the orchestrator failed"
+bin/kelpie invoke space.select space=orchestrator >/dev/null || fail "space.select of the orchestrator the second time failed"
+[[ "$(state '.orchestrator.terminals | tostring')" == "[$orchestrator_terminal]" ]] || fail "opening the orchestrator again started another one"
+
+orchestrator_socket="$(state .orchestrator.socket)"
+wait_text "$orchestrator_terminal" "socket=[$orchestrator_socket]"
+wait_text "$orchestrator_terminal" "workers=[]=listed"
+if bin/kelpie state --socket "$orchestrator_socket" >/dev/null 2>&1; then fail "the orchestrator socket answered state"; fi
+if bin/kelpie invoke app.quit --socket "$orchestrator_socket" >/dev/null 2>&1; then fail "the orchestrator socket ran app.quit"; fi
+bin/kelpie ping >/dev/null || fail "app.quit on the orchestrator socket quit the app"
+[[ "$(bin/kelpie commands --socket "$orchestrator_socket" | jq -c '[.[].id]')" == '["worker.start","worker.list","worker.show","worker.send","worker.interrupt","worker.stop","worker.step","worker.approve","worker.questions","worker.answer","worker.workflows","agent.list"]' ]] \
+    || fail "the orchestrator socket lists more than the orchestration commands"
+fails_with "skips permissions" worker.start project=crew name=skip prompt=go mode=bypassPermissions
+[[ "$(readlink "$KELPIE_ORCHESTRATOR/.kelpie/workflows-plugin/skills")" == ../../workflows ]] || fail "the workflows plugin does not load the workflows folder"
+mkdir -p "$KELPIE_ORCHESTRATOR/workflows/smoke-flow"
+printf -- '---\nname: smoke-flow\ndescription: Plan, then ask for an approval.\n---\nBody\n' >"$KELPIE_ORCHESTRATOR/workflows/smoke-flow/SKILL.md"
+[[ "$(bin/kelpie workflows --socket "$orchestrator_socket")" == '[{"description":"Plan, then ask for an approval.","name":"smoke-flow"}]' ]] \
+    || fail "kelpie workflows did not list the workflow in the folder"
+fails_with "needs a running orchestrator" --timeout 60 worker.handover project=crew name=form-worker prompt=go workflow=smoke-flow
+[[ ! -e "$KELPIE_WORKSPACES/crew/form-worker" ]] || fail "a handover refused for its workflow made a worktree"
+if bin/kelpie invoke worker.handover --socket "$orchestrator_socket" project=crew name=x prompt=go >/dev/null 2>&1; then
+    fail "the orchestrator socket ran worker.handover"
+fi
+worker="$(bin/kelpie worker start --socket "$orchestrator_socket" --project crew --name smoke-worker --mode plan --workflow smoke --prompt - <<<'-do the task')" \
+    || fail "kelpie worker start on the orchestrator socket failed"
+worker_terminal="$(jq -r .terminal <<<"$worker")"
+worker_tree="$(cd "$KELPIE_WORKSPACES/crew/smoke-worker" && pwd -P)" || fail "kelpie worker start made no worktree"
+[[ "$(jq -c '[.project, .branch, .worktree]' <<<"$worker")" == "[\"crew\",\"smoke-worker\",\"$worker_tree\"]" ]] \
+    || fail "kelpie worker start did not report the worker: $worker"
+wait_text "$worker_terminal" "orchestrator=--permission-mode plan -- -do the task=end"
+wait_text "$worker_terminal" "socket=[]"
+[[ "$(terminal "$worker_terminal" .worktree)" == "$worker_tree" && "$(state .orchestrator.isSelected)" == true ]] \
+    || fail "the worker did not start in its worktree, or it took the selection from the orchestrator"
+bin/kelpie invoke settings.set key=orchestrator.max-workers value=1 >/dev/null || fail "settings.set of the worker cap failed"
+fails_with "already owns 1 workers" --timeout 60 worker.start project=crew name=over-cap prompt=go
+[[ ! -e "$KELPIE_WORKSPACES/crew/over-cap" ]] || fail "a start past the cap made a worktree"
+bin/kelpie invoke settings.reset key=orchestrator.max-workers >/dev/null || fail "settings.reset of the worker cap failed"
+worker_show() { bin/kelpie worker show --socket "$orchestrator_socket" "$worker_terminal" | jq -r "$1"; }
+bin/kelpie worker step --socket "$orchestrator_socket" "$worker_terminal" "plan the work" >/dev/null || fail "kelpie worker step failed"
+[[ "$(state '.orchestrator.workers[0] | [.workflow, .step] | tostring')" == '["smoke","plan the work"]' ]] \
+    || fail "state did not report the worker's workflow and step"
+[[ "$(worker_show .step)" == "plan the work" ]] || fail "kelpie worker show did not report the step"
+worker_listed() { bin/kelpie agents --socket "$orchestrator_socket" | jq -c "[.[] | select(.terminal == $worker_terminal) | [.project, .worker]]"; }
+for _ in {1..50}; do [[ "$(worker_listed)" == '[["crew",true]]' ]] && break; sleep 0.1; done
+[[ "$(worker_listed)" == '[["crew",true]]' ]] || fail "kelpie agents did not list the worker as one: $(worker_listed)"
+bin/kelpie worker approve --socket "$orchestrator_socket" "$worker_terminal" --summary - <<<'Plan ready' >/dev/null || fail "kelpie worker approve failed"
+[[ "$(state '[.orchestrator.pendingApprovals, .orchestrator.workers[0].approval] | tostring')" == '[1,"Plan ready"]' ]] \
+    || fail "state did not report the pending approval"
+[[ "$(state '.windows[0].controlPanel.waiting')" == 1 ]] || fail "the waiting badge did not count the approval"
+if bin/kelpie invoke approval.grant "terminal=$worker_terminal" --socket "$orchestrator_socket" >/dev/null 2>&1; then fail "the orchestrator socket granted an approval"; fi
+wait_state ".orchestrator.workers[0].agent" idle "the worker's agent never showed idle"
+fails_with "not a worker of the orchestrator" worker.send "terminal=$orchestrator_terminal" text=hi
+bin/kelpie worker send --socket "$orchestrator_socket" "$worker_terminal" --text 'next step' >/dev/null || fail "kelpie worker send failed"
+wait_text "$worker_terminal" "got[next step]"
+[[ "$(worker_show .agent)" == running ]] || fail "the worker did not run after kelpie worker send"
+fails_with "is running, so interrupt it first" worker.send "terminal=$worker_terminal" text=more
+bin/kelpie worker interrupt --socket "$orchestrator_socket" "$worker_terminal" >/dev/null || fail "kelpie worker interrupt failed"
+[[ "$(worker_show '[.agent, (.seconds | type)] | tostring')" == '["idle","number"]' ]] || fail "the worker was not idle after an interrupt"
+waited="$(dirname "$KELPIE_SESSIONS")/waited.txt"
+bin/kelpie wait --socket "$orchestrator_socket" --timeout 30 >"$waited" 2>&1 &
+wait_pid=$!
+sleep 0.5
+bin/kelpie worker send --socket "$orchestrator_socket" "$worker_terminal" --text 'then finish' >/dev/null || fail "kelpie worker send of finish failed"
+wait "$wait_pid" || fail "kelpie wait failed: $(cat "$waited")"
+[[ "$(cat "$waited")" == "turn-finished terminal=$worker_terminal" ]] || fail "kelpie wait did not wake with the finished turn: $(cat "$waited")"
+[[ "$(bin/kelpie worker questions --socket "$orchestrator_socket")" == "[]" ]] || fail "a done worker listed a question"
+bin/kelpie wait --socket "$orchestrator_socket" --timeout 30 >"$waited" 2>&1 &
+wait_pid=$!
+sleep 0.5
+bin/kelpie worker send --socket "$orchestrator_socket" "$worker_terminal" --text 'now ask' >/dev/null || fail "kelpie worker send of ask failed"
+wait "$wait_pid" || fail "kelpie wait for a question failed: $(cat "$waited")"
+grep -qE "^question terminal=$worker_terminal options=2 wait=[0-9]+$" "$waited" || fail "kelpie wait did not wake with the question: $(cat "$waited")"
+question="$(bin/kelpie worker questions --socket "$orchestrator_socket")" || fail "kelpie worker questions failed"
+[[ "$(jq -c '[.[0].terminal, .[0].question, .[0].options]' <<<"$question")" == "[$worker_terminal,\"Which colour?\",[\"Red\",\"Blue\"]]" ]] \
+    || fail "kelpie worker questions did not list the question: $question"
+[[ "$(state '.windows[0].controlPanel.waiting')" == 2 ]] || fail "the waiting badge did not count the question and the approval"
+fails_with "has options 1 to 2, not 3" worker.answer "terminal=$worker_terminal" option=3
+fails_with "now waits on another question" worker.answer "terminal=$worker_terminal" option=1 wait=1
+bin/kelpie worker answer --socket "$orchestrator_socket" "$worker_terminal" 2 --wait "$(jq -r '.[0].wait' <<<"$question")" >/dev/null \
+    || fail "kelpie worker answer failed"
+[[ "$(worker_show .agent)" == running ]] || fail "the worker did not run after kelpie worker answer"
+fails_with "no longer waits on a question" worker.answer "terminal=$worker_terminal" option=1
+
+must_fail orchestrator.new
+# The next orchestrator reports like Claude Code, so the start form may hand it a workflow.
+touch "$KELPIE_ORCHESTRATOR/smoke-agent"
+bin/kelpie invoke orchestrator.new force=true >/dev/null || fail "orchestrator.new failed"
+wait_state '.orchestrator.terminals | length' 1 "orchestrator.new did not start a new orchestrator"
+fresh_orchestrator="$(state '.orchestrator.terminals[0]')"
+[[ "$fresh_orchestrator" != "$orchestrator_terminal" ]] && ! has_terminal "$orchestrator_terminal" || fail "orchestrator.new kept the old session"
+wait_text "$fresh_orchestrator" "\"terminal\":$worker_terminal,"
+wait_state "[.terminals[] | select(.id == $fresh_orchestrator)][0].agent != null" true "the fresh orchestrator's agent never reported"
+bin/kelpie wait --socket "$orchestrator_socket" --timeout 30 >"$waited" 2>&1 &
+wait_pid=$!
+sleep 0.5
+form_worker="$(bin/kelpie invoke --timeout 60 worker.handover project=crew name=form-worker prompt='form task' workflow=smoke-flow)" \
+    || fail "worker.handover failed"
+form_terminal="$(jq -r .terminal <<<"$form_worker")"
+wait "$wait_pid" || fail "kelpie wait for the handover failed: $(cat "$waited")"
+grep -qx "handover terminal=$form_terminal workflow=smoke-flow" "$waited" || fail "kelpie wait did not wake with the handover: $(cat "$waited")"
+[[ "$(state "[.orchestrator.workers[] | select(.terminal == $form_terminal)][0].workflow")" == smoke-flow ]] \
+    || fail "the orchestrator does not own the handed-over worker"
+wait_text "$form_terminal" "orchestrator=-- form task=end"
+bin/kelpie worker stop --socket "$orchestrator_socket" "$form_terminal" >/dev/null || fail "kelpie worker stop of the handed-over worker failed"
+bin/kelpie wait --socket "$orchestrator_socket" --timeout 10 >"$waited" 2>&1 || fail "kelpie wait after the handover's stop failed: $(cat "$waited")"
+grep -qx "stopped terminal=$form_terminal" "$waited" || fail "kelpie wait did not return the stop of the handed-over worker: $(cat "$waited")"
+bin/kelpie invoke terminal.close "terminal=$form_terminal" force=true >/dev/null || fail "terminal.close of the handed-over worker failed"
+bin/kelpie wait --socket "$orchestrator_socket" --timeout 60 >"$waited" 2>&1 &
+wait_pid=$!
+sleep 0.5
+scripts/stop.sh "$app" >/dev/null
+launch
+wait "$wait_pid" || fail "kelpie wait across a relaunch failed: $(cat "$waited")"
+[[ "$(cat "$waited")" == restarted ]] || fail "kelpie wait did not report the relaunch: $(cat "$waited")"
+wait_state '.orchestrator.workers | map(.terminal) | tostring' "[$worker_terminal]" "the worker was not owned after a relaunch"
+[[ "$(state '.orchestrator.workers[0].step')" == "plan the work" ]] || fail "the worker's step did not survive a relaunch"
+[[ "$(state .orchestrator.pendingApprovals)" == 1 ]] || fail "the pending approval did not survive a relaunch"
+bin/kelpie invoke approval.refuse "terminal=$worker_terminal" "note=split it" >/dev/null || fail "approval.refuse failed"
+bin/kelpie wait --socket "$orchestrator_socket" --timeout 10 >"$waited" 2>&1 || fail "kelpie wait after a refusal failed: $(cat "$waited")"
+grep -qx "approval terminal=$worker_terminal decision=refused note=\"split it\"" "$waited" || fail "kelpie wait did not carry the refusal: $(cat "$waited")"
+[[ "$(state .orchestrator.pendingApprovals)" == 0 ]] || fail "a refused approval still waits"
+bin/kelpie worker stop --socket "$orchestrator_socket" "$worker_terminal" >/dev/null || fail "kelpie worker stop failed"
+[[ "$(bin/kelpie worker list --socket "$orchestrator_socket")" == "[]" ]] || fail "a stopped worker is still listed"
+bin/kelpie wait --socket "$orchestrator_socket" --timeout 10 >"$waited" 2>&1 || fail "kelpie wait after a stop failed: $(cat "$waited")"
+[[ "$(tail -n 1 "$waited")" == "stopped terminal=$worker_terminal" ]] || fail "kelpie wait did not return the queued stop: $(cat "$waited")"
+has_terminal "$worker_terminal" && [[ "$(terminal "$worker_terminal" .agent)" == null ]] || fail "kelpie worker stop closed the terminal or left the agent"
+fails_with "not a worker of the orchestrator" worker.show "terminal=$worker_terminal"
+bin/kelpie invoke terminal.close "terminal=$worker_terminal" force=true >/dev/null || fail "terminal.close of the worker failed"
+bin/kelpie invoke terminal.close "terminal=$fresh_orchestrator" force=true >/dev/null || fail "terminal.close of the orchestrator failed"
 
 jq -cn --arg screenshot "$shot" --argjson quit "$quit_seconds" '{smoke: "passed", screenshot: $screenshot, quitSeconds: $quit}'

@@ -1,0 +1,197 @@
+# Orchestrator
+
+The orchestrator is one Claude Code session for the whole app, which starts workers and talks to them on the user's behalf, as `.scratch/orchestrator/spec.md` describes. Terms follow `GLOSSARY.md`.
+
+Space: the orchestrator is a space of its own, `Space.orchestrator`, with panes, tabs, history and a saved layout like any other space. It belongs to no project. Its row sits in the sidebar between the Control Panel row and the Scratchpad, and the window title reads Orchestrator. `invoke space.select space=orchestrator` selects it, as a click on the row, Up and Down in the sidebar, and Back and Forward to one of its tabs do. The projects file keeps the selection as `isOrchestratorSelected`, and the layout file keeps the space as kind `orchestrator`. The inspector shows its folder in Files, and Source Control, Pull Request and Issue say that the Orchestrator has none, with the absence `orchestrator` in `state`.
+
+Start: selecting the space starts the orchestrator when the space holds no terminal. A click on the row while it is selected and empty starts it too, and so does a launch that restores the space selected and empty. Otherwise the space shows the same session. Kelpie first writes the folder's Claude Code settings, then opens a terminal in the folder that runs:
+
+```
+'claude' '--plugin-dir' '<Resources>/kelpie-orchestrator-plugin' \
+  '--plugin-dir' '<folder>/.kelpie/workflows-plugin' \
+  '--append-system-prompt-file' '<Resources>/kelpie-orchestrator-plugin/system-prompt.md' \
+  '--disallowedTools' 'Edit,MultiEdit,Write,NotebookEdit'; exec <login shell>
+```
+
+The login shell takes the tab when Claude Code quits, as on resume. `terminal.new` in the space starts a plain shell in the folder.
+
+New session: `invoke orchestrator.new [force=true]`, and File > New Orchestrator Session, end the orchestrator's terminals and start a fresh conversation in a new one, then select the space. Without `force=true` the command fails while Claude Code or a program runs there, and the menu asks first. The workers stay, because they belong to the orchestrator role, so the new conversation finds them with `kelpie worker list`.
+
+Resume: the hooks of Kelpie's own plugin report the flags, and `ClaudeCode` keeps all of them in its flag tables, so a relaunch runs `'claude' <the same flags> '--resume' <id>` through the resume of [sessions-and-agents.md](sessions-and-agents.md). `--append-system-prompt-file` and `--system-prompt-file` are missing from `claude --help` 2.1.322 but take a value, so the tables list them by hand.
+
+Plugin: `Agents/kelpie-orchestrator-plugin` is bundled in `Contents/Resources`. It holds `system-prompt.md` and the `kelpie` skill in `skills/kelpie/SKILL.md`, which documents the orchestration commands. It has no hooks. Only the orchestrator loads it, through `--plugin-dir`. Every terminal, the orchestrator's included, keeps Kelpie's hook plugin through `CLAUDE_CODE_PLUGIN_DIRS`. A ticket that adds an orchestration command documents it in the skill.
+
+Workflows: a workflow is a skill that the user writes for the orchestrator, as `docs/adr/0001` decides. Each one is a folder with a `SKILL.md` in `<folder>/workflows`, and Kelpie bundles none. Kelpie creates the folder at launch, on each start of the orchestrator, and when the folder is listed or shown. It also writes a plugin of its own in `<folder>/.kelpie/workflows-plugin`, named `workflows`, whose `skills` is a symlink to `../../workflows`, and the orchestrator loads it with a second `--plugin-dir`. Only the orchestrator gets that flag, so no worker and no other terminal sees the workflows. Claude Code reads the plugin's skills when a session starts or resumes, so a workflow added later reaches a resumed orchestrator too, which a run of Claude Code 2.1.322 confirmed. Claude Code names a plugin's skill by its folder, whatever the `name` of its front matter says, so the orchestrator loads `workflows/review-loop/SKILL.md` as `workflows:review-loop`. An orchestrator that started before Kelpie had workflows lacks the flag in its saved options, and `orchestrator.new` gives it one.
+
+```
+bin/kelpie invoke worker.workflows
+bin/kelpie workflows
+bin/kelpie invoke orchestrator.showWorkflows
+```
+
+`worker.workflows` is an orchestration command. It answers each workflow in the order of its folder name, with `name`, the folder's name, and `description`, read from the front matter of its `SKILL.md` and missing when the front matter lacks it, is not closed, or is empty. `Workflow` in KelpieCore reads a plain, quoted, folded or literal description and nothing else of the file, and a folder without a `SKILL.md` is no workflow. `orchestrator.showWorkflows` is the Show Workflows in Finder button in Settings > Orchestrator, which opens the folder in Finder and so brings Finder to the front. It is not an orchestration command.
+
+An example workflow, which drives the team's slash commands in a worker and asks the user to approve the plan. Save it as `<folder>/workflows/plan-work-review/SKILL.md` and replace the slash commands with your own:
+
+````markdown
+---
+name: plan-work-review
+description: Takes a Jira issue to an open pull request in one worker, through /plan-issue, /implement and /review-branch, with the user's approval after the plan.
+---
+
+# Plan, work, review
+
+Follow this workflow when the user hands you a Jira issue to deliver. Keep one `kelpie wait` running in the background throughout, as the kelpie skill says.
+
+1. **Plan.** Start the worker and record the step:
+   kelpie worker start --project <project> --issue <KEY> --workflow plan-work-review --prompt '/plan-issue <KEY>'
+   kelpie worker step <N> plan
+2. **Ask for approval.** On `turn-finished terminal=<N>` in the plan step, read the plan with `kelpie worker show <N>`. Summarise it in a few lines and run `kelpie worker approve <N> --summary -` with the summary on standard input. Send the worker nothing until the user decides.
+3. **On the decision.** On `approval terminal=<N> decision=granted`, run `kelpie worker step <N> work` and `kelpie worker send <N> --text '/implement'`, adding the user's note when there is one. On `decision=refused`, send `/plan-issue <KEY>` with the note as what to change, stay in the plan step, and ask again at step 2.
+4. **Review.** On `turn-finished` in the work step, run `kelpie worker step <N> review` and `kelpie worker send <N> --text '/review-branch'`.
+5. **Fix or finish.** On `turn-finished` in the review step, read the findings with `kelpie worker show <N>`. When the review found problems, go back to the work step and send the worker the findings to fix. Otherwise run `kelpie worker step <N> pull request` and send `Push the branch and open a draft pull request with gh pr create.`
+6. **Report.** When the pull request is open, tell the user its link and stop there. Never merge it, close it or delete the branch.
+
+Answer a worker's question only when the plan already decides it. Permission prompts are always the user's.
+````
+
+Folder: `KELPIE_ORCHESTRATOR`, which `scripts/run.sh` sets to `<socket without .sock>-orchestrator` for each checkout and `CheckoutEnvironment` derives the same way. Without it the folder is `~/Library/Application Support/Kelpie/orchestrator-<variant>`. `make smoke` uses a temporary folder. Kelpie owns `<folder>/.claude/settings.json` and rewrites it whole on each start:
+
+```json
+{
+  "permissions": { "allow": ["Bash(kelpie)", "Bash(kelpie *)"], "deny": ["Bash(kelpie *--socket*)"] },
+  "sandbox": {
+    "enabled": true,
+    "failIfUnavailable": true,
+    "allowUnsandboxedCommands": false,
+    "autoAllowBashIfSandboxed": false,
+    "network": { "allowUnixSockets": ["<orchestrator socket>"] }
+  }
+}
+```
+
+The user's own settings for the orchestrator go in `settings.local.json` next to it.
+
+The sandbox is what keeps the orchestrator to its own socket. `kelpie` takes `--socket` and `KELPIE_SOCKET`, so without it the orchestrator could reach the main socket with no prompt, grant its own approvals or start workers past the cap. Claude Code's sandbox runs each Bash command under macOS Seatbelt, which refuses a connection to any Unix socket other than the listed one with "Operation not permitted", so `kelpie` exits 2. `allowUnsandboxedCommands: false` makes Claude Code ignore `dangerouslyDisableSandbox`, which the `kelpie` allow rules would otherwise approve with no prompt. `failIfUnavailable` stops Claude Code at start rather than running commands unsandboxed, and `autoAllowBashIfSandboxed: false` keeps the prompts for every command but `kelpie`. The deny rule only saves a wasted call: it misses a full path to the tool and a `KELPIE_SOCKET` assignment, which the sandbox still stops. Claude Code 2.1.322 with haiku confirmed each of these in a folder with this file and two sockets side by side. Commands that the user lists in `sandbox.excludedCommands`, and commands the user types after `!`, run outside the sandbox.
+
+Socket: the orchestrator's socket is the control socket with `-orchestrator.sock` in place of `.sock`, from `SocketPath.orchestrator`. When that path passes the 103-byte limit, it moves to `/private/tmp/kelpie-<uid>/orchestrator-<hash>.sock`, where the hash is the first 8 hex digits of the SHA-1 of the control socket path. `AppDelegate` serves it with a second `ControlServer` before the restore, so a resumed orchestrator finds it at once, with an `OrchestratorResponder`. That responder answers `ping`, lists in `commands` only the commands of `CommandDescriptor.orchestration`, runs only those through the registry, and fails everything else with `orchestratorOnly`, `state`, `screenshot` and `text` included. Both sockets run a command through the same `CommandRegistry.respond(invoking:)`. A new orchestration command joins the list in `BuiltInCommands.swift`.
+
+Tool: the app bundles the `kelpie` executable in `Contents/Helpers`, which `scripts/embed-cli.sh` builds and signs after each build. It cannot sit in `Contents/MacOS`, because on a case-insensitive volume it would be the app's own `Kelpie`. Every terminal of the orchestrator's space, on start and on restore, gets `KELPIE_SOCKET` set to the orchestrator's socket and `Contents/Helpers` first on its `PATH`, through the `orchestrator` field of `TerminalLaunch`. That field is apart from `environment`, which a socket can set and whose `KELPIE_*` values stay blanked. Every other terminal, the workers' included, keeps the blanked variables and has no `kelpie`.
+
+Workers: a worker is a Claude Code agent in a new worktree of its own, which the orchestrator role owns. It is named by its terminal ID, as the Control Panel, `agent.answer` and `kelpie text` name its agent. `kelpie worker start` and `kelpie worker list` in the orchestrator's terminal, and these commands on either socket, start and list them:
+
+```
+bin/kelpie invoke --timeout 60 worker.start project=NAME|FOLDER|N name=TEXT|issue=LINK|KEY prompt=TEXT [model=M] [mode=MODE] [workflow=NAME]
+bin/kelpie invoke worker.list
+bin/kelpie worker start --project P (--name N | --issue I) --prompt TEXT|- [--model M] [--mode MODE] [--workflow NAME]
+bin/kelpie worker list
+```
+
+`worker.start` takes the project by ID, name ignoring case, or folder, since the orchestrator's socket has no `state`. A name two projects share fails with their folders, and an unknown one with the list of projects. It makes the worktree as `worktree.create` does, from a name or a Jira issue, with the same errors, but leaves the selection alone. It then opens a terminal in the worktree's space that runs `'claude' ['--model' M] ['--permission-mode' MODE] '--' PROMPT` and then the login shell, so the prompt is Claude Code's starting prompt and a resume drops it. `KELPIE_ORCHESTRATOR_CLAUDE` replaces `claude` here too. `mode` takes `acceptEdits`, `auto`, `dontAsk`, `manual` or `plan`. `bypassPermissions`, and any argument whose name holds `dangerously`, `skip-permissions` or `bypass`, fail with "Kelpie never starts a worker that skips permissions". Unknown arguments fail too. `workflow` is free text that the worker's record keeps and the dashboard shows, since Kelpie does not parse workflows, as `docs/adr/0001` explains. `kelpie worker start --prompt -` reads the prompt from standard input without its final newline, and waits 60 s for the reply by default.
+
+Cap: `orchestrator.max-workers` in Settings > Orchestrator, 1 to 20 and 4 by default, caps the workers the orchestrator owns. A start past it fails with "the orchestrator already owns N workers" before any worktree is made, and a start in flight holds its place, so two starts cannot take the last one. Lowering the cap keeps the running workers. There is no queue.
+
+Ownership: `WorkerFile` keeps the owned workers in `KELPIE_WORKERS`, which `scripts/run.sh` sets to `<socket without .sock>-workers.json` and `CheckoutEnvironment` derives the same way, else `~/Library/Application Support/Kelpie/workers-<variant>.json`. Each record holds the terminal's session ID, the project folder, the worktree, the branch, the start time and the `workflow` when the start named one, then `step` once the orchestrator reported one, `approval` with its `summary` and `raised` time while one waits, and once a turn finished, `lastMessage` and `finished`. The session finds the terminal again after a relaunch renumbers the tabs. A worker leaves the list when its terminal ends, by a close, a project removal or a worktree deletion, when its agent ends while the terminal stays, by `/exit`, a crash or any other `SessionEnd`, and at launch when its terminal did not come back. `noteAgent` in `Orchestration` decides the agent's end: the host reports no agent after it had one. A lost host keeps its agent for a resume, and a relaunch starts with no agent, so neither ends a worker. `/clear` and `/resume` end one session and start the next in the same process, so Kelpie ignores their `SessionEnd` and the worker stays. While `worker.stop` ends the agent, the end raises `stopped` only. Ownership belongs to the orchestrator role, so a quit, a relaunch and a new orchestrator session keep it.
+
+`worker.start` answers the new worker, and `worker.list` the owned workers in the order they started. Each has `terminal`, `project` (the project's name), `worktree`, `branch` (git's current branch, else the one it started on), `agent` (idle, running, waiting or done, missing until the agent reports), `since`, when the agent entered that state as ISO 8601 text, `workflow`, `step`, `lastMessageLine`, the first line of the last message that is not blank, and `approval`, the summary of the approval that waits for the user. A field without a value is missing. The socket sends them as an `answered` reply, which `kelpie invoke` prints as the bare value.
+
+Agents: the orchestrator sees the state of every agent, as the spec says, and acts only on its own workers:
+
+```
+bin/kelpie invoke agent.list
+bin/kelpie agents
+```
+
+`agent.list` is an orchestration command. It answers every terminal with an agent, in the order of the Control Panel's spaces and tabs, each with `terminal`, `project`, the project's name, or Orchestrator or Scratchpad, `branch` when the space has one, `agent`, `since` as ISO 8601 text, and `worker`, true for a worker the orchestrator owns. `AgentListing` in KelpieCore keeps only those fields, so no prompt or question text of any agent, worker or not, leaves through it. `agentListings` in `MainWindow+Workers` builds it.
+
+Read and steer: these commands act only on owned workers, named by terminal, and fail for any other terminal with "terminal N is not a worker of the orchestrator":
+
+```
+bin/kelpie invoke worker.show terminal=N
+bin/kelpie invoke worker.send terminal=N text=TEXT
+bin/kelpie invoke worker.interrupt terminal=N
+bin/kelpie invoke worker.stop terminal=N
+bin/kelpie worker show N
+bin/kelpie worker send N --text TEXT|-
+bin/kelpie worker interrupt N
+bin/kelpie worker stop N
+```
+
+`worker.show` answers the worker with `agent`, `since` and `seconds` in that state, `lastMessage` and `finished`, both times as ISO 8601 text, `workflow`, `step` and `approval`. When an owned worker's agent turns done, `noteWorkerTurn` in `MainWindow+WorkerSteering` reads the last message through the `TranscriptReading` port and saves it with the time in the worker's record, so it survives a relaunch and shows while the next turn runs. `ClaudeTranscripts` in KelpieUsage finds the session file by the agent's session ID, as the Control Panel's token count does: `<session>.jsonl` in a folder of `projects` under `CLAUDE_CONFIG_DIR` from the login environment, else `~/.claude`, the largest when a resume left two. It never reads the hook payload's `transcript_path`. It reads only the file's tail, from 256 KiB doubling up to 32 MiB, until it finds the last reply of the main conversation. The message is the text blocks of that reply joined by blank lines. An interrupted turn runs no Stop hook, so the message of the turn before stays.
+
+`worker.send` fails unless the agent is idle or done, with an error that names the state, for example "the worker in terminal 7 is running, so interrupt it first or wait until it is done". `worker.interrupt` does nothing for an idle or done agent. `worker.stop` sends SIGTERM to the agent's process, waits up to 5 s for it to end, then drops the worker from the list. The terminal and the worktree stay, and the login shell takes the tab. A worker without an agent is dropped at once. All three go to the session host as a `steer` frame, which [sessions-and-agents.md](sessions-and-agents.md) describes, and the command waits up to 2 s for the host's new status. A host that dropped the steer, because the agent moved on, fails the command with "its session host took nothing". `kelpie worker send --text -` reads the text from standard input without its final newline, and `kelpie worker stop` waits 10 s for the reply by default.
+
+Step: the orchestrator reports which step of its workflow a worker is in. Kelpie keeps the name, free text, in the worker's record, so it survives a relaunch, and enforces no order:
+
+```
+bin/kelpie invoke worker.step terminal=N name=TEXT
+bin/kelpie worker step N NAME
+```
+
+A blank name fails with "name is required", and a terminal that is no worker fails as for show. A step raises no event.
+
+Approvals: the orchestrator asks the user before a worker moves on, for example after a plan. Only the user decides:
+
+```
+bin/kelpie invoke worker.approve terminal=N summary=TEXT
+bin/kelpie worker approve N --summary TEXT|-
+bin/kelpie invoke approval.grant terminal=N [note=TEXT]
+bin/kelpie invoke approval.refuse terminal=N [note=TEXT]
+```
+
+`worker.approve` is an orchestration command. It needs a summary and fails while the worker already waits for an approval, so a worker holds at most one. The approval lives in the worker's record, so it survives a quit and a relaunch, and it leaves with the worker. `approval.grant` and `approval.refuse` are the Grant and Refuse buttons of the worker's row. They are not in `CommandDescriptor.orchestration`, so the orchestrator's socket refuses them with `orchestratorOnly`. They fail for a worker without a pending approval. A decision drops the approval, saves the record and raises `approval terminal=N decision=granted|refused [note=TEXT]`, with the note only when the user typed one. Kelpie never moves the worker on itself: the orchestrator does what its workflow says on that event. `state` reports `pendingApprovals` on `orchestrator`, the approvals of workers whose terminal is there, which is `pendingApprovals` on `MainWindow` and `WorkspaceModel`. Each pending approval counts in the title bar's waiting badge, and a new one posts a notification while Kelpie is in the background, as [control-panel.md](control-panel.md) describes.
+
+Questions: a worker's question reaches the user on the Control Panel and wakes the orchestrator at the same time. The orchestrator may answer question choices of its own workers through the Control Panel's answer path, never a permission prompt, as `docs/adr/0004` decides:
+
+```
+bin/kelpie invoke worker.questions
+bin/kelpie invoke worker.answer terminal=N option=K [wait=W]
+bin/kelpie worker questions
+bin/kelpie worker answer N K [--wait W]
+```
+
+`worker.questions` answers the owned workers whose agent waits on a question with choices, in the order they started, each with `terminal`, `question`, the first line of its text, `options`, the labels in the agent's order, and `wait`, the start of the wait in milliseconds since 1970, which names it. Permission prompts and prompts without choices are the user's and are not listed. `WorkerQuestion` in KelpieCore decides both. `worker.answer` picks option K, from 1, through `answer` in `MainWindow+Agents`, the same path that `agent.answer` takes, so the host types the digit only while the agent still waits on the wait the app saw. `WorkerAnswerRequest` fails before anything is sent for a terminal that is no worker, as show does, for a worker without an agent, for "a permission prompt, which only the user answers", for "a prompt that only the user can answer in its terminal", for an option the question lacks, and for a late answer: a worker that "no longer waits on a question, so the user or the agent already answered it", or one that "now waits on another question" than the given `wait`. The command then waits up to 2 s for the host's new status, and fails with "its session host took nothing" when none comes. The first answer wins: an answer that crosses the user's in flight is dropped by the host and types nothing, but may still report success, because both leave the agent running.
+
+Dashboard: the orchestrator's space shows the workers below its terminals, in `WorkerDashboardView`, across the full width of the terminals' part, so the inspector keeps its sections. It is part of the space, not a section of the inspector, and it is no pane: the panes and their tabs fill the space above it. It grows with its rows up to 300 pt and then scrolls. The header reads Workers with a summary such as "1 needs you · 2 running · 1 done", or says that there are none yet, and ends with the New Worker button of the start form. Rows are grouped in this order: Needs You, Running and Done, and a group without rows is left out. Needs You holds the workers whose agent is waiting or that wait for an approval, Running those whose agent runs, and Done the rest: done, idle, and a worker without an agent. As on the Control Panel, Needs You lists the longest wait first, counted from the earlier of the approval and the waiting agent, and the other groups the latest change first. A row shows the agent's state icon, the project dot, project and branch, the workflow and step as "kit › review", the pull request badge with its number, the time in state, which counts seconds while the agent waits, and the first line of the last message. A pending approval adds an orange box with its summary, a field for an optional note to the orchestrator, Grant, which Return in the field also runs, and Refuse. A click on the rest of the row runs `terminal.select` for the worker's terminal, which opens its space. `WorkerDashboard` in KelpieCore groups and orders `WorkerRow`s, each a `WorkerSnapshot` with the time its agent entered its state. `syncWorkerRows` in `MainWindow+Workers` builds them from the snapshots of `worker.list` on each sync and after each saved change to the roster, so a new field of `WorkerSnapshot` reaches both. The Control Panel overlay covers the dashboard too.
+
+Start form: New Worker in the dashboard's header, File > New Worker… and `invoke orchestrator.newWorker` open a popover with the project, a name or Jira issue, the workflow, the prompt and an optional model. The command opens the orchestrator's space first, as a click on its row does, so it starts the orchestrator when the space is empty. The draft lives in the window's model, so a click elsewhere closes the popover and keeps what the user typed. It is a popover rather than a sheet, because AppKit refuses to quit while a window holds a sheet. Start runs `worker.handover` with the arguments that `WorkerStartForm` in KelpieCore builds: a Jira key or link goes as `issue`, anything else as `name`, and a blank model is left out. Start stays disabled until the project, the name and the prompt are filled. A failure, such as the cap, a taken branch or an unknown issue, shows in red in the popover, which stays open so the user can correct it.
+
+```
+bin/kelpie invoke --timeout 60 worker.handover project=NAME|FOLDER|N name=TEXT|issue=LINK|KEY prompt=TEXT [model=M] [mode=MODE] [workflow=NAME]
+bin/kelpie invoke orchestrator.newWorker
+```
+
+`worker.handover` takes the arguments of `worker.start` and runs `worker.start` through the registry, so the same rules, errors and cap apply, and the worker belongs to the orchestrator. It then raises `handover terminal=N workflow=NAME`, or `handover terminal=N` without a workflow, after the roster is saved. A workflow needs a running orchestrator: a terminal of the orchestrator's space with a live agent, which `state` reports as that terminal's `agent`. Without one, `WorkerHandover` fails a workflow with "a workflow needs a running orchestrator" before any worktree is made, and the form disables its workflow picker and says that the worker only runs its prompt. A worker without a workflow still raises its event, which waits in the queue for the orchestrator's next `kelpie wait`. Neither command is in `CommandDescriptor.orchestration`, because the orchestrator starts its own workers with `worker.start` and a handover is the user's.
+
+Wait: `kelpie wait` in the orchestrator's terminal blocks until something happens to an owned worker, then prints one line per event and exits. The skill tells the orchestrator to keep exactly one running with the Bash tool's `run_in_background`, and to start a new one after each wake, because Claude Code wakes a session when its background command ends, as `docs/adr/0003` explains. Each line is the kind, `terminal=N`, then any details as `key=value` sorted by key, with a value that is empty or holds a space, a quote or an equals sign written as a JSON string:
+
+```
+turn-finished terminal=7     noteWorkerTurn saved the last message of a turn that ended done
+stopped terminal=7           worker.stop removed the worker
+approval terminal=7 decision=refused note="split it"   the user granted or refused an approval, with the note if any
+question terminal=7 options=3 wait=1762850000123   an owned worker started waiting on a question with choices
+ended terminal=9             the worker's terminal ended, by a close, a project removal or a worktree deletion, or its agent ended on its own
+handover terminal=7 workflow=plan-work-review   the user started the worker from the start form, with the workflow if any
+restarted                    kelpie wait lost Kelpie, and Kelpie answers again
+```
+
+`WorkerEvents` in KelpieCore keeps the events in order while no wait runs. A wait returns every queued event at once, else the next one. Two waits take events in the order they started. The queue lives as long as the app process. `Orchestration` raises an event after it saves the roster change, so `worker.show` already has the message. `question` comes from `noteQuestion` in `Orchestration`, which `watchSession` calls on every status change, once per wait, also when the choices arrive after the wait began, and never for a permission prompt or a prompt without choices. A worker dropped at launch because its terminal did not come back raises nothing, since it has no terminal. A later event kind is a new case of `WorkerEvent.Kind`, raised where its change happens, with its details in `details`.
+
+`wait` is a wire request, not a registry command, so `kelpie commands` does not list it and the main socket refuses it. `ControlServer` keeps it open past the 4 s deadline, which still applies to when it starts, and watches the caller's socket: a caller that leaves cancels the wait, which takes no event. A reply that cannot be written goes back to the front of the queue. A quit closes a pending wait with no reply and does not wait for it, because the wait's cancellation needs the main actor, which `app.quit` holds while it terminates. `kelpie wait` then pings each second until Kelpie answers and prints `restarted`, because a relaunch renumbers the terminals. It waits forever unless `--timeout` is given.
+
+`state` reports `orchestrator` with `isSelected`, `folder`, `socket`, `terminals`, the IDs of its terminal tabs, and `workers`, as `worker.list` answers. Its terminals and layouts report no `project` and no `worktree`, as the Scratchpad's do, so tell them apart by that list. On the Control Panel its card names Orchestrator as the project.
+
+## Gotchas
+
+- `KELPIE_ORCHESTRATOR_CLAUDE` replaces `claude` in the start command. `make smoke` points it at a script that prints its arguments, so the smoke needs no Claude login. In a worker the script reports like Claude Code's hooks and prints each line typed into it, so the smoke drives send, interrupt and stop. A line that ends in `finish` ends its turn, so the smoke sees `turn-finished`. The Escape of an interrupt eats the first character of the next line it reads. It has no transcript, so the smoke never sees a last message. `scripts/run.sh` forwards it, and terminals get it blanked like the other `KELPIE_*` variables.
+- The saved flags hold paths into the app bundle. A resume after the app moved points at the old bundle, and Claude Code fails on the missing prompt file.
+- Claude Code asks once whether to trust the folder, and it applies the folder's settings only after that.
+- The allow rules match `kelpie` by name, so the orchestrator must run the bundled tool through its `PATH`, never by a full path.
+- A relaunch replays the status of each agent, so a worker that is done raises `turn-finished` again, and one that waits on a question raises `question` again with the same `wait`.
+- A pasted slash command followed by Return 150 ms later runs in Claude Code 2.1.322.
+- Claude Code exits on SIGTERM within 5 s and restores its keyboard, mouse, paste and screen modes.
+- Claude Code asks whether to trust a new folder unless a parent folder is trusted. That dialog blocks a worker's starting prompt and fires no hook, so users should trust their workspaces folder once.
+- The sidebar selects a space on Up and Down, so arrowing onto the Orchestrator row starts the orchestrator.
+- Claude Code collapses a long paste into a placeholder in its input box, and the text still reaches the agent whole.
+- A worker the user types into is still a worker. Text the user typed but did not submit stays in the input box, and `worker.send` adds to it.
+- With swimlanes by project the board groups cards by project, so the orchestrator's card shares the lane without a project with the Scratchpad's agents, under the name of the first card.

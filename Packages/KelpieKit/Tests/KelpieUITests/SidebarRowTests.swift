@@ -105,7 +105,7 @@ struct SidebarRowTests {
     @Test func anOpenHeaderOnlyTogglesSoTheKeyboardSkipsIt() {
         let rows = SidebarRow.rows(for: model(listing: true), collapsed: [])
 
-        #expect(SidebarRow.stops(in: rows).map(\.space) == [.scratchpad, .project(app.id), .worktree(feature.path), .project(notes.id)])
+        #expect(SidebarRow.stops(in: rows).map(\.space) == [.orchestrator, .scratchpad, .project(app.id), .worktree(feature.path), .project(notes.id)])
     }
 
     @Test func aWorktreeBeingDeletedIsNoStopAndTellsVoiceOverWhy() {
@@ -119,7 +119,7 @@ struct SidebarRowTests {
         model.repositories = [app.id: RepositoryRows(base: base, worktrees: [feature, doomed])]
         let rows = SidebarRow.rows(for: model, collapsed: [])
 
-        #expect(SidebarRow.stops(in: rows).map(\.space) == [.scratchpad, .project(app.id), .worktree(feature.path), .project(notes.id)])
+        #expect(SidebarRow.stops(in: rows).map(\.space) == [.orchestrator, .scratchpad, .project(app.id), .worktree(feature.path), .project(notes.id)])
         #expect(SidebarRow.worktree(doomed).isDeleting)
         #expect(!SidebarRow.worktree(feature).isDeleting)
         #expect(SidebarRow.worktree(doomed).accessibilityValue == "Deleting")
@@ -128,11 +128,12 @@ struct SidebarRowTests {
     @Test func aClosedHeaderIsTheOnlyWayToReachItsProjectSoItIsAStop() {
         let rows = SidebarRow.rows(for: model(listing: true), collapsed: [app.id])
 
-        #expect(SidebarRow.stops(in: rows).map(\.id) == [SidebarRow.scratchpadID, "project-1", "project-2"])
+        #expect(SidebarRow.stops(in: rows).map(\.id) == [SidebarRow.orchestratorID, SidebarRow.scratchpadID, "project-1", "project-2"])
     }
 
     @Test(arguments: [
         (Space.scratchpad, [Int](), SidebarRow.scratchpadID),
+        (.orchestrator, [], SidebarRow.orchestratorID),
         (.project(ProjectID(rawValue: 1)), [], "base-1"),
         (.worktree("/w/app/feature"), [], "worktree-/w/app/feature"),
         (.worktree("/w/app/feature"), [1], "project-1"),
@@ -151,7 +152,8 @@ struct SidebarRowTests {
 
         #expect(SidebarRow.moving(1, from: .scratchpad, in: rows, model: model) == .project(app.id))
         #expect(SidebarRow.moving(-1, from: .project(notes.id), in: rows, model: model) == .worktree(feature.path))
-        #expect(SidebarRow.moving(-1, from: .scratchpad, in: rows, model: model) == nil)
+        #expect(SidebarRow.moving(-1, from: .scratchpad, in: rows, model: model) == .orchestrator)
+        #expect(SidebarRow.moving(-1, from: .orchestrator, in: rows, model: model) == nil)
         #expect(SidebarRow.moving(1, from: .project(notes.id), in: rows, model: model) == nil)
     }
 
@@ -268,7 +270,7 @@ struct SidebarRowTests {
             .base(app, label: "main", pullRequest: nil),
             .project(notes, isMissing: false),
         ])
-        #expect(SidebarRow.stops(in: rows).map(\.space) == [.scratchpad, .worktree(feature.path), .project(app.id), .project(notes.id)])
+        #expect(SidebarRow.stops(in: rows).map(\.space) == [.orchestrator, .scratchpad, .worktree(feature.path), .project(app.id), .project(notes.id)])
         #expect(SidebarRow.spaced(in: rows, byProject: false) == ["group-agents-none"])
     }
 
