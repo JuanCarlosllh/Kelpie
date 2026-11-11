@@ -937,7 +937,7 @@ wait_text "$orchestrator_terminal" "workers=[]=listed"
 if bin/kelpie state --socket "$orchestrator_socket" >/dev/null 2>&1; then fail "the orchestrator socket answered state"; fi
 if bin/kelpie invoke app.quit --socket "$orchestrator_socket" >/dev/null 2>&1; then fail "the orchestrator socket ran app.quit"; fi
 bin/kelpie ping >/dev/null || fail "app.quit on the orchestrator socket quit the app"
-[[ "$(bin/kelpie commands --socket "$orchestrator_socket" | jq -c '[.[].id]')" == '["worker.start","worker.list","worker.show","worker.send","worker.interrupt","worker.stop","worker.step","worker.approve","worker.questions","worker.answer","worker.workflows"]' ]] \
+[[ "$(bin/kelpie commands --socket "$orchestrator_socket" | jq -c '[.[].id]')" == '["worker.start","worker.list","worker.show","worker.send","worker.interrupt","worker.stop","worker.step","worker.approve","worker.questions","worker.answer","worker.workflows","agent.list"]' ]] \
     || fail "the orchestrator socket lists more than the orchestration commands"
 fails_with "skips permissions" worker.start project=crew name=skip prompt=go mode=bypassPermissions
 [[ "$(readlink "$KELPIE_ORCHESTRATOR/.kelpie/workflows-plugin/skills")" == ../../workflows ]] || fail "the workflows plugin does not load the workflows folder"
@@ -969,6 +969,9 @@ bin/kelpie worker step --socket "$orchestrator_socket" "$worker_terminal" "plan 
 [[ "$(state '.orchestrator.workers[0] | [.workflow, .step] | tostring')" == '["smoke","plan the work"]' ]] \
     || fail "state did not report the worker's workflow and step"
 [[ "$(worker_show .step)" == "plan the work" ]] || fail "kelpie worker show did not report the step"
+worker_listed() { bin/kelpie agents --socket "$orchestrator_socket" | jq -c "[.[] | select(.terminal == $worker_terminal) | [.project, .worker]]"; }
+for _ in {1..50}; do [[ "$(worker_listed)" == '[["crew",true]]' ]] && break; sleep 0.1; done
+[[ "$(worker_listed)" == '[["crew",true]]' ]] || fail "kelpie agents did not list the worker as one: $(worker_listed)"
 bin/kelpie worker approve --socket "$orchestrator_socket" "$worker_terminal" --summary - <<<'Plan ready' >/dev/null || fail "kelpie worker approve failed"
 [[ "$(state '[.orchestrator.pendingApprovals, .orchestrator.workers[0].approval] | tostring')" == '[1,"Plan ready"]' ]] \
     || fail "state did not report the pending approval"

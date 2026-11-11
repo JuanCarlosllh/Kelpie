@@ -1,6 +1,6 @@
 ---
 name: kelpie
-description: Kelpie's orchestration commands for workers. Use before starting, listing, steering, answering or stopping a worker, or waiting on one.
+description: Kelpie's orchestration commands for workers. Use before starting, listing, steering, answering or stopping a worker, waiting on one, or checking the state of every agent in Kelpie.
 ---
 
 # Kelpie orchestration commands
@@ -57,6 +57,21 @@ kelpie worker list
 It prints a JSON array of the workers you own, oldest first, each with `terminal`, `project`, `worktree`, `branch`, `agent`, `since`, `workflow`, `step` and `lastMessageLine`, the first line of its last message. A field without a value is missing. The agent is `idle`, `running`, `waiting` or `done`, and missing until the worker's Claude Code reports. A worker whose terminal the user closed is no longer yours.
 
 Your workers belong to the orchestrator role, not to this conversation. After a new orchestrator session or a relaunch of Kelpie, run `kelpie worker list` to find them again.
+
+## List every agent
+
+```
+kelpie agents
+```
+
+It prints a JSON array of every agent in Kelpie, yours and the user's, each with `terminal`, `project`, `branch`, `agent`, `since` and `worker`, which is true for the workers you own:
+
+```
+[{"agent":"waiting","branch":"main","project":"kelpie","since":"2026-11-10T16:40:12Z","terminal":3,"worker":false},{"agent":"running","branch":"ACME-12/fix-login","project":"kelpie","since":"2026-11-10T16:41:02Z","terminal":7,"worker":true}]
+```
+
+- **Use it to see what else runs**, for example before you start a worker in a project where the user already has an agent.
+- **It is read-only.** It never shows what an agent was asked or asks, and you act only on the agents with `worker` true.
 
 ## Read a worker
 
@@ -146,7 +161,7 @@ It ends the worker's Claude Code and removes the worker from your list. The term
 
 ## Only your own workers
 
-Show, send, interrupt, stop and answer act only on the workers you own. Any other terminal fails with "not a worker of the orchestrator". Never act on the user's own agents.
+`kelpie agents` shows every agent, but show, send, interrupt, stop and answer act only on the workers you own. Any other terminal fails with "not a worker of the orchestrator". Never act on the user's own agents.
 
 ## Wait for events
 

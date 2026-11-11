@@ -95,6 +95,15 @@ Ownership: `WorkerFile` keeps the owned workers in `KELPIE_WORKERS`, which `scri
 
 `worker.start` answers the new worker, and `worker.list` the owned workers in the order they started. Each has `terminal`, `project` (the project's name), `worktree`, `branch` (git's current branch, else the one it started on), `agent` (idle, running, waiting or done, missing until the agent reports), `since`, when the agent entered that state as ISO 8601 text, `workflow`, `step`, `lastMessageLine`, the first line of the last message that is not blank, and `approval`, the summary of the approval that waits for the user. A field without a value is missing. The socket sends them as an `answered` reply, which `kelpie invoke` prints as the bare value.
 
+Agents: the orchestrator sees the state of every agent, as the spec says, and acts only on its own workers:
+
+```
+bin/kelpie invoke agent.list
+bin/kelpie agents
+```
+
+`agent.list` is an orchestration command. It answers every terminal with an agent, in the order of the Control Panel's spaces and tabs, each with `terminal`, `project`, the project's name, or Orchestrator or Scratchpad, `branch` when the space has one, `agent`, `since` as ISO 8601 text, and `worker`, true for a worker the orchestrator owns. `AgentListing` in KelpieCore keeps only those fields, so no prompt or question text of any agent, worker or not, leaves through it. `agentListings` in `MainWindow+Workers` builds it.
+
 Read and steer: these commands act only on owned workers, named by terminal, and fail for any other terminal with "terminal N is not a worker of the orchestrator":
 
 ```

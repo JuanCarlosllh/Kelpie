@@ -81,6 +81,7 @@ public extension CommandDescriptor {
     static let workerQuestions = CommandDescriptor(id: "worker.questions", title: "List Worker Questions")
     static let answerWorker = CommandDescriptor(id: "worker.answer", title: "Answer Worker")
     static let listWorkflows = CommandDescriptor(id: "worker.workflows", title: "List Workflows")
+    static let listAgents = CommandDescriptor(id: "agent.list", title: "List Agents")
     static let showWorkflows = CommandDescriptor(id: "orchestrator.showWorkflows", title: "Show Workflows in Finder")
     /// The orchestrator starts its own workers with `worker.start`, so only the user hands one over.
     static let handOverWorker = CommandDescriptor(id: "worker.handover", title: "Start Worker for the Orchestrator")
@@ -92,6 +93,6 @@ public extension CommandDescriptor {
     /// The only commands that the orchestrator's socket runs.
     static let orchestration: [CommandDescriptor] = [
         .startWorker, .listWorkers, .showWorker, .sendToWorker, .interruptWorker, .stopWorker, .stepWorker, .approveWorker,
-        .workerQuestions, .answerWorker, .listWorkflows,
+        .workerQuestions, .answerWorker, .listWorkflows, .listAgents,
     ]
 }

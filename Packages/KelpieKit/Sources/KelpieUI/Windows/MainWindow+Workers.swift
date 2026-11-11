@@ -28,6 +28,19 @@ extension MainWindow {
         orchestration?.roster.workers.compactMap(snapshot(of:)) ?? []
     }
 
+    /// Every agent in every space, in the Control Panel's order, read-only for the orchestrator.
+    func agentListings() -> [AgentListing] {
+        let workers = Set(orchestration?.roster.workers.map(\.session) ?? [])
+        return allSpaces.flatMap { space in
+            let name = workspace.project(of: space).flatMap { workspace.project($0)?.name } ?? (space == .orchestrator ? "Orchestrator" : "Scratchpad")
+            return workspace.layout(of: space).terminals.compactMap { id -> AgentListing? in
+                guard let status = agents.live[id] else { return nil }
+                let worker = workspace.session(of: id).map(workers.contains) ?? false
+                return AgentListing(terminal: id, project: name, branch: model.branch(of: space), status: status, worker: worker)
+            }
+        }
+    }
+
     func addWorktree(_ request: WorktreeRequest) async throws -> (path: String, branch: String) {
         let project = try workspace.targetProject(request.project)
         let name = try await worktreeName(of: request.source)

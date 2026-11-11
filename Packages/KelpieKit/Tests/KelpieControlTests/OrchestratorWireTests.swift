@@ -47,6 +47,32 @@ struct OrchestratorWireTests {
         #expect(try LineCodec.decode(ControlResponse.self, from: line, maxBytes: LineCodec.maxResponseBytes) == response)
     }
 
+    /// The orchestrator sees every agent's state, but never what the user or an agent that is not its worker wrote.
+    @Test func anAgentIsListedByItsStateWithoutItsPromptOrQuestion() throws {
+        let status = AgentStatus(
+            kind: AgentKind(rawValue: "claude"), state: .waiting, since: Date(timeIntervalSince1970: 1_762_850_000), processID: 10, agentSession: "s1",
+            detail: AgentDetail(prompt: "my secret plan", question: "Ship it?", choices: AgentChoices(kind: .question, labels: ["Yes", "No"])),
+        )
+        let agents = [
+            AgentListing(terminal: TerminalID(rawValue: 3), project: "app", branch: "main", status: status, worker: false),
+            AgentListing(terminal: TerminalID(rawValue: 9), project: "Scratchpad", branch: nil, status: status, worker: true),
+        ]
+        let response = ControlResponse.answered(id: "agent.list", output: .agents(agents))
+
+        let line = try LineCodec.encode(response)
+        let text = try #require(String(bytes: line, encoding: .utf8))
+
+        #expect(text.contains(#"{"agent":"waiting","branch":"main","project":"app","since":"2025-11-11T08:33:20Z","terminal":3,"worker":false}"#))
+        #expect(text.contains(#"{"agent":"waiting","project":"Scratchpad","since":"2025-11-11T08:33:20Z","terminal":9,"worker":true}"#))
+        #expect(!text.contains("secret") && !text.contains("Ship it") && !text.contains("Yes"))
+        #expect(try LineCodec.decode(ControlResponse.self, from: line, maxBytes: LineCodec.maxResponseBytes) == response)
+    }
+
+    @Test func theOrchestratorsSocketListsEveryAgent() {
+        #expect(CommandDescriptor.orchestration.contains(.listAgents))
+        #expect(CommandDescriptor.listAgents.id == "agent.list")
+    }
+
     @Test(arguments: [
         ControlResponse.events(events: [WorkerEvent(.turnFinished, terminal: TerminalID(rawValue: 7), details: ["note": "a b"])]),
         .events(events: []),
