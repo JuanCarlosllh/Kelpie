@@ -59,12 +59,20 @@ Folder: `KELPIE_ORCHESTRATOR`, which `scripts/run.sh` sets to `<socket without .
 
 ```json
 {
-  "permissions": { "allow": ["Bash(kelpie)", "Bash(kelpie *)"] },
-  "sandbox": { "network": { "allowUnixSockets": ["<orchestrator socket>"] } }
+  "permissions": { "allow": ["Bash(kelpie)", "Bash(kelpie *)"], "deny": ["Bash(kelpie *--socket*)"] },
+  "sandbox": {
+    "enabled": true,
+    "failIfUnavailable": true,
+    "allowUnsandboxedCommands": false,
+    "autoAllowBashIfSandboxed": false,
+    "network": { "allowUnixSockets": ["<orchestrator socket>"] }
+  }
 }
 ```
 
 The user's own settings for the orchestrator go in `settings.local.json` next to it.
+
+The sandbox is what keeps the orchestrator to its own socket. `kelpie` takes `--socket` and `KELPIE_SOCKET`, so without it the orchestrator could reach the main socket with no prompt, grant its own approvals or start workers past the cap. Claude Code's sandbox runs each Bash command under macOS Seatbelt, which refuses a connection to any Unix socket other than the listed one with "Operation not permitted", so `kelpie` exits 2. `allowUnsandboxedCommands: false` makes Claude Code ignore `dangerouslyDisableSandbox`, which the `kelpie` allow rules would otherwise approve with no prompt. `failIfUnavailable` stops Claude Code at start rather than running commands unsandboxed, and `autoAllowBashIfSandboxed: false` keeps the prompts for every command but `kelpie`. The deny rule only saves a wasted call: it misses a full path to the tool and a `KELPIE_SOCKET` assignment, which the sandbox still stops. Claude Code 2.1.322 with haiku confirmed each of these in a folder with this file and two sockets side by side. Commands that the user lists in `sandbox.excludedCommands`, and commands the user types after `!`, run outside the sandbox.
 
 Socket: the orchestrator's socket is the control socket with `-orchestrator.sock` in place of `.sock`, from `SocketPath.orchestrator`. When that path passes the 103-byte limit, it moves to `/private/tmp/kelpie-<uid>/orchestrator-<hash>.sock`, where the hash is the first 8 hex digits of the SHA-1 of the control socket path. `AppDelegate` serves it with a second `ControlServer` before the restore, so a resumed orchestrator finds it at once, with an `OrchestratorResponder`. That responder answers `ping`, lists in `commands` only the commands of `CommandDescriptor.orchestration`, runs only those through the registry, and fails everything else with `orchestratorOnly`, `state`, `screenshot` and `text` included. Both sockets run a command through the same `CommandRegistry.respond(invoking:)`. A new orchestration command joins the list in `BuiltInCommands.swift`.
 

@@ -5,7 +5,7 @@ description: Kelpie's orchestration commands for workers. Use before starting, l
 
 # Kelpie orchestration commands
 
-You reach Kelpie with the `kelpie` command-line tool. Your folder's Claude Code settings let you run it without a prompt. It talks to your own socket, which runs only the commands below. Every result is one JSON line on stdout, and every error is JSON on stderr with a non-zero exit.
+You reach Kelpie with the `kelpie` command-line tool. Your folder's Claude Code settings let you run it without a prompt. It talks to your own socket, which runs only the commands below. Your shell runs in Claude Code's sandbox, which reaches no other Kelpie socket, so never pass `--socket` or set `KELPIE_SOCKET`. Every result is one JSON line on stdout, and every error is JSON on stderr with a non-zero exit.
 
 A worker is named by its `terminal` number. Use that number whenever a command asks for a worker.
 

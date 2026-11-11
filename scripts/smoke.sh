@@ -925,6 +925,8 @@ orchestrator_settings="$KELPIE_ORCHESTRATOR/.claude/settings.json"
 [[ "$(jq -r '.sandbox.network.allowUnixSockets[0]' "$orchestrator_settings")" == "$(state .orchestrator.socket)" ]] \
     || fail "the orchestrator settings do not allow its socket in the sandbox"
 [[ "$(jq -c '.permissions.allow' "$orchestrator_settings")" == '["Bash(kelpie)","Bash(kelpie *)"]' ]] || fail "the orchestrator settings do not allow kelpie"
+[[ "$(jq -c '[.sandbox.enabled, .sandbox.allowUnsandboxedCommands]' "$orchestrator_settings")" == '[true,false]' ]] \
+    || fail "the orchestrator settings do not keep its shell in the sandbox"
 bin/kelpie invoke space.select space=scratchpad >/dev/null || fail "space.select of the Scratchpad after the orchestrator failed"
 bin/kelpie invoke space.select space=orchestrator >/dev/null || fail "space.select of the orchestrator the second time failed"
 [[ "$(state '.orchestrator.terminals | tostring')" == "[$orchestrator_terminal]" ]] || fail "opening the orchestrator again started another one"

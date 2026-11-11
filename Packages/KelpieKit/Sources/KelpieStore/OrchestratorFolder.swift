@@ -5,6 +5,7 @@ import KelpieCore
 public final class OrchestratorFolder: OrchestratorPreparing {
     public static let environmentKey = "KELPIE_ORCHESTRATOR"
     static let allowedCommands = ["Bash(kelpie)", "Bash(kelpie *)"]
+    static let deniedCommands = ["Bash(kelpie *--socket*)"]
 
     public let folder: String
     public let socket: String
@@ -36,8 +37,14 @@ public final class OrchestratorFolder: OrchestratorPreparing {
     /// Kelpie owns `.claude/settings.json` and rewrites it whole. The user's own settings go in `settings.local.json`.
     public func prepare() throws(OrchestratorError) -> TerminalLaunch {
         let settings: [String: Any] = [
-            "permissions": ["allow": Self.allowedCommands],
-            "sandbox": ["network": ["allowUnixSockets": [socket].filter { !$0.isEmpty }]],
+            "permissions": ["allow": Self.allowedCommands, "deny": Self.deniedCommands],
+            "sandbox": [
+                "enabled": true,
+                "failIfUnavailable": true,
+                "allowUnsandboxedCommands": false,
+                "autoAllowBashIfSandboxed": false,
+                "network": ["allowUnixSockets": [socket].filter { !$0.isEmpty }],
+            ],
         ]
         let url = URL(fileURLWithPath: folder).appending(path: ".claude/settings.json")
         do {

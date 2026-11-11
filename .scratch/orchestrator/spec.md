@@ -19,7 +19,7 @@ Terms follow `GLOSSARY.md`. Decisions with trade-offs are in `docs/adr/`. ADR 00
   - the skill that documents Kelpie's orchestration commands;
   - the workflows folder.
 - Claude Code's file-editing tools are disabled. The system prompt forbids editing code through the shell. Its own subagents may research only.
-- Its folder's Claude Code settings allow `bin/kelpie` without a prompt, and allow its socket in the sandbox.
+- Its folder's Claude Code settings allow `bin/kelpie` without a prompt, and turn on the sandbox with only its socket allowed and no way to run a command outside it.
 - Its terminal gets its own socket, which answers orchestration commands only. Every other terminal keeps the blanked `KELPIE_*` variables.
 - Workers belong to the orchestrator role, not to one conversation. "New Orchestrator Session" starts a fresh conversation, which finds its workers with the list command.
 

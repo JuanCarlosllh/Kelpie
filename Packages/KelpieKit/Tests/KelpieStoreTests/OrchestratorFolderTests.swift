@@ -31,6 +31,21 @@ struct OrchestratorFolderTests {
         #expect(((written["sandbox"] as? [String: Any])?["network"] as? [String: Any])?["allowUnixSockets"] as? [String] == [socket])
     }
 
+    /// Without the sandbox, `kelpie --socket` or `KELPIE_SOCKET` reaches the main socket and grants the orchestrator's own approvals.
+    @Test func theSandboxConfinesTheOrchestratorsShellToItsOwnSocketWithNoWayOut() throws {
+        _ = try OrchestratorFolder(folder: folder, socket: socket, command: "claude").prepare()
+
+        let written = try settings()
+        let sandbox = try #require(written["sandbox"] as? [String: Any])
+        #expect(sandbox["enabled"] as? Bool == true)
+        #expect(sandbox["failIfUnavailable"] as? Bool == true)
+        #expect(sandbox["allowUnsandboxedCommands"] as? Bool == false)
+        #expect(sandbox["autoAllowBashIfSandboxed"] as? Bool == false)
+        #expect(Set(sandbox.keys) == ["enabled", "failIfUnavailable", "allowUnsandboxedCommands", "autoAllowBashIfSandboxed", "network"])
+        #expect((sandbox["network"] as? [String: Any])?.keys.sorted() == ["allowUnixSockets"])
+        #expect((written["permissions"] as? [String: Any])?["deny"] as? [String] == ["Bash(kelpie *--socket*)"])
+    }
+
     @Test func theLaunchRunsTheCommandInTheFolderAndKeepsTheTabWhenClaudeQuits() throws {
         let orchestrator = OrchestratorFolder(folder: folder, socket: socket, command: "'claude' '--plugin-dir' '/p'")
 
