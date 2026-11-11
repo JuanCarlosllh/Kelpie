@@ -46,6 +46,7 @@ public struct ClaudeCode: AgentIntegration {
         var message: String?
         var toolInput: ClaudeToolInput?
         var toolUseId: String?
+        var reason: String?
     }
 
     /// The session ID comes from a hook, so it must be a plain ID before it reaches a shell.
@@ -106,7 +107,7 @@ public struct ClaudeCode: AgentIntegration {
         case "PostToolUse", "PostToolUseFailure": .working
         case "Notification": ["permission_prompt": .waiting, "elicitation_dialog": .waiting, "idle_prompt": .settled][hook.notificationType ?? ""]
         case "Stop", "StopFailure": .done
-        case "SessionEnd": .ended
+        case "SessionEnd": ["clear", "resume"].contains(hook.reason) ? nil : .ended
         default: nil
         }
     }

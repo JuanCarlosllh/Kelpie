@@ -111,10 +111,52 @@ final class OrchestrationEventsTests {
         #expect(await queued() == ["question terminal=6 options=2 wait=1762850000500"])
     }
 
+    private let idle = AgentStatus(kind: AgentKind(rawValue: "claude"), state: .idle, since: Date(), processID: 10, agentSession: "one")
+
+    @Test func anAgentThatEndsWhileItsTerminalStaysEndsItsWorker() async {
+        own()
+
+        orchestration.noteAgent(session, of: terminal, .agent(nil), after: idle)
+
+        #expect(await queued() == ["ended terminal=6"])
+        #expect(store.load().isEmpty)
+    }
+
+    @Test func aLostHostKeepsTheWorkerForItsResume() async {
+        own()
+
+        orchestration.noteAgent(session, of: terminal, .lost, after: idle)
+
+        #expect(await queued() == [])
+        #expect(store.load().count == 1)
+    }
+
+    /// A relaunch starts with no agents, so its first reports, with or without an agent, end nothing.
+    @Test func aRelaunchEndsNoWorker() async {
+        own()
+
+        orchestration.noteAgent(session, of: terminal, .agent(nil), after: nil)
+        orchestration.noteAgent(session, of: terminal, .agent(idle), after: nil)
+
+        #expect(await queued() == [])
+        #expect(store.load().count == 1)
+    }
+
+    @Test func anAgentThatEndsBecauseOfAStopRaisesOnlyTheStop() async {
+        own()
+
+        orchestration.stopping.insert(session)
+        orchestration.noteAgent(session, of: terminal, .agent(nil), after: idle)
+        orchestration.remove(session, of: terminal, as: .stopped)
+
+        #expect(await queued() == ["stopped terminal=6"])
+    }
+
     @Test func terminalsAndTurnsOfOtherAgentsRaiseNothing() async {
         orchestration.finish(session, of: terminal, message: "done", at: Date())
         orchestration.remove(session, of: terminal, as: .ended)
         orchestration.noteQuestion(session, of: terminal, waiting(on: .question), after: nil)
+        orchestration.noteAgent(session, of: terminal, .agent(nil), after: idle)
 
         #expect(await queued() == [])
     }

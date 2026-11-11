@@ -12,6 +12,7 @@ extension MainWindow {
             noteAgent(after, after: before, of: id)
             noteWorkerTurn(after, after: before, of: id)
             orchestration?.noteQuestion(session, of: id, after, after: before)
+            orchestration?.noteAgent(session, of: id, update, after: before)
             refreshSourceControl(after: before?.state, of: id)
             foregrounds.apply(update, to: id)
             if let before, let after, after.differsOnlyInDetail(from: before) { return syncControlPanel() }

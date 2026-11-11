@@ -11,6 +11,8 @@ final class Orchestration {
     private(set) var roster: WorkerRoster
     /// Runs after each saved change, so the dashboard follows steps and finished turns.
     var onChange: (() -> Void)?
+    /// Workers whose agent `worker.stop` is ending, so the end raises `stopped` rather than `ended`.
+    var stopping: Set<SessionID> = []
 
     init(folder: any OrchestratorPreparing, store: any WorkerStoring, transcripts: any TranscriptReading, events: WorkerEvents) {
         self.folder = folder
@@ -53,6 +55,12 @@ final class Orchestration {
         guard roster.workers.contains(where: { $0.session == session }),
               let event = WorkerQuestion.asked(current, after: previous, of: terminal) else { return }
         events.raise(event)
+    }
+
+    /// A lost host keeps its agent for a resume, and a relaunch starts with no agent, so neither ends a worker.
+    func noteAgent(_ session: SessionID, of terminal: TerminalID, _ update: SessionUpdate, after previous: AgentStatus?) {
+        guard case .agent(nil) = update, previous != nil, !stopping.contains(session) else { return }
+        remove(session, of: terminal, as: .ended)
     }
 
     func ask(_ session: SessionID, of terminal: TerminalID, summary: String) throws(CommandError) {

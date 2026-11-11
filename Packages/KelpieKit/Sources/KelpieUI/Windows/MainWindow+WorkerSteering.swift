@@ -32,6 +32,8 @@ extension MainWindow {
     /// The terminal and the worktree stay, and the login shell takes the tab when the agent ends.
     func stop(_ target: WorkerTarget) async throws {
         let (worker, session) = try ownedWorker(target.terminal)
+        orchestration?.stopping.insert(worker.session)
+        defer { orchestration?.stopping.remove(worker.session) }
         if let status = agents.live[target.terminal], let steer = AgentSteer.stop(status) {
             sessions.steer(session, steer)
             let after = await agentChange(of: target.terminal, from: status, timeout: .seconds(5)) { $0?.agentSession != status.agentSession }

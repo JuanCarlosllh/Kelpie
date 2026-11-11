@@ -44,9 +44,12 @@ struct ClaudeCodeTests {
         #expect(report?.change == change)
     }
 
-    /// Compaction starts a session in the middle of a turn, and the dialog events can be answered by other hooks.
+    /// Compaction starts a session in the middle of a turn, /clear and /resume end a session for the next in the same process,
+    /// and the dialog events can be answered by other hooks.
     @Test(arguments: [
         ("SessionStart", #""source":"compact""#),
+        ("SessionEnd", #""reason":"clear""#),
+        ("SessionEnd", #""reason":"resume""#),
         ("Notification", #""notification_type":"auth_success""#),
         ("Notification", ""),
         ("PermissionRequest", #""tool_name":"Bash""#),
