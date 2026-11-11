@@ -39,6 +39,9 @@ public final class WorkspaceModel {
     var agentsCollapsed: Set<Space> = []
     var controlPanel = ControlPanelBoard()
     var workerRows: [WorkerRow] = []
+    var isOrchestratorRunning = false
+    var isWorkerFormShown = false
+    var workerForm = WorkerStartForm()
     var waitingBadge = 0
     var controlPanelFocusRequested = false
     var panes: [PaneID: PaneStrip] = [:]

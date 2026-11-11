@@ -36,6 +36,7 @@ extension AppCommands {
             try await window.answerWorker(WorkerAnswerRequest(arguments: arguments))
         }
         registerApprovalsAndWorkflows(in: registry, window: window)
+        registerStartForm(in: registry, window: window)
         registry.register(.newOrchestratorSession) { arguments in
             var rest = arguments
             let force = try rest.takeFlag("force")
@@ -58,6 +59,21 @@ extension AppCommands {
         registry.register(.showWorkflows) { arguments in
             try arguments.rejectUnknown()
             try window.showWorkflowsFolder()
+        }
+    }
+
+    private static func registerStartForm(in registry: CommandRegistry, window: MainWindow) {
+        registry.register(answering: .handOverWorker) { [weak registry] arguments in
+            let handover = try WorkerHandover(arguments: arguments, orchestratorIsRunning: window.hasOrchestratorAgent())
+            guard case let .worker(worker)? = try await registry?.run(CommandDescriptor.startWorker.id, arguments: arguments) else {
+                throw WorkerError.noOrchestrator
+            }
+            window.handOver(worker, handover)
+            return .worker(worker)
+        }
+        registry.register(.showWorkerForm) { arguments in
+            try arguments.rejectUnknown()
+            try await window.showWorkerForm()
         }
     }
 }

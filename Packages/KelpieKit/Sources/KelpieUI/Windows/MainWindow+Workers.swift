@@ -63,6 +63,8 @@ extension MainWindow {
             snapshot(of: worker).map { WorkerRow(worker: $0, since: agents.live[$0.terminal]?.since, approval: worker.approval) }
         }
         if model.workerRows != rows { model.workerRows = rows }
+        let running = hasOrchestratorAgent()
+        if model.isOrchestratorRunning != running { model.isOrchestratorRunning = running }
         syncWaiting()
     }
 

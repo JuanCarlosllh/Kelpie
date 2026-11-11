@@ -36,11 +36,17 @@ struct WorkerDashboardView: View {
     private func header(_ groups: [WorkerRowGroup]) -> some View {
         HStack(spacing: 8) {
             Text("Workers").font(.headline)
-            Text(groups.isEmpty ? "None yet. The orchestrator starts them with kelpie worker start." : summary(groups))
+            Text(groups.isEmpty ? "None yet. Start one here, or ask the orchestrator." : summary(groups))
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
             Spacer(minLength: 0)
+            Button { model.showWorkerForm() } label: {
+                Label("New Worker", systemImage: "plus")
+            }
+            .buttonStyle(.borderless)
+            .help("Start a worker on a prompt and hand it to the orchestrator")
+            .popover(isPresented: Bindable(model).isWorkerFormShown, arrowEdge: .top) { WorkerStartPopover(model: model) }
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)

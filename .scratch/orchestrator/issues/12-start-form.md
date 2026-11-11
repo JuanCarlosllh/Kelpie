@@ -4,10 +4,10 @@
 
 **Blocked by:** 05, 11
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The form lists projects and workflows and starts a worker through the start command.
-- [ ] The new worker belongs to the orchestrator, and wait exits with a handover event that names its workflow.
-- [ ] Without a running orchestrator, the form offers only workers with no workflow.
-- [ ] Errors from start, such as the cap, show in the form.
-- [ ] The feature doc describes the form.
+- [x] The form lists projects and workflows and starts a worker through the start command.
+- [x] The new worker belongs to the orchestrator, and wait exits with a handover event that names its workflow.
+- [x] Without a running orchestrator, the form offers only workers with no workflow.
+- [x] Errors from start, such as the cap, show in the form.
+- [x] The feature doc describes the form.

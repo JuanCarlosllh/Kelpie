@@ -8,6 +8,7 @@ public struct WorkerEvent: Codable, Equatable, Sendable {
         case stopped
         case approval
         case question
+        case handover
     }
 
     public let kind: Kind

@@ -29,6 +29,7 @@ public struct RegistryCommands: Commands {
             Button("Split Down") { window().run(.splitPane, ["direction": Side.down.rawValue]) }
                 .keyboardShortcut("d", modifiers: [.command, .shift])
             Button(CommandDescriptor.newOrchestratorSession.title) { window().confirmNewOrchestratorSession() }
+            Button(CommandDescriptor.showWorkerForm.title) { window().run(.showWorkerForm) }
             Button(CommandDescriptor.addProject.title) { window().chooseProject() }
                 .keyboardShortcut("o")
             Button(CommandDescriptor.installExtension.title) { window().chooseExtension() }

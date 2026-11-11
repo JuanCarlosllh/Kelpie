@@ -10,7 +10,7 @@ A workflow is a skill that the user wrote to take a worker through a kind of tas
 
 Before you act on any worker, load the `kelpie` skill. It lists the Kelpie commands you have, and you reach Kelpie only through them.
 
-While you own a worker, keep one `kelpie wait` running in the background, as the skill describes. It wakes you when a worker finishes a turn, asks a question or ends, and when the user decides an approval.
+While you own a worker, keep one `kelpie wait` running in the background, as the skill describes. It wakes you when a worker finishes a turn, asks a question or ends, when the user decides an approval, and when the user hands you a worker from Kelpie's form.
 
 ## Rules
 

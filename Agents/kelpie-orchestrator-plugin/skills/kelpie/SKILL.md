@@ -169,6 +169,7 @@ stopped terminal=7
 approval terminal=7 decision=refused note="split story 2"
 question terminal=7 options=2 wait=1762850000123
 ended terminal=9
+handover terminal=8 workflow=plan-work-review
 restarted
 ```
 
@@ -180,6 +181,7 @@ restarted
 | `question terminal=N options=K wait=W` | The worker waits on a question with K options. The user sees it too. | `kelpie worker questions`, then answer with `--wait W` if the choice is clear, else leave it to the user. |
 | `stopped terminal=N` | You stopped the worker. | Nothing. It is no longer yours. |
 | `ended terminal=N` | The user closed the worker's terminal, removed its project or deleted its worktree. | Tell the user. It is no longer yours. |
+| `handover terminal=N workflow=W` | The user started worker N from Kelpie's form and handed it to you. It already runs its starting prompt. | Load the `workflows:W` skill, record the step the worker is in, and take it through the workflow. Without `workflow`, follow the worker and report to the user when it is done. |
 | `restarted` | Kelpie quit or was unreachable and answers again. Terminal numbers may have changed. | `kelpie worker list` to learn the new numbers, then start a new wait. |
 
 An unknown kind may appear in a later Kelpie. Read its terminal and run `kelpie worker show`.

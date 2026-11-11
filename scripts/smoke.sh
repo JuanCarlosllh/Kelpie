@@ -898,8 +898,12 @@ cat > "$KELPIE_ORCHESTRATOR_CLAUDE" <<'CLAUDE'
 #!/bin/sh
 printf "orchestrator=%s=end\n" "$*"
 printf "socket=[%s]\n" "$KELPIE_SOCKET"
-[ -z "$KELPIE_SOCKET" ] || { printf "workers=%s=listed\n" "$(kelpie worker list 2>&1)"; exec sleep 300; }
-report() { printf '{"session_id":"smoke-worker","hook_event_name":"%s"}' "$1" | "$KELPIE_SESSION_TOOL" report claude $$; }
+report() { printf '{"session_id":"%s","hook_event_name":"%s"}' "${2:-smoke-worker}" "$1" | "$KELPIE_SESSION_TOOL" report claude $$; }
+[ -z "$KELPIE_SOCKET" ] || {
+    [ ! -e smoke-agent ] || report SessionStart smoke-orchestrator
+    printf "workers=%s=listed\n" "$(kelpie worker list 2>&1)"
+    exec sleep 300
+}
 report SessionStart
 ask='{"session_id":"smoke-worker","hook_event_name":"PreToolUse","tool_name":"AskUserQuestion","tool_use_id":"ask-1","tool_input":{"questions":[{"question":"Which colour?","options":[{"label":"Red"},{"label":"Blue"}]}]}}'
 while IFS= read -r line; do
@@ -939,6 +943,11 @@ mkdir -p "$KELPIE_ORCHESTRATOR/workflows/smoke-flow"
 printf -- '---\nname: smoke-flow\ndescription: Plan, then ask for an approval.\n---\nBody\n' >"$KELPIE_ORCHESTRATOR/workflows/smoke-flow/SKILL.md"
 [[ "$(bin/kelpie workflows --socket "$orchestrator_socket")" == '[{"description":"Plan, then ask for an approval.","name":"smoke-flow"}]' ]] \
     || fail "kelpie workflows did not list the workflow in the folder"
+fails_with "needs a running orchestrator" --timeout 60 worker.handover project=crew name=form-worker prompt=go workflow=smoke-flow
+[[ ! -e "$KELPIE_WORKSPACES/crew/form-worker" ]] || fail "a handover refused for its workflow made a worktree"
+if bin/kelpie invoke worker.handover --socket "$orchestrator_socket" project=crew name=x prompt=go >/dev/null 2>&1; then
+    fail "the orchestrator socket ran worker.handover"
+fi
 worker="$(bin/kelpie worker start --socket "$orchestrator_socket" --project crew --name smoke-worker --mode plan --workflow smoke --prompt - <<<'-do the task')" \
     || fail "kelpie worker start on the orchestrator socket failed"
 worker_terminal="$(jq -r .terminal <<<"$worker")"
@@ -997,11 +1006,29 @@ bin/kelpie worker answer --socket "$orchestrator_socket" "$worker_terminal" 2 --
 fails_with "no longer waits on a question" worker.answer "terminal=$worker_terminal" option=1
 
 must_fail orchestrator.new
+# The next orchestrator reports like Claude Code, so the start form may hand it a workflow.
+touch "$KELPIE_ORCHESTRATOR/smoke-agent"
 bin/kelpie invoke orchestrator.new force=true >/dev/null || fail "orchestrator.new failed"
 wait_state '.orchestrator.terminals | length' 1 "orchestrator.new did not start a new orchestrator"
 fresh_orchestrator="$(state '.orchestrator.terminals[0]')"
 [[ "$fresh_orchestrator" != "$orchestrator_terminal" ]] && ! has_terminal "$orchestrator_terminal" || fail "orchestrator.new kept the old session"
 wait_text "$fresh_orchestrator" "\"terminal\":$worker_terminal,"
+wait_state "[.terminals[] | select(.id == $fresh_orchestrator)][0].agent != null" true "the fresh orchestrator's agent never reported"
+bin/kelpie wait --socket "$orchestrator_socket" --timeout 30 >"$waited" 2>&1 &
+wait_pid=$!
+sleep 0.5
+form_worker="$(bin/kelpie invoke --timeout 60 worker.handover project=crew name=form-worker prompt='form task' workflow=smoke-flow)" \
+    || fail "worker.handover failed"
+form_terminal="$(jq -r .terminal <<<"$form_worker")"
+wait "$wait_pid" || fail "kelpie wait for the handover failed: $(cat "$waited")"
+grep -qx "handover terminal=$form_terminal workflow=smoke-flow" "$waited" || fail "kelpie wait did not wake with the handover: $(cat "$waited")"
+[[ "$(state "[.orchestrator.workers[] | select(.terminal == $form_terminal)][0].workflow")" == smoke-flow ]] \
+    || fail "the orchestrator does not own the handed-over worker"
+wait_text "$form_terminal" "orchestrator=-- form task=end"
+bin/kelpie worker stop --socket "$orchestrator_socket" "$form_terminal" >/dev/null || fail "kelpie worker stop of the handed-over worker failed"
+bin/kelpie wait --socket "$orchestrator_socket" --timeout 10 >"$waited" 2>&1 || fail "kelpie wait after the handover's stop failed: $(cat "$waited")"
+grep -qx "stopped terminal=$form_terminal" "$waited" || fail "kelpie wait did not return the stop of the handed-over worker: $(cat "$waited")"
+bin/kelpie invoke terminal.close "terminal=$form_terminal" force=true >/dev/null || fail "terminal.close of the handed-over worker failed"
 bin/kelpie wait --socket "$orchestrator_socket" --timeout 60 >"$waited" 2>&1 &
 wait_pid=$!
 sleep 0.5
