@@ -53,13 +53,14 @@ extension MainWindow {
             since: status?.since.formatted(.iso8601), workflow: worker.workflow, step: worker.step,
             lastMessageLine: worker.lastMessage?.split(whereSeparator: \.isNewline).lazy
                 .map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty },
+            approval: worker.approval?.summary,
         )
     }
 
     /// The dashboard reads the same snapshots as `worker.list`, with the time each agent entered its state.
     func syncWorkerRows() {
         let rows = (orchestration?.roster.workers ?? []).compactMap { worker in
-            snapshot(of: worker).map { WorkerRow(worker: $0, since: agents.live[$0.terminal]?.since) }
+            snapshot(of: worker).map { WorkerRow(worker: $0, since: agents.live[$0.terminal]?.since, approval: worker.approval) }
         }
         if model.workerRows != rows { model.workerRows = rows }
     }

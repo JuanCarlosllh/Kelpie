@@ -5,12 +5,16 @@ public struct OrchestratorSnapshot: Codable, Sendable, Equatable {
     public let terminals: [TerminalID]
     /// What `worker.list` answers, for scripts on the main socket.
     public let workers: [WorkerSnapshot]
+    public let pendingApprovals: Int
 
-    public init(isSelected: Bool, folder: String, socket: String, terminals: [TerminalID], workers: [WorkerSnapshot] = []) {
+    public init(
+        isSelected: Bool, folder: String, socket: String, terminals: [TerminalID], workers: [WorkerSnapshot] = [], pendingApprovals: Int = 0,
+    ) {
         self.isSelected = isSelected
         self.folder = folder
         self.socket = socket
         self.terminals = terminals
         self.workers = workers
+        self.pendingApprovals = pendingApprovals
     }
 }

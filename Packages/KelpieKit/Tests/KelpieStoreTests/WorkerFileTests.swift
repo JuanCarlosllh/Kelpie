@@ -29,6 +29,7 @@ struct WorkerFileTests {
         finished.finished = Date(timeIntervalSince1970: 1_800_000_600)
         finished.workflow = "kit"
         finished.step = "review"
+        finished.approval = PendingApproval(summary: "Open the pull request?", raised: Date(timeIntervalSince1970: 1_800_000_700))
         WorkerFile(url: url).save([finished])
 
         #expect(WorkerFile(url: url).load() == [finished])
@@ -41,6 +42,7 @@ struct WorkerFileTests {
 
         #expect(WorkerFile(url: url).load().first?.lastMessage == nil)
         #expect(WorkerFile(url: url).load().first?.step == nil)
+        #expect(WorkerFile(url: url).load().first?.approval == nil)
         #expect(WorkerFile(url: url).load().count == 1)
     }
 

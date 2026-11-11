@@ -7,7 +7,7 @@ struct Worker: ParsableCommand {
     static let configuration = CommandConfiguration(
         abstract: "Start, list, read and steer the orchestrator's workers.",
         discussion: "In the orchestrator's terminal these reach Kelpie through the orchestrator's own socket. A worker is named by its terminal ID.",
-        subcommands: [Start.self, List.self, Show.self, Send.self, Interrupt.self, Stop.self, Step.self],
+        subcommands: [Start.self, List.self, Show.self, Send.self, Interrupt.self, Stop.self, Step.self, Approve.self],
     )
 
     struct Start: ParsableCommand {
@@ -144,6 +144,26 @@ struct Worker: ParsableCommand {
 
         func run() {
             Worker.invoke(CommandDescriptor.stepWorker, ["terminal": String(terminal), "name": name], connection: connection)
+        }
+    }
+
+    struct Approve: ParsableCommand {
+        static let configuration = CommandConfiguration(
+            abstract: "Ask the user to approve before a worker moves on. kelpie wait wakes with an approval line when they decide.",
+            discussion: "Pass --summary - to read the summary from standard input. Only the user can grant or refuse.",
+        )
+
+        @Argument(help: "The worker's terminal ID, from kelpie worker list.")
+        var terminal: Int
+
+        @Option(help: "What the user approves, or - to read it from standard input.")
+        var summary: String
+
+        @OptionGroup var connection: Connection
+
+        func run() {
+            let arguments = ["terminal": String(terminal), "summary": summary == "-" ? Worker.standardInput() : summary]
+            Worker.invoke(CommandDescriptor.approveWorker, arguments, connection: connection)
         }
     }
 

@@ -77,8 +77,20 @@ struct WorkerRowView: View {
     @State private var isHovered = false
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            opener
+            if let approval = row.approval { ApprovalBox(terminal: row.id, approval: approval, model: model).padding(.leading, 23).id(approval.raised) }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(background, in: .rect(cornerRadius: 8, style: .continuous))
+        .onHover { isHovered = $0 }
+    }
+
+    private var opener: some View {
         let worker = row.worker
-        Button { model.selectAgent(row.id) } label: {
+        return Button { model.selectAgent(row.id) } label: {
             HStack(alignment: .top, spacing: 10) {
                 stateIcon.padding(.top, 2)
                 VStack(alignment: .leading, spacing: 3) {
@@ -99,14 +111,10 @@ struct WorkerRowView: View {
                         .lineLimit(1)
                 }
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 7)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(background, in: .rect(cornerRadius: 8, style: .continuous))
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .onHover { isHovered = $0 }
         .clickable()
         .help("Open the terminal of the worker on \(worker.branch)")
         .accessibilityLabel(spokenLabel)
@@ -172,5 +180,48 @@ struct WorkerRowView: View {
         let worker = row.worker
         let parts = [worker.project, worker.branch, worker.agent?.spokenName ?? "no agent", progress, worker.lastMessageLine]
         return parts.compactMap(\.self).joined(separator: ", ")
+    }
+}
+
+/// Only the user decides. The note reaches the orchestrator with the decision.
+private struct ApprovalBox: View {
+    let terminal: TerminalID
+    let approval: PendingApproval
+    let model: WorkspaceModel
+    @State private var note = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Image(systemName: "hand.raised.fill").foregroundStyle(.orange).accessibilityHidden(true)
+                Text("Approval").font(.callout.weight(.semibold))
+                Text(approval.summary).font(.callout).lineLimit(4).textSelection(.enabled)
+            }
+            HStack(spacing: 6) {
+                TextField("Note for the orchestrator, optional", text: $note)
+                    .textFieldStyle(.roundedBorder)
+                    .controlSize(.small)
+                    .frame(maxWidth: 360)
+                    .onSubmit { decide(granted: true) }
+                Button("Grant") { decide(granted: true) }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.orange)
+                    .controlSize(.small)
+                    .help("Let the worker move on, and tell the orchestrator")
+                Button("Refuse", role: .destructive) { decide(granted: false) }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .help("Stop the worker from moving on, and tell the orchestrator")
+            }
+        }
+        .padding(8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.orange.opacity(0.12), in: .rect(cornerRadius: 7, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Approval: \(approval.summary)")
+    }
+
+    private func decide(granted: Bool) {
+        model.decideApproval(of: terminal, granted: granted, note: note)
     }
 }

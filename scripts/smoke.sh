@@ -924,7 +924,7 @@ wait_text "$orchestrator_terminal" "workers=[]=listed"
 if bin/kelpie state --socket "$orchestrator_socket" >/dev/null 2>&1; then fail "the orchestrator socket answered state"; fi
 if bin/kelpie invoke app.quit --socket "$orchestrator_socket" >/dev/null 2>&1; then fail "the orchestrator socket ran app.quit"; fi
 bin/kelpie ping >/dev/null || fail "app.quit on the orchestrator socket quit the app"
-[[ "$(bin/kelpie commands --socket "$orchestrator_socket" | jq -c '[.[].id]')" == '["worker.start","worker.list","worker.show","worker.send","worker.interrupt","worker.stop","worker.step"]' ]] \
+[[ "$(bin/kelpie commands --socket "$orchestrator_socket" | jq -c '[.[].id]')" == '["worker.start","worker.list","worker.show","worker.send","worker.interrupt","worker.stop","worker.step","worker.approve"]' ]] \
     || fail "the orchestrator socket lists more than the orchestration commands"
 fails_with "skips permissions" worker.start project=crew name=skip prompt=go mode=bypassPermissions
 worker="$(bin/kelpie worker start --socket "$orchestrator_socket" --project crew --name smoke-worker --mode plan --workflow smoke --prompt - <<<'-do the task')" \
@@ -946,6 +946,10 @@ bin/kelpie worker step --socket "$orchestrator_socket" "$worker_terminal" "plan 
 [[ "$(state '.orchestrator.workers[0] | [.workflow, .step] | tostring')" == '["smoke","plan the work"]' ]] \
     || fail "state did not report the worker's workflow and step"
 [[ "$(worker_show .step)" == "plan the work" ]] || fail "kelpie worker show did not report the step"
+bin/kelpie worker approve --socket "$orchestrator_socket" "$worker_terminal" --summary - <<<'Plan ready' >/dev/null || fail "kelpie worker approve failed"
+[[ "$(state '[.orchestrator.pendingApprovals, .orchestrator.workers[0].approval] | tostring')" == '[1,"Plan ready"]' ]] \
+    || fail "state did not report the pending approval"
+if bin/kelpie invoke approval.grant "terminal=$worker_terminal" --socket "$orchestrator_socket" >/dev/null 2>&1; then fail "the orchestrator socket granted an approval"; fi
 wait_state ".orchestrator.workers[0].agent" idle "the worker's agent never showed idle"
 fails_with "not a worker of the orchestrator" worker.send "terminal=$orchestrator_terminal" text=hi
 bin/kelpie worker send --socket "$orchestrator_socket" "$worker_terminal" --text 'next step' >/dev/null || fail "kelpie worker send failed"
@@ -977,6 +981,11 @@ wait "$wait_pid" || fail "kelpie wait across a relaunch failed: $(cat "$waited")
 [[ "$(cat "$waited")" == restarted ]] || fail "kelpie wait did not report the relaunch: $(cat "$waited")"
 wait_state '.orchestrator.workers | map(.terminal) | tostring' "[$worker_terminal]" "the worker was not owned after a relaunch"
 [[ "$(state '.orchestrator.workers[0].step')" == "plan the work" ]] || fail "the worker's step did not survive a relaunch"
+[[ "$(state .orchestrator.pendingApprovals)" == 1 ]] || fail "the pending approval did not survive a relaunch"
+bin/kelpie invoke approval.refuse "terminal=$worker_terminal" "note=split it" >/dev/null || fail "approval.refuse failed"
+bin/kelpie wait --socket "$orchestrator_socket" --timeout 10 >"$waited" 2>&1 || fail "kelpie wait after a refusal failed: $(cat "$waited")"
+grep -qx "approval terminal=$worker_terminal decision=refused note=\"split it\"" "$waited" || fail "kelpie wait did not carry the refusal: $(cat "$waited")"
+[[ "$(state .orchestrator.pendingApprovals)" == 0 ]] || fail "a refused approval still waits"
 bin/kelpie worker stop --socket "$orchestrator_socket" "$worker_terminal" >/dev/null || fail "kelpie worker stop failed"
 [[ "$(bin/kelpie worker list --socket "$orchestrator_socket")" == "[]" ]] || fail "a stopped worker is still listed"
 bin/kelpie wait --socket "$orchestrator_socket" --timeout 10 >"$waited" 2>&1 || fail "kelpie wait after a stop failed: $(cat "$waited")"

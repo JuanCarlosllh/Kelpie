@@ -43,6 +43,15 @@ extension WorkspaceModel {
         agents.values.joined().count { $0.state == .waiting }
     }
 
+    /// Approvals that wait for the user, for the waiting badge.
+    var pendingApprovals: Int {
+        workerRows.count { $0.approval != nil }
+    }
+
+    func decideApproval(of terminal: TerminalID, granted: Bool, note: String) {
+        run(granted ? .grantApproval : .refuseApproval, ["terminal": String(terminal.rawValue), "note": note])
+    }
+
     private func worktreeRow(_ path: String) -> WorktreeRow? {
         repositories.values.lazy.flatMap(\.worktrees).first { $0.path == path }
     }

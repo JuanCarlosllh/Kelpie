@@ -25,6 +25,15 @@ extension AppCommands {
         registry.register(.stepWorker) { arguments in
             try window.recordStep(WorkerStep(arguments: arguments))
         }
+        registry.register(.approveWorker) { arguments in
+            try window.askApproval(WorkerApprovalRequest(arguments: arguments))
+        }
+        registry.register(.grantApproval) { arguments in
+            try window.decide(ApprovalDecision(arguments: arguments, granted: true))
+        }
+        registry.register(.refuseApproval) { arguments in
+            try window.decide(ApprovalDecision(arguments: arguments, granted: false))
+        }
         registry.register(.newOrchestratorSession) { arguments in
             var rest = arguments
             let force = try rest.takeFlag("force")

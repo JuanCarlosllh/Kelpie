@@ -49,6 +49,17 @@ final class Orchestration {
         if roster.step(session, to: name) { saved() }
     }
 
+    func ask(_ session: SessionID, of terminal: TerminalID, summary: String) throws(CommandError) {
+        try roster.ask(session, of: terminal, summary: summary, at: Date())
+        saved()
+    }
+
+    func decide(_ session: SessionID, _ decision: ApprovalDecision) throws(CommandError) {
+        _ = try roster.decide(session, of: decision.terminal)
+        saved()
+        events.raise(decision.event)
+    }
+
     func keep(sessions: Set<SessionID>) {
         if roster.keep(sessions: sessions) { saved() }
     }

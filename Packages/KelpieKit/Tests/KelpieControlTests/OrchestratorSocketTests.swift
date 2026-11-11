@@ -12,11 +12,15 @@ final class OrchestratorSocketTests {
     private let identity = AppIdentity(version: "1.0 (7)", pid: 99, bundlePath: "/Apps/Kelpie.app")
     private let worker = WorkerSnapshot(terminal: TerminalID(rawValue: 5), project: "app", worktree: "/w/app/x", branch: "x", agent: .running)
     private var quits = 0
+    private var decisions = 0
 
     init() throws {
         path = try SocketPath(directory + "/o.sock")
         registry.register(answering: CommandDescriptor(id: "worker.list", title: "List Workers")) { [worker] _ in .workers([worker]) }
         registry.register(CommandDescriptor(id: "app.quit", title: "Quit Kelpie")) { [weak self] _ in self?.quits += 1 }
+        for decision in [CommandDescriptor.grantApproval, .refuseApproval] {
+            registry.register(decision) { [weak self] _ in self?.decisions += 1 }
+        }
     }
 
     deinit {
@@ -25,7 +29,8 @@ final class OrchestratorSocketTests {
 
     /// Each request goes over its own connection to a real server, as the command-line tool sends it.
     private func send(_ requests: ControlRequest...) async throws -> [ControlResponse?] {
-        let responder = OrchestratorResponder(registry: registry, identity: identity, commands: ["worker.list"], events: WorkerEvents())
+        let commands = Set(CommandDescriptor.orchestration.map(\.id) + ["worker.list"])
+        let responder = OrchestratorResponder(registry: registry, identity: identity, commands: commands, events: WorkerEvents())
         let server = try ControlServer.start(at: path, responder: responder)
         var responses: [ControlResponse?] = []
         for request in requests {
@@ -60,5 +65,15 @@ final class OrchestratorSocketTests {
             .commands(descriptors: [CommandDescriptor(id: "worker.list", title: "List Workers")]),
             .pong(version: "1.0 (7)", pid: 99, bundlePath: "/Apps/Kelpie.app"),
         ])
+    }
+
+    @Test func onlyTheUserGrantsOrRefusesAnApproval() async throws {
+        let responses = try await send(
+            .invoke(id: "approval.grant", arguments: ["terminal": "5"]),
+            .invoke(id: "approval.refuse", arguments: ["terminal": "5"]),
+        )
+
+        #expect(responses == ["approval.grant", "approval.refuse"].map { .failure(reason: .orchestratorOnly(request: $0)) })
+        #expect(decisions == 0)
     }
 }

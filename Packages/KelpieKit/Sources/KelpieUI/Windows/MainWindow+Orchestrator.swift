@@ -56,6 +56,7 @@ extension MainWindow {
                 socket: orchestration.folder.socket,
                 terminals: orchestratorTerminals(),
                 workers: workerSnapshots(),
+                pendingApprovals: pendingApprovals,
             )
         }
     }

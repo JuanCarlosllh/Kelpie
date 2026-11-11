@@ -73,6 +73,26 @@ final class OrchestrationEventsTests {
         #expect(changes == 1)
     }
 
+    @Test func anApprovalWaitsAcrossALaunchAndItsDecisionWakesTheOrchestrator() async throws {
+        own()
+
+        try orchestration.ask(session, of: terminal, summary: "Plan ready")
+        #expect(store.load().first?.approval?.summary == "Plan ready")
+        #expect(WorkerRoster(store.load()).pendingApprovals == 1)
+
+        try orchestration.decide(session, ApprovalDecision(terminal: terminal, granted: false, note: "Split story 2"))
+
+        #expect(await queued() == [#"approval terminal=6 decision=refused note="Split story 2""#])
+        #expect(store.load().first?.approval == nil)
+    }
+
+    @Test func aDecisionWithoutAnApprovalRaisesNothing() async {
+        own()
+
+        #expect(throws: CommandError.self) { try orchestration.decide(session, ApprovalDecision(terminal: terminal, granted: true, note: nil)) }
+        #expect(await queued() == [])
+    }
+
     @Test func terminalsAndTurnsOfOtherAgentsRaiseNothing() async {
         orchestration.finish(session, of: terminal, message: "done", at: Date())
         orchestration.remove(session, of: terminal, as: .ended)

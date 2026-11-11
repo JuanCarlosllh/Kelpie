@@ -14,6 +14,7 @@ public struct WorkerDetails: Codable, Sendable, Equatable {
     public let finished: String?
     public let workflow: String?
     public let step: String?
+    public let approval: String?
 
     public init(worker: WorkerSnapshot, status: AgentStatus?, owned: OwnedWorker, now: Date) {
         terminal = worker.terminal
@@ -27,6 +28,7 @@ public struct WorkerDetails: Codable, Sendable, Equatable {
         finished = owned.finished.map(Self.text)
         workflow = owned.workflow
         step = owned.step
+        approval = owned.approval?.summary
     }
 
     private static func text(_ date: Date) -> String {

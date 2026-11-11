@@ -4,12 +4,12 @@
 
 **Blocked by:** 05, 06
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] An approve command raises an approval for an owned worker with a summary.
-- [ ] The worker's row shows the approval with Grant and Refuse, and an optional note.
-- [ ] Pending approvals count in the waiting badge when ticket 10 has landed.
-- [ ] Wait exits with an event that carries the decision and the note.
-- [ ] The orchestrator cannot grant or refuse an approval.
-- [ ] A pending approval survives a Kelpie quit and relaunch.
-- [ ] The commands skill and the feature doc describe approvals.
+- [x] An approve command raises an approval for an owned worker with a summary.
+- [x] The worker's row shows the approval with Grant and Refuse, and an optional note.
+- [x] Pending approvals count in the waiting badge when ticket 10 has landed: `state` and `pendingApprovals` on `WorkspaceModel` expose the count for it.
+- [x] Wait exits with an event that carries the decision and the note.
+- [x] The orchestrator cannot grant or refuse an approval.
+- [x] A pending approval survives a Kelpie quit and relaunch.
+- [x] The commands skill and the feature doc describe approvals.

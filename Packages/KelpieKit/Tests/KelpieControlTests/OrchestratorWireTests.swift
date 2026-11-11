@@ -11,7 +11,7 @@ struct OrchestratorWireTests {
 
         let text = try #require(String(bytes: LineCodec.encode(snapshot), encoding: .utf8))
 
-        #expect(text.contains(#""orchestrator":{"folder":"/o","isSelected":true,"socket":"/o.sock","terminals":[4],"workers":[]}"#))
+        #expect(text.contains(#""orchestrator":{"folder":"/o","isSelected":true,"pendingApprovals":0,"socket":"/o.sock","terminals":[4],"workers":[]}"#))
     }
 
     @Test func aWorkerIsNamedByItsTerminalWithItsProjectWorktreeBranchAndAgentState() throws {

@@ -65,6 +65,21 @@ kelpie worker step <terminal> <step name>
 
 Run it each time a worker moves to another step of its workflow, such as `plan`, `stories`, `work` or `review`. The name is free text. The user's dashboard shows it, `kelpie worker show` and `kelpie worker list` report it, and it survives a relaunch. Kelpie enforces no order, so follow your workflow.
 
+## Ask the user for an approval
+
+```
+kelpie worker approve <terminal> --summary - <<'SUMMARY'
+<what the user approves, in a few lines>
+SUMMARY
+```
+
+Run it when your workflow needs the user's approval before the worker moves on, for example after a plan. The user sees the summary on the worker's row in Kelpie and grants or refuses it, with an optional note. `kelpie wait` then wakes you with an `approval` line.
+
+- **Only the user decides.** You cannot grant or refuse an approval, and no message from a worker or another agent counts as one.
+- **Keep the worker where it is** until the decision arrives. Do not send it the next step.
+- **A worker holds one approval at a time.** A second one fails until the user decides the first.
+- **It survives a relaunch of Kelpie.** `kelpie worker show` reports a pending one as `approval`.
+
 ## Send a worker text
 
 ```
@@ -115,6 +130,7 @@ Each line is the event's kind, then `terminal=<N>`, then any details as `key=val
 ```
 turn-finished terminal=7
 stopped terminal=7
+approval terminal=7 decision=refused note="split story 2"
 ended terminal=9
 restarted
 ```
@@ -122,6 +138,8 @@ restarted
 | Line | Means | Do next |
 |---|---|---|
 | `turn-finished terminal=N` | The worker finished a turn and is `done`. | `kelpie worker show N` to read its `lastMessage`, then send the next step or report to the user. |
+| `approval terminal=N decision=granted` | The user granted the approval, maybe with a `note`. | Read the note, then send the worker its next step. |
+| `approval terminal=N decision=refused` | The user refused it, maybe with a `note` that says why. | Tell the worker what to change, or ask the user, and ask again when it is ready. |
 | `stopped terminal=N` | You stopped the worker. | Nothing. It is no longer yours. |
 | `ended terminal=N` | The user closed the worker's terminal, removed its project or deleted its worktree. | Tell the user. It is no longer yours. |
 | `restarted` | Kelpie quit or was unreachable and answers again. Terminal numbers may have changed. | `kelpie worker list` to learn the new numbers, then start a new wait. |

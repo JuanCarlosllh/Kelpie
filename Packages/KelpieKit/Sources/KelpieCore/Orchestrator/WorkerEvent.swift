@@ -6,6 +6,7 @@ public struct WorkerEvent: Codable, Equatable, Sendable {
         case turnFinished = "turn-finished"
         case ended
         case stopped
+        case approval
     }
 
     public let kind: Kind
