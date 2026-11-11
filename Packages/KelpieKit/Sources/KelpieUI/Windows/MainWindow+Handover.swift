@@ -1,7 +1,6 @@
 import KelpieCore
 
 extension MainWindow {
-    /// A live Claude Code in the orchestrator's terminals, which can take a workflow over.
     func hasOrchestratorAgent() -> Bool {
         orchestratorTerminals().contains { agents.live[$0] != nil }
     }

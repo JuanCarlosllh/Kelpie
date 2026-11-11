@@ -43,7 +43,6 @@ extension WorkspaceModel {
         agents.values.joined().count { $0.state == .waiting }
     }
 
-    /// Approvals that wait for the user, for the waiting badge.
     var pendingApprovals: Int {
         workerRows.count { $0.approval != nil }
     }

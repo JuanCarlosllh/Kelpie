@@ -89,7 +89,6 @@ public final class OrchestratorFolder: OrchestratorPreparing {
         return workflowsFolder
     }
 
-    /// Each subfolder with a `SKILL.md` is a workflow, in the order of its name.
     public func workflows() throws(OrchestratorError) -> [Workflow] {
         let root = try URL(fileURLWithPath: prepareWorkflows())
         let names = (try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? []

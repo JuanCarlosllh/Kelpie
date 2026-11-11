@@ -20,7 +20,7 @@ public extension MainWindow {
     func openWaiting(_ kind: WaitingItem.Kind) {
         switch kind {
         case .agent: run(.showControlPanel)
-        case .approval: run(.selectSpace, ["space": "orchestrator"])
+        case .approval: run(.selectSpace, ["space": Space.orchestrator.argument])
         }
         if !window.isVisible { show() }
     }

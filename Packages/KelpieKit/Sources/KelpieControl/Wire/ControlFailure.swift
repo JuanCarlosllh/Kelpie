@@ -9,7 +9,6 @@ public enum ControlFailure: Error, Codable, Sendable, Equatable {
     case expired
     case noTerminal
     case unknownTerminal(id: TerminalID)
-    /// The orchestrator's socket was asked for a request or a command that only the main socket answers.
     case orchestratorOnly(request: String)
 }
 

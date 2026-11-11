@@ -6,13 +6,10 @@ public struct WorkerSnapshot: Codable, Sendable, Equatable {
     public let branch: String
     /// Nil until the agent reports, and after it quits.
     public let agent: AgentState?
-    /// When the agent entered its state, as ISO 8601 text.
     public let since: String?
     public let workflow: String?
     public let step: String?
-    /// The first line of what the worker said at the end of its last finished turn.
     public let lastMessageLine: String?
-    /// The summary of the approval that waits for the user.
     public let approval: String?
 
     public init(

@@ -8,7 +8,6 @@ public struct WorkerDetails: Codable, Sendable, Equatable {
     public let branch: String
     public let agent: AgentState?
     public let since: String?
-    /// Whole seconds in the current state.
     public let seconds: Int?
     public let lastMessage: String?
     public let finished: String?

@@ -6,7 +6,6 @@ public struct AgentListing: Codable, Sendable, Equatable {
     public let project: String
     public let branch: String?
     public let agent: AgentState
-    /// When the agent entered its state, as ISO 8601 text.
     public let since: String
     public let worker: Bool
 

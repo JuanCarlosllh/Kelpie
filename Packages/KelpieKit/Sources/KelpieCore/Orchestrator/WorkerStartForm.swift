@@ -1,6 +1,5 @@
 /// What the start form in the orchestrator's space holds. It sends `worker.handover` the arguments of `worker.start`.
 public struct WorkerStartForm: Equatable, Sendable {
-    /// The project's folder, which `worker.start` resolves.
     public var project: String
     /// A branch name, or a Jira key or link.
     public var target: String

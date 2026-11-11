@@ -28,7 +28,6 @@ extension MainWindow {
         orchestration?.roster.workers.compactMap(snapshot(of:)) ?? []
     }
 
-    /// Every agent in every space, in the Control Panel's order, read-only for the orchestrator.
     func agentListings() -> [AgentListing] {
         let workers = Set(orchestration?.roster.workers.map(\.session) ?? [])
         return allSpaces.flatMap { space in
@@ -82,9 +81,8 @@ extension MainWindow {
     }
 
     func recordStep(_ step: WorkerStep) throws {
-        guard let orchestration else { throw WorkerError.noOrchestrator }
-        let worker = try orchestration.roster.worker(holding: workspace.session(of: step.terminal), terminal: step.terminal)
-        orchestration.step(worker.session, to: step.name)
+        let (_, session) = try ownedWorker(step.terminal)
+        orchestration?.step(session, to: step.name)
         Log.orchestrator.info("recorded a step of the worker in terminal \(step.terminal.rawValue, privacy: .public)")
     }
 }

@@ -8,11 +8,9 @@ public struct OwnedWorker: Codable, Equatable, Sendable {
     public let worktree: String
     public let branch: String
     public let started: Date
-    /// What the agent said at the end of its most recent finished turn, from its transcript.
     public var lastMessage: String?
     public var finished: Date?
     public var workflow: String?
-    /// The step of its workflow, as the orchestrator last reported it.
     public var step: String?
     public var approval: PendingApproval?
 
@@ -87,10 +85,6 @@ public struct WorkerRoster: Equatable, Sendable {
         guard let index = workers.firstIndex(where: { $0.session == session }) else { return false }
         workers[index].step = name
         return true
-    }
-
-    public var pendingApprovals: Int {
-        workers.count { $0.approval != nil }
     }
 
     public mutating func ask(_ session: SessionID, of terminal: TerminalID, summary: String, at date: Date) throws(CommandError) {

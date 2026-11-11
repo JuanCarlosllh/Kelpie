@@ -16,7 +16,6 @@ public struct WorkerStartRequest: Equatable, Sendable {
     /// Claude Code's permission modes without bypassPermissions.
     public static let modes = ["acceptEdits", "auto", "dontAsk", "manual", "plan"]
 
-    /// A project ID, name or folder, which the workspace resolves.
     public let project: String
     public let source: WorktreeRequest.Source
     public let agent: WorkerAgent

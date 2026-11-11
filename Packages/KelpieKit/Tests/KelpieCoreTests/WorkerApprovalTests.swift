@@ -23,11 +23,9 @@ struct WorkerApprovalTests {
         try roster.ask(session, of: terminal, summary: "Plan ready: 3 stories", at: raised)
 
         #expect(roster.workers[0].approval == PendingApproval(summary: "Plan ready: 3 stories", raised: raised))
-        #expect(roster.pendingApprovals == 1)
         let decided = try roster.decide(session, of: terminal)
         #expect(decided.summary == "Plan ready: 3 stories")
         #expect(roster.workers[0].approval == nil)
-        #expect(roster.pendingApprovals == 0)
     }
 
     @Test func aWorkerHoldsOneApprovalAtATime() throws {

@@ -25,10 +25,8 @@ public enum WorkerGroup: String, CaseIterable, Sendable {
     }
 }
 
-/// One worker on the orchestrator's dashboard.
 public struct WorkerRow: Equatable, Sendable, Identifiable {
     public let worker: WorkerSnapshot
-    /// When the agent entered its state, for the time in state.
     public let since: Date?
     public let approval: PendingApproval?
 

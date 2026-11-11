@@ -1,7 +1,6 @@
 import KelpieCore
 import SwiftUI
 
-/// The folder of the user's workflows, which only the orchestrator loads.
 struct WorkflowsSection: View {
     let model: SettingsModel
 

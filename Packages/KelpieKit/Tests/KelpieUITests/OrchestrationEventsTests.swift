@@ -78,7 +78,6 @@ final class OrchestrationEventsTests {
 
         try orchestration.ask(session, of: terminal, summary: "Plan ready")
         #expect(store.load().first?.approval?.summary == "Plan ready")
-        #expect(WorkerRoster(store.load()).pendingApprovals == 1)
 
         try orchestration.decide(session, ApprovalDecision(terminal: terminal, granted: false, note: "Split story 2"))
 
