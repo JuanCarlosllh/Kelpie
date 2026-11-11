@@ -78,6 +78,8 @@ public extension CommandDescriptor {
     static let stopWorker = CommandDescriptor(id: "worker.stop", title: "Stop Worker")
     static let stepWorker = CommandDescriptor(id: "worker.step", title: "Record Worker Step")
     static let approveWorker = CommandDescriptor(id: "worker.approve", title: "Ask for Approval")
+    static let workerQuestions = CommandDescriptor(id: "worker.questions", title: "List Worker Questions")
+    static let answerWorker = CommandDescriptor(id: "worker.answer", title: "Answer Worker")
     /// Only the user decides, so these two stay off the orchestrator's socket.
     static let grantApproval = CommandDescriptor(id: "approval.grant", title: "Grant Approval")
     static let refuseApproval = CommandDescriptor(id: "approval.refuse", title: "Refuse Approval")
@@ -85,5 +87,6 @@ public extension CommandDescriptor {
     /// The only commands that the orchestrator's socket runs.
     static let orchestration: [CommandDescriptor] = [
         .startWorker, .listWorkers, .showWorker, .sendToWorker, .interruptWorker, .stopWorker, .stepWorker, .approveWorker,
+        .workerQuestions, .answerWorker,
     ]
 }

@@ -1,6 +1,6 @@
 ---
 name: kelpie
-description: Kelpie's orchestration commands for workers. Use before starting, listing, steering or stopping a worker, or waiting on one.
+description: Kelpie's orchestration commands for workers. Use before starting, listing, steering, answering or stopping a worker, or waiting on one.
 ---
 
 # Kelpie orchestration commands
@@ -55,7 +55,7 @@ It prints the worker with `agent`, `since` and `seconds`, the time in that state
 ```
 
 - **`lastMessage` is missing until the worker finishes its first turn.** An interrupted turn leaves the message of the turn before.
-- **`waiting` means the worker asks the user something.** The user answers in Kelpie's Control Panel or the worker's terminal. Do not answer for them.
+- **`waiting` means the worker asks something.** A question with options is listed by `kelpie worker questions`, and you may answer it. Everything else, permission prompts included, is the user's to answer in Kelpie's Control Panel or the worker's terminal.
 
 ## Record a worker's step
 
@@ -79,6 +79,26 @@ Run it when your workflow needs the user's approval before the worker moves on, 
 - **Keep the worker where it is** until the decision arrives. Do not send it the next step.
 - **A worker holds one approval at a time.** A second one fails until the user decides the first.
 - **It survives a relaunch of Kelpie.** `kelpie worker show` reports a pending one as `approval`.
+
+## Answer a worker's question
+
+```
+kelpie worker questions
+kelpie worker answer <terminal> <option> --wait <wait>
+```
+
+`kelpie wait` wakes you with a `question` line when a worker starts waiting on a question with options. The user sees the same question in Kelpie's Control Panel at the same time.
+
+`kelpie worker questions` prints a JSON array of the questions your workers wait on, each with `terminal`, `question`, `options` in order, and `wait`, which names that wait:
+
+```
+[{"options":["Postgres","SQLite"],"question":"Which database should the cache use?","terminal":7,"wait":1762850000123}]
+```
+
+- **Answer only when your workflow or the task brief makes the choice clear.** Otherwise leave it to the user, or ask the user and then answer.
+- **`<option>` counts from 1** in the order of `options`. Always pass `--wait` with the question's `wait`, so an answer meant for an earlier question fails instead of picking an option of the next one.
+- **The first answer wins.** When the user already answered, or the worker now waits on another question, the command fails and types nothing. Run `kelpie worker show` to see where the worker is.
+- **Permission prompts are never yours.** They are not listed, and answering one fails. Consent comes only from the user.
 
 ## Send a worker text
 
@@ -110,7 +130,7 @@ It ends the worker's Claude Code and removes the worker from your list. The term
 
 ## Only your own workers
 
-Show, send, interrupt and stop act only on the workers you own. Any other terminal fails with "not a worker of the orchestrator". Never act on the user's own agents.
+Show, send, interrupt, stop and answer act only on the workers you own. Any other terminal fails with "not a worker of the orchestrator". Never act on the user's own agents.
 
 ## Wait for events
 
@@ -131,6 +151,7 @@ Each line is the event's kind, then `terminal=<N>`, then any details as `key=val
 turn-finished terminal=7
 stopped terminal=7
 approval terminal=7 decision=refused note="split story 2"
+question terminal=7 options=2 wait=1762850000123
 ended terminal=9
 restarted
 ```
@@ -140,6 +161,7 @@ restarted
 | `turn-finished terminal=N` | The worker finished a turn and is `done`. | `kelpie worker show N` to read its `lastMessage`, then send the next step or report to the user. |
 | `approval terminal=N decision=granted` | The user granted the approval, maybe with a `note`. | Read the note, then send the worker its next step. |
 | `approval terminal=N decision=refused` | The user refused it, maybe with a `note` that says why. | Tell the worker what to change, or ask the user, and ask again when it is ready. |
+| `question terminal=N options=K wait=W` | The worker waits on a question with K options. The user sees it too. | `kelpie worker questions`, then answer with `--wait W` if the choice is clear, else leave it to the user. |
 | `stopped terminal=N` | You stopped the worker. | Nothing. It is no longer yours. |
 | `ended terminal=N` | The user closed the worker's terminal, removed its project or deleted its worktree. | Tell the user. It is no longer yours. |
 | `restarted` | Kelpie quit or was unreachable and answers again. Terminal numbers may have changed. | `kelpie worker list` to learn the new numbers, then start a new wait. |

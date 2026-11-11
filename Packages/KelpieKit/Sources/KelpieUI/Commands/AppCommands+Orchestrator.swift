@@ -28,6 +28,13 @@ extension AppCommands {
         registry.register(.approveWorker) { arguments in
             try window.askApproval(WorkerApprovalRequest(arguments: arguments))
         }
+        registry.register(answering: .workerQuestions) { arguments in
+            try arguments.rejectUnknown()
+            return .workerQuestions(window.workerQuestions())
+        }
+        registry.register(.answerWorker) { arguments in
+            try await window.answerWorker(WorkerAnswerRequest(arguments: arguments))
+        }
         registry.register(.grantApproval) { arguments in
             try window.decide(ApprovalDecision(arguments: arguments, granted: true))
         }

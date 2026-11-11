@@ -7,7 +7,7 @@ struct Worker: ParsableCommand {
     static let configuration = CommandConfiguration(
         abstract: "Start, list, read and steer the orchestrator's workers.",
         discussion: "In the orchestrator's terminal these reach Kelpie through the orchestrator's own socket. A worker is named by its terminal ID.",
-        subcommands: [Start.self, List.self, Show.self, Send.self, Interrupt.self, Stop.self, Step.self, Approve.self],
+        subcommands: [Start.self, List.self, Show.self, Send.self, Interrupt.self, Stop.self, Step.self, Approve.self, Questions.self, Answer.self],
     )
 
     struct Start: ParsableCommand {
@@ -164,6 +164,45 @@ struct Worker: ParsableCommand {
         func run() {
             let arguments = ["terminal": String(terminal), "summary": summary == "-" ? Worker.standardInput() : summary]
             Worker.invoke(CommandDescriptor.approveWorker, arguments, connection: connection)
+        }
+    }
+
+    struct Questions: ParsableCommand {
+        static let configuration = CommandConfiguration(
+            abstract: "List the questions your workers wait on that you may answer, with their options and wait.",
+            discussion: "Permission prompts and prompts that only the terminal can answer are the user's, so they are not listed.",
+        )
+
+        @OptionGroup var connection: Connection
+
+        func run() {
+            let response = connection.send(.invoke(id: CommandDescriptor.workerQuestions.id, arguments: [:]))
+            guard case let .answered(_, .workerQuestions(questions)) = response else { unexpected(response) }
+            Output.print(questions)
+        }
+    }
+
+    struct Answer: ParsableCommand {
+        static let configuration = CommandConfiguration(
+            abstract: "Pick an option of the question a worker waits on, as the user's Control Panel does.",
+            discussion: "It fails for a permission prompt, and when the user already answered or the worker now waits on another question.",
+        )
+
+        @Argument(help: "The worker's terminal ID, from kelpie worker questions.")
+        var terminal: Int
+
+        @Argument(help: "The option's number, from 1, in the order kelpie worker questions lists them.")
+        var option: Int
+
+        @Option(help: "The question's wait from kelpie worker questions, so an answer meant for an earlier question fails.")
+        var wait: Int64?
+
+        @OptionGroup var connection: Connection
+
+        func run() {
+            var arguments = ["terminal": String(terminal), "option": String(option)]
+            arguments["wait"] = wait.map(String.init)
+            Worker.invoke(CommandDescriptor.answerWorker, arguments, connection: connection)
         }
     }
 

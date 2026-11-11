@@ -4,11 +4,11 @@
 
 **Blocked by:** 04, 05
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Wait exits with a question event when an owned worker starts waiting on a question.
-- [ ] A questions command lists the waiting questions of owned workers with their choices.
-- [ ] An answer command answers a question choice of an owned worker through the Control Panel's answer path.
-- [ ] Answer fails for permission choices, prompts without choices, and agents that are not owned workers.
-- [ ] A late answer, after the user already answered, fails with a clear error and types nothing.
-- [ ] The commands skill and the feature doc describe questions and answer.
+- [x] Wait exits with a question event when an owned worker starts waiting on a question.
+- [x] A questions command lists the waiting questions of owned workers with their choices.
+- [x] An answer command answers a question choice of an owned worker through the Control Panel's answer path.
+- [x] Answer fails for permission choices, prompts without choices, and agents that are not owned workers.
+- [x] A late answer, after the user already answered, fails with a clear error and types nothing.
+- [x] The commands skill and the feature doc describe questions and answer.

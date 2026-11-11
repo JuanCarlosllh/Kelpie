@@ -3,14 +3,14 @@ import KelpieCore
 
 extension MainWindow {
     func workerDetails(_ target: WorkerTarget) throws -> WorkerDetails {
-        let (worker, _) = try ownedWorker(target)
+        let (worker, _) = try ownedWorker(target.terminal)
         guard let snapshot = snapshot(of: worker) else { throw TerminalError.unknown(target.terminal) }
         return WorkerDetails(worker: snapshot, status: agents.live[target.terminal], owned: worker, now: Date())
     }
 
     /// The host types the text and Return only into the idle or done state the app saw, and the agent then runs.
     func send(_ text: String, to target: WorkerTarget) async throws {
-        let (_, session) = try ownedWorker(target)
+        let (_, session) = try ownedWorker(target.terminal)
         let status = agents.live[target.terminal]
         let steer = try AgentSteer.send(text, to: status, of: target.terminal)
         sessions.steer(session, steer)
@@ -21,7 +21,7 @@ extension MainWindow {
 
     /// Claude Code runs no Stop hook after an interrupt, so the host itself leaves the agent idle.
     func interrupt(_ target: WorkerTarget) async throws {
-        let (_, session) = try ownedWorker(target)
+        let (_, session) = try ownedWorker(target.terminal)
         let status = agents.live[target.terminal]
         guard let steer = AgentSteer.interrupt(status) else { return }
         sessions.steer(session, steer)
@@ -31,7 +31,7 @@ extension MainWindow {
 
     /// The terminal and the worktree stay, and the login shell takes the tab when the agent ends.
     func stop(_ target: WorkerTarget) async throws {
-        let (worker, session) = try ownedWorker(target)
+        let (worker, session) = try ownedWorker(target.terminal)
         if let status = agents.live[target.terminal], let steer = AgentSteer.stop(status) {
             sessions.steer(session, steer)
             let after = await agentChange(of: target.terminal, from: status, timeout: .seconds(5)) { $0?.agentSession != status.agentSession }
@@ -51,15 +51,15 @@ extension MainWindow {
         }
     }
 
-    private func ownedWorker(_ target: WorkerTarget) throws -> (OwnedWorker, SessionID) {
+    func ownedWorker(_ terminal: TerminalID) throws -> (OwnedWorker, SessionID) {
         guard let orchestration else { throw WorkerError.noOrchestrator }
-        let session = workspace.session(of: target.terminal)
-        let worker = try orchestration.roster.worker(holding: session, terminal: target.terminal)
+        let session = workspace.session(of: terminal)
+        let worker = try orchestration.roster.worker(holding: session, terminal: terminal)
         return (worker, worker.session)
     }
 
     /// The host answers a steer with a new status, so a status that stays the same means it dropped the steer.
-    private func agentChange(
+    func agentChange(
         of id: TerminalID,
         from status: AgentStatus?,
         timeout: Duration = .seconds(2),

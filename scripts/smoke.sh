@@ -899,7 +899,12 @@ printf "socket=[%s]\n" "$KELPIE_SOCKET"
 [ -z "$KELPIE_SOCKET" ] || { printf "workers=%s=listed\n" "$(kelpie worker list 2>&1)"; exec sleep 300; }
 report() { printf '{"session_id":"smoke-worker","hook_event_name":"%s"}' "$1" | "$KELPIE_SESSION_TOOL" report claude $$; }
 report SessionStart
-while IFS= read -r line; do printf "got[%s]\n" "$line"; report UserPromptSubmit; case "$line" in *finish) report Stop ;; esac; done
+ask='{"session_id":"smoke-worker","hook_event_name":"PreToolUse","tool_name":"AskUserQuestion","tool_use_id":"ask-1","tool_input":{"questions":[{"question":"Which colour?","options":[{"label":"Red"},{"label":"Blue"}]}]}}'
+while IFS= read -r line; do
+    printf "got[%s]\n" "$line"
+    report UserPromptSubmit
+    case "$line" in *finish) report Stop ;; *ask) printf '%s' "$ask" | "$KELPIE_SESSION_TOOL" report claude $$ ;; esac
+done
 CLAUDE
 chmod +x "$KELPIE_ORCHESTRATOR_CLAUDE"
 bin/kelpie invoke space.select space=orchestrator >/dev/null || fail "space.select of the orchestrator failed"
@@ -924,7 +929,7 @@ wait_text "$orchestrator_terminal" "workers=[]=listed"
 if bin/kelpie state --socket "$orchestrator_socket" >/dev/null 2>&1; then fail "the orchestrator socket answered state"; fi
 if bin/kelpie invoke app.quit --socket "$orchestrator_socket" >/dev/null 2>&1; then fail "the orchestrator socket ran app.quit"; fi
 bin/kelpie ping >/dev/null || fail "app.quit on the orchestrator socket quit the app"
-[[ "$(bin/kelpie commands --socket "$orchestrator_socket" | jq -c '[.[].id]')" == '["worker.start","worker.list","worker.show","worker.send","worker.interrupt","worker.stop","worker.step","worker.approve"]' ]] \
+[[ "$(bin/kelpie commands --socket "$orchestrator_socket" | jq -c '[.[].id]')" == '["worker.start","worker.list","worker.show","worker.send","worker.interrupt","worker.stop","worker.step","worker.approve","worker.questions","worker.answer"]' ]] \
     || fail "the orchestrator socket lists more than the orchestration commands"
 fails_with "skips permissions" worker.start project=crew name=skip prompt=go mode=bypassPermissions
 worker="$(bin/kelpie worker start --socket "$orchestrator_socket" --project crew --name smoke-worker --mode plan --workflow smoke --prompt - <<<'-do the task')" \
@@ -965,6 +970,22 @@ sleep 0.5
 bin/kelpie worker send --socket "$orchestrator_socket" "$worker_terminal" --text 'then finish' >/dev/null || fail "kelpie worker send of finish failed"
 wait "$wait_pid" || fail "kelpie wait failed: $(cat "$waited")"
 [[ "$(cat "$waited")" == "turn-finished terminal=$worker_terminal" ]] || fail "kelpie wait did not wake with the finished turn: $(cat "$waited")"
+[[ "$(bin/kelpie worker questions --socket "$orchestrator_socket")" == "[]" ]] || fail "a done worker listed a question"
+bin/kelpie wait --socket "$orchestrator_socket" --timeout 30 >"$waited" 2>&1 &
+wait_pid=$!
+sleep 0.5
+bin/kelpie worker send --socket "$orchestrator_socket" "$worker_terminal" --text 'now ask' >/dev/null || fail "kelpie worker send of ask failed"
+wait "$wait_pid" || fail "kelpie wait for a question failed: $(cat "$waited")"
+grep -qE "^question terminal=$worker_terminal options=2 wait=[0-9]+$" "$waited" || fail "kelpie wait did not wake with the question: $(cat "$waited")"
+question="$(bin/kelpie worker questions --socket "$orchestrator_socket")" || fail "kelpie worker questions failed"
+[[ "$(jq -c '[.[0].terminal, .[0].question, .[0].options]' <<<"$question")" == "[$worker_terminal,\"Which colour?\",[\"Red\",\"Blue\"]]" ]] \
+    || fail "kelpie worker questions did not list the question: $question"
+fails_with "has options 1 to 2, not 3" worker.answer "terminal=$worker_terminal" option=3
+fails_with "now waits on another question" worker.answer "terminal=$worker_terminal" option=1 wait=1
+bin/kelpie worker answer --socket "$orchestrator_socket" "$worker_terminal" 2 --wait "$(jq -r '.[0].wait' <<<"$question")" >/dev/null \
+    || fail "kelpie worker answer failed"
+[[ "$(worker_show .agent)" == running ]] || fail "the worker did not run after kelpie worker answer"
+fails_with "no longer waits on a question" worker.answer "terminal=$worker_terminal" option=1
 
 must_fail orchestrator.new
 bin/kelpie invoke orchestrator.new force=true >/dev/null || fail "orchestrator.new failed"

@@ -93,9 +93,28 @@ final class OrchestrationEventsTests {
         #expect(await queued() == [])
     }
 
+    private func waiting(on kind: AgentChoices.Kind) -> AgentStatus {
+        let choices = AgentChoices(kind: kind, labels: ["Yes", "No"])
+        return AgentStatus(
+            kind: AgentKind(rawValue: "claude"), state: .waiting, since: Date(timeIntervalSince1970: 1_762_850_000.5), processID: 10,
+            agentSession: "one", detail: AgentDetail(question: "Ship it?", choices: choices),
+        )
+    }
+
+    @Test func aQuestionOfAWorkerWakesTheOrchestratorOncePerWait() async {
+        own()
+
+        orchestration.noteQuestion(session, of: terminal, waiting(on: .question), after: nil)
+        orchestration.noteQuestion(session, of: terminal, waiting(on: .question), after: waiting(on: .question))
+        orchestration.noteQuestion(session, of: terminal, waiting(on: .permission), after: nil)
+
+        #expect(await queued() == ["question terminal=6 options=2 wait=1762850000500"])
+    }
+
     @Test func terminalsAndTurnsOfOtherAgentsRaiseNothing() async {
         orchestration.finish(session, of: terminal, message: "done", at: Date())
         orchestration.remove(session, of: terminal, as: .ended)
+        orchestration.noteQuestion(session, of: terminal, waiting(on: .question), after: nil)
 
         #expect(await queued() == [])
     }

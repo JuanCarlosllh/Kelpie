@@ -49,6 +49,12 @@ final class Orchestration {
         if roster.step(session, to: name) { saved() }
     }
 
+    func noteQuestion(_ session: SessionID, of terminal: TerminalID, _ current: AgentStatus?, after previous: AgentStatus?) {
+        guard roster.workers.contains(where: { $0.session == session }),
+              let event = WorkerQuestion.asked(current, after: previous, of: terminal) else { return }
+        events.raise(event)
+    }
+
     func ask(_ session: SessionID, of terminal: TerminalID, summary: String) throws(CommandError) {
         try roster.ask(session, of: terminal, summary: summary, at: Date())
         saved()

@@ -25,6 +25,17 @@ struct OrchestratorWireTests {
         #expect(try LineCodec.decode(ControlResponse.self, from: line, maxBytes: LineCodec.maxResponseBytes) == response)
     }
 
+    @Test func aQuestionCarriesItsTextOptionsAndWait() throws {
+        let question = WorkerQuestion(terminal: TerminalID(rawValue: 7), question: "Which?", options: ["A", "B"], wait: 1_762_850_000_123)
+        let response = ControlResponse.answered(id: "worker.questions", output: .workerQuestions([question]))
+
+        let line = try LineCodec.encode(response)
+        let text = try #require(String(bytes: line, encoding: .utf8))
+
+        #expect(text.contains(#"[{"options":["A","B"],"question":"Which?","terminal":7,"wait":1762850000123}]"#))
+        #expect(try LineCodec.decode(ControlResponse.self, from: line, maxBytes: LineCodec.maxResponseBytes) == response)
+    }
+
     @Test(arguments: [
         ControlResponse.events(events: [WorkerEvent(.turnFinished, terminal: TerminalID(rawValue: 7), details: ["note": "a b"])]),
         .events(events: []),
