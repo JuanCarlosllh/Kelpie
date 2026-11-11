@@ -52,13 +52,13 @@ extension AppCommands {
         registry.register(.refuseApproval) { arguments in
             try window.decide(ApprovalDecision(arguments: arguments, granted: false))
         }
-        registry.register(answering: .listAgents) { arguments in
-            try arguments.rejectUnknown()
-            return .agents(window.agentListings())
-        }
         registry.register(answering: .listWorkflows) { arguments in
             try arguments.rejectUnknown()
             return try .workflows(window.workflows())
+        }
+        registry.register(answering: .listAgents) { arguments in
+            try arguments.rejectUnknown()
+            return .agents(window.agentListings())
         }
         registry.register(.showWorkflows) { arguments in
             try arguments.rejectUnknown()
