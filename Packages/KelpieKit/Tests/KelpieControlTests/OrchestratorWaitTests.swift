@@ -89,7 +89,7 @@ final class OrchestratorWaitTests {
         #expect(await responder.respond(to: .wait, receivedAt: .now.advanced(by: .seconds(-5))) == .failure(reason: .expired))
     }
 
-    @Test func shuttingDownEndsAPendingWaitWithNoEvents() async throws {
+    @Test func shuttingDownClosesAPendingWaitWithNoReply() async throws {
         let server = try start()
         let wait = Task { await send(.wait) }
         try await Task.sleep(for: .milliseconds(200))
@@ -97,7 +97,33 @@ final class OrchestratorWaitTests {
         let clock = ContinuousClock()
         let took = await clock.measure { await server.shutdown() }
 
-        #expect(await wait.value == .events(events: []))
+        #expect(await wait.value == nil)
         #expect(took < .seconds(1))
+    }
+
+    /// `app.quit` terminates inside a main-queue job, so the cancelled wait cannot reach the main actor while the server shuts down.
+    @Test func shuttingDownWhileTheMainActorIsBusyClosesAPendingWaitPromptly() async throws {
+        let server = try start()
+        let wait = Task { await send(.wait) }
+        try await Task.sleep(for: .milliseconds(200))
+
+        let took = Self.blockMainActor { await server.shutdown() }
+
+        #expect(took < .seconds(1))
+        #expect(await wait.value == nil)
+        events.raise(finished)
+        #expect(await responder.respond(to: .wait, receivedAt: .now) == .events(events: [finished]))
+    }
+
+    private static func blockMainActor(during work: @escaping @Sendable () async -> Void) -> Duration {
+        let done = DispatchSemaphore(value: 0)
+        let clock = ContinuousClock()
+        return clock.measure {
+            Task.detached {
+                await work()
+                done.signal()
+            }
+            _ = done.wait(timeout: .now() + 5)
+        }
     }
 }

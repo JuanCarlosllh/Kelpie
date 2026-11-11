@@ -47,8 +47,9 @@ public final class ControlServer: @unchecked Sendable {
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             acceptQueue.async { [self] in
                 source.cancel()
-                for task in open.withLock({ $0.close() }) {
-                    task.cancel()
+                for request in open.withLock({ $0.close() }) {
+                    request.task.cancel()
+                    request.departure.cancel()
                 }
                 if inflight.wait(timeout: .now() + .seconds(2)) == .timedOut {
                     Log.control.error("control server shut down with requests still in flight")
@@ -97,16 +98,18 @@ public final class ControlServer: @unchecked Sendable {
     }
 
     /// The caller sends nothing after its request, so its socket turns readable only when it leaves, which ends the request.
+    /// A shutdown closes it with no reply, because its response may need the main actor, which a quit can hold.
     private func serveOpen(_ request: ControlRequest, receivedAt: ContinuousClock.Instant, to client: Int32) {
         let id = UUID()
         let task = Task { [responder] in await responder.respond(to: request, receivedAt: receivedAt) }
-        if !open.withLock({ $0.add(task, as: id) }) { task.cancel() }
         let departure = DispatchSource.makeReadSource(fileDescriptor: client, queue: ioQueue)
+        let added = open.withLock { $0.add(OpenRequest(task: task, departure: departure), as: id) }
         departure.setEventHandler { [weak departure] in
             task.cancel()
             departure?.cancel()
         }
         departure.setCancelHandler { [responder] in
+            guard !self.open.withLock({ $0.isClosing }) else { return self.finish(client) }
             Task {
                 let response = await task.value
                 self.open.withLock { $0.remove(id) }
@@ -117,6 +120,10 @@ public final class ControlServer: @unchecked Sendable {
             }
         }
         departure.resume()
+        guard added else {
+            task.cancel()
+            return departure.cancel()
+        }
         Task {
             _ = await task.value
             departure.cancel()
@@ -195,22 +202,27 @@ public final class ControlServer: @unchecked Sendable {
     }
 }
 
-private struct OpenRequests: ~Copyable {
-    private var tasks: [UUID: Task<ControlResponse, Never>] = [:]
-    private var closing = false
+private struct OpenRequest {
+    let task: Task<ControlResponse, Never>
+    let departure: any DispatchSourceRead
+}
 
-    mutating func add(_ task: Task<ControlResponse, Never>, as id: UUID) -> Bool {
-        guard !closing else { return false }
-        tasks[id] = task
+private struct OpenRequests: ~Copyable {
+    private var requests: [UUID: OpenRequest] = [:]
+    private(set) var isClosing = false
+
+    mutating func add(_ request: OpenRequest, as id: UUID) -> Bool {
+        guard !isClosing else { return false }
+        requests[id] = request
         return true
     }
 
     mutating func remove(_ id: UUID) {
-        tasks[id] = nil
+        requests[id] = nil
     }
 
-    mutating func close() -> [Task<ControlResponse, Never>] {
-        closing = true
-        return Array(tasks.values)
+    mutating func close() -> [OpenRequest] {
+        isClosing = true
+        return Array(requests.values)
     }
 }
