@@ -7,6 +7,13 @@ public final class OrchestratorFolder: OrchestratorPreparing {
     public static let workflowsKey = "KELPIE_WORKFLOWS"
     static let allowedCommands = ["Bash(kelpie)", "Bash(kelpie *)"]
     static let deniedCommands = ["Bash(kelpie *--socket*)"]
+    static let afterCompaction = [
+        "Your context was just compacted, so Kelpie gives you back what the summary may have lost.",
+        "Below are the workers you own, as kelpie worker list prints them.",
+        "Load the workflows:<name> skill again for each workflow they show before you send a worker its next step.",
+        "Keep exactly one kelpie wait running in the background. If you are not sure that one still runs, start one.",
+        "If the summary dropped something the user asked of you, ask the user again rather than guess.",
+    ]
 
     public let folder: String
     public let workflowsFolder: String
@@ -24,6 +31,12 @@ public final class OrchestratorFolder: OrchestratorPreparing {
         self.command = command
         self.tools = tools
         self.worker = worker
+    }
+
+    /// Claude Code adds what a SessionStart hook prints to the context.
+    static var compactionCommand: String {
+        let lines = afterCompaction.map { "'\($0)'" }.joined(separator: " ")
+        return "printf '%s\\n' \(lines); kelpie worker list || printf '%s\\n' 'Kelpie did not answer, so run kelpie worker list yourself.'"
     }
 
     public var access: OrchestratorAccess {
@@ -49,6 +62,7 @@ public final class OrchestratorFolder: OrchestratorPreparing {
     public func prepare() throws(OrchestratorError) -> TerminalLaunch {
         let settings: [String: Any] = [
             "permissions": ["allow": Self.allowedCommands, "deny": Self.deniedCommands],
+            "hooks": ["SessionStart": [["matcher": "compact", "hooks": [["type": "command", "command": Self.compactionCommand]]]]],
             "sandbox": [
                 "enabled": true,
                 "failIfUnavailable": true,

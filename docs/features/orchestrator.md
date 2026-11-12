@@ -60,6 +60,7 @@ Folder: `KELPIE_ORCHESTRATOR`, which `scripts/run.sh` sets to `<socket without .
 ```json
 {
   "permissions": { "allow": ["Bash(kelpie)", "Bash(kelpie *)"], "deny": ["Bash(kelpie *--socket*)"] },
+  "hooks": { "SessionStart": [{ "matcher": "compact", "hooks": [{ "type": "command", "command": "printf … ; kelpie worker list || …" }] }] },
   "sandbox": {
     "enabled": true,
     "failIfUnavailable": true,
@@ -71,6 +72,8 @@ Folder: `KELPIE_ORCHESTRATOR`, which `scripts/run.sh` sets to `<socket without .
 ```
 
 The user's own settings for the orchestrator go in `settings.local.json` next to it.
+
+Compaction: the `SessionStart` hook with the matcher `compact` runs each time Claude Code compacts the orchestrator's conversation, and Claude Code adds what it prints to the context. It prints the reminder lines of `OrchestratorFolder.afterCompaction`, then the output of `kelpie worker list`, or a line asking the orchestrator to run it when Kelpie does not answer. The reminder asks it to load each worker's workflow skill again, to keep one `kelpie wait` running and start one when unsure, and to ask the user about anything the summary dropped. The system prompt and the skill say the same, and ask the orchestrator to keep its context lean. Hooks run outside Claude Code's sandbox, but the command is Kelpie's own, and `kelpie` reaches only `KELPIE_SOCKET`, the orchestrator's socket.
 
 The sandbox is what keeps the orchestrator to its own socket. `kelpie` takes `--socket` and `KELPIE_SOCKET`, so without it the orchestrator could reach the main socket with no prompt, grant its own approvals or start workers past the cap. Claude Code's sandbox runs each Bash command under macOS Seatbelt, which refuses a connection to any Unix socket other than the listed one with "Operation not permitted", so `kelpie` exits 2. `allowUnsandboxedCommands: false` makes Claude Code ignore `dangerouslyDisableSandbox`, which the `kelpie` allow rules would otherwise approve with no prompt. `failIfUnavailable` stops Claude Code at start rather than running commands unsandboxed, and `autoAllowBashIfSandboxed: false` keeps the prompts for every command but `kelpie`. The deny rule only saves a wasted call: it misses a full path to the tool and a `KELPIE_SOCKET` assignment, which the sandbox still stops. Claude Code 2.1.322 with haiku confirmed each of these in a folder with this file and two sockets side by side. Commands that the user lists in `sandbox.excludedCommands`, and commands the user types after `!`, run outside the sandbox.
 

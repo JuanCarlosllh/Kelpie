@@ -33,6 +33,34 @@ struct OrchestratorFolderTests {
         #expect(((written["sandbox"] as? [String: Any])?["network"] as? [String: Any])?["allowUnixSockets"] as? [String] == [socket])
     }
 
+    /// A compaction can drop the workers, their workflows and the running wait from the context, and only Kelpie still knows them.
+    @Test func aCompactionGivesTheOrchestratorItsWorkersBack() throws {
+        _ = try OrchestratorFolder(folder: folder, workflows: workflows, socket: socket, command: "claude").prepare()
+        let hooks = try #require((settings()["hooks"] as? [String: Any])?["SessionStart"] as? [[String: Any]])
+        #expect(hooks.map { $0["matcher"] as? String } == ["compact"])
+        let command = try #require((hooks.first?["hooks"] as? [[String: Any]])?.first?["command"] as? String)
+
+        let tools = root.appendingPathComponent("bin")
+        try FileManager.default.createDirectory(at: tools, withIntermediateDirectories: true)
+        let kelpie = tools.appendingPathComponent("kelpie")
+        try Data("#!/bin/sh\nprintf 'listed[%s]' \"$*\"\n".utf8).write(to: kelpie)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: kelpie.path)
+        let shell = Process()
+        shell.executableURL = URL(fileURLWithPath: "/bin/sh")
+        shell.arguments = ["-c", command]
+        shell.environment = ["PATH": "\(tools.path):/usr/bin:/bin"]
+        let output = Pipe()
+        shell.standardOutput = output
+        try shell.run()
+        shell.waitUntilExit()
+        let printed = try #require(String(bytes: output.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8))
+
+        #expect(shell.terminationStatus == 0)
+        #expect(printed.contains("listed[worker list]"))
+        #expect(printed.contains("workflows:"))
+        #expect(printed.contains("kelpie wait"))
+    }
+
     /// Without the sandbox, `kelpie --socket` or `KELPIE_SOCKET` reaches the main socket and grants the orchestrator's own approvals.
     @Test func theSandboxConfinesTheOrchestratorsShellToItsOwnSocketWithNoWayOut() throws {
         _ = try OrchestratorFolder(folder: folder, workflows: workflows, socket: socket, command: "claude").prepare()

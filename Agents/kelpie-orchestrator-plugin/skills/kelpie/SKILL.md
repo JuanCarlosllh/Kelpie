@@ -56,7 +56,7 @@ kelpie worker list
 
 It prints a JSON array of the workers you own, oldest first, each with `terminal`, `project`, `worktree`, `branch`, `agent`, `since`, `workflow`, `step` and `lastMessageLine`, the first line of its last message. A field without a value is missing. The agent is `idle`, `running`, `waiting` or `done`, and missing until the worker's Claude Code reports. A worker whose terminal the user closed is no longer yours.
 
-Your workers belong to the orchestrator role, not to this conversation. After a new orchestrator session or a relaunch of Kelpie, run `kelpie worker list` to find them again.
+Your workers belong to the orchestrator role, not to this conversation. After a new orchestrator session or a relaunch of Kelpie, run `kelpie worker list` to find them again. When Claude Code compacts your context, Kelpie adds that list to it for you. Load again the `workflows:<name>` skill of each workflow it shows before you send a worker its next step.
 
 ## List every agent
 
@@ -197,7 +197,8 @@ kelpie wait
 Run it with the Bash tool's `run_in_background`, never in the foreground. It prints nothing until something happens to one of your workers, then exits with one line per event. Claude Code wakes you when it exits, so you spend nothing while you wait.
 
 - **Keep exactly one `kelpie wait` running** while you own a worker. Start it right after your first `kelpie worker start`.
-- **Start a new one each time it exits**, before you handle the lines it printed. Never start a second while one runs.
+- **Start a new one each time it exits**, before you handle the lines it printed. Never start a second while you know one runs.
+- **After a compaction, start a new one** unless you are sure one still runs. Two waits only share the events between them, while no wait leaves them queued with nothing to wake you.
 - **Events are queued while no wait runs**, so the next wait prints them at once, oldest first. Nothing is lost between two waits.
 - **Never poll** with `kelpie worker show` or `sleep` to find out whether a worker is done.
 
