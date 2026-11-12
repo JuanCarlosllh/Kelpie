@@ -39,6 +39,11 @@ struct SettingsSearchTests {
         #expect(found(query) == [["diff.layout"]])
     }
 
+    @Test(arguments: ["sidebar", "dashboard", "position"])
+    func placementWordsFindTheWorkerList(query: String) {
+        #expect(found(query) == [["orchestrator.worker-placement"]])
+    }
+
     @Test func theFullKeyFromTheSocketFindsItsSetting() {
         #expect(found("terminal.font-size") == [["terminal.font-size"]])
     }

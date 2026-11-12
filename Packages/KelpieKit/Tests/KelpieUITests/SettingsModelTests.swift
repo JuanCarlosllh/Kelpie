@@ -56,24 +56,6 @@ final class CountedTerminal: TerminalConfiguring {
 }
 
 @MainActor
-final class ShownReaders: MarkdownConfiguring {
-    private(set) var widths: [MarkdownWidth] = []
-
-    func apply(_ width: MarkdownWidth) {
-        widths.append(width)
-    }
-}
-
-@MainActor
-final class ShownIcons: AppIconConfiguring {
-    private(set) var styles: [AppIconStyle] = []
-
-    func apply(_ style: AppIconStyle) {
-        styles.append(style)
-    }
-}
-
-@MainActor
 struct SettingsModelTests {
     private let folder: URL
     private let file: SettingsFile
@@ -83,6 +65,7 @@ struct SettingsModelTests {
     private let editors = ShownEditors()
     private let readers = ShownReaders()
     private let icons = ShownIcons()
+    private let workers = ShownWorkers()
     private let secrets = KeptSecrets()
     private let jira = ShownJira()
 
@@ -97,7 +80,7 @@ struct SettingsModelTests {
     private func model(store: (any SettingsStoring)? = nil, terminal: (any TerminalConfiguring)? = nil) -> SettingsModel {
         SettingsModel(
             values: file.load(), store: store ?? file, terminal: terminal ?? terminals, files: fileList, reviews: reviews, editors: editors,
-            readers: readers, icons: icons, secrets: secrets, jira: jira,
+            readers: readers, icons: icons, secrets: secrets, jira: jira, workers: workers,
         )
     }
 
@@ -212,6 +195,16 @@ struct SettingsModelTests {
         try model().reset("markdown.width")
         #expect(readers.widths.last == .medium)
         #expect(model().shown("markdown.width") == .string("medium"))
+    }
+
+    @Test func theWorkerPlacementReachesTheWindowAndResetsToTheBottom() throws {
+        try model().set("orchestrator.worker-placement", to: "right")
+
+        #expect(workers.placements.last == .right)
+        #expect(model().shown("orchestrator.worker-placement") == .string("right"))
+
+        try model().reset("orchestrator.worker-placement")
+        #expect(workers.placements.last == .bottom)
     }
 
     /// The Dock shows the icon of the running app, so a pick must replace it at once and Automatic must give it back.

@@ -91,6 +91,7 @@ extension MainWindow {
             )
         }
         layout.sidebarWidth = model.sidebarWidth
+        layout.workerColumnWidth = model.workerColumnWidth
         layout.projectOrder = model.projectOrder
         layout.groupBy = model.groupBy
         return layout

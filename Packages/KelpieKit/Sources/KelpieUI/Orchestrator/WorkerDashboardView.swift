@@ -1,17 +1,41 @@
 import KelpieCore
 import SwiftUI
 
-/// The workers of the orchestrator, below its terminal. It grows with its rows up to a cap and then scrolls.
+/// The workers of the orchestrator. Below its terminals it grows with its rows up to a cap and then scrolls. Beside them it takes the full height.
 struct WorkerDashboardView: View {
     static let maxHeight = 300.0
 
     let model: WorkspaceModel
     @State private var contentHeight = 0.0
+    @State private var dragStart: Double?
+
+    private var placement: WorkerPlacement {
+        model.workerPlacement
+    }
 
     var body: some View {
+        if !placement.isBeside {
+            VStack(spacing: 0) {
+                Divider()
+                content
+            }
+            .background(Color(nsColor: .windowBackgroundColor))
+        } else {
+            HStack(spacing: 0) {
+                if placement == .right { Divider() }
+                content.frame(maxHeight: .infinity, alignment: .top)
+                if placement == .left { Divider() }
+            }
+            .frame(minWidth: WorkerColumn.widths.lowerBound, idealWidth: width, maxWidth: width)
+            .layoutPriority(1)
+            .background(Color(nsColor: .windowBackgroundColor))
+            .overlay(alignment: placement == .left ? .trailing : .leading) { resizeHandle }
+        }
+    }
+
+    private var content: some View {
         let groups = WorkerDashboard.groups(of: model.workerRows)
-        VStack(alignment: .leading, spacing: 0) {
-            Divider()
+        return VStack(alignment: .leading, spacing: 0) {
             header(groups)
             if !model.cloneRequests.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
@@ -32,31 +56,91 @@ struct WorkerDashboardView: View {
                     .onGeometryChange(for: Double.self) { $0.size.height } action: { contentHeight = $0 }
                 }
                 .scrollBounceBehavior(.basedOnSize)
-                .frame(height: min(contentHeight, Self.maxHeight))
+                .frame(height: placement.isBeside ? nil : min(contentHeight, Self.maxHeight))
             }
         }
-        .background(Color(nsColor: .windowBackgroundColor))
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Workers")
     }
 
-    private func header(_ groups: [WorkerRowGroup]) -> some View {
-        HStack(spacing: 8) {
-            Text("Workers").font(.headline)
-            Text(groups.isEmpty ? "None yet. Start one here, or ask the orchestrator." : summary(groups))
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-            Spacer(minLength: 0)
-            Button { model.showWorkerForm() } label: {
-                Label("New Worker", systemImage: "plus")
+    private var width: Double {
+        WorkerColumn.width(model.workerColumnWidth)
+    }
+
+    private var resizeHandle: some View {
+        Color.clear
+            .frame(width: 6)
+            .contentShape(.rect)
+            .pointerStyle(.columnResize)
+            .gesture(
+                DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                    .onChanged { drag in
+                        let start = dragStart ?? width
+                        dragStart = start
+                        let change = placement == .left ? drag.translation.width : -drag.translation.width
+                        model.resizeWorkerColumn(to: start + change)
+                    }
+                    .onEnded { _ in dragStart = nil },
+            )
+            .accessibilityHidden(true)
+    }
+
+    @ViewBuilder private func header(_ groups: [WorkerRowGroup]) -> some View {
+        let summary = Text(groups.isEmpty ? "None yet. Start one here, or ask the orchestrator." : summary(groups))
+            .font(.callout)
+            .foregroundStyle(.secondary)
+        if !placement.isBeside {
+            HStack(spacing: 8) {
+                Text("Workers").font(.headline)
+                summary.lineLimit(1)
+                Spacer(minLength: 0)
+                placementMenu
+                newWorkerButton
             }
-            .buttonStyle(.borderless)
-            .help("Start a worker on a prompt and hand it to the orchestrator")
-            .popover(isPresented: Bindable(model).isWorkerFormShown, arrowEdge: .top) { WorkerStartPopover(model: model) }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+        } else {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
+                    Text("Workers").font(.headline)
+                    Spacer(minLength: 0)
+                    placementMenu
+                    newWorkerButton
+                }
+                summary.lineLimit(2)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
+    }
+
+    private var newWorkerButton: some View {
+        Button { model.showWorkerForm() } label: {
+            Label("New Worker", systemImage: "plus")
+        }
+        .buttonStyle(.borderless)
+        .fixedSize()
+        .help("Start a worker on a prompt and hand it to the orchestrator")
+        .popover(isPresented: Bindable(model).isWorkerFormShown, arrowEdge: placement.isBeside ? .bottom : .top) { WorkerStartPopover(model: model) }
+    }
+
+    private var placementMenu: some View {
+        Menu {
+            Picker("Worker List", selection: Binding(get: { placement }, set: { model.placeWorkers($0) })) {
+                ForEach(WorkerPlacement.allCases, id: \.self) { option in
+                    Label(option.title, systemImage: option.symbol).tag(option)
+                }
+            }
+            .pickerStyle(.inline)
+        } label: {
+            Image(systemName: placement.symbol)
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("Move the worker list below or beside the terminals")
+        .accessibilityLabel("Worker list position")
+        .accessibilityValue(placement.title)
     }
 
     private func section(_ group: WorkerRowGroup) -> some View {
@@ -113,15 +197,16 @@ struct WorkerRowView: View {
                             .font(.callout.monospaced().weight(.medium))
                             .lineLimit(1)
                             .truncationMode(.middle)
-                        if let progress { tag(progress) }
+                        if let progress, !model.workerPlacement.isBeside { tag(progress) }
                         Spacer(minLength: 4)
                         pullRequest
                         age
                     }
+                    if let progress, model.workerPlacement.isBeside { tag(progress) }
                     Text(worker.lastMessageLine ?? "No finished turn yet")
                         .font(.callout)
                         .foregroundStyle(worker.lastMessageLine == nil ? .tertiary : .secondary)
-                        .lineLimit(1)
+                        .lineLimit(model.workerPlacement.isBeside ? 2 : 1)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -196,101 +281,22 @@ struct WorkerRowView: View {
     }
 }
 
-/// Only the user decides. The note reaches the orchestrator with the decision.
-private struct ApprovalBox: View {
-    let terminal: TerminalID
-    let approval: PendingApproval
-    let model: WorkspaceModel
-    @State private var note = ""
+enum WorkerColumn {
+    static let widths = 260.0 ... 520.0
+    static let standardWidth = 320.0
+    static let terminalMinWidth = 240.0
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Image(systemName: "hand.raised.fill").foregroundStyle(.orange).accessibilityHidden(true)
-                Text("Approval").font(.callout.weight(.semibold))
-                Text(approval.summary).font(.callout).lineLimit(4).textSelection(.enabled)
-            }
-            HStack(spacing: 6) {
-                TextField("Note for the orchestrator, optional", text: $note)
-                    .textFieldStyle(.roundedBorder)
-                    .controlSize(.small)
-                    .frame(maxWidth: 360)
-                    .onSubmit { decide(granted: true) }
-                Button("Grant") { decide(granted: true) }
-                    .buttonStyle(.borderedProminent)
-                    .tint(.orange)
-                    .controlSize(.small)
-                    .help("Let the worker move on, and tell the orchestrator")
-                Button("Refuse", role: .destructive) { decide(granted: false) }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .help("Stop the worker from moving on, and tell the orchestrator")
-            }
-        }
-        .padding(8)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.orange.opacity(0.12), in: .rect(cornerRadius: 7, style: .continuous))
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Approval: \(approval.summary)")
-    }
-
-    private func decide(granted: Bool) {
-        model.decideApproval(of: terminal, granted: granted, note: note)
+    static func width(_ saved: Double?) -> Double {
+        min(max(saved ?? standardWidth, widths.lowerBound), widths.upperBound)
     }
 }
 
-/// Only the user clones. A failure stays in the box, so the user can fix its cause and clone again.
-private struct CloneBox: View {
-    let request: CloneRequest
-    let model: WorkspaceModel
-    @State private var isCloning = false
-    @State private var problem: String?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Image(systemName: "square.and.arrow.down.fill").foregroundStyle(.orange).accessibilityHidden(true)
-                Text("Clone").font(.callout.weight(.semibold))
-                Text(request.url).font(.callout.monospaced()).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
-            }
-            Text(request.reason).font(.callout).foregroundStyle(.secondary).lineLimit(3).textSelection(.enabled)
-            HStack(spacing: 6) {
-                Button("Clone", action: clone)
-                    .buttonStyle(.borderedProminent)
-                    .tint(.orange)
-                    .controlSize(.small)
-                    .disabled(isCloning)
-                    .help("Clone the repository into the projects folder of Settings > Orchestrator and add it as a project")
-                Button("Refuse", role: .destructive) { model.refuseClone(request.url) }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .disabled(isCloning)
-                    .help("Tell the orchestrator that you do not want this repository")
-                if isCloning {
-                    ProgressView().controlSize(.small)
-                    Text("Cloning…").foregroundStyle(.secondary)
-                } else if let problem {
-                    Text(problem).foregroundStyle(.red).lineLimit(3).textSelection(.enabled)
-                }
-            }
-        }
-        .padding(8)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.orange.opacity(0.12), in: .rect(cornerRadius: 7, style: .continuous))
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Clone request: \(request.url)")
-    }
-
-    private func clone() {
-        problem = nil
-        isCloning = true
-        Task {
-            defer { isCloning = false }
-            do {
-                try await model.cloneProject(request.url)
-            } catch {
-                problem = FailureText.of(error, from: .cloneProject)?.details ?? String(describing: error)
-            }
+private extension WorkerPlacement {
+    var symbol: String {
+        switch self {
+        case .bottom: "rectangle.bottomthird.inset.filled"
+        case .left: "sidebar.left"
+        case .right: "sidebar.right"
         }
     }
 }

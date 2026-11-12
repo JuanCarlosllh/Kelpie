@@ -60,12 +60,13 @@ public struct SavedLayout: Codable, Equatable, Sendable {
     public var spaces: [SavedSpace]
     public var terminals: [SavedTerminal]
     public var sidebarWidth: Double?
+    public var workerColumnWidth: Double?
     public var projectOrder: ProjectOrder
     public var groupBy: SidebarGrouping
     public var documents: [SavedDocument]
 
     private enum CodingKeys: String, CodingKey {
-        case version, lastTerminalID, lastPaneID, spaces, terminals, sidebarWidth, projectOrder, groupBy, documents
+        case version, lastTerminalID, lastPaneID, spaces, terminals, sidebarWidth, workerColumnWidth, projectOrder, groupBy, documents
     }
 
     private struct Skipped: Decodable {
@@ -79,6 +80,7 @@ public struct SavedLayout: Codable, Equatable, Sendable {
         spaces: [SavedSpace] = [],
         terminals: [SavedTerminal] = [],
         sidebarWidth: Double? = nil,
+        workerColumnWidth: Double? = nil,
         projectOrder: ProjectOrder = .manual,
         groupBy: SidebarGrouping = .project,
         documents: [SavedDocument] = [],
@@ -89,6 +91,7 @@ public struct SavedLayout: Codable, Equatable, Sendable {
         self.spaces = spaces
         self.terminals = terminals
         self.sidebarWidth = sidebarWidth
+        self.workerColumnWidth = workerColumnWidth
         self.projectOrder = projectOrder
         self.groupBy = groupBy
         self.documents = documents
@@ -104,6 +107,7 @@ public struct SavedLayout: Codable, Equatable, Sendable {
             spaces: Self.lenient(container, .spaces),
             terminals: Self.lenient(container, .terminals),
             sidebarWidth: container.decodeIfPresent(Double.self, forKey: .sidebarWidth),
+            workerColumnWidth: container.decodeIfPresent(Double.self, forKey: .workerColumnWidth),
             projectOrder: Self.choice(container, .projectOrder, or: .manual),
             groupBy: Self.choice(container, .groupBy, or: .project),
             documents: container.contains(.documents) ? Self.lenient(container, .documents) : [],

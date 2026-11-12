@@ -242,6 +242,24 @@ struct SavedLayoutTests {
         #expect(try decoded(#"{"version":1,"lastTerminalID":0,"lastPaneID":0,"spaces":[],"terminals":[]}"#).sidebarWidth == nil)
     }
 
+    @Test func theWorkerColumnWidthSurvivesARelaunchAndAnOlderFileLoadsWithoutOne() throws {
+        let layout = SavedLayout(lastTerminalID: 1, lastPaneID: 1, spaces: [space(.scratchpad, leaf(1, [1]))], terminals: [entry(1)], workerColumnWidth: 380)
+        let reloaded = try JSONDecoder().decode(SavedLayout.self, from: encoded(layout))
+
+        let restored = reloaded.restoring(running: [], projects: [], home: "/h", documentExists: { _ in false }, folderExists: { _ in true })
+        #expect(restored.layout.workerColumnWidth == 380)
+        #expect(try decoded(#"{"version":1,"lastTerminalID":0,"lastPaneID":0,"spaces":[],"terminals":[]}"#).workerColumnWidth == nil)
+    }
+
+    @Test func aWorkerColumnWidthChangeIsNotWrittenAtOnce() throws {
+        let before = try populated().layout(details: details)
+        var after = before
+        after.workerColumnWidth = 400
+
+        #expect(after != before)
+        #expect(!after.needsImmediateSave(from: before))
+    }
+
     /// A drag reports a width on every frame, so a new width waits for the delayed save.
     @Test func aSidebarWidthChangeIsNotWrittenAtOnce() throws {
         let before = try populated().layout(details: details)
