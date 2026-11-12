@@ -88,3 +88,9 @@ extension MainWindow {
         Log.orchestrator.info("recorded a step of the worker in terminal \(step.terminal.rawValue, privacy: .public)")
     }
 }
+
+extension MainWindow: WorkerPlacementConfiguring {
+    public func apply(_ placement: WorkerPlacement) {
+        model.workerPlacement = placement
+    }
+}

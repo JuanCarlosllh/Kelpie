@@ -29,7 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var settings = SettingsWindow(
         model: SettingsModel(
             values: savedSettings, store: settingsFile, terminal: terminals, files: window, reviews: window, editors: window,
-            readers: markdownWidths, icons: dockIcon, secrets: secrets, jira: window, themeStore: themeFolder, themeImporter: ThemeDownloads(),
+            readers: markdownWidths, icons: dockIcon, secrets: secrets, jira: window, workers: window, themeStore: themeFolder, themeImporter: ThemeDownloads(),
             usage: window,
         ),
         registry: registry,
@@ -104,6 +104,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.apply(FileVisibility(values: savedSettings))
         window.apply(DiffLayout(values: savedSettings))
         window.apply(DiffOptions(values: savedSettings))
+        window.apply(WorkerPlacement(values: savedSettings))
         model.themes = themeFolder
         window.apply(EditorSettings(values: savedSettings, catalog: ThemeCatalog(extensions: themeFolder.extensions())))
         dockIcon.apply(AppIconStyle(values: savedSettings))

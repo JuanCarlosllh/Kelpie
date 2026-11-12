@@ -56,6 +56,7 @@ public final class WorkspaceModel {
     var files = FileTree()
     var fileVisibility = FileVisibility()
     var diffLayout = DiffLayout.unified
+    var workerPlacement = WorkerPlacement.bottom
     @ObservationIgnored var diffOptions = DiffOptions()
     @ObservationIgnored var editorStyle = EditorStyle()
     /// The bundled and imported themes that every editor style reads.
@@ -63,8 +64,10 @@ public final class WorkspaceModel {
     var fileFilter = FileFilterState()
     var editors = InstalledEditors.current()
     @ObservationIgnored var sidebarWidth: Double?
+    var workerColumnWidth: Double?
     @ObservationIgnored var sidebarHasFocus = false
     @ObservationIgnored weak var window: MainWindow?
+    @ObservationIgnored lazy var commands: (CommandDescriptor, [String: String]) -> Void = { [weak self] in self?.window?.run($0, $1) }
     @ObservationIgnored private(set) lazy var pullRequestCard = PullRequestCard(model: self)
 
     public init() {}
@@ -77,18 +80,27 @@ public final class WorkspaceModel {
         controlPanel.isShown
     }
 
+    var shownWorkerPlacement: WorkerPlacement? {
+        selected == .orchestrator ? workerPlacement : nil
+    }
+
     var shownInspectorSection: InspectorSection? {
         isInspectorPresented ? inspectorSection : nil
     }
 
     func restoreSidebar(from layout: SavedLayout?) {
         sidebarWidth = layout?.sidebarWidth
+        workerColumnWidth = layout?.workerColumnWidth
         projectOrder = layout?.projectOrder ?? .manual
         groupBy = layout?.groupBy ?? .project
     }
 
     func run(_ descriptor: CommandDescriptor, _ arguments: [String: String] = [:]) {
-        window?.run(descriptor, arguments)
+        commands(descriptor, arguments)
+    }
+
+    func placeWorkers(_ placement: WorkerPlacement) {
+        run(.setSetting, ["key": SettingDescriptor.workerPlacement.key.rawValue, "value": placement.rawValue])
     }
 
     func addProject() {
@@ -181,6 +193,11 @@ public final class WorkspaceModel {
         window?.saveLayout()
     }
 
+    func resizeWorkerColumn(to width: Double) {
+        workerColumnWidth = WorkerColumn.width(width)
+        window?.saveLayout()
+    }
+
     func toggle(_ project: ProjectID) {
         if collapsed.remove(project) == nil { collapsed.insert(project) }
     }
@@ -250,19 +267,24 @@ struct MainView: View {
                     max: SidebarSplit.widths.upperBound,
                 )
         } detail: {
-            VStack(spacing: 0) {
-                TerminalStackPane(stack: stack)
-                    .overlay(alignment: .top) { Divider().allowsHitTesting(false) }
-                    .overlay {
-                        if model.panes.isEmpty {
-                            ContentUnavailableView(
-                                "No Terminals",
-                                systemImage: "pawprint",
-                                description: Text("Open a terminal here with Command-T."),
-                            )
+            HStack(spacing: 0) {
+                if model.shownWorkerPlacement == .left { WorkerDashboardView(model: model) }
+                VStack(spacing: 0) {
+                    TerminalStackPane(stack: stack)
+                        .overlay(alignment: .top) { Divider().allowsHitTesting(false) }
+                        .overlay {
+                            if model.panes.isEmpty {
+                                ContentUnavailableView(
+                                    "No Terminals",
+                                    systemImage: "pawprint",
+                                    description: Text("Open a terminal here with Command-T."),
+                                )
+                            }
                         }
-                    }
-                if model.selected == .orchestrator { WorkerDashboardView(model: model) }
+                    if model.shownWorkerPlacement == .bottom { WorkerDashboardView(model: model) }
+                }
+                .frame(minWidth: model.shownWorkerPlacement?.isBeside == true ? WorkerColumn.terminalMinWidth : nil)
+                if model.shownWorkerPlacement == .right { WorkerDashboardView(model: model) }
             }
             .overlay {
                 if model.isControlPanelShown { ControlPanelView(model: model) }
