@@ -24,16 +24,16 @@ public extension FilePaths {
     static func listed(
         in arguments: [String: String], checking check: (String) throws(CommandError) -> String,
     ) throws(CommandError) -> [String] {
-        let lines: [String]
         switch (arguments["path"], arguments["paths"]) {
         case (_?, _?): throw .invalidArguments("pass path or paths, not both")
-        case let (path?, nil): lines = [path]
-        case let (nil, paths?): lines = paths.split(whereSeparator: \.isNewline).map(String.init)
+        case let (path?, nil): return try [check(path)]
+        case let (nil, paths?):
+            let lines = paths.split(whereSeparator: \.isNewline).map(String.init)
+            guard !lines.isEmpty else { throw .invalidArguments("paths holds no path") }
+            guard lines.allSatisfy({ $0.hasPrefix("/") }) else { throw .invalidArguments("paths must hold one absolute path per line") }
+            return try lines.map { line throws(CommandError) in try check(line) }
         case (nil, nil): throw .invalidArguments("paths is required")
         }
-        guard !lines.isEmpty else { throw .invalidArguments("paths holds no path") }
-        guard lines.allSatisfy({ $0.hasPrefix("/") }) else { throw .invalidArguments("paths must hold one absolute path per line") }
-        return try lines.map { line throws(CommandError) in try check(line) }
     }
 
     static func entryExists(_ path: String) -> Bool {

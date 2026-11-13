@@ -29,18 +29,18 @@ struct FilesLinkRequestsTests {
         let path = root + link
 
         #expect(try FilesRenameRequest(arguments: ["path": path, "name": "renamed"], root: root).path == path)
-        #expect(try FilesDuplicateRequest(arguments: ["path": path], root: root).path == path)
-        #expect(try FilesTrashRequest(arguments: ["path": path], root: root).path == path)
+        #expect(try FilesDuplicateRequest(arguments: ["path": path], root: root).paths == [path])
+        #expect(try FilesTrashRequest(arguments: ["path": path], root: root).paths == [path])
     }
 
     @Test func theReadingCommandsFollowALinkInsideTheFolder() throws {
         let path = root + "/src/inside"
 
-        #expect(try FilesCopyRequest(arguments: ["path": path], root: root).path == path)
+        #expect(try FilesCopyRequest(arguments: ["path": path], root: root).paths == [path])
         #expect(try FilesCopyPathRequest(arguments: ["path": path], root: root).text == path)
         #expect(try FilesOpenInBrowserRequest(arguments: ["path": path], root: root).page.url == URL(filePath: path))
         #expect(try FilesOpenWithRequest(arguments: ["app": "dev.zed.Zed", "path": path], root: root).path == path)
-        #expect(try FilesShowInFinderRequest(arguments: ["path": path], root: root).path == path)
+        #expect(try FilesShowInFinderRequest(arguments: ["path": path], root: root).paths == [path])
     }
 
     @Test(arguments: [

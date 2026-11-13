@@ -31,8 +31,8 @@ extension MainWindow: FileListConfiguring {
 
     func showFilesInFinder(_ request: FilesShowInFinderRequest) throws(CommandError) {
         let root = try filesRoot()
-        if let path = request.path {
-            NSWorkspace.shared.activateFileViewerSelecting([URL(filePath: path)])
+        if !request.paths.isEmpty {
+            NSWorkspace.shared.activateFileViewerSelecting(request.paths.map { URL(filePath: $0) })
         } else {
             NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: root)
         }
@@ -55,22 +55,29 @@ extension MainWindow: FileListConfiguring {
     }
 
     func copyFile(_ request: FilesCopyRequest) {
-        FilesPasteboard.copy(file: request.path, to: .general)
+        FilesPasteboard.copy(files: request.paths, to: .general)
     }
 
     func copyFilePath(_ request: FilesCopyPathRequest) {
         FilesPasteboard.copy(text: request.text, to: .general)
     }
 
-    func trashFile(_ request: FilesTrashRequest) async throws {
-        try await disk.trash(request.path)
-        rereadFolders(holding: [request.path])
+    func trashFiles(_ request: FilesTrashRequest) async throws {
+        var trashed: [String] = []
+        defer { rereadFolders(holding: trashed) }
+        for path in request.paths {
+            try await disk.trash(path)
+            trashed.append(path)
+        }
     }
 
-    func duplicateFile(_ request: FilesDuplicateRequest) async throws -> String {
-        let copy = try await disk.duplicate(request.path)
-        rereadFolders(holding: [copy])
-        return copy
+    func duplicateFiles(_ request: FilesDuplicateRequest) async throws -> [String] {
+        var copies: [String] = []
+        defer { rereadFolders(holding: copies) }
+        for path in request.paths {
+            try await copies.append(disk.duplicate(path))
+        }
+        return copies
     }
 
     func renameFile(_ request: FilesRenameRequest) async throws -> String {
@@ -115,7 +122,7 @@ extension MainWindow: FileListConfiguring {
 
     /// Nothing watches the disk, so a change reads again the folders it touched and the filter listing.
     func rereadFolders(holding paths: [String]) {
-        guard let root = model.files.root else { return }
+        guard let root = model.files.root, !paths.isEmpty else { return }
         reread(Set(paths.map { ($0 as NSString).deletingLastPathComponent }), in: root)
     }
 

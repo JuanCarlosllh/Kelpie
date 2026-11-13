@@ -16,8 +16,14 @@ struct FilesRevealRequestsTests {
     }
 
     @Test func showInFinderSelectsTheEntryOrShowsTheFolderOfTheSpace() throws {
-        #expect(try FilesShowInFinderRequest(arguments: ["path": root + "/src/../src/main.swift"], root: root).path == root + "/src/main.swift")
-        #expect(try FilesShowInFinderRequest(arguments: [:], root: root).path == nil)
+        #expect(try FilesShowInFinderRequest(arguments: ["path": root + "/src/../src/main.swift"], root: root).paths == [root + "/src/main.swift"])
+        #expect(try FilesShowInFinderRequest(arguments: [:], root: root).paths.isEmpty)
+    }
+
+    @Test func showInFinderSelectsOneEntryPerLineOfPaths() throws {
+        let request = try FilesShowInFinderRequest(arguments: ["paths": "\(root)/src/main.swift\n\(root)/src\n"], root: root)
+
+        #expect(request.paths == [root + "/src/main.swift", root + "/src"])
     }
 
     @Test func openWithOpensTheEntryOrTheFolderOfTheSpace() throws {
@@ -42,5 +48,16 @@ struct FilesRevealRequestsTests {
         #expect(throws: CommandError.invalidArguments(message)) {
             try FilesOpenWithRequest(arguments: arguments.merging(["app": "dev.zed.Zed"]) { $1 }, root: root)
         }
+    }
+
+    @Test(arguments: [
+        (["path": "/ROOT/src", "paths": "/ROOT/src"], "pass path or paths, not both"),
+        (["paths": "/ROOT/src\n/etc/hosts"], "path is outside the folder of the space"),
+        (["paths": "/ROOT/src\nsrc/main.swift"], "paths must hold one absolute path per line"),
+    ])
+    func showInFinderRefusesAListItCannotShow(arguments: [String: String], message: String) {
+        let arguments = arguments.mapValues { $0.replacingOccurrences(of: "/ROOT", with: root) }
+
+        #expect(throws: CommandError.invalidArguments(message)) { try FilesShowInFinderRequest(arguments: arguments, root: root) }
     }
 }

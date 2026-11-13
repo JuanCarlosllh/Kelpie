@@ -43,23 +43,26 @@ enum FileRowMenu: CaseIterable {
     case open
     case change
 
-    static func entries(for row: FolderEntry?, editors: [ExternalEditor] = []) -> [FileRowMenuEntry] {
-        let groups = allCases.map { $0.entries(for: row, editors: editors) }.filter { !$0.isEmpty }
+    /// Several rows get only the items that apply to many entries, each running once with every path.
+    static func entries(for rows: [FolderEntry], editors: [ExternalEditor] = []) -> [FileRowMenuEntry] {
+        let groups = allCases.map { $0.entries(for: rows, editors: editors) }.filter { !$0.isEmpty }
         return Array(groups.joined(separator: [.separator]))
     }
 
-    static func item(matching event: NSEvent, for row: FolderEntry?) -> FileRowMenuItem? {
-        entries(for: row).lazy.compactMap { entry in
+    static func item(matching event: NSEvent, for rows: [FolderEntry]) -> FileRowMenuItem? {
+        entries(for: rows).lazy.compactMap { entry in
             if case let .item(item) = entry, item.shortcut?.matches(event) == true { item } else { nil }
         }.first
     }
 
-    private func entries(for row: FolderEntry?, editors: [ExternalEditor]) -> [FileRowMenuEntry] {
-        guard let row else { return self == .create ? Self.createItems(in: nil) : [] }
-        let path = ["path": row.path]
+    private func entries(for rows: [FolderEntry], editors: [ExternalEditor]) -> [FileRowMenuEntry] {
+        guard let row = rows.first else { return self == .create ? Self.createItems(in: nil) : [] }
+        let isOne = rows.count == 1
+        let path = isOne ? ["path": row.path] : ["paths": rows.map(\.path).joined(separator: "\n")]
+        let reveal = FileRowMenuEntry.item(FileRowMenuItem(title: "Reveal in Finder", action: .run(.showFilesInFinder, path)))
         switch self {
         case .create:
-            return Self.createItems(in: row)
+            return isOne ? Self.createItems(in: row) : []
         case .copy:
             return [
                 .item(FileRowMenuItem(title: CommandDescriptor.copyFile.title, action: .run(.copyFile, path))),
@@ -74,18 +77,19 @@ enum FileRowMenu: CaseIterable {
                 .item(FileRowMenuItem(title: CommandDescriptor.duplicateFile.title, action: .run(.duplicateFile, path))),
             ]
         case .open:
+            guard isOne else { return [reveal] }
             let openWith = editors.map { FileRowMenuItem(title: $0.name, action: .run(.openFilesWith, path.merging(["app": $0.id]) { $1 })) }
             return (row.isFolder ? [] : [
                 .item(FileRowMenuItem(title: "Open", action: .open(row.path))),
                 .item(FileRowMenuItem(title: CommandDescriptor.openFileInBrowser.title, action: .run(.openFileInBrowser, path))),
             ])
                 + (openWith.isEmpty ? [] : [.submenu(CommandDescriptor.openFilesWith.title, openWith)])
-                + [.item(FileRowMenuItem(title: "Reveal in Finder", action: .run(.showFilesInFinder, path)))]
+                + [reveal]
         case .change:
-            return [
-                .item(FileRowMenuItem(
-                    title: CommandDescriptor.renameFile.title, action: .rename(row.path), shortcut: MenuShortcut(key: MenuShortcut.f2Key, modifiers: []),
-                )),
+            let rename = FileRowMenuItem(
+                title: CommandDescriptor.renameFile.title, action: .rename(row.path), shortcut: MenuShortcut(key: MenuShortcut.f2Key, modifiers: []),
+            )
+            return (isOne ? [.item(rename)] : []) + [
                 .item(FileRowMenuItem(
                     title: CommandDescriptor.trashFile.title, action: .run(.trashFile, path),
                     shortcut: MenuShortcut(key: MenuShortcut.backspace, modifiers: [.command]), isDestructive: true,

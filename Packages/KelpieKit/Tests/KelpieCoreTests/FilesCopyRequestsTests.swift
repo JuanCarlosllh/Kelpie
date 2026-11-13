@@ -16,8 +16,16 @@ struct FilesCopyRequestsTests {
     }
 
     @Test func copyNamesAFileOrAFolderInsideTheRoot() throws {
-        #expect(try FilesCopyRequest(arguments: ["path": root + "/src/main.swift"], root: root).path == root + "/src/main.swift")
-        #expect(try FilesCopyRequest(arguments: ["path": root + "/src/../src"], root: root).path == root + "/src")
+        #expect(try FilesCopyRequest(arguments: ["path": root + "/src/main.swift"], root: root).paths == [root + "/src/main.swift"])
+        #expect(try FilesCopyRequest(arguments: ["path": root + "/src/../src"], root: root).paths == [root + "/src"])
+    }
+
+    @Test func bothTakeOnePathPerLine() throws {
+        let paths = "\(root)/src/main.swift\n\(root)/src\n"
+
+        #expect(try FilesCopyRequest(arguments: ["paths": paths], root: root).paths == [root + "/src/main.swift", root + "/src"])
+        #expect(try FilesCopyPathRequest(arguments: ["paths": paths], root: root).text == "\(root)/src/main.swift\n\(root)/src")
+        #expect(try FilesCopyPathRequest(arguments: ["paths": paths, "relative": "true"], root: root).text == "src/main.swift\nsrc")
     }
 
     @Test func copyPathGivesTheAbsolutePathOrThePathBelowTheRoot() throws {
@@ -33,12 +41,14 @@ struct FilesCopyRequestsTests {
     }
 
     @Test(arguments: [
-        ([:], "path is required"),
+        ([:], "paths is required"),
         (["path": "src/main.swift"], "path must be an absolute path"),
         (["path": "/etc/hosts"], "path is outside the folder of the space"),
         (["path": "/ROOT/../etc"], "path is outside the folder of the space"),
         (["path": "/ROOT/src/gone.swift"], "path does not exist"),
         (["path": "/ROOT/src", "line": "3"], "unknown argument line"),
+        (["path": "/ROOT/src", "paths": "/ROOT/src"], "pass path or paths, not both"),
+        (["paths": "/ROOT/src\n/etc/hosts"], "path is outside the folder of the space"),
     ])
     func bothRefuseAPathTheFilesSectionCannotShow(arguments: [String: String], message: String) {
         let arguments = arguments.mapValues { $0.replacingOccurrences(of: "/ROOT", with: root) }

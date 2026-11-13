@@ -11,11 +11,20 @@ struct FilesPasteboardTests {
         defer { board.releaseGlobally() }
         board.setString("old", forType: .string)
 
-        FilesPasteboard.copy(file: "/r/src/a b.swift", to: board)
+        FilesPasteboard.copy(files: ["/r/src/a b.swift"], to: board)
 
         let urls = board.readObjects(forClasses: [NSURL.self]) as? [URL]
         #expect(urls == [URL(filePath: "/r/src/a b.swift")])
         #expect(board.string(forType: .string) != "old")
+    }
+
+    @Test func copyingSeveralFilesPutsEveryFileURLOnTheBoardInOrder() {
+        defer { board.releaseGlobally() }
+
+        FilesPasteboard.copy(files: ["/r/b.swift", "/r/src", "/r/a.md"], to: board)
+
+        let urls = board.readObjects(forClasses: [NSURL.self]) as? [URL]
+        #expect(urls == [URL(filePath: "/r/b.swift"), URL(filePath: "/r/src"), URL(filePath: "/r/a.md")])
     }
 
     @Test func copyingAPathPutsItAsText() {

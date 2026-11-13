@@ -140,6 +140,61 @@ final class FileOutlineMenuTests {
         #expect(menu.items.map(\.title) == ["New File", "New Folder"])
     }
 
+    @Test func aRightClickOnARowOfTheSelectionListsOnlyTheItemsForManyEntries() {
+        show(tree())
+        outline.selectRowIndexes([row(of: "/r/src"), row(of: "/r/README.md")], byExtendingSelection: false)
+
+        let items = coordinator.menuItems(forRow: row(of: "/r/README.md"))
+
+        #expect(items.map { $0.isSeparatorItem ? "-" : $0.title } == [
+            "Copy", "Copy Path", "Copy Relative Path", "Duplicate", "-", "Reveal in Finder", "-", "Move to Trash",
+        ])
+    }
+
+    @Test func eachItemOnTheSelectionRunsItsCommandOnceWithEverySelectedPath() {
+        show(tree())
+        outline.selectRowIndexes([row(of: "/r/src"), row(of: "/r/README.md")], byExtendingSelection: false)
+        let items = coordinator.menuItems(forRow: row(of: "/r/src"))
+
+        for item in items where !item.isSeparatorItem {
+            coordinator.choose(item)
+        }
+
+        let paths = "/r/src\n/r/README.md"
+        #expect(ran.map(\.0) == ["files.copy", "files.copyPath", "files.copyPath", "files.duplicate", "files.showInFinder", "files.trash"])
+        #expect(ran.map(\.1) == [
+            ["paths": paths], ["paths": paths], ["paths": paths, "relative": "true"], ["paths": paths], ["paths": paths], ["paths": paths],
+        ])
+    }
+
+    @Test func aRightClickOnARowOutsideTheSelectionTargetsThatRowAlone() throws {
+        var tree = tree()
+        tree.load([FolderEntry(name: "a.swift", path: "/r/src/a.swift", isFolder: false)], in: "/r/src")
+        _ = tree.expand("/r/src")
+        show(tree)
+        outline.selectRowIndexes([row(of: "/r/src"), row(of: "/r/src/a.swift")], byExtendingSelection: false)
+
+        let items = coordinator.menuItems(forRow: row(of: "/r/README.md"))
+        try coordinator.choose(#require(items.first { $0.title == "Copy Path" }))
+
+        #expect(items.contains { $0.title == "Rename" })
+        #expect(ran.map(\.1) == [["path": "/r/README.md"]])
+    }
+
+    @Test func theCopyAndTrashShortcutsActOnTheWholeSelection() throws {
+        show(tree())
+        let window = window(focused: true)
+        outline.selectRowIndexes([row(of: "/r/src"), row(of: "/r/README.md")], byExtendingSelection: false)
+
+        #expect(try outline.performKeyEquivalent(with: key("c", [.command, .option], in: window)))
+        #expect(try outline.performKeyEquivalent(with: key("C", [.command, .option, .shift], in: window)))
+        #expect(try outline.performKeyEquivalent(with: key("\u{7F}", [.command], keyCode: 51, in: window)))
+
+        let paths = "/r/src\n/r/README.md"
+        #expect(ran.map(\.0) == ["files.copyPath", "files.copyPath", "files.trash"])
+        #expect(ran.map(\.1) == [["paths": paths], ["paths": paths, "relative": "true"], ["paths": paths]])
+    }
+
     @Test func aFilterResultGetsTheMenuOfItsPath() throws {
         show(FileTree(root: "/r", matches: [ListedFile(path: "src/core/a.tsx", isIgnored: false)], visibility: FileVisibility()))
 

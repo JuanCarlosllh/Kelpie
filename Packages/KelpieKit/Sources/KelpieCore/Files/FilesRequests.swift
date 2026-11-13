@@ -8,21 +8,28 @@ public struct FilesFilterRequest: Equatable, Sendable {
 }
 
 public struct FilesCopyRequest: Equatable, Sendable {
-    public let path: String
+    public let paths: [String]
 
     public init(arguments: [String: String], root: String) throws(CommandError) {
-        try arguments.rejectUnknown(allowing: "path")
-        path = try FilePaths.followed(arguments["path"], inside: root)
+        try arguments.rejectUnknown(allowing: "path", "paths")
+        paths = try FilePaths.listed(in: arguments) { path throws(CommandError) in try FilePaths.followed(path, inside: root) }
     }
 }
 
-/// Names one entry below the folder of the space, for the commands that change only that entry.
+/// Names entries below the folder of the space, for the commands that change each entry on its own.
 public struct FilesEntryRequest: Equatable, Sendable {
-    public let path: String
+    public let paths: [String]
+    private let isListed: Bool
 
     public init(arguments: [String: String], root: String) throws(CommandError) {
-        try arguments.rejectUnknown(allowing: "path")
-        path = try FilePaths.below(arguments["path"], root: root)
+        try arguments.rejectUnknown(allowing: "path", "paths")
+        paths = try FilePaths.listed(in: arguments) { path throws(CommandError) in try FilePaths.below(path, root: root) }
+        isListed = arguments["paths"] != nil
+    }
+
+    /// A single `path` keeps its single answer, so callers from before `paths` read the same reply.
+    public func answer(_ results: [String]) -> CommandOutput {
+        isListed ? .paths(results) : .path(results.first ?? "")
     }
 }
 
@@ -77,9 +84,9 @@ public struct FilesCopyPathRequest: Equatable, Sendable {
     public init(arguments: [String: String], root: String) throws(CommandError) {
         var rest = arguments
         let isRelative = try rest.takeFlag("relative")
-        try rest.rejectUnknown(allowing: "path")
-        let path = try FilePaths.followed(rest["path"], inside: root)
-        text = isRelative ? FilePaths.relative(path, to: root) ?? path : path
+        try rest.rejectUnknown(allowing: "path", "paths")
+        let paths = try FilePaths.listed(in: rest) { path throws(CommandError) in try FilePaths.followed(path, inside: root) }
+        text = paths.map { isRelative ? FilePaths.relative($0, to: root) ?? $0 : $0 }.joined(separator: "\n")
     }
 }
 
@@ -112,12 +119,16 @@ public struct FilesOpenWithRequest: Equatable, Sendable {
 }
 
 public struct FilesShowInFinderRequest: Equatable, Sendable {
-    /// Nil shows the folder of the space rather than selecting it in its parent.
-    public let path: String?
+    /// Empty shows the folder of the space rather than selecting it in its parent.
+    public let paths: [String]
 
     public init(arguments: [String: String], root: String) throws(CommandError) {
-        try arguments.rejectUnknown(allowing: "path")
-        path = try FilePaths.followed(ifGiven: arguments["path"], inside: root)
+        try arguments.rejectUnknown(allowing: "path", "paths")
+        guard arguments["path"] != nil || arguments["paths"] != nil else {
+            paths = []
+            return
+        }
+        paths = try FilePaths.listed(in: arguments) { path throws(CommandError) in try FilePaths.followed(path, inside: root) }
     }
 }
 
