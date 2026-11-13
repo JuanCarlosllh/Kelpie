@@ -2,9 +2,11 @@ import AppKit
 import KelpieCore
 
 /// The menu targets the clicked row, which AppKit rings without moving the selection, as in Finder.
+/// VoiceOver and the keyboard open it without a click, so it then targets the selected row.
 extension FileOutline.Coordinator: NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
-        menu.items = menuItems(forRow: outline?.clickedRow ?? -1)
+        guard let outline else { return }
+        menu.items = menuItems(forRow: outline.clickedRow >= 0 ? outline.clickedRow : outline.selectedRow)
     }
 
     func menuItems(forRow row: Int) -> [NSMenuItem] {

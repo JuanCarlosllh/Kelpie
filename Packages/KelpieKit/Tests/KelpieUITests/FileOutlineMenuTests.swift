@@ -120,6 +120,26 @@ final class FileOutlineMenuTests {
         #expect(coordinator.menuItems(forRow: -1).map(\.title) == ["New File", "New Folder"])
     }
 
+    @Test func aMenuOpenedWithoutAClickTargetsTheSelectedRow() throws {
+        show(tree())
+        outline.selectRowIndexes([row(of: "/r/README.md")], byExtendingSelection: false)
+        let menu = try #require(outline.menu)
+
+        coordinator.menuNeedsUpdate(menu)
+        try coordinator.choose(#require(menu.items.first { $0.title == "Copy Path" }))
+
+        #expect(ran.map(\.1) == [["path": "/r/README.md"]])
+    }
+
+    @Test func aMenuOpenedWithoutAClickOrASelectionTargetsTheEmptyArea() throws {
+        show(tree())
+        let menu = try #require(outline.menu)
+
+        coordinator.menuNeedsUpdate(menu)
+
+        #expect(menu.items.map(\.title) == ["New File", "New Folder"])
+    }
+
     @Test func aFilterResultGetsTheMenuOfItsPath() throws {
         show(FileTree(root: "/r", matches: [ListedFile(path: "src/core/a.tsx", isIgnored: false)], visibility: FileVisibility()))
 
