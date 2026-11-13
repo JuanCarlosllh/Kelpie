@@ -68,7 +68,7 @@ public final class WorkspaceModel {
     @ObservationIgnored var sidebarHasFocus = false
     @ObservationIgnored weak var window: MainWindow?
     @ObservationIgnored lazy var commands: (CommandDescriptor, [String: String]) -> Void = { [weak self] in self?.window?.run($0, $1) }
-    @ObservationIgnored lazy var createEntry: (CommandDescriptor, [String: String]) async -> String? = { [weak self] in
+    @ObservationIgnored lazy var entryCreation: (CommandDescriptor, [String: String]) async -> String? = { [weak self] in
         await self?.window?.createEntry($0, $1)
     }
 
@@ -101,6 +101,10 @@ public final class WorkspaceModel {
 
     func run(_ descriptor: CommandDescriptor, _ arguments: [String: String] = [:]) {
         commands(descriptor, arguments)
+    }
+
+    func createEntry(_ descriptor: CommandDescriptor, _ arguments: [String: String]) async -> String? {
+        await entryCreation(descriptor, arguments)
     }
 
     func placeWorkers(_ placement: WorkerPlacement) {

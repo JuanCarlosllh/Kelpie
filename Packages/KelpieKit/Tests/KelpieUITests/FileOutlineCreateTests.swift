@@ -24,7 +24,7 @@ final class FileOutlineCreateTests {
         Self.windows.append(window)
         window.contentView?.addSubview(outline)
         model.commands = { [unowned self] command, arguments in ran.append((command.id.rawValue, arguments)) }
-        model.createEntry = { [unowned self] command, arguments in
+        model.entryCreation = { [unowned self] command, arguments in
             created.append((command.id.rawValue, arguments))
             return answer
         }
