@@ -6,6 +6,8 @@ public struct WorkerEvent: Codable, Equatable, Sendable {
         case turnFinished = "turn-finished"
         case ended
         case stopped
+        case removed
+        case merged
         case approval
         case question
         case handover
@@ -26,6 +28,16 @@ public struct WorkerEvent: Codable, Equatable, Sendable {
     public var line: String {
         let fields = (terminal.map { ["terminal=\($0.rawValue)"] } ?? []) + details.sorted { $0.key < $1.key }.map { "\($0.key)=\(Self.quoted($0.value))" }
         return ([kind.rawValue] + fields).joined(separator: " ")
+    }
+
+    /// A worker seen before whose pull request turns merged, also when the first lookup after a launch finds it merged.
+    public static func merges(from before: [WorkerSnapshot], to after: [WorkerSnapshot]) -> [WorkerEvent] {
+        after.compactMap { worker in
+            guard let pullRequest = worker.pullRequest, pullRequest.state == WorkerPullRequest.merged,
+                  let earlier = before.first(where: { $0.terminal == worker.terminal }),
+                  earlier.pullRequest?.state != WorkerPullRequest.merged else { return nil }
+            return WorkerEvent(.merged, terminal: worker.terminal, details: ["number": String(pullRequest.number)])
+        }
     }
 
     private static func quoted(_ value: String) -> String {

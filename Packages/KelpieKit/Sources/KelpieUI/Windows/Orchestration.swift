@@ -16,6 +16,8 @@ final class Orchestration {
     var onChange: (() -> Void)?
     /// Workers whose agent `worker.stop` is ending, so the end raises `stopped` rather than `ended`.
     var stopping: Set<SessionID> = []
+    /// Workers whose worktree `worker.remove` is deleting, so the end of their terminal raises `removed` rather than `ended`.
+    var removing: Set<SessionID> = []
 
     init(
         folder: any OrchestratorPreparing, store: any WorkerStoring, transcripts: any TranscriptReading, events: WorkerEvents,
@@ -45,7 +47,7 @@ final class Orchestration {
     func remove(_ session: SessionID, of terminal: TerminalID, as kind: WorkerEvent.Kind) {
         guard roster.remove(session) else { return }
         saved()
-        events.raise(WorkerEvent(kind, terminal: terminal))
+        events.raise(WorkerEvent(removing.contains(session) ? .removed : kind, terminal: terminal))
     }
 
     func finish(_ session: SessionID, of terminal: TerminalID, message: String?, at date: Date) {

@@ -54,6 +54,17 @@ struct WorktreeDeletionTests {
         #expect(try deletion().branches(named: ["feat-b"]) == [open])
     }
 
+    @Test func lostWorkNamesEachUnmergedBranchThenTheChangesThenTheDetachedCommits() {
+        let all = WorktreeDeletion(path: path, isListed: true, mainBranch: "main", branches: [merged, open], isDirty: true, hasDetachedWork: true)
+
+        #expect(all.lostWork(deleting: all.branches) == [
+            "the branch feat-b, which is not merged into main",
+            "uncommitted changes",
+            "commits on a detached HEAD that main lacks",
+        ])
+        #expect(deletion([merged]).lostWork(deleting: [merged]).isEmpty)
+    }
+
     @Test func aNameTheWorktreeDidNotUseIsRefused() {
         #expect(throws: CommandError.invalidArguments("branches names a branch this worktree did not use")) {
             try deletion().branches(named: ["feat-a", "main"])

@@ -6,6 +6,7 @@ public final class GitWorktrees: WorktreeManaging {
 
     private static let readTimeout: Duration = .seconds(5)
     private static let previewTimeout: Duration = .seconds(30)
+    private static let fetchTimeout: Duration = .seconds(30)
     static let redirects = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"]
     private static let notRepository: Int32 = 128
     private static let landingTries = 10
@@ -90,6 +91,13 @@ public final class GitWorktrees: WorktreeManaging {
             isKept = isKept || deleted.status != 0
         }
         if isKept { throw .branchesKept }
+    }
+
+    public func fetchMain(in folder: String) async -> Bool {
+        guard let main = try? await mainBranch(in: folder).name else { return false }
+        let refspec = "+refs/heads/\(main):refs/remotes/origin/\(main)"
+        let fetched = try? await git(["-C", folder, "fetch", "--quiet", "--no-tags", "origin", refspec], timeout: Self.fetchTimeout)
+        return fetched?.status == 0
     }
 
     private func mainBranch(in folder: String) async throws(WorktreeError) -> (name: String, commit: String) {

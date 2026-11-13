@@ -31,6 +31,8 @@ public enum WorkerError: Error, Equatable, CustomStringConvertible {
     case noOrchestrator
     case notTaken(TerminalID, AgentState?)
     case didNotEnd(TerminalID)
+    case keepsWork(TerminalID, [String], fetched: Bool)
+    case stillWorking(TerminalID, AgentState)
 
     public var description: String {
         switch self {
@@ -40,6 +42,11 @@ public enum WorkerError: Error, Equatable, CustomStringConvertible {
         case let .notTaken(terminal, state):
             "the worker in terminal \(terminal.rawValue) is \(state?.rawValue ?? "without an agent") and its session host took nothing, see kelpie worker show"
         case let .didNotEnd(terminal): "the agent in terminal \(terminal.rawValue) did not end, so it stays a worker"
+        case let .keepsWork(terminal, work, fetched):
+            "the worktree of the worker in terminal \(terminal.rawValue) still holds \(work.joined(separator: ", ")), so it stays until all of it is merged"
+                + (fetched ? "" : ". Kelpie could not fetch origin, so a merge on the remote may not show yet")
+        case let .stillWorking(terminal, state):
+            "the worker in terminal \(terminal.rawValue) is \(state.rawValue), so its task may not be over. Remove a worker only once it is idle or done"
         }
     }
 }

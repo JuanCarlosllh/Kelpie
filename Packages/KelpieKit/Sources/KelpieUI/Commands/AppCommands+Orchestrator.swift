@@ -23,6 +23,9 @@ extension AppCommands {
         registry.register(.stopWorker) { arguments in
             try await window.stop(WorkerTarget(arguments: arguments))
         }
+        registry.register(.removeWorker) { arguments in
+            try await window.removeWorker(WorkerTarget(arguments: arguments))
+        }
         registry.register(.stepWorker) { arguments in
             try window.recordStep(WorkerStep(arguments: arguments))
         }

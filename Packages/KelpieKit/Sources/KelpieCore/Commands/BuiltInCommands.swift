@@ -76,6 +76,7 @@ public extension CommandDescriptor {
     static let sendToWorker = CommandDescriptor(id: "worker.send", title: "Send to Worker")
     static let interruptWorker = CommandDescriptor(id: "worker.interrupt", title: "Interrupt Worker")
     static let stopWorker = CommandDescriptor(id: "worker.stop", title: "Stop Worker")
+    static let removeWorker = CommandDescriptor(id: "worker.remove", title: "Remove Worker and Worktree")
     static let stepWorker = CommandDescriptor(id: "worker.step", title: "Record Worker Step")
     static let approveWorker = CommandDescriptor(id: "worker.approve", title: "Ask for Approval")
     static let workerQuestions = CommandDescriptor(id: "worker.questions", title: "List Worker Questions")
@@ -97,7 +98,7 @@ public extension CommandDescriptor {
     static let newOrchestratorSession = CommandDescriptor(id: "orchestrator.new", title: "New Orchestrator Session")
     /// The only commands that the orchestrator's socket runs.
     static let orchestration: [CommandDescriptor] = [
-        .startWorker, .listWorkers, .showWorker, .sendToWorker, .interruptWorker, .stopWorker, .stepWorker, .approveWorker,
-        .workerQuestions, .answerWorker, .listWorkflows, .listAgents, .listProjects, .requestClone,
+        .startWorker, .listWorkers, .showWorker, .sendToWorker, .interruptWorker, .stopWorker, .removeWorker, .stepWorker,
+        .approveWorker, .workerQuestions, .answerWorker, .listWorkflows, .listAgents, .listProjects, .requestClone,
     ]
 }

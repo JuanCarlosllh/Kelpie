@@ -38,7 +38,14 @@ public struct WorktreeDeletion: Sendable, Equatable {
     }
 
     public func losesWork(deleting deleted: [DeletedBranch]) -> Bool {
-        isDirty || hasDetachedWork || deleted.contains { !$0.isMerged }
+        !lostWork(deleting: deleted).isEmpty
+    }
+
+    public func lostWork(deleting deleted: [DeletedBranch]) -> [String] {
+        let unmerged = deleted.filter { !$0.isMerged }.map { "the branch \($0.name), which is not merged into \(mainBranch)" }
+        let changes = isDirty ? ["uncommitted changes"] : []
+        let detached = hasDetachedWork ? ["commits on a detached HEAD that \(mainBranch) lacks"] : []
+        return unmerged + changes + detached
     }
 
     /// The command checks again when it runs, so a loss the confirmation did not show fails without force.

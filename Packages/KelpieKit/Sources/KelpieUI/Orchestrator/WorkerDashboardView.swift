@@ -169,6 +169,8 @@ struct WorkerDashboardView: View {
 }
 
 struct WorkerRowView: View {
+    private static let dot = 7.0
+
     let row: WorkerRow
     let model: WorkspaceModel
     @State private var isHovered = false
@@ -192,21 +194,28 @@ struct WorkerRowView: View {
                 stateIcon.padding(.top, 2)
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
-                        Circle().fill(colour).frame(width: 7, height: 7)
-                        Text("\(worker.project) · \(worker.branch)")
-                            .font(.callout.monospaced().weight(.medium))
+                        Circle().fill(colour).frame(width: Self.dot, height: Self.dot)
+                        Text(worker.project)
+                            .font(.callout.weight(.semibold))
                             .lineLimit(1)
-                            .truncationMode(.middle)
-                        if let progress, !model.workerPlacement.isBeside { tag(progress) }
                         Spacer(minLength: 4)
                         pullRequest
                         age
                     }
-                    if let progress, model.workerPlacement.isBeside { tag(progress) }
+                    HStack(spacing: 6) {
+                        Text(worker.branch)
+                            .font(.callout.monospaced())
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                        if let progress, !model.workerPlacement.isBeside { tag(progress) }
+                    }
+                    .padding(.leading, Self.dot + 6)
+                    if let progress, model.workerPlacement.isBeside { tag(progress).padding(.leading, Self.dot + 6) }
                     Text(worker.lastMessageLine ?? "No finished turn yet")
                         .font(.callout)
                         .foregroundStyle(worker.lastMessageLine == nil ? .tertiary : .secondary)
                         .lineLimit(model.workerPlacement.isBeside ? 2 : 1)
+                        .padding(.leading, Self.dot + 6)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -217,6 +226,15 @@ struct WorkerRowView: View {
         .help("Open the terminal of the worker on \(worker.branch)")
         .accessibilityLabel(spokenLabel)
         .accessibilityHint("Opens its space and terminal")
+        .contextMenu { menu }
+        .accessibilityActions { menu }
+    }
+
+    @ViewBuilder private var menu: some View {
+        let items = model.menu(for: row.worker)
+        ForEach(items.filter(\.isCopy)) { item in Button(item.title) { model.perform(item) } }
+        if items.contains(where: \.isCopy), items.contains(where: { !$0.isCopy }) { Divider() }
+        ForEach(items.filter { !$0.isCopy }) { item in Button(item.title) { model.perform(item) } }
     }
 
     @ViewBuilder private var stateIcon: some View {

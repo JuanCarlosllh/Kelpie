@@ -939,7 +939,7 @@ wait_text "$orchestrator_terminal" "workers=[]=listed"
 if bin/kelpie state --socket "$orchestrator_socket" >/dev/null 2>&1; then fail "the orchestrator socket answered state"; fi
 if bin/kelpie invoke app.quit --socket "$orchestrator_socket" >/dev/null 2>&1; then fail "the orchestrator socket ran app.quit"; fi
 bin/kelpie ping >/dev/null || fail "app.quit on the orchestrator socket quit the app"
-[[ "$(bin/kelpie commands --socket "$orchestrator_socket" | jq -c '[.[].id]')" == '["worker.start","worker.list","worker.show","worker.send","worker.interrupt","worker.stop","worker.step","worker.approve","worker.questions","worker.answer","worker.workflows","agent.list","project.list","project.requestClone"]' ]] \
+[[ "$(bin/kelpie commands --socket "$orchestrator_socket" | jq -c '[.[].id]')" == '["worker.start","worker.list","worker.show","worker.send","worker.interrupt","worker.stop","worker.remove","worker.step","worker.approve","worker.questions","worker.answer","worker.workflows","agent.list","project.list","project.requestClone"]' ]] \
     || fail "the orchestrator socket lists more than the orchestration commands"
 fails_with "skips permissions" worker.start project=crew name=skip prompt=go mode=bypassPermissions
 [[ "$(readlink "$KELPIE_ORCHESTRATOR/.kelpie/workflows-plugin/skills")" == "$KELPIE_WORKFLOWS" ]] || fail "the workflows plugin does not load the workflows folder"
@@ -1010,6 +1010,8 @@ fails_with "now waits on another question" worker.answer "terminal=$worker_termi
 bin/kelpie worker answer --socket "$orchestrator_socket" "$worker_terminal" 2 --wait "$(jq -r '.[0].wait' <<<"$question")" >/dev/null \
     || fail "kelpie worker answer failed"
 [[ "$(worker_show .agent)" == running ]] || fail "the worker did not run after kelpie worker answer"
+fails_with "is running, so its task may not be over" --timeout 60 worker.remove "terminal=$worker_terminal"
+[[ -d "$worker_tree" && "$(worker_show .agent)" == running ]] || fail "worker.remove of a running worker deleted the worktree or ended the agent"
 fails_with "no longer waits on a question" worker.answer "terminal=$worker_terminal" option=1
 
 must_fail orchestrator.new
@@ -1032,10 +1034,17 @@ grep -qx "handover terminal=$form_terminal workflow=smoke-flow" "$waited" || fai
 [[ "$(state "[.orchestrator.workers[] | select(.terminal == $form_terminal)][0].workflow")" == smoke-flow ]] \
     || fail "the orchestrator does not own the handed-over worker"
 wait_text "$form_terminal" "orchestrator=-- form task=end"
-bin/kelpie worker stop --socket "$orchestrator_socket" "$form_terminal" >/dev/null || fail "kelpie worker stop of the handed-over worker failed"
-bin/kelpie wait --socket "$orchestrator_socket" --timeout 10 >"$waited" 2>&1 || fail "kelpie wait after the handover's stop failed: $(cat "$waited")"
-grep -qx "stopped terminal=$form_terminal" "$waited" || fail "kelpie wait did not return the stop of the handed-over worker: $(cat "$waited")"
-bin/kelpie invoke terminal.close "terminal=$form_terminal" force=true >/dev/null || fail "terminal.close of the handed-over worker failed"
+form_tree="$KELPIE_WORKSPACES/crew/form-worker"
+touch "$form_tree/unsaved.txt"
+fails_with "still holds uncommitted changes" --timeout 60 worker.remove "terminal=$form_terminal"
+[[ -d "$form_tree" && "$(state "[.orchestrator.workers[] | select(.terminal == $form_terminal)] | length")" == 1 ]] \
+    || fail "a refused worker.remove deleted the worktree or dropped the worker"
+rm "$form_tree/unsaved.txt"
+bin/kelpie worker remove --socket "$orchestrator_socket" "$form_terminal" >/dev/null || fail "kelpie worker remove of the handed-over worker failed"
+bin/kelpie wait --socket "$orchestrator_socket" --timeout 10 >"$waited" 2>&1 || fail "kelpie wait after the handover's removal failed: $(cat "$waited")"
+grep -qx "removed terminal=$form_terminal" "$waited" || fail "kelpie wait did not return the removal of the handed-over worker: $(cat "$waited")"
+[[ ! -e "$form_tree" ]] && ! has_terminal "$form_terminal" || fail "kelpie worker remove left the worktree or its terminal"
+[[ -z "$(git -C "$crew" branch --list form-worker)" ]] || fail "kelpie worker remove kept the merged branch"
 library="$(dirname "$crew")/library"
 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git init -q -b main "$library"
 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -c user.name=Kelpie -c user.email=kelpie@example.invalid -C "$library" commit -q --allow-empty -m first

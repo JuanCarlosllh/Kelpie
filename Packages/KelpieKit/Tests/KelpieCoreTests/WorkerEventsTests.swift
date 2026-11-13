@@ -8,6 +8,19 @@ struct WorkerEventsTests {
         WorkerEvent(kind, terminal: TerminalID(rawValue: terminal))
     }
 
+    private func worker(_ terminal: Int, _ state: String?) -> WorkerSnapshot {
+        let pullRequest = state.map { WorkerPullRequest(number: 42, url: "https://github.com/acme/app/pull/42", state: $0, checks: "success") }
+        return WorkerSnapshot(terminal: TerminalID(rawValue: terminal), project: "app", worktree: "/w", branch: "x", agent: .done, pullRequest: pullRequest)
+    }
+
+    @Test func aPullRequestThatTurnsMergedWakesTheOrchestratorOnce() {
+        let before = [worker(3, "open"), worker(5, nil), worker(7, "merged")]
+        let after = [worker(3, "merged"), worker(5, "merged"), worker(7, "merged"), worker(9, "merged")]
+
+        #expect(WorkerEvent.merges(from: before, to: after).map(\.line) == ["merged terminal=3 number=42", "merged terminal=5 number=42"])
+        #expect(WorkerEvent.merges(from: after, to: after).isEmpty)
+    }
+
     @Test func eventsRaisedWhileNoWaitRunsComeBackInOrderOnTheNextWait() async {
         let events = WorkerEvents()
 

@@ -14,6 +14,7 @@ public struct WorkerDetails: Codable, Sendable, Equatable {
     public let workflow: String?
     public let step: String?
     public let approval: String?
+    public let pullRequest: WorkerPullRequest?
 
     public init(worker: WorkerSnapshot, status: AgentStatus?, owned: OwnedWorker, now: Date) {
         terminal = worker.terminal
@@ -28,6 +29,7 @@ public struct WorkerDetails: Codable, Sendable, Equatable {
         workflow = owned.workflow
         step = owned.step
         approval = owned.approval?.summary
+        pullRequest = worker.pullRequest
     }
 
     private static func text(_ date: Date) -> String {

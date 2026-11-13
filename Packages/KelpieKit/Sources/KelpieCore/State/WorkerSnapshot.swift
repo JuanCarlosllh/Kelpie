@@ -11,10 +11,12 @@ public struct WorkerSnapshot: Codable, Sendable, Equatable {
     public let step: String?
     public let lastMessageLine: String?
     public let approval: String?
+    public let pullRequest: WorkerPullRequest?
 
     public init(
         terminal: TerminalID, project: String, worktree: String, branch: String, agent: AgentState?, since: String? = nil,
         workflow: String? = nil, step: String? = nil, lastMessageLine: String? = nil, approval: String? = nil,
+        pullRequest: WorkerPullRequest? = nil,
     ) {
         self.terminal = terminal
         self.project = project
@@ -26,5 +28,34 @@ public struct WorkerSnapshot: Codable, Sendable, Equatable {
         self.step = step
         self.lastMessageLine = lastMessageLine
         self.approval = approval
+        self.pullRequest = pullRequest
+    }
+}
+
+/// The pull request of the worker's branch as the sidebar last saw it, so the orchestrator knows when its work has landed.
+public struct WorkerPullRequest: Codable, Sendable, Equatable {
+    public static let merged = PullRequestState.merged.rawValue.lowercased()
+
+    public let number: Int
+    public let url: String
+    /// open, merged or closed.
+    public let state: String
+    /// expected, error, failure, pending or success, and nil when the repository has no CI.
+    public let checks: String?
+
+    public init(number: Int, url: String, state: String, checks: String?) {
+        self.number = number
+        self.url = url
+        self.state = state
+        self.checks = checks
+    }
+
+    public init(_ pullRequest: PullRequest) {
+        self.init(
+            number: pullRequest.number,
+            url: (pullRequest.webURL ?? pullRequest.url).absoluteString,
+            state: pullRequest.state.rawValue.lowercased(),
+            checks: pullRequest.checks?.rawValue.lowercased(),
+        )
     }
 }
