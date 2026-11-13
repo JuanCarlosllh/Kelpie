@@ -46,6 +46,20 @@ struct FileOutlineTests {
         #expect(!coordinator.outlineView(outline, isItemExpandable: "/r/README.md"))
     }
 
+    @Test func anEmptyFolderShowsNoArrowUntilRowsAppearInIt() {
+        var listed = tree()
+        listed.load([entry("/r/src", folder: true), FolderEntry(name: "empty", path: "/r/empty", isFolder: true, isEmpty: true)], in: "/r")
+        let (coordinator, outline) = outline(showing: listed)
+        #expect(!coordinator.outlineView(outline, isItemExpandable: "/r/empty"))
+
+        _ = listed.expand("/r/empty")
+        listed.load([entry("/r/empty/new.md")], in: "/r/empty")
+        coordinator.update(listed, in: outline)
+
+        #expect(coordinator.outlineView(outline, isItemExpandable: "/r/empty"))
+        #expect(paths(in: outline).contains("/r/empty/new.md"))
+    }
+
     @Test func activatingAFileOpensItAndAFolderTogglesIt() {
         let (coordinator, outline) = outline(showing: tree())
 

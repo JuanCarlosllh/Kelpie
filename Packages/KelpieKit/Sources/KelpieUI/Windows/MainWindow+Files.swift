@@ -121,9 +121,12 @@ extension MainWindow: FileListConfiguring {
     }
 
     /// Nothing watches the disk, so a change reads again the folders it touched and the filter listing.
+    /// Their parents too, whose listing says whether each touched folder is empty.
     func rereadFolders(holding paths: [String]) {
         guard let root = model.files.root, !paths.isEmpty else { return }
-        reread(Set(paths.map { ($0 as NSString).deletingLastPathComponent }), in: root)
+        let folders = Set(paths.map { ($0 as NSString).deletingLastPathComponent })
+        let parents = folders.filter { $0 != root }.map { ($0 as NSString).deletingLastPathComponent }
+        reread(folders.union(parents), in: root)
     }
 
     private func reread(_ folders: some Sequence<String>, in root: String) {

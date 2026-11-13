@@ -121,6 +121,8 @@ struct FileOutline: NSViewRepresentable {
             while row < outline.numberOfRows {
                 let item = outline.item(atRow: row)
                 if let path = item as? String, tree.isExpanded(path), tree.children(of: path) != nil, !outline.isItemExpanded(item) {
+                    // The outline caches whether a row opens, and an empty folder that gained rows did not.
+                    outline.reloadItem(item)
                     let animates = open.map { !$0.contains(path) } ?? false
                     (animates ? outline.animator() : outline).expandItem(item)
                 }
@@ -201,8 +203,10 @@ struct FileOutline: NSViewRepresentable {
             return created
         }
 
+        /// Read rows win over the listing's flag, which a change inside the folder makes stale.
         func outlineView(_: NSOutlineView, isItemExpandable item: Any) -> Bool {
-            (item as? String).flatMap { entries[$0] }?.isFolder ?? false
+            guard let path = item as? String, let entry = entries[path], entry.isFolder else { return false }
+            return tree.children(of: path).map { !$0.isEmpty } ?? !entry.isEmpty
         }
 
         func outlineView(_ outline: NSOutlineView, viewFor _: NSTableColumn?, item: Any) -> NSView? {
