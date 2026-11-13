@@ -58,15 +58,16 @@ final class FileOutlineMenuTests {
         let items = coordinator.menuItems(forRow: row(of: "/r/README.md"))
 
         #expect(items.map { $0.isSeparatorItem ? "-" : $0.title } == [
-            "Copy", "Copy Path", "Copy Relative Path", "Duplicate", "-", "Open", "Open in Browser", "Open With", "Reveal in Finder",
+            "New File", "New Folder", "-", "Copy", "Copy Path", "Copy Relative Path", "Duplicate", "-", "Open", "Open in Browser", "Open With",
+            "Reveal in Finder",
             "-", "Rename", "Move to Trash",
         ])
-        #expect(items[7].submenu?.items.map(\.title) == ["Zed"])
-        #expect(items[1].keyEquivalent == "c")
-        #expect(items[1].keyEquivalentModifierMask == [.command, .option])
-        #expect(items[2].keyEquivalentModifierMask == [.command, .option, .shift])
-        #expect(items[10].keyEquivalent == "\u{F705}")
-        #expect(items[10].keyEquivalentModifierMask == [])
+        #expect(items[10].submenu?.items.map(\.title) == ["Zed"])
+        #expect(items[4].keyEquivalent == "c")
+        #expect(items[4].keyEquivalentModifierMask == [.command, .option])
+        #expect(items[5].keyEquivalentModifierMask == [.command, .option, .shift])
+        #expect(items[13].keyEquivalent == "\u{F705}")
+        #expect(items[13].keyEquivalentModifierMask == [])
     }
 
     @Test func moveToTrashShowsCommandBackspaceInRed() throws {
@@ -90,11 +91,11 @@ final class FileOutlineMenuTests {
         #expect(ran.map(\.1) == [["path": "/r/README.md"]])
     }
 
-    @Test func anItemActsOnTheClickedRowAndNotOnTheSelection() {
+    @Test func anItemActsOnTheClickedRowAndNotOnTheSelection() throws {
         show(tree())
         outline.selectRowIndexes([row(of: "/r/src")], byExtendingSelection: false)
 
-        let copyPath = coordinator.menuItems(forRow: row(of: "/r/README.md"))[1]
+        let copyPath = try #require(coordinator.menuItems(forRow: row(of: "/r/README.md")).first { $0.title == "Copy Path" })
         coordinator.choose(copyPath)
 
         #expect(ran.map(\.0) == ["files.copyPath"])
@@ -113,16 +114,16 @@ final class FileOutlineMenuTests {
         #expect(ran.map(\.1) == [["app": "dev.zed.Zed", "path": "/r/src"], ["path": "/r/src"]])
     }
 
-    @Test func theEmptyAreaHasNoMenuYet() {
+    @Test func theEmptyAreaShowsOnlyNewFileAndNewFolder() {
         show(tree())
 
-        #expect(coordinator.menuItems(forRow: -1).isEmpty)
+        #expect(coordinator.menuItems(forRow: -1).map(\.title) == ["New File", "New Folder"])
     }
 
-    @Test func aFilterResultGetsTheMenuOfItsPath() {
+    @Test func aFilterResultGetsTheMenuOfItsPath() throws {
         show(FileTree(root: "/r", matches: [ListedFile(path: "src/core/a.tsx", isIgnored: false)], visibility: FileVisibility()))
 
-        coordinator.choose(coordinator.menuItems(forRow: row(of: "/r/src/core/a.tsx"))[2])
+        try coordinator.choose(#require(coordinator.menuItems(forRow: row(of: "/r/src/core/a.tsx")).first { $0.title == "Copy Relative Path" }))
 
         #expect(ran.map(\.1) == [["path": "/r/src/core/a.tsx", "relative": "true"]])
     }

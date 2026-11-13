@@ -20,6 +20,7 @@ struct FileRowMenuItem: Equatable {
         case open(String)
         case run(CommandDescriptor, [String: String])
         case rename(String)
+        case create(CommandDescriptor, [String: String])
     }
 
     let title: String
@@ -53,11 +54,11 @@ enum FileRowMenu: CaseIterable {
     }
 
     private func entries(for row: FolderEntry?, editors: [ExternalEditor]) -> [FileRowMenuEntry] {
-        guard let row else { return [] }
+        guard let row else { return self == .create ? Self.createItems(in: nil) : [] }
         let path = ["path": row.path]
         switch self {
         case .create:
-            return []
+            return Self.createItems(in: row)
         case .copy:
             return [
                 .item(FileRowMenuItem(title: CommandDescriptor.copyFile.title, action: .run(.copyFile, path))),
@@ -91,12 +92,20 @@ enum FileRowMenu: CaseIterable {
     }
 }
 
+extension FileRowMenu {
+    /// A folder row creates inside itself, a file row beside itself, and the empty area in the root.
+    private static func createItems(in row: FolderEntry?) -> [FileRowMenuEntry] {
+        let folder = row.map { ["path": $0.isFolder ? $0.path : ($0.path as NSString).deletingLastPathComponent] } ?? [:]
+        return [CommandDescriptor.newFile, .newFolder].map { .item(FileRowMenuItem(title: $0.title, action: .create($0, folder))) }
+    }
+}
+
 extension WorkspaceModel {
     func perform(_ item: FileRowMenuItem) {
         switch item.action {
         case let .open(path): openFile(path)
         case let .run(command, arguments): run(command, arguments)
-        case .rename: break
+        case .rename, .create: break
         }
     }
 }

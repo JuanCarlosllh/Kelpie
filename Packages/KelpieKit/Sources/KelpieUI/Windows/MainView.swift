@@ -68,6 +68,10 @@ public final class WorkspaceModel {
     @ObservationIgnored var sidebarHasFocus = false
     @ObservationIgnored weak var window: MainWindow?
     @ObservationIgnored lazy var commands: (CommandDescriptor, [String: String]) -> Void = { [weak self] in self?.window?.run($0, $1) }
+    @ObservationIgnored lazy var createEntry: (CommandDescriptor, [String: String]) async -> String? = { [weak self] in
+        await self?.window?.createEntry($0, $1)
+    }
+
     @ObservationIgnored private(set) lazy var pullRequestCard = PullRequestCard(model: self)
 
     public init() {}

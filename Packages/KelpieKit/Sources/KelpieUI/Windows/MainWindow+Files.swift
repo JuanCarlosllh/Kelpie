@@ -85,6 +85,32 @@ extension MainWindow: FileListConfiguring {
         return renamed
     }
 
+    func newEntry(_ request: FilesNewRequest, isFolder: Bool) async throws -> String {
+        let path = try await isFolder ? disk.createFolder(in: request.folder) : disk.createFile(in: request.folder)
+        expandFolders(down: request.folder)
+        rereadFolders(holding: [path])
+        return path
+    }
+
+    /// The menu names the entry in the tree, where filter results would hide it.
+    func createEntry(_ command: CommandDescriptor, _ arguments: [String: String]) async -> String? {
+        do {
+            guard case let .path(path) = try await registry.run(command.id, arguments: arguments) else { return nil }
+            try filterFiles("")
+            return path
+        } catch {
+            Log.commands.error("\(command.id.rawValue, privacy: .public) failed from the file list: \(String(describing: error), privacy: .public)")
+            present(error, from: command)
+            return nil
+        }
+    }
+
+    private func expandFolders(down folder: String) {
+        guard let root = model.files.root, folder.hasPrefix(root + "/") else { return }
+        expandFolders(down: (folder as NSString).deletingLastPathComponent)
+        expandFolder(folder)
+    }
+
     /// Nothing watches the disk, so a change reads again the folders it touched and the filter listing.
     func rereadFolders(holding paths: [String]) {
         guard let root = model.files.root else { return }

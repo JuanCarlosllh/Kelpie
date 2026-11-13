@@ -9,6 +9,13 @@ struct FileRowMenuTests {
     private let file = FolderEntry(name: "README.md", path: "/r/README.md", isFolder: false)
     private let folder = FolderEntry(name: "src", path: "/r/src", isFolder: true)
 
+    private func createItems(in folder: [String: String]) -> [FileRowMenuEntry] {
+        [
+            .item(FileRowMenuItem(title: "New File", action: .create(.newFile, folder))),
+            .item(FileRowMenuItem(title: "New Folder", action: .create(.newFolder, folder))),
+        ]
+    }
+
     private func copyItems(_ path: String) -> [FileRowMenuEntry] {
         [
             .item(FileRowMenuItem(title: "Copy", action: .run(.copyFile, ["path": path]))),
@@ -47,8 +54,8 @@ struct FileRowMenuTests {
         ))
     }
 
-    @Test func aFileGetsTheCopyItemsThenOpenOpenWithAndRevealThenRenameAndMoveToTrash() {
-        #expect(FileRowMenu.entries(for: file, editors: editors) == copyItems("/r/README.md") + [
+    @Test func aFileGetsNewItemsBesideItThenCopyItemsThenOpenOpenWithAndRevealThenRenameAndMoveToTrash() {
+        #expect(FileRowMenu.entries(for: file, editors: editors) == createItems(in: ["path": "/r"]) + [.separator] + copyItems("/r/README.md") + [
             .separator,
             .item(FileRowMenuItem(title: "Open", action: .open("/r/README.md"))),
             .item(FileRowMenuItem(title: "Open in Browser", action: .run(.openFileInBrowser, ["path": "/r/README.md"]))),
@@ -60,19 +67,19 @@ struct FileRowMenuTests {
         ])
     }
 
-    @Test func aFolderGetsTheCopyItemsThenOpenWithAndRevealButNoOpenThenRenameAndMoveToTrash() {
-        #expect(FileRowMenu.entries(for: folder, editors: editors) == copyItems("/r/src") + [
+    @Test func aFolderGetsNewItemsInsideItThenCopyItemsThenOpenWithAndRevealButNoOpenThenRenameAndMoveToTrash() {
+        #expect(FileRowMenu.entries(for: folder, editors: editors) == createItems(in: ["path": "/r/src"]) + [.separator] + copyItems("/r/src") + [
             .separator, openWith("/r/src"), reveal("/r/src"), .separator, renameItem("/r/src"), trashItem("/r/src"),
         ])
     }
 
     @Test func openWithIsLeftOutWhenNoEditorIsInstalled() {
-        #expect(FileRowMenu.entries(for: folder, editors: []) == copyItems("/r/src") + [
+        #expect(FileRowMenu.entries(for: folder, editors: []) == createItems(in: ["path": "/r/src"]) + [.separator] + copyItems("/r/src") + [
             .separator, reveal("/r/src"), .separator, renameItem("/r/src"), trashItem("/r/src"),
         ])
     }
 
-    @Test func theEmptyAreaGetsNoItemsYet() {
-        #expect(FileRowMenu.entries(for: nil, editors: editors).isEmpty)
+    @Test func theEmptyAreaGetsOnlyNewFileAndNewFolderInTheRoot() {
+        #expect(FileRowMenu.entries(for: nil, editors: editors) == createItems(in: [:]))
     }
 }

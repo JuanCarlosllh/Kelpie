@@ -36,6 +36,20 @@ public struct FilesDuplicateRequest: Equatable, Sendable {
     }
 }
 
+public struct FilesNewRequest: Equatable, Sendable {
+    public let folder: String
+
+    public init(arguments: [String: String], root: String) throws(CommandError) {
+        try arguments.rejectUnknown(allowing: "path")
+        guard let path = arguments["path"] else {
+            folder = root
+            return
+        }
+        folder = try FilePaths.existing(path, inside: root)
+        guard Folder.exists(folder) else { throw .invalidArguments("path must be a folder") }
+    }
+}
+
 public struct FilesCopyPathRequest: Equatable, Sendable {
     public let text: String
 

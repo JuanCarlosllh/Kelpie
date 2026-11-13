@@ -4,12 +4,12 @@
 
 **Blocked by:** 07
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] `files.newFile` and `files.newFolder` create the entry through the port of ticket 01 and answer with the new path.
-- [ ] Without a path they create in the root. A path must be a folder inside the root.
-- [ ] From a folder row the entry lands in that folder, which opens. From a file row it lands beside the file. From the empty area it lands in the root.
-- [ ] The new row is selected, scrolled into view and in edit mode once the folder is read again.
-- [ ] Escape during that first rename keeps the entry with its default name.
-- [ ] The menu on the empty area shows exactly these two items.
-- [ ] The feature doc describes both commands.
+- [x] `files.newFile` and `files.newFolder` create the entry through the port of ticket 01 and answer with the new path.
+- [x] Without a path they create in the root. A path must be a folder inside the root.
+- [x] From a folder row the entry lands in that folder, which opens. From a file row it lands beside the file. From the empty area it lands in the root.
+- [x] The new row is selected, scrolled into view and in edit mode once the folder is read again.
+- [x] Escape during that first rename keeps the entry with its default name.
+- [x] The menu on the empty area shows exactly these two items.
+- [x] The feature doc describes both commands.
