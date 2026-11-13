@@ -7,6 +7,27 @@ public struct FilesFilterRequest: Equatable, Sendable {
     }
 }
 
+public struct FilesCopyRequest: Equatable, Sendable {
+    public let path: String
+
+    public init(arguments: [String: String], root: String) throws(CommandError) {
+        try arguments.rejectUnknown(allowing: "path")
+        path = try RootedPath.existing(arguments["path"], in: root)
+    }
+}
+
+public struct FilesCopyPathRequest: Equatable, Sendable {
+    public let text: String
+
+    public init(arguments: [String: String], root: String) throws(CommandError) {
+        var rest = arguments
+        let isRelative = try rest.takeFlag("relative")
+        try rest.rejectUnknown(allowing: "path")
+        let path = try RootedPath.existing(rest["path"], in: root)
+        text = isRelative ? RootedPath.relative(path, to: root) ?? path : path
+    }
+}
+
 /// Only an editor from the table, so the socket can never launch an arbitrary app on the folder.
 public struct FilesOpenWithRequest: Equatable, Sendable {
     public let editor: ExternalEditor

@@ -44,6 +44,10 @@ struct FileOutline: NSViewRepresentable {
         outline.target = coordinator
         outline.action = #selector(Coordinator.clicked(_:))
         outline.keys = coordinator
+        let menu = NSMenu()
+        menu.delegate = coordinator
+        outline.menu = menu
+        coordinator.outline = outline
         return outline
     }
 
@@ -52,7 +56,8 @@ struct FileOutline: NSViewRepresentable {
         private static let cell = NSUserInterfaceItemIdentifier("fileCell")
         private static let row = NSUserInterfaceItemIdentifier("fileRow")
 
-        private let model: WorkspaceModel
+        let model: WorkspaceModel
+        weak var outline: NSOutlineView?
         private var tree = FileTree()
         private var entries: [String: FolderEntry] = [:]
         /// The outline tracks rows by object, so each path keeps one string object across reloads.
@@ -87,9 +92,13 @@ struct FileOutline: NSViewRepresentable {
             isUpdating = false
         }
 
+        func entry(atRow row: Int, in outline: NSOutlineView) -> FolderEntry? {
+            guard (0 ..< outline.numberOfRows).contains(row), let path = outline.item(atRow: row) as? String else { return nil }
+            return entries[path]
+        }
+
         func activation(ofRow row: Int, in outline: NSOutlineView) -> FileActivation? {
-            guard (0 ..< outline.numberOfRows).contains(row), let path = outline.item(atRow: row) as? String, let entry = entries[path] else { return nil }
-            return entry.isFolder ? .toggle(path) : .open(path)
+            entry(atRow: row, in: outline).map { $0.isFolder ? .toggle($0.path) : .open($0.path) }
         }
 
         func activate(row: Int, in outline: NSOutlineView) {
@@ -201,6 +210,13 @@ final class FileOutlineView: InspectorOutlineView {
 
     static func find(in view: NSView) -> FileOutlineView? {
         view as? FileOutlineView ?? view.subviews.lazy.compactMap(find(in:)).first
+    }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        guard window?.firstResponder === self, let coordinator, coordinator.performShortcut(event, onRow: selectedRow) else {
+            return super.performKeyEquivalent(with: event)
+        }
+        return true
     }
 
     func selectFirstFile() {

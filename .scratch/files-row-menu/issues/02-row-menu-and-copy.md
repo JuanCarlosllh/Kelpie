@@ -4,14 +4,14 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] A pure function returns the menu's items for a file row, a folder row and the empty area, and the outline builds its `NSMenu` from it.
-- [ ] The menu targets the clicked row, not the selection. The empty area gets no items yet, and the Scratchpad has no menu.
-- [ ] Open shows only for files and does what a click does.
-- [ ] `files.copy path=P` puts the file URL on the general pasteboard.
-- [ ] `files.copyPath path=P [relative=true]` puts the absolute path, or the path relative to the root, on the pasteboard as text.
-- [ ] Both commands refuse a path outside the root, a missing path and the Scratchpad.
-- [ ] ⌘⌥C and ⌘⌥⇧C act on the selected row while the file list has the focus, and the menu shows them.
-- [ ] The menu works on the rows of a filter result.
-- [ ] The feature doc describes the menu and the two commands.
+- [x] A pure function returns the menu's items for a file row, a folder row and the empty area, and the outline builds its `NSMenu` from it.
+- [x] The menu targets the clicked row, not the selection. The empty area gets no items yet, and the Scratchpad has no menu.
+- [x] Open shows only for files and does what a click does.
+- [x] `files.copy path=P` puts the file URL on the general pasteboard.
+- [x] `files.copyPath path=P [relative=true]` puts the absolute path, or the path relative to the root, on the pasteboard as text.
+- [x] Both commands refuse a path outside the root, a missing path and the Scratchpad.
+- [x] ⌘⌥C and ⌘⌥⇧C act on the selected row while the file list has the focus, and the menu shows them.
+- [x] The menu works on the rows of a filter result.
+- [x] The feature doc describes the menu and the two commands.

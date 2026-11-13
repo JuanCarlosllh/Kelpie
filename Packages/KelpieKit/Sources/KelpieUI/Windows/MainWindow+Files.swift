@@ -48,6 +48,19 @@ extension MainWindow: FileListConfiguring {
         _ = try await NSWorkspace.shared.open([folder], withApplicationAt: installed.application, configuration: NSWorkspace.OpenConfiguration())
     }
 
+    func filesRoot() throws(CommandError) -> String {
+        guard let root = model.files.root else { throw .invalidArguments(Self.noFolder) }
+        return root
+    }
+
+    func copyFile(_ request: FilesCopyRequest) {
+        FilesPasteboard.copy(file: request.path, to: .general)
+    }
+
+    func copyFilePath(_ request: FilesCopyPathRequest) {
+        FilesPasteboard.copy(text: request.text, to: .general)
+    }
+
     func focusFileList() {
         guard let outline = window.contentView.flatMap(FileOutlineView.find(in:)) else { return }
         window.makeFirstResponder(outline)
