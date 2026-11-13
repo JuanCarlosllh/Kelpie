@@ -34,10 +34,10 @@ final class FileOutlineMenuTests {
         outline.row(forItem: (0 ..< outline.numberOfRows).lazy.compactMap { self.outline.item(atRow: $0) }.first { $0 as? String == path })
     }
 
-    private func key(_ characters: String, _ modifiers: NSEvent.ModifierFlags, in window: NSWindow) throws -> NSEvent {
+    private func key(_ characters: String, _ modifiers: NSEvent.ModifierFlags, keyCode: UInt16 = 8, in window: NSWindow) throws -> NSEvent {
         try #require(NSEvent.keyEvent(
             with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0, windowNumber: window.windowNumber, context: nil,
-            characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: 8,
+            characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: keyCode,
         ))
     }
 
@@ -56,10 +56,31 @@ final class FileOutlineMenuTests {
 
         let items = coordinator.menuItems(forRow: row(of: "/r/README.md"))
 
-        #expect(items.map { $0.isSeparatorItem ? "-" : $0.title } == ["Copy", "Copy Path", "Copy Relative Path", "-", "Open"])
+        #expect(items.map { $0.isSeparatorItem ? "-" : $0.title } == ["Copy", "Copy Path", "Copy Relative Path", "-", "Open", "-", "Move to Trash"])
         #expect(items[1].keyEquivalent == "c")
         #expect(items[1].keyEquivalentModifierMask == [.command, .option])
         #expect(items[2].keyEquivalentModifierMask == [.command, .option, .shift])
+    }
+
+    @Test func moveToTrashShowsCommandBackspaceInRed() throws {
+        show(tree())
+
+        let trash = try #require(coordinator.menuItems(forRow: row(of: "/r/src")).last)
+
+        #expect(trash.keyEquivalent == "\u{8}")
+        #expect(trash.keyEquivalentModifierMask == [.command])
+        #expect(trash.attributedTitle?.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor == .systemRed)
+    }
+
+    @Test func theDeleteKeyWithCommandTrashesTheSelectedRow() throws {
+        show(tree())
+        let window = window(focused: true)
+        outline.selectRowIndexes([row(of: "/r/README.md")], byExtendingSelection: false)
+
+        #expect(try outline.performKeyEquivalent(with: key("\u{7F}", [.command], keyCode: 51, in: window)))
+
+        #expect(ran.map(\.0) == ["files.trash"])
+        #expect(ran.map(\.1) == [["path": "/r/README.md"]])
     }
 
     @Test func anItemActsOnTheClickedRowAndNotOnTheSelection() {

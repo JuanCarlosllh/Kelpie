@@ -22,15 +22,24 @@ struct FileRowMenuTests {
         ]
     }
 
-    @Test func aFileGetsTheCopyItemsThenOpen() {
+    private func trashItem(_ path: String) -> FileRowMenuEntry {
+        .item(FileRowMenuItem(
+            title: "Move to Trash", action: .run(.trashFile, ["path": path]),
+            shortcut: MenuShortcut(key: "\u{8}", modifiers: [.command]), isDestructive: true,
+        ))
+    }
+
+    @Test func aFileGetsTheCopyItemsThenOpenThenMoveToTrash() {
         #expect(FileRowMenu.entries(for: file) == copyItems("/r/README.md") + [
             .separator,
             .item(FileRowMenuItem(title: "Open", action: .open("/r/README.md"))),
+            .separator,
+            trashItem("/r/README.md"),
         ])
     }
 
-    @Test func aFolderGetsTheCopyItemsAndNoOpen() {
-        #expect(FileRowMenu.entries(for: folder) == copyItems("/r/src"))
+    @Test func aFolderGetsTheCopyItemsThenMoveToTrashAndNoOpen() {
+        #expect(FileRowMenu.entries(for: folder) == copyItems("/r/src") + [.separator, trashItem("/r/src")])
     }
 
     @Test func theEmptyAreaGetsNoItemsYet() {

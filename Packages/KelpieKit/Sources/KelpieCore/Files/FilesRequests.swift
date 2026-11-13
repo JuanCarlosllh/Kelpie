@@ -16,6 +16,16 @@ public struct FilesCopyRequest: Equatable, Sendable {
     }
 }
 
+public struct FilesTrashRequest: Equatable, Sendable {
+    public let path: String
+
+    public init(arguments: [String: String], root: String) throws(CommandError) {
+        try arguments.rejectUnknown(allowing: "path")
+        path = try FilePaths.existing(arguments["path"], inside: root)
+        guard path != FilePaths.resolve(root, inside: root) else { throw .invalidArguments("path is the folder of the space") }
+    }
+}
+
 public struct FilesCopyPathRequest: Equatable, Sendable {
     public let text: String
 

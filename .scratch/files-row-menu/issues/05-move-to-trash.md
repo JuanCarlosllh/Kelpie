@@ -4,10 +4,10 @@
 
 **Blocked by:** 01, 02
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] `files.trash path=P` moves the entry to the Trash through the port of ticket 01.
-- [ ] The command refuses the root, a path outside the root and a missing path.
-- [ ] After it runs, the folder that held the entry is read again, and the listing too while a filter is on.
-- [ ] ⌘⌫ trashes the selected row while the file list has the focus, and the menu shows the shortcut.
-- [ ] The feature doc describes the command.
+- [x] `files.trash path=P` moves the entry to the Trash through the port of ticket 01.
+- [x] The command refuses the root, a path outside the root and a missing path.
+- [x] After it runs, the folder that held the entry is read again, and the listing too while a filter is on.
+- [x] ⌘⌫ trashes the selected row while the file list has the focus, and the menu shows the shortcut.
+- [x] The feature doc describes the command.

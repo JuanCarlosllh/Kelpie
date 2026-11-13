@@ -26,6 +26,11 @@ extension FileOutline.Coordinator: NSMenuDelegate {
         guard case let .item(chosen) = entry else { return .separator() }
         let item = NSMenuItem(title: chosen.title, action: #selector(choose(_:)), keyEquivalent: chosen.shortcut?.key ?? "")
         item.keyEquivalentModifierMask = chosen.shortcut?.modifiers ?? []
+        if chosen.isDestructive {
+            item.attributedTitle = NSAttributedString(string: chosen.title, attributes: [
+                .foregroundColor: NSColor.systemRed, .font: NSFont.menuFont(ofSize: 0),
+            ])
+        }
         item.target = self
         item.representedObject = ChosenFileItem(item: chosen)
         return item

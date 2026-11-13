@@ -61,6 +61,20 @@ extension MainWindow: FileListConfiguring {
         FilesPasteboard.copy(text: request.text, to: .general)
     }
 
+    func trashFile(_ request: FilesTrashRequest) async throws {
+        try await disk.trash(request.path)
+        reloadFolders(touchedBy: [request.path])
+    }
+
+    /// Nothing watches the disk, so a change made from the Files section reads again what it altered.
+    func reloadFolders(touchedBy paths: [String]) {
+        for folder in model.files.folders(touchedBy: paths) {
+            load(folder)
+        }
+        guard !model.fileFilter.query.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        fileTasks.filter(model.fileFilter.query, root: model.files.root, visibility: model.fileVisibility, rereading: true)
+    }
+
     func focusFileList() {
         guard let outline = window.contentView.flatMap(FileOutlineView.find(in:)) else { return }
         window.makeFirstResponder(outline)
