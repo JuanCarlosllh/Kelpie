@@ -17,11 +17,11 @@ struct WorktreeRowView: View {
                     if let jira = row.jiraIssue, !row.isDeleting {
                         JiraIssueBadge(jira: jira, space: .worktree(row.path), model: model)
                     }
-                    Text(row.isDeleting ? "Deleting…" : detail)
+                    Text(row.isDeleting ? "Deleting…" : isChecking ? "Checking…" : detail)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                     Spacer(minLength: 0)
-                    if row.isDeleting {
+                    if row.isDeleting || isChecking {
                         ProgressView()
                             .controlSize(.mini)
                     } else if let pullRequest = row.pullRequest {
@@ -39,6 +39,10 @@ struct WorktreeRowView: View {
 
     private var detail: String {
         project.map { "\($0) · \(row.detail)" } ?? row.detail
+    }
+
+    private var isChecking: Bool {
+        model.checkingDeletion.contains(row.path)
     }
 
     private var isDimmed: Bool {

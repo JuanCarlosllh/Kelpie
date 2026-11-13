@@ -1,5 +1,6 @@
 import Foundation
 import KelpieCore
+import Synchronization
 
 public final class GitWorktrees: WorktreeManaging {
     public static let environmentKey = "KELPIE_WORKSPACES"
@@ -83,14 +84,51 @@ public final class GitWorktrees: WorktreeManaging {
 
     /// A killed remove leaves a half deleted folder, so it has no timeout. A branch is deleted only once its worktree is gone.
     public func delete(at path: String, in folder: String, branches: [String]) async throws(WorktreeError) {
-        let removed = try await git(["-C", folder, "worktree", "remove", "--force", "--", path], timeout: nil)
-        guard removed.status == 0 else { throw .gitFailed }
+        let aside = Self.movedAside(path)
+        do throws(WorktreeError) {
+            let removed = try await git(["-C", folder, "worktree", "remove", "--force", "--", path], timeout: nil)
+            guard removed.status == 0 else { throw .gitFailed }
+        } catch {
+            if let aside {
+                try? FileManager.default.moveItem(atPath: aside, toPath: path)
+                Self.asides.withLock { _ = $0.remove(aside) }
+            }
+            throw error
+        }
+        if let aside { Self.erase(aside) }
         var isKept = false
         for branch in branches {
             let deleted = try await git(["-C", folder, "branch", "-D", "--", branch], timeout: Self.readTimeout)
             isKept = isKept || deleted.status != 0
         }
         if isKept { throw .branchesKept }
+    }
+
+    private static let asideMark = ".kelpie-deleting-"
+    private static let asides = Mutex<Set<String>>([])
+
+    /// Erasing a build folder takes seconds, so the folder moves aside at once and git only forgets the missing worktree.
+    private static func movedAside(_ path: String) -> String? {
+        let url = URL(fileURLWithPath: path)
+        let aside = url.deletingLastPathComponent().appendingPathComponent(".\(url.lastPathComponent)\(asideMark)\(UUID().uuidString)").path
+        guard (try? FileManager.default.moveItem(atPath: path, toPath: aside)) != nil else { return nil }
+        asides.withLock { _ = $0.insert(aside) }
+        return aside
+    }
+
+    /// A quit during an erase leaves its folder behind, so each erase also takes the leftovers beside it.
+    /// Another deletion's folder stays, because a failed remove moves it back.
+    private static func erase(_ aside: String) {
+        Task.detached(priority: .background) {
+            try? FileManager.default.removeItem(atPath: aside)
+            asides.withLock { _ = $0.remove(aside) }
+            let parent = (aside as NSString).deletingLastPathComponent
+            let names = (try? FileManager.default.contentsOfDirectory(atPath: parent)) ?? []
+            for leftover in names.filter({ $0.contains(asideMark) }).map({ "\(parent)/\($0)" }) {
+                guard !asides.withLock({ $0.contains(leftover) }) else { continue }
+                try? FileManager.default.removeItem(atPath: leftover)
+            }
+        }
     }
 
     public func fetchMain(in folder: String) async -> Bool {

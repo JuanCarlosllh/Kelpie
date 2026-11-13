@@ -34,6 +34,7 @@ public final class WorkspaceModel {
     var collapsed: Set<ProjectID> = []
     var openDetached: Set<ProjectID> = []
     var sidebarSelection = SidebarSelection()
+    var checkingDeletion: Set<String> = []
     var projectOrder = ProjectOrder.manual
     var groupBy = SidebarGrouping.project
     var agents: [Space: [AgentLine]] = [:]

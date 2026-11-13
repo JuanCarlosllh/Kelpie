@@ -2,36 +2,37 @@ import KelpieCore
 
 extension MainWindow {
     func confirmDeletion(of path: String) {
-        show()
-        Task {
-            do {
-                let (text, arguments) = try await plannedDeletion(of: path)
-                guard await WorktreeDeletionAlert.confirm(text, in: window) else { return }
-                run(.deleteWorktree, arguments)
-            } catch {
-                present(error, from: .deleteWorktree)
-            }
-        }
+        confirmDeletion(of: [path])
     }
 
     func confirmDeletion(of paths: [String]) {
-        if paths.count == 1 { return confirmDeletion(of: paths[0]) }
         guard !paths.isEmpty else { return }
         show()
         Task {
             do {
-                var planned: [(text: WorktreeDeletionText, arguments: [String: String])] = []
-                for path in paths {
-                    try await planned.append(plannedDeletion(of: path))
-                }
-                guard await WorktreeDeletionAlert.confirm(WorktreeDeletionText(many: planned.map(\.text)), in: window) else { return }
+                let planned = try await checking(paths)
+                let text = planned.count == 1 ? planned[0].text : WorktreeDeletionText(many: planned.map(\.text))
+                guard await WorktreeDeletionAlert.confirm(text, in: window) else { return }
                 model.sidebarSelection.clear()
+                guard planned.count > 1 else { return run(.deleteWorktree, planned[0].arguments) }
                 let failures = await deleteAll(planned)
                 if !failures.isEmpty { WorktreeDeletionAlert.report(failures, in: window) }
             } catch {
                 present(error, from: .deleteWorktree)
             }
         }
+    }
+
+    /// Each check asks git several questions, so the worktrees are checked side by side while their rows say so.
+    private func checking(_ paths: [String]) async throws -> [(text: WorktreeDeletionText, arguments: [String: String])] {
+        model.checkingDeletion.formUnion(paths)
+        defer { model.checkingDeletion.subtract(paths) }
+        let checks = paths.map { path in Task { try await plannedDeletion(of: path) } }
+        var planned: [(text: WorktreeDeletionText, arguments: [String: String])] = []
+        for check in checks {
+            try await planned.append(check.value)
+        }
+        return planned
     }
 
     /// Programs in the worktree's terminals stop with a confirmed deletion, so the request forces them.
@@ -68,6 +69,7 @@ extension MainWindow {
     func deleteWorktree(_ request: WorktreeDeletionRequest) async throws {
         var next = workspace
         let project = try next.beginDeletion(of: request.path)
+        let listing = workspace.projects.map(\.id).filter { id in workspace.worktrees(of: id).contains { $0.path == request.path } }
         save(next)
         sync()
         defer {
@@ -89,9 +91,9 @@ extension MainWindow {
                 try await worktreeTasks.delete(at: request.path, in: project, branches: branches.map(\.name))
             }
         } catch {
-            await refreshWorktrees()
+            await refreshWorktrees(of: listing)
             throw error
         }
-        await refreshWorktrees()
+        await refreshWorktrees(of: listing)
     }
 }
