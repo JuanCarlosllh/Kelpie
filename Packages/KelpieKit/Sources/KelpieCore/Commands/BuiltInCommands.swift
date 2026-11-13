@@ -50,6 +50,7 @@ public extension CommandDescriptor {
     static let copyFilePath = CommandDescriptor(id: "files.copyPath", title: "Copy Path")
     static let duplicateFile = CommandDescriptor(id: "files.duplicate", title: "Duplicate")
     static let openFileInBrowser = CommandDescriptor(id: "files.openInBrowser", title: "Open in Browser")
+    static let trashFile = CommandDescriptor(id: "files.trash", title: "Move to Trash")
     static let openBrowser = CommandDescriptor(id: "browser.open", title: "New Browser Tab")
     static let loadBrowser = CommandDescriptor(id: "browser.load", title: "Load Page")
     static let browserBack = CommandDescriptor(id: "browser.back", title: "Page Back")

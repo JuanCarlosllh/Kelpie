@@ -67,6 +67,11 @@ extension MainWindow: FileListConfiguring {
         FilesPasteboard.copy(text: request.text, to: .general)
     }
 
+    func trashFile(_ request: FilesTrashRequest) async throws {
+        try await disk.trash(request.path)
+        rereadFolders(holding: [request.path])
+    }
+
     func duplicateFile(_ request: FilesDuplicateRequest) async throws -> String {
         let copy = try await disk.duplicate(request.path)
         rereadFolders(holding: [copy])

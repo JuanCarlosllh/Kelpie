@@ -2,12 +2,16 @@ import AppKit
 import KelpieCore
 
 struct MenuShortcut: Equatable {
+    static let backspace = "\u{8}"
+
     let key: String
     let modifiers: NSEvent.ModifierFlags
 
+    /// The Delete key types DEL, while a menu item shows ⌫ only for a backspace key equivalent.
     func matches(_ event: NSEvent) -> Bool {
         let pressed = event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting([.capsLock, .numericPad, .function])
-        return pressed == modifiers && event.charactersIgnoringModifiers?.lowercased() == key
+        let typed = event.charactersIgnoringModifiers?.lowercased().replacingOccurrences(of: "\u{7F}", with: Self.backspace)
+        return pressed == modifiers && typed == key
     }
 }
 
@@ -20,6 +24,7 @@ struct FileRowMenuItem: Equatable {
     let title: String
     let action: Action
     var shortcut: MenuShortcut?
+    var isDestructive = false
 }
 
 enum FileRowMenuEntry: Equatable {
@@ -74,7 +79,10 @@ enum FileRowMenu: CaseIterable {
                 + (openWith.isEmpty ? [] : [.submenu(CommandDescriptor.openFilesWith.title, openWith)])
                 + [.item(FileRowMenuItem(title: "Reveal in Finder", action: .run(.showFilesInFinder, path)))]
         case .change:
-            return []
+            return [.item(FileRowMenuItem(
+                title: CommandDescriptor.trashFile.title, action: .run(.trashFile, path),
+                shortcut: MenuShortcut(key: MenuShortcut.backspace, modifiers: [.command]), isDestructive: true,
+            ))]
         }
     }
 }
