@@ -26,6 +26,7 @@ struct FilesCopyRequestsTests {
         #expect(try FilesCopyPathRequest(arguments: ["path": file], root: root).text == file)
         #expect(try FilesCopyPathRequest(arguments: ["path": file, "relative": "false"], root: root).text == file)
         #expect(try FilesCopyPathRequest(arguments: ["path": file, "relative": "true"], root: root).text == "src/main.swift")
+        #expect(try FilesCopyPathRequest(arguments: ["path": root, "relative": "true"], root: root).text == ".")
         #expect(throws: CommandError.invalidArguments("relative must be true or false")) {
             try FilesCopyPathRequest(arguments: ["path": file, "relative": "yes"], root: root)
         }

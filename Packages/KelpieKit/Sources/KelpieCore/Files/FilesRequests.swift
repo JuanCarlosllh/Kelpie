@@ -12,7 +12,7 @@ public struct FilesCopyRequest: Equatable, Sendable {
 
     public init(arguments: [String: String], root: String) throws(CommandError) {
         try arguments.rejectUnknown(allowing: "path")
-        path = try RootedPath.existing(arguments["path"], in: root)
+        path = try FilePaths.existing(arguments["path"], inside: root)
     }
 }
 
@@ -23,8 +23,8 @@ public struct FilesCopyPathRequest: Equatable, Sendable {
         var rest = arguments
         let isRelative = try rest.takeFlag("relative")
         try rest.rejectUnknown(allowing: "path")
-        let path = try RootedPath.existing(rest["path"], in: root)
-        text = isRelative ? RootedPath.relative(path, to: root) ?? path : path
+        let path = try FilePaths.existing(rest["path"], inside: root)
+        text = isRelative ? FilePaths.relative(path, to: root) ?? path : path
     }
 }
 
