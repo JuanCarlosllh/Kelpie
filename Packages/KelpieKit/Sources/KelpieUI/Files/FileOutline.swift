@@ -88,11 +88,17 @@ struct FileOutline: NSViewRepresentable {
                 entries = [:]
                 items = [:]
             }
-            let open = Set((0 ..< outline.numberOfRows).map(outline.item(atRow:)).filter(outline.isItemExpanded).compactMap { $0 as? String })
+            let expanded = Set((0 ..< outline.numberOfRows).map(outline.item(atRow:)).filter(outline.isItemExpanded).compactMap { $0 as? String })
+            let filled = animates ? expanded.filter { self.tree.children(of: $0) == nil && tree.children(of: $0) != nil } : []
+            let open = expanded.subtracting(filled)
             let shown = (0 ..< outline.numberOfRows).compactMap { entry(atRow: $0, in: outline) }
             let selected = outline.selectedRowIndexes.compactMap { outline.item(atRow: $0) }
             self.tree = tree
             isUpdating = true
+            // A drag's hover opens a folder before its rows are read, so it closes and slides open again with them.
+            for path in filled {
+                outline.collapseItem(items[path])
+            }
             let reloads = !animates || tree.isFixed || tree.root.map { rows(of: tree, in: $0, opening: open) } != shown
             if reloads {
                 outline.reloadData()

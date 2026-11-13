@@ -78,6 +78,24 @@ final class FileOutlineDragTests {
         #expect(outline.isItemExpanded(docs))
     }
 
+    /// A reload would show the rows at once, so the folder slides open with them instead.
+    @Test func theRowsOfAFolderOpenedByADragArriveWithoutAReload() throws {
+        coordinator.dragBegan(in: outline)
+        let docs = try #require(item("/r/docs"))
+        outline.expandItem(docs)
+        let cell = outline.view(atColumn: 0, row: outline.row(forItem: docs), makeIfNecessary: true)
+
+        var read = tree()
+        _ = read.expand("/r/docs")
+        read.load([FolderEntry(name: "guide.md", path: "/r/docs/guide.md", isFolder: false)], in: "/r/docs")
+        coordinator.update(read, in: outline)
+        coordinator.dragEnded(in: outline)
+
+        #expect(outline.isItemExpanded(docs))
+        #expect(item("/r/docs/guide.md") != nil)
+        #expect(outline.view(atColumn: 0, row: outline.row(forItem: docs), makeIfNecessary: false) === cell)
+    }
+
     /// AppKit asks the data source for one writer per dragged row and puts them all on the drag's pasteboard.
     private func drag(_ paths: String...) throws -> DragInfo {
         let board = board()
