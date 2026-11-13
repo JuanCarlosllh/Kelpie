@@ -15,13 +15,15 @@ struct Sidebar: View {
 
     var body: some View {
         let highlighted = highlightedID
+        let marked = model.sidebarSelection.marked(in: rows)
+        let shown = marked.isEmpty ? highlighted : nil
         let spaced = SidebarRow.spaced(in: rows, byProject: model.groupBy == .project)
         let groups = ProjectDrag.groups(of: rows, frames: frames)
         ScrollViewReader { proxy in
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 0) {
-                    controlPanelItem(isSelected: highlighted == SidebarRow.controlPanelID)
-                    SidebarItem(isSelected: highlighted == SidebarRow.orchestratorID, isEmphasized: isEmphasized) {
+                    controlPanelItem(isSelected: shown == SidebarRow.controlPanelID)
+                    SidebarItem(isSelected: shown == SidebarRow.orchestratorID, isEmphasized: isEmphasized) {
                         SpaceAgents(model: model, space: .orchestrator, indent: 0) {
                             Label("Orchestrator", systemImage: "point.3.connected.trianglepath.dotted")
                         }
@@ -30,7 +32,7 @@ struct Sidebar: View {
                     .accessibilityAction { leave(to: .orchestrator) }
                     .accessibilityActions { AgentActions(model: model, space: .orchestrator) }
                     .id(SidebarRow.orchestratorID)
-                    SidebarItem(isSelected: highlighted == SidebarRow.scratchpadID, isEmphasized: isEmphasized) {
+                    SidebarItem(isSelected: shown == SidebarRow.scratchpadID, isEmphasized: isEmphasized) {
                         SpaceAgents(model: model, space: .scratchpad, indent: 0) {
                             Label("Scratchpad", systemImage: "note.text")
                         }
@@ -58,7 +60,7 @@ struct Sidebar: View {
                                     .transition(.opacity)
                                     .zIndex(1)
                             } else {
-                                SidebarItem(isSelected: highlighted == row.id, isEmphasized: isEmphasized) {
+                                SidebarItem(isSelected: shown == row.id || row.markablePath.map(marked.contains) == true, isEmphasized: isEmphasized) {
                                     SpaceAgents(model: model, space: row.space, state: model.rowState(of: row), indent: indent(of: row)) {
                                         content(of: row)
                                             .padding(.leading, indent(of: row))
@@ -102,6 +104,7 @@ struct Sidebar: View {
                 if !focused { model.pullRequestCard.dismissPinned() }
             }
             .onChange(of: model.selected) {
+                model.sidebarSelection.clear()
                 model.sidebarHasFocus = isFocused
                 model.pullRequestCard.dismissPinned()
             }
@@ -125,8 +128,11 @@ struct Sidebar: View {
                 return .handled
             }
             .onKeyPress(.space) { previewPullRequest() }
-            .onKeyPress(keys: [.return, .tab, .escape]) { _ in
-                if model.isControlPanelShown {
+            .onKeyPress(keys: [.delete], action: deleteMarked)
+            .onKeyPress(keys: [.return, .tab, .escape]) { press in
+                if press.key == .escape, !model.sidebarSelection.isEmpty {
+                    model.sidebarSelection.clear()
+                } else if model.isControlPanelShown {
                     model.controlPanelFocusRequested = true
                 } else {
                     leave(to: model.selected)
@@ -215,7 +221,7 @@ struct Sidebar: View {
         case let .worktree(worktree):
             OpenJiraIssueButton(row: row, model: model)
             OpenPullRequestButton(row: row, model: model)
-            DeleteWorktreeButton(path: worktree.path, model: model)
+            DeleteWorktreeButton(path: worktree.path, marked: model.sidebarSelection.marked(in: rows), model: model)
         case .detached, .group:
             EmptyView()
         }
@@ -240,7 +246,7 @@ struct Sidebar: View {
             Button(CommandDescriptor.previewPullRequest.title) { model.run(.previewPullRequest, ["space": space.argument]) }
         }
         if case let .worktree(worktree) = row {
-            DeleteWorktreeButton(path: worktree.path, model: model)
+            DeleteWorktreeButton(path: worktree.path, marked: model.sidebarSelection.marked(in: rows), model: model)
         }
     }
 
@@ -260,8 +266,15 @@ struct Sidebar: View {
 }
 
 private extension Sidebar {
+    /// Command-click and Shift-click mark worktrees and keep the keys in the sidebar for Command-Delete.
     func tap(_ row: SidebarRow) {
         guard !row.isDeleting else { return }
+        let modifiers = NSApp.currentEvent?.modifierFlags ?? NSEvent.modifierFlags
+        if let path = row.markablePath, !modifiers.isDisjoint(with: [.command, .shift]) {
+            isFocused = true
+            return model.mark(path, extending: modifiers.contains(.shift), in: rows)
+        }
+        model.sidebarSelection.clear()
         if let fold = row.fold { return self.fold(fold) }
         if let space = row.space { leave(to: space) }
     }
@@ -272,6 +285,13 @@ private extension Sidebar {
 
     func fold(_ fold: SidebarFold) {
         withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { model.toggle(fold) }
+    }
+
+    func deleteMarked(_ press: KeyPress) -> KeyPress.Result {
+        let paths = model.deletionTargets(in: rows)
+        guard press.modifiers.contains(.command), !paths.isEmpty else { return .ignored }
+        model.deleteWorktrees(paths)
+        return .handled
     }
 
     /// A failed window command shows an alert, so a row without a pull request leaves Space alone.

@@ -33,6 +33,7 @@ public final class WorkspaceModel {
     var busy: Set<ProjectID> = []
     var collapsed: Set<ProjectID> = []
     var openDetached: Set<ProjectID> = []
+    var sidebarSelection = SidebarSelection()
     var projectOrder = ProjectOrder.manual
     var groupBy = SidebarGrouping.project
     var agents: [Space: [AgentLine]] = [:]
@@ -113,6 +114,10 @@ public final class WorkspaceModel {
 
     func deleteWorktree(_ path: String) {
         window?.confirmDeletion(of: path)
+    }
+
+    func deleteWorktrees(_ paths: [String]) {
+        window?.confirmDeletion(of: paths)
     }
 
     func closeTab(_ id: TabID) {

@@ -81,4 +81,21 @@ struct WorktreeDeletionTextTests {
         #expect(text([], isDirty: true).defaultsToCancel)
         #expect(text([], hasDetachedWork: true).defaultsToCancel)
     }
+
+    // Catches: a warning in a multiple deletion that does not say which worktree loses work
+    @Test func aMultipleDeletionNamesEachWorktreeAboveItsDetails() {
+        let many = WorktreeDeletionText(many: [text([merged]), text([open])])
+
+        #expect(many.message == "Delete 2 worktrees?")
+        #expect(many.details == [
+            "acme-1-try-it\nKelpie deletes its folder and 1 branch: feat-a.",
+            "acme-1-try-it\nKelpie deletes its folder and 1 branch: feat-b.\nfeat-b is not merged into master. Its commits will be lost.",
+        ])
+    }
+
+    // Catches: Return deleting several worktrees when only one of them loses work
+    @Test func oneWorktreeThatLosesWorkMakesReturnCancelTheMultipleDeletion() {
+        #expect(!WorktreeDeletionText(many: [text([merged]), text([])]).defaultsToCancel)
+        #expect(WorktreeDeletionText(many: [text([merged]), text([], isDirty: true)]).defaultsToCancel)
+    }
 }

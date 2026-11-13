@@ -7,6 +7,7 @@ final class WorktreeTasks {
     var onChange: (() -> Void)?
     private var refreshes = 0
     private var applied: [ProjectID: Int] = [:]
+    private var waiting: [ProjectID: [CheckedContinuation<Void, Never>]] = [:]
 
     init(worktrees: any WorktreeManaging) {
         self.worktrees = worktrees
@@ -18,9 +19,18 @@ final class WorktreeTasks {
         onChange?()
         defer {
             busy.remove(project)
+            waiting.removeValue(forKey: project)?.forEach { $0.resume() }
             onChange?()
         }
         return try await work()
+    }
+
+    /// Several deletions of one project are asked for at once, so each waits its turn instead of failing.
+    func whenFree<T>(_ project: ProjectID, _ work: () async throws -> T) async throws -> T {
+        while busy.contains(project) {
+            await withCheckedContinuation { waiting[project, default: []].append($0) }
+        }
+        return try await whileBusy(project, work)
     }
 
     func add(at path: String, branch: String, in project: Project) async throws {

@@ -2,12 +2,13 @@ import AppKit
 import KelpieCore
 
 struct WorktreeDeletionText: Equatable {
+    let name: String
     let message: String
     let details: [String]
     let defaultsToCancel: Bool
 
     init(_ deletion: WorktreeDeletion, terminals: Int, running: [CloseRisk] = []) {
-        let name = deletion.path.split(separator: "/").last.map(String.init) ?? deletion.path
+        name = deletion.path.split(separator: "/").last.map(String.init) ?? deletion.path
         message = "Delete the worktree “\(name)”?"
         defaultsToCancel = deletion.losesWork(deleting: deletion.branches)
         var details = [Self.deleted(deletion)]
@@ -29,6 +30,14 @@ struct WorktreeDeletionText: Equatable {
             details.append(stopping)
         }
         self.details = details
+    }
+
+    /// Each worktree keeps its own paragraph, so every warning sits under the worktree it belongs to.
+    init(many texts: [WorktreeDeletionText]) {
+        name = "\(texts.count) worktrees"
+        message = "Delete \(texts.count) worktrees?"
+        details = texts.map { ([$0.name] + $0.details).joined(separator: "\n") }
+        defaultsToCancel = texts.contains(where: \.defaultsToCancel)
     }
 
     private static func stopping(_ running: [CloseRisk], terminals: Int) -> String? {
@@ -70,5 +79,12 @@ enum WorktreeDeletionAlert {
             cancel.keyEquivalent = "\r"
         }
         return await alert.beginSheetModal(for: window) == .alertFirstButtonReturn
+    }
+
+    static func report(_ failures: [String], in window: NSWindow) {
+        let alert = NSAlert()
+        alert.messageText = failures.count == 1 ? "1 worktree was not deleted" : "\(failures.count) worktrees were not deleted"
+        alert.informativeText = failures.joined(separator: "\n\n")
+        alert.beginSheetModal(for: window)
     }
 }

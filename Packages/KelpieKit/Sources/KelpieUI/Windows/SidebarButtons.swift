@@ -38,13 +38,21 @@ struct RemoveProjectButton: View {
     }
 }
 
+/// A worktree among several marked ones deletes them all, as Finder acts on every selected file.
 struct DeleteWorktreeButton: View {
     let path: String
+    let marked: [String]
     let model: WorkspaceModel
 
     var body: some View {
-        Button(CommandDescriptor.deleteWorktree.title, role: .destructive) {
-            model.deleteWorktree(path)
+        if marked.count > 1, marked.contains(path) {
+            Button("Delete \(marked.count) Worktrees…", role: .destructive) {
+                model.deleteWorktrees(marked)
+            }
+        } else {
+            Button(CommandDescriptor.deleteWorktree.title, role: .destructive) {
+                model.deleteWorktree(path)
+            }
         }
     }
 }
