@@ -12,7 +12,7 @@ public struct FilesCopyRequest: Equatable, Sendable {
 
     public init(arguments: [String: String], root: String) throws(CommandError) {
         try arguments.rejectUnknown(allowing: "path")
-        path = try FilePaths.existing(arguments["path"], inside: root)
+        path = try FilePaths.followed(arguments["path"], inside: root)
     }
 }
 
@@ -57,7 +57,7 @@ public struct FilesCopyPathRequest: Equatable, Sendable {
         var rest = arguments
         let isRelative = try rest.takeFlag("relative")
         try rest.rejectUnknown(allowing: "path")
-        let path = try FilePaths.existing(rest["path"], inside: root)
+        let path = try FilePaths.followed(rest["path"], inside: root)
         text = isRelative ? FilePaths.relative(path, to: root) ?? path : path
     }
 }
@@ -87,7 +87,7 @@ public struct FilesOpenWithRequest: Equatable, Sendable {
             throw .invalidArguments("\(app) is not an editor Kelpie knows; use a bundle ID such as dev.zed.Zed")
         }
         self.editor = editor
-        path = try arguments["path"].map { path throws(CommandError) in try FilePaths.existing(path, inside: root) } ?? root
+        path = try arguments["path"].map { path throws(CommandError) in try FilePaths.followed(path, inside: root) } ?? root
     }
 }
 
@@ -97,7 +97,7 @@ public struct FilesShowInFinderRequest: Equatable, Sendable {
 
     public init(arguments: [String: String], root: String) throws(CommandError) {
         try arguments.rejectUnknown(allowing: "path")
-        path = try arguments["path"].map { path throws(CommandError) in try FilePaths.existing(path, inside: root) }
+        path = try arguments["path"].map { path throws(CommandError) in try FilePaths.followed(path, inside: root) }
     }
 }
 
@@ -106,7 +106,7 @@ public struct FilesOpenInBrowserRequest: Equatable, Sendable {
 
     public init(arguments: [String: String], root: String) throws(CommandError) {
         try arguments.rejectUnknown(allowing: "path")
-        let path = try FilePaths.existing(arguments["path"], inside: root)
+        let path = try FilePaths.followed(arguments["path"], inside: root)
         guard File.exists(path), let page = LocalPage(file: path, in: root) else { throw .invalidArguments("path must be a file") }
         self.page = page
     }
