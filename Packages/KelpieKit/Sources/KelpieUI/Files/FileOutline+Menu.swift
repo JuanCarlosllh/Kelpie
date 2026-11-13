@@ -1,8 +1,8 @@
 import AppKit
 import KelpieCore
 
-/// The menu targets the clicked row, which AppKit rings without moving the selection, as in Finder.
-/// VoiceOver and the keyboard open it without a click, so it then targets the first selected row.
+/// A click on a selected row targets the selection, and on another row that row alone, which AppKit rings as in Finder.
+/// VoiceOver and the keyboard open the menu without a click, so it then targets the selection.
 extension FileOutline.Coordinator: NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         guard let outline else { return }
@@ -10,17 +10,20 @@ extension FileOutline.Coordinator: NSMenuDelegate {
     }
 
     func menuItems(forRow row: Int) -> [NSMenuItem] {
-        let target = outline.flatMap { entry(atRow: row, in: $0) }
-        return FileRowMenu.entries(for: target, editors: model.editors.map(\.editor)).map(menuItem)
+        FileRowMenu.entries(for: targets(ofRow: row), editors: model.editors.map(\.editor)).map(menuItem)
     }
 
-    /// Rename never guesses which of several rows the user meant.
+    /// Several rows have no Rename, so F2 never guesses which row the user meant.
     func performShortcut(_ event: NSEvent) -> Bool {
-        guard let outline, let row = outline.selectedRowIndexes.first,
-              let item = FileRowMenu.item(matching: event, for: entry(atRow: row, in: outline)) else { return false }
-        if case .rename = item.action, outline.selectedRowIndexes.count > 1 { return false }
+        guard let item = FileRowMenu.item(matching: event, for: selectedEntries) else { return false }
         perform(item)
         return true
+    }
+
+    private func targets(ofRow row: Int) -> [FolderEntry] {
+        guard let outline else { return [] }
+        if outline.selectedRowIndexes.contains(row) { return selectedEntries }
+        return entry(atRow: row, in: outline).map { [$0] } ?? []
     }
 
     @objc func choose(_ item: NSMenuItem) {

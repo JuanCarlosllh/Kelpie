@@ -13,7 +13,8 @@ extension AppCommands {
             try window.openInBrowser(FilesOpenInBrowserRequest(arguments: arguments, root: window.filesRoot()))
         }
         registry.register(answering: .duplicateFile) { arguments in
-            try await .path(window.duplicateFile(FilesDuplicateRequest(arguments: arguments, root: window.filesRoot())))
+            let request = try FilesDuplicateRequest(arguments: arguments, root: window.filesRoot())
+            return try await request.answer(window.duplicateFiles(request))
         }
         registry.register(answering: .renameFile) { arguments in
             try await .path(window.renameFile(FilesRenameRequest(arguments: arguments, root: window.filesRoot())))
@@ -28,7 +29,7 @@ extension AppCommands {
             try await .paths(window.moveFiles(FilesMoveRequest(arguments: arguments, root: window.filesRoot())))
         }
         registry.register(.trashFile) { arguments in
-            try await window.trashFile(FilesTrashRequest(arguments: arguments, root: window.filesRoot()))
+            try await window.trashFiles(FilesTrashRequest(arguments: arguments, root: window.filesRoot()))
         }
     }
 }

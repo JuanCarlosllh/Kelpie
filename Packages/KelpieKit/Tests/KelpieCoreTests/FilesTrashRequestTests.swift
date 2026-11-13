@@ -16,17 +16,25 @@ struct FilesTrashRequestTests {
     }
 
     @Test func itNamesAFileOrAFolderBelowTheRoot() throws {
-        #expect(try FilesTrashRequest(arguments: ["path": root + "/src/main.swift"], root: root).path == root + "/src/main.swift")
-        #expect(try FilesTrashRequest(arguments: ["path": root + "/src/../src"], root: root).path == root + "/src")
+        #expect(try FilesTrashRequest(arguments: ["path": root + "/src/main.swift"], root: root).paths == [root + "/src/main.swift"])
+        #expect(try FilesTrashRequest(arguments: ["path": root + "/src/../src"], root: root).paths == [root + "/src"])
+    }
+
+    @Test func aListNamesOneEntryPerLine() throws {
+        let request = try FilesTrashRequest(arguments: ["paths": "\(root)/src/main.swift\n\(root)/src\n"], root: root)
+
+        #expect(request.paths == [root + "/src/main.swift", root + "/src"])
     }
 
     @Test(arguments: [
-        ([:], "path is required"),
+        ([:], "paths is required"),
         (["path": "src/main.swift"], "path must be an absolute path"),
         (["path": "/etc/hosts"], "path is outside the folder of the space"),
         (["path": "/ROOT/src/gone.swift"], "path does not exist"),
         (["path": "/ROOT"], "path cannot be the folder of the space"),
         (["path": "/ROOT/src/.."], "path cannot be the folder of the space"),
+        (["paths": "/ROOT/src\n/ROOT"], "path cannot be the folder of the space"),
+        (["path": "/ROOT/src", "paths": "/ROOT/src"], "pass path or paths, not both"),
         (["path": "/ROOT/src", "force": "true"], "unknown argument force"),
     ])
     func itRefusesWhatTheFilesSectionMustNotTrash(arguments: [String: String], message: String) {

@@ -139,22 +139,14 @@ final class FileOutlineSelectionTests {
         #expect(window.firstResponder === outline)
     }
 
-    @Test func theShortcutsActOnTheFirstSelectedRow() throws {
-        select("/r/b.md", "/r/c.md")
-
-        #expect(try window.performKeyEquivalent(with: key(keyCode: 8, "c", [.command, .option])))
-
-        #expect(ran == [["path": "/r/b.md"]])
-    }
-
-    @Test func aMenuOpenedWithoutAClickTargetsTheFirstSelectedRow() throws {
+    @Test func aMenuOpenedWithoutAClickTargetsTheWholeSelection() throws {
         select("/r/b.md", "/r/c.md")
         let menu = try #require(outline.menu)
 
         coordinator.menuNeedsUpdate(menu)
         try coordinator.choose(#require(menu.items.first { $0.title == "Copy Path" }))
 
-        #expect(ran == [["path": "/r/b.md"]])
+        #expect(ran == [["paths": "/r/b.md\n/r/c.md"]])
     }
 
     @Test func aReloadKeepsEverySelectedRowThatStillExists() {
