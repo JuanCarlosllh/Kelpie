@@ -16,6 +16,16 @@ public struct FilesCopyRequest: Equatable, Sendable {
     }
 }
 
+public struct FilesTrashRequest: Equatable, Sendable {
+    public let path: String
+
+    public init(arguments: [String: String], root: String) throws(CommandError) {
+        try arguments.rejectUnknown(allowing: "path")
+        path = try FilePaths.existing(arguments["path"], inside: root)
+        guard path != FilePaths.resolve(root, inside: root) else { throw .invalidArguments("path cannot be the folder of the space") }
+    }
+}
+
 public struct FilesDuplicateRequest: Equatable, Sendable {
     public let path: String
 
@@ -74,5 +84,16 @@ public struct FilesShowInFinderRequest: Equatable, Sendable {
     public init(arguments: [String: String], root: String) throws(CommandError) {
         try arguments.rejectUnknown(allowing: "path")
         path = try arguments["path"].map { path throws(CommandError) in try FilePaths.existing(path, inside: root) }
+    }
+}
+
+public struct FilesOpenInBrowserRequest: Equatable, Sendable {
+    public let page: LocalPage
+
+    public init(arguments: [String: String], root: String) throws(CommandError) {
+        try arguments.rejectUnknown(allowing: "path")
+        let path = try FilePaths.existing(arguments["path"], inside: root)
+        guard File.exists(path), let page = LocalPage(file: path, in: root) else { throw .invalidArguments("path must be a file") }
+        self.page = page
     }
 }

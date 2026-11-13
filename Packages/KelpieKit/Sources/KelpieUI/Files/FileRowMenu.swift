@@ -2,12 +2,16 @@ import AppKit
 import KelpieCore
 
 struct MenuShortcut: Equatable {
+    static let backspace = "\u{8}"
+
     let key: String
     let modifiers: NSEvent.ModifierFlags
 
+    /// The Delete key types DEL, while a menu item shows ⌫ only for a backspace key equivalent.
     func matches(_ event: NSEvent) -> Bool {
         let pressed = event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting([.capsLock, .numericPad, .function])
-        return pressed == modifiers && event.charactersIgnoringModifiers?.lowercased() == key
+        let typed = event.charactersIgnoringModifiers?.lowercased().replacingOccurrences(of: "\u{7F}", with: Self.backspace)
+        return pressed == modifiers && typed == key
     }
 }
 
@@ -21,6 +25,7 @@ struct FileRowMenuItem: Equatable {
     let title: String
     let action: Action
     var shortcut: MenuShortcut?
+    var isDestructive = false
 }
 
 enum FileRowMenuEntry: Equatable {
@@ -68,11 +73,20 @@ enum FileRowMenu: CaseIterable {
             ]
         case .open:
             let openWith = editors.map { FileRowMenuItem(title: $0.name, action: .run(.openFilesWith, path.merging(["app": $0.id]) { $1 })) }
-            return (row.isFolder ? [] : [.item(FileRowMenuItem(title: "Open", action: .open(row.path)))])
+            return (row.isFolder ? [] : [
+                .item(FileRowMenuItem(title: "Open", action: .open(row.path))),
+                .item(FileRowMenuItem(title: CommandDescriptor.openFileInBrowser.title, action: .run(.openFileInBrowser, path))),
+            ])
                 + (openWith.isEmpty ? [] : [.submenu(CommandDescriptor.openFilesWith.title, openWith)])
                 + [.item(FileRowMenuItem(title: "Reveal in Finder", action: .run(.showFilesInFinder, path)))]
         case .change:
-            return [.item(FileRowMenuItem(title: "Rename", action: .rename(row.path), shortcut: MenuShortcut(key: "\u{F705}", modifiers: [])))]
+            return [
+                .item(FileRowMenuItem(title: "Rename", action: .rename(row.path), shortcut: MenuShortcut(key: "\u{F705}", modifiers: []))),
+                .item(FileRowMenuItem(
+                    title: CommandDescriptor.trashFile.title, action: .run(.trashFile, path),
+                    shortcut: MenuShortcut(key: MenuShortcut.backspace, modifiers: [.command]), isDestructive: true,
+                )),
+            ]
         }
     }
 }

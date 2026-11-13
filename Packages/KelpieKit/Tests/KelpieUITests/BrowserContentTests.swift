@@ -316,7 +316,7 @@ struct BrowserContentTests {
 }
 
 /// A navigation action as WebKit hands it to the policy method, for clicks that tests cannot send to a web view.
-private final class LinkClick: WKNavigationAction {
+final class LinkClick: WKNavigationAction {
     private let url: URL
     private let type: WKNavigationType
     private let modifiers: NSEvent.ModifierFlags

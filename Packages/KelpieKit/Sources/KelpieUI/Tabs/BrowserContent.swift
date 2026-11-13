@@ -10,6 +10,7 @@ struct BrowserKind: DocumentKind {
     /// A web page needs no file, so it always comes back. An extension's page comes back while the extension is installed and on,
     /// read from the saved list, because tabs restore before the extensions load.
     func exists(_ location: String) -> Bool {
+        if let file = URL(string: location), file.isFileURL { return File.exists(file.path(percentEncoded: false)) }
         guard let id = URL(string: location).flatMap(ExtensionPage.id(of:)) else { return true }
         return host?.isEnabled(id) == true
     }
@@ -19,7 +20,15 @@ struct BrowserKind: DocumentKind {
     }
 
     /// An extension's page runs in a view built from its context, because WebKit cancels extension URLs in any other view.
-    func content(at location: String, lookChanged: @escaping () -> Void) throws -> BrowserContent {
+    /// A file shows only with `folder`, the folder of its space, and only when it lies inside it.
+    func content(at location: String, folder: String? = nil, lookChanged: @escaping () -> Void) throws -> BrowserContent {
+        if let file = URL(string: location), file.isFileURL {
+            guard let folder, LocalPage(url: file, folder: folder) != nil else {
+                throw CommandError.invalidArguments("a browser tab shows a file only from the folder of its space")
+            }
+            let configuration = BrowserContent.configuration(store: store, extensions: host?.controller)
+            return wire(BrowserContent(location: location, configuration: configuration, folder: folder, lookChanged: lookChanged))
+        }
         guard let page = URL(string: location), ExtensionPage.id(of: page) != nil else {
             let content = BrowserContent(
                 location: location, configuration: BrowserContent.configuration(store: store, extensions: host?.controller), lookChanged: lookChanged,
@@ -82,8 +91,12 @@ final class BrowserContent: TabContent {
     var onInstall: ((String?) -> Void)?
     var shownHeader = BrowserHeader.State()
     let isExtensionPage: Bool
+    /// The folder of the space that a tab opened from the Files section may read. Web tabs have none.
+    let folder: String?
 
-    init(location: String, configuration: WKWebViewConfiguration, extensionPage: Bool = false, lookChanged: @escaping () -> Void) {
+    init(
+        location: String, configuration: WKWebViewConfiguration, extensionPage: Bool = false, folder: String? = nil, lookChanged: @escaping () -> Void,
+    ) {
         webView = WKWebView(frame: .zero, configuration: configuration)
         webView.isInspectable = true
         webView.allowsBackForwardNavigationGestures = true
@@ -92,7 +105,9 @@ final class BrowserContent: TabContent {
         self.lookChanged = lookChanged
         let extensionURL = URL(string: location).flatMap { ExtensionPage.id(of: $0) == nil ? nil : $0 }
         isExtensionPage = extensionURL != nil || extensionPage
-        pending = extensionURL ?? BrowserAddress.url(from: location).flatMap { $0.absoluteString == BrowserAddress.blank ? nil : $0 }
+        self.folder = folder
+        pending = extensionURL ?? URL(string: location).flatMap(localPage)?.url
+            ?? BrowserAddress.url(from: location).flatMap { $0.absoluteString == BrowserAddress.blank ? nil : $0 }
         navigation.content = self
         webView.navigationDelegate = navigation
         pageUI.content = self
@@ -147,7 +162,7 @@ final class BrowserContent: TabContent {
     var title: String {
         guard let url = webView.url ?? pending, url.absoluteString != BrowserAddress.blank else { return "New Tab" }
         if let title = webView.title, !title.isEmpty { return title }
-        return url.host() ?? url.absoluteString
+        return url.isFileURL ? url.lastPathComponent : url.host() ?? url.absoluteString
     }
 
     var isLoading: Bool {
@@ -184,8 +199,16 @@ final class BrowserContent: TabContent {
     func load(_ url: URL) {
         pending = url
         problem = nil
-        webView.load(URLRequest(url: url))
+        if let page = localPage(url) {
+            webView.loadFileURL(page.url, allowingReadAccessTo: URL(filePath: page.folder, directoryHint: .isDirectory))
+        } else {
+            webView.load(URLRequest(url: url))
+        }
         changed()
+    }
+
+    func localPage(_ url: URL) -> LocalPage? {
+        folder.flatMap { LocalPage(url: url, folder: $0) }
     }
 
     func back() {

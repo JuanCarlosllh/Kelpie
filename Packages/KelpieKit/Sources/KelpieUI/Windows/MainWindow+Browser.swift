@@ -17,6 +17,20 @@ extension MainWindow {
         if request.url == nil { content.focusURL() }
     }
 
+    func openInBrowser(_ request: FilesOpenInBrowserRequest) throws {
+        let space = workspace.selected
+        guard !workspace.isDeleting(space) else { throw TerminalError.worktreeDeleting }
+        let content = try browserKind().content(at: request.page.url.absoluteString, folder: request.page.folder) { [weak self] in self?.sync() }
+        try select(terminal: place(content, in: space, pane: nil))
+    }
+
+    /// A saved file page comes back with read access to the folder of the space that holds it, or not at all.
+    func openSaved(_ document: SavedDocument, as kind: any DocumentKind) throws -> any TabContent {
+        guard let browser = kind as? BrowserKind else { return try kind.open(document.location) { [weak self] in self?.sync() } }
+        let folder = workspace.space(of: document.id).flatMap { $0 == .scratchpad ? nil : workspace.startFolder(of: $0, home: home) }
+        return try browser.content(at: document.location, folder: folder) { [weak self] in self?.sync() }
+    }
+
     /// An options page opens as a tab of the selected space, or of `pane`, in a view built from its extension's context.
     func openExtensionOptions(_ request: ExtensionOptionsRequest) throws {
         let kind = try browserKind()
