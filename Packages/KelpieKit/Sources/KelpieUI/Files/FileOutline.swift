@@ -217,12 +217,17 @@ struct FileOutline: NSViewRepresentable {
         }
 
         /// A folder opens once its rows are read, so it never opens empty and its rows slide in.
-        /// A drag's hover retries a refused open at once, so during a drag the folder opens before its rows arrive.
+        /// A drag's hover asks before its delay runs out, so during a drag the folder is read only once it opens.
         /// Filter results keep every folder they hold, so opening and closing them by hand never reads or forgets a folder.
         func outlineView(_: NSOutlineView, shouldExpandItem item: Any) -> Bool {
-            guard !isUpdating, !tree.isFixed, let path = item as? String, tree.children(of: path) == nil else { return true }
+            guard !isUpdating, !isDragging, !tree.isFixed, let path = item as? String, tree.children(of: path) == nil else { return true }
             model.expandFolder(path)
-            return isDragging
+            return false
+        }
+
+        func outlineViewItemDidExpand(_ notification: Notification) {
+            guard !isUpdating, !tree.isFixed, let path = notification.userInfo?["NSObject"] as? String, tree.children(of: path) == nil else { return }
+            model.expandFolder(path)
         }
 
         func outlineViewItemDidCollapse(_ notification: Notification) {
