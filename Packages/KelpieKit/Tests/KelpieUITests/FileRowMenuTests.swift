@@ -22,18 +22,37 @@ struct FileRowMenuTests {
         ]
     }
 
-    @Test func aFileGetsTheCopyItemsThenOpen() {
-        #expect(FileRowMenu.entries(for: file) == copyItems("/r/README.md") + [
-            .separator,
-            .item(FileRowMenuItem(title: "Open", action: .open("/r/README.md"))),
+    private let editors = [ExternalEditor("dev.zed.Zed", "Zed"), ExternalEditor("com.microsoft.VSCode", "Visual Studio Code")]
+
+    private func openWith(_ path: String) -> FileRowMenuEntry {
+        .submenu("Open With", [
+            FileRowMenuItem(title: "Zed", action: .run(.openFilesWith, ["app": "dev.zed.Zed", "path": path])),
+            FileRowMenuItem(title: "Visual Studio Code", action: .run(.openFilesWith, ["app": "com.microsoft.VSCode", "path": path])),
         ])
     }
 
-    @Test func aFolderGetsTheCopyItemsAndNoOpen() {
-        #expect(FileRowMenu.entries(for: folder) == copyItems("/r/src"))
+    private func reveal(_ path: String) -> FileRowMenuEntry {
+        .item(FileRowMenuItem(title: "Reveal in Finder", action: .run(.showFilesInFinder, ["path": path])))
+    }
+
+    @Test func aFileGetsTheCopyItemsThenOpenOpenWithAndReveal() {
+        #expect(FileRowMenu.entries(for: file, editors: editors) == copyItems("/r/README.md") + [
+            .separator,
+            .item(FileRowMenuItem(title: "Open", action: .open("/r/README.md"))),
+            openWith("/r/README.md"),
+            reveal("/r/README.md"),
+        ])
+    }
+
+    @Test func aFolderGetsTheCopyItemsThenOpenWithAndRevealButNoOpen() {
+        #expect(FileRowMenu.entries(for: folder, editors: editors) == copyItems("/r/src") + [.separator, openWith("/r/src"), reveal("/r/src")])
+    }
+
+    @Test func openWithIsLeftOutWhenNoEditorIsInstalled() {
+        #expect(FileRowMenu.entries(for: folder, editors: []) == copyItems("/r/src") + [.separator, reveal("/r/src")])
     }
 
     @Test func theEmptyAreaGetsNoItemsYet() {
-        #expect(FileRowMenu.entries(for: nil).isEmpty)
+        #expect(FileRowMenu.entries(for: nil, editors: editors).isEmpty)
     }
 }

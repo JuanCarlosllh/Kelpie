@@ -34,18 +34,24 @@ extension MainWindow: FileListConfiguring {
         fileTasks.filter(model.fileFilter.query, root: root, visibility: model.fileVisibility, rereading: true)
     }
 
-    func showFilesInFinder() throws(CommandError) {
-        guard let root = model.files.root else { throw .invalidArguments(Self.noFolder) }
-        NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: root)
+    func showFilesInFinder(_ request: FilesShowInFinderRequest) throws(CommandError) {
+        let root = try filesRoot()
+        if let path = request.path {
+            NSWorkspace.shared.activateFileViewerSelecting([URL(filePath: path)])
+        } else {
+            NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: root)
+        }
     }
 
     func openFiles(with request: FilesOpenWithRequest) async throws {
-        guard let root = model.files.root else { throw CommandError.invalidArguments(Self.noFolder) }
         guard let installed = InstalledEditors.current().first(where: { $0.id == request.editor.id }) else {
             throw CommandError.invalidArguments("\(request.editor.name) is not installed")
         }
-        let folder = URL(filePath: root, directoryHint: .isDirectory)
-        _ = try await NSWorkspace.shared.open([folder], withApplicationAt: installed.application, configuration: NSWorkspace.OpenConfiguration())
+        _ = try await NSWorkspace.shared.open(
+            [URL(filePath: request.path)],
+            withApplicationAt: installed.application,
+            configuration: NSWorkspace.OpenConfiguration(),
+        )
     }
 
     func filesRoot() throws(CommandError) -> String {

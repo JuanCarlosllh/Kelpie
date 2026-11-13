@@ -31,13 +31,25 @@ public struct FilesCopyPathRequest: Equatable, Sendable {
 /// Only an editor from the table, so the socket can never launch an arbitrary app on the folder.
 public struct FilesOpenWithRequest: Equatable, Sendable {
     public let editor: ExternalEditor
+    public let path: String
 
-    public init(arguments: [String: String]) throws(CommandError) {
-        try arguments.rejectUnknown(allowing: "app")
+    public init(arguments: [String: String], root: String) throws(CommandError) {
+        try arguments.rejectUnknown(allowing: "app", "path")
         guard let app = arguments["app"] else { throw .invalidArguments("app is required") }
         guard let editor = ExternalEditors.editor(id: app) else {
             throw .invalidArguments("\(app) is not an editor Kelpie knows; use a bundle ID such as dev.zed.Zed")
         }
         self.editor = editor
+        path = try arguments["path"].map { path throws(CommandError) in try FilePaths.existing(path, inside: root) } ?? root
+    }
+}
+
+public struct FilesShowInFinderRequest: Equatable, Sendable {
+    /// Nil shows the folder of the space rather than selecting it in its parent.
+    public let path: String?
+
+    public init(arguments: [String: String], root: String) throws(CommandError) {
+        try arguments.rejectUnknown(allowing: "path")
+        path = try arguments["path"].map { path throws(CommandError) in try FilePaths.existing(path, inside: root) }
     }
 }

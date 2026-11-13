@@ -9,7 +9,7 @@ extension FileOutline.Coordinator: NSMenuDelegate {
 
     func menuItems(forRow row: Int) -> [NSMenuItem] {
         let target = outline.flatMap { entry(atRow: row, in: $0) }
-        return FileRowMenu.entries(for: target).map(menuItem)
+        return FileRowMenu.entries(for: target, editors: model.editors.map(\.editor)).map(menuItem)
     }
 
     func performShortcut(_ event: NSEvent, onRow row: Int) -> Bool {
@@ -23,12 +23,29 @@ extension FileOutline.Coordinator: NSMenuDelegate {
     }
 
     private func menuItem(_ entry: FileRowMenuEntry) -> NSMenuItem {
+        if case let .submenu(title, items) = entry { return submenuItem(title, items) }
         guard case let .item(chosen) = entry else { return .separator() }
         let item = NSMenuItem(title: chosen.title, action: #selector(choose(_:)), keyEquivalent: chosen.shortcut?.key ?? "")
         item.keyEquivalentModifierMask = chosen.shortcut?.modifiers ?? []
         item.target = self
         item.representedObject = ChosenFileItem(item: chosen)
         return item
+    }
+
+    private func submenuItem(_ title: String, _ items: [FileRowMenuItem]) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        item.submenu = NSMenu(title: title)
+        item.submenu?.items = items.map { chosen in
+            let child = menuItem(.item(chosen))
+            child.image = editorIcon(for: chosen)
+            return child
+        }
+        return item
+    }
+
+    private func editorIcon(for item: FileRowMenuItem) -> NSImage? {
+        guard case let .run(_, arguments) = item.action else { return nil }
+        return model.editors.first { $0.id == arguments["app"] }?.icon
     }
 }
 

@@ -24,6 +24,7 @@ struct FileRowMenuItem: Equatable {
 
 enum FileRowMenuEntry: Equatable {
     case item(FileRowMenuItem)
+    case submenu(String, [FileRowMenuItem])
     case separator
 }
 
@@ -34,8 +35,8 @@ enum FileRowMenu: CaseIterable {
     case open
     case change
 
-    static func entries(for row: FolderEntry?) -> [FileRowMenuEntry] {
-        let groups = allCases.map { $0.entries(for: row) }.filter { !$0.isEmpty }
+    static func entries(for row: FolderEntry?, editors: [ExternalEditor] = []) -> [FileRowMenuEntry] {
+        let groups = allCases.map { $0.entries(for: row, editors: editors) }.filter { !$0.isEmpty }
         return Array(groups.joined(separator: [.separator]))
     }
 
@@ -45,7 +46,7 @@ enum FileRowMenu: CaseIterable {
         }.first
     }
 
-    private func entries(for row: FolderEntry?) -> [FileRowMenuEntry] {
+    private func entries(for row: FolderEntry?, editors: [ExternalEditor]) -> [FileRowMenuEntry] {
         guard let row else { return [] }
         let path = ["path": row.path]
         switch self {
@@ -64,7 +65,10 @@ enum FileRowMenu: CaseIterable {
                 )),
             ]
         case .open:
-            return row.isFolder ? [] : [.item(FileRowMenuItem(title: "Open", action: .open(row.path)))]
+            let openWith = editors.map { FileRowMenuItem(title: $0.name, action: .run(.openFilesWith, path.merging(["app": $0.id]) { $1 })) }
+            return (row.isFolder ? [] : [.item(FileRowMenuItem(title: "Open", action: .open(row.path)))])
+                + (openWith.isEmpty ? [] : [.submenu(CommandDescriptor.openFilesWith.title, openWith)])
+                + [.item(FileRowMenuItem(title: "Reveal in Finder", action: .run(.showFilesInFinder, path)))]
         case .change:
             return []
         }

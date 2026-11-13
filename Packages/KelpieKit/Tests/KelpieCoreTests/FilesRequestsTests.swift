@@ -10,15 +10,15 @@ struct FilesRequestsTests {
     }
 
     @Test func openWithNamesAnEditorFromTheTable() throws {
-        #expect(try FilesOpenWithRequest(arguments: ["app": "dev.zed.Zed"]).editor.name == "Zed")
-        #expect(throws: CommandError.invalidArguments("app is required")) { try FilesOpenWithRequest(arguments: [:]) }
-        #expect(throws: CommandError.self) { try FilesOpenWithRequest(arguments: ["app": "dev.zed.Zed", "path": "/etc"]) }
+        #expect(try FilesOpenWithRequest(arguments: ["app": "dev.zed.Zed"], root: "/r").editor.name == "Zed")
+        #expect(throws: CommandError.invalidArguments("app is required")) { try FilesOpenWithRequest(arguments: [:], root: "/r") }
+        #expect(throws: CommandError.self) { try FilesOpenWithRequest(arguments: ["app": "dev.zed.Zed", "path": "/etc"], root: "/r") }
     }
 
     @Test(arguments: ["com.apple.Terminal", "/Applications/Zed.app", ""])
     func openWithRefusesAnAppOutsideTheTable(app: String) {
         #expect(throws: CommandError.invalidArguments("\(app) is not an editor Kelpie knows; use a bundle ID such as dev.zed.Zed")) {
-            try FilesOpenWithRequest(arguments: ["app": app])
+            try FilesOpenWithRequest(arguments: ["app": app], root: "/r")
         }
     }
 }
