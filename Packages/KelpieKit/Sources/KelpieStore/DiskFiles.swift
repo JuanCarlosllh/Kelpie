@@ -37,6 +37,27 @@ public struct DiskFiles: FileChanging {
         return renamed
     }
 
+    public func move(_ paths: [String], into folder: String) async throws(FileChangeError) -> [String] {
+        guard Folder.exists(folder) else { throw .missing(folder) }
+        if let gone = paths.first(where: { !exists($0) }) { throw .missing(gone) }
+        let destinations = paths.map { child(of: folder, ($0 as NSString).lastPathComponent) }
+        var names: Set<String> = []
+        for destination in destinations {
+            let name = (destination as NSString).lastPathComponent
+            guard !exists(destination), names.insert(name.lowercased()).inserted else { throw .nameTaken(name) }
+        }
+        var moved: [String] = []
+        for (path, destination) in zip(paths, destinations) {
+            do {
+                try FileManager.default.moveItem(atPath: path, toPath: destination)
+            } catch {
+                throw moved.isEmpty ? .failed(error.localizedDescription) : .partlyMoved(moved, reason: error.localizedDescription)
+            }
+            moved.append(destination)
+        }
+        return moved
+    }
+
     @discardableResult
     public func trash(_ path: String) async throws(FileChangeError) -> String? {
         guard exists(path) else { throw .missing(path) }

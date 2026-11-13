@@ -129,4 +129,105 @@ struct DiskFilesTests {
     @Test func trashingAnEntryThatIsGoneFailsClearly() async {
         await #expect(throws: FileChangeError.missing(folder + "/gone.md")) { try await disk.trash(folder + "/gone.md") }
     }
+
+    @Test func aMovedFileLandsInTheTargetFolder() async throws {
+        try FileManager.default.createDirectory(atPath: folder + "/docs", withIntermediateDirectories: false)
+        try write("notes.md", "notes")
+
+        let moved = try await disk.move([folder + "/notes.md"], into: folder + "/docs")
+
+        #expect(moved == [folder + "/docs/notes.md"])
+        #expect(try read("docs/notes.md") == "notes")
+        #expect(!FileManager.default.fileExists(atPath: folder + "/notes.md"))
+    }
+
+    @Test func severalEntriesFromDifferentFoldersMoveInTheirGivenOrder() async throws {
+        try FileManager.default.createDirectory(atPath: folder + "/src", withIntermediateDirectories: false)
+        try FileManager.default.createDirectory(atPath: folder + "/docs", withIntermediateDirectories: false)
+        try write("b.md", "b")
+        try write("src/a.swift", "a")
+
+        let moved = try await disk.move([folder + "/b.md", folder + "/src/a.swift"], into: folder + "/docs")
+
+        #expect(moved == [folder + "/docs/b.md", folder + "/docs/a.swift"])
+        #expect(try read("docs/b.md") == "b")
+        #expect(try read("docs/a.swift") == "a")
+    }
+
+    @Test func aMovedFolderTakesWhatItHolds() async throws {
+        try FileManager.default.createDirectory(atPath: folder + "/guides/intro", withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(atPath: folder + "/docs", withIntermediateDirectories: false)
+        try write("guides/intro/start.md", "start")
+
+        let moved = try await disk.move([folder + "/guides"], into: folder + "/docs")
+
+        #expect(moved == [folder + "/docs/guides"])
+        #expect(try read("docs/guides/intro/start.md") == "start")
+        #expect(!FileManager.default.fileExists(atPath: folder + "/guides"))
+    }
+
+    @Test func aClashingNameRefusesTheWholeMove() async throws {
+        try FileManager.default.createDirectory(atPath: folder + "/docs", withIntermediateDirectories: false)
+        try write("a.md", "a")
+        try write("b.md", "new b")
+        try write("docs/b.md", "old b")
+
+        await #expect(throws: FileChangeError.nameTaken("b.md")) {
+            try await disk.move([folder + "/a.md", folder + "/b.md"], into: folder + "/docs")
+        }
+        #expect(try read("a.md") == "a")
+        #expect(try read("docs/b.md") == "old b")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder + "/docs") == ["b.md"])
+    }
+
+    @Test func twoEntriesWithTheSameNameRefuseTheWholeMove() async throws {
+        try FileManager.default.createDirectory(atPath: folder + "/src", withIntermediateDirectories: false)
+        try FileManager.default.createDirectory(atPath: folder + "/docs", withIntermediateDirectories: false)
+        try write("README.md", "top")
+        try write("src/readme.md", "src")
+
+        await #expect(throws: FileChangeError.nameTaken("readme.md")) {
+            try await disk.move([folder + "/README.md", folder + "/src/readme.md"], into: folder + "/docs")
+        }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder + "/docs").isEmpty)
+    }
+
+    @Test func aMissingEntryRefusesTheMoveBeforeAnythingMoves() async throws {
+        try FileManager.default.createDirectory(atPath: folder + "/docs", withIntermediateDirectories: false)
+        try write("a.md", "a")
+
+        await #expect(throws: FileChangeError.missing(folder + "/gone.md")) {
+            try await disk.move([folder + "/a.md", folder + "/gone.md"], into: folder + "/docs")
+        }
+        #expect(try read("a.md") == "a")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder + "/docs").isEmpty)
+    }
+
+    @Test func aFailurePartWayStopsAndReportsWhatAlreadyMoved() async throws {
+        try FileManager.default.createDirectory(atPath: folder + "/locked", withIntermediateDirectories: false)
+        try FileManager.default.createDirectory(atPath: folder + "/docs", withIntermediateDirectories: false)
+        try write("a.md", "a")
+        try write("locked/b.md", "b")
+        try write("c.md", "c")
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder + "/locked")
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder + "/locked") }
+
+        let error = await #expect(throws: FileChangeError.self) {
+            try await disk.move([folder + "/a.md", folder + "/locked/b.md", folder + "/c.md"], into: folder + "/docs")
+        }
+
+        guard case let .partlyMoved(moved, _) = error else { Issue.record("expected a partial move, got \(String(describing: error))"); return }
+        #expect(moved == [folder + "/docs/a.md"])
+        #expect(try read("locked/b.md") == "b")
+        #expect(try read("c.md") == "c")
+    }
+
+    @Test func movingIntoAFolderThatIsGoneFailsClearly() async throws {
+        try write("a.md", "a")
+
+        await #expect(throws: FileChangeError.missing(folder + "/gone")) {
+            try await disk.move([folder + "/a.md"], into: folder + "/gone")
+        }
+        #expect(try read("a.md") == "a")
+    }
 }
