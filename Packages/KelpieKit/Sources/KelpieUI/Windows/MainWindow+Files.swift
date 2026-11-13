@@ -99,7 +99,7 @@ extension MainWindow: FileListConfiguring {
             try filterFiles("")
             return path
         } catch {
-            Log.commands.error("\(command.id.rawValue, privacy: .public) failed from the file list: \(String(describing: error), privacy: .public)")
+            Log.commands.commandFailed(command, from: "the file list", error)
             present(error, from: command)
             return nil
         }

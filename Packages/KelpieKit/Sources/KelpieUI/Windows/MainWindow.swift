@@ -130,7 +130,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
             do {
                 try await registry.run(descriptor.id, arguments: arguments)
             } catch {
-                Log.commands.error("\(descriptor.id.rawValue, privacy: .public) failed from the window: \(String(describing: error), privacy: .public)")
+                Log.commands.commandFailed(descriptor, from: "the window", error)
                 present(error, from: descriptor)
             }
         }

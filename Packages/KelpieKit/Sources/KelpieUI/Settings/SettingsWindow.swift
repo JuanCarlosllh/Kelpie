@@ -48,7 +48,7 @@ public final class SettingsWindow {
             do {
                 try await registry.run(descriptor.id, arguments: arguments)
             } catch {
-                Log.commands.error("\(descriptor.id.rawValue, privacy: .public) failed from settings: \(String(describing: error), privacy: .public)")
+                Log.commands.commandFailed(descriptor, from: "settings", error)
                 failed(error)
             }
         }
