@@ -4,14 +4,14 @@
 
 **Blocked by:** 02, 03
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Dragging a selected row drags the whole selection, and dragging another row drags only that row. The folder of the space never drags.
-- [ ] Each row writes its file URL. Inside the app the operation is move. Outside the app only copy is offered.
-- [ ] The drop target uses the drop rule: a folder row receives, a file row gives its folder, the empty area gives the root, and any position between rows retargets to the folder that holds it. The receiving folder is highlighted.
-- [ ] A refused or no-op drop shows no target and runs nothing. A drop from another app is refused.
-- [ ] An accepted drop runs exactly one `files.move` through the registry. A refused name shows its message in the existing alert.
-- [ ] Hovering a collapsed folder opens it through the existing expand path.
-- [ ] Drops work on the rows of a filter result.
-- [ ] The tests drive the coordinator's drag and drop methods with a small stub of AppKit's dragging info protocol.
-- [ ] The feature doc describes the drag and drop rules.
+- [x] Dragging a selected row drags the whole selection, and dragging another row drags only that row. The folder of the space never drags.
+- [x] Each row writes its file URL. Inside the app the operation is move. Outside the app only copy is offered.
+- [x] The drop target uses the drop rule: a folder row receives, a file row gives its folder, the empty area gives the root, and any position between rows retargets to the folder that holds it. The receiving folder is highlighted.
+- [x] A refused or no-op drop shows no target and runs nothing. A drop from another app is refused.
+- [x] An accepted drop runs exactly one `files.move` through the registry. A refused name shows its message in the existing alert.
+- [x] Hovering a collapsed folder opens it through the existing expand path.
+- [x] Drops work on the rows of a filter result.
+- [x] The tests drive the coordinator's drag and drop methods with a small stub of AppKit's dragging info protocol.
+- [x] The feature doc describes the drag and drop rules.

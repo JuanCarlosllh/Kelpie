@@ -45,6 +45,7 @@ struct FileOutline: NSViewRepresentable {
         outline.target = coordinator
         outline.action = #selector(Coordinator.clicked(_:))
         outline.keys = coordinator
+        allowDragging(outline)
         let menu = NSMenu()
         menu.delegate = coordinator
         outline.menu = menu
@@ -59,7 +60,7 @@ struct FileOutline: NSViewRepresentable {
 
         let model: WorkspaceModel
         weak var outline: NSOutlineView?
-        private var tree = FileTree()
+        private(set) var tree = FileTree()
         private var entries: [String: FolderEntry] = [:]
         /// The outline tracks rows by object, so each path keeps one string object across reloads.
         private var items: [String: NSString] = [:]
