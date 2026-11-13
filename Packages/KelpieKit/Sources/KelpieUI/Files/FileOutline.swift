@@ -50,6 +50,7 @@ struct FileOutline: NSViewRepresentable {
         menu.delegate = coordinator
         outline.menu = menu
         coordinator.outline = outline
+        coordinator.model.selectedFiles = []
         return outline
     }
 
@@ -107,19 +108,6 @@ struct FileOutline: NSViewRepresentable {
             items[path].map(outline.row(forItem:)) ?? -1
         }
 
-        var selectedEntries: [FolderEntry] {
-            guard let outline else { return [] }
-            return outline.selectedRowIndexes.compactMap { entry(atRow: $0, in: outline) }
-        }
-
-        /// Paths the list does not show are left out.
-        func select(_ paths: [String]) {
-            guard let outline else { return }
-            let rows = IndexSet(paths.map { row(of: $0, in: outline) }.filter { $0 >= 0 })
-            outline.selectRowIndexes(rows, byExtendingSelection: false)
-            rows.first.map(outline.scrollRowToVisible)
-        }
-
         func entry(atRow row: Int, in outline: NSOutlineView) -> FolderEntry? {
             guard (0 ..< outline.numberOfRows).contains(row), let path = outline.item(atRow: row) as? String else { return nil }
             return entries[path]
@@ -144,9 +132,8 @@ struct FileOutline: NSViewRepresentable {
         /// Several rows open each file and leave the folders as they are.
         func activateSelection(in outline: NSOutlineView) {
             let rows = outline.selectedRowIndexes
-            guard rows.count > 1 else { return activate(row: outline.selectedRow, in: outline) }
-            for case let .open(path)? in rows.map({ activation(ofRow: $0, in: outline) }) {
-                model.openFile(path)
+            for row in rows where rows.count == 1 || entry(atRow: row, in: outline)?.isFolder == false {
+                activate(row: row, in: outline)
             }
         }
 

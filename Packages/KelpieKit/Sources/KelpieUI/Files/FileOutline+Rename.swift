@@ -8,40 +8,19 @@ struct FileRename {
     let lineBreakMode: NSLineBreakMode
 }
 
-struct AwaitedRow {
-    let paths: [String]
-    let renames: Bool
-}
-
 /// A row's name is editable only while it is renamed, so Return on any other row still opens it.
 extension FileOutline.Coordinator: NSTextFieldDelegate {
     /// Waits for the row when a reload has yet to show it, as for an entry just created.
     func beginRename(of path: String) {
         if let field = renaming?.field { finishRename(as: field.currentEditor()?.string ?? field.stringValue) }
-        awaitedRow = AwaitedRow(paths: [path], renames: true)
+        awaitedRow = .rename(path)
         showAwaitedRow()
     }
 
     /// The outline keeps its selection by row, and a renamed entry comes back as a new row.
     func followRename(of old: String, to new: String) {
         guard let outline, outline.item(atRow: outline.selectedRow) as? String == old else { return }
-        awaitedRow = AwaitedRow(paths: [new], renames: false)
-        showAwaitedRow()
-    }
-
-    func selectMovedRows(_ paths: [String]) {
-        guard !paths.isEmpty else { return }
-        awaitedRow = AwaitedRow(paths: paths, renames: false)
-        showAwaitedRow()
-    }
-
-    /// The first awaited row to show selects every awaited row the list shows, so a hidden entry never blocks the rest.
-    func showAwaitedRow() {
-        guard renaming == nil, let awaited = awaitedRow, let outline,
-              let row = awaited.paths.lazy.map({ self.row(of: $0, in: outline) }).first(where: { $0 >= 0 }) else { return }
-        awaitedRow = nil
-        select(awaited.paths)
-        if awaited.renames { editName(ofRow: row, in: outline) }
+        selectOnceShown([new], awaiting: [new])
     }
 
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
@@ -59,7 +38,7 @@ extension FileOutline.Coordinator: NSTextFieldDelegate {
         finishRename(as: field.stringValue)
     }
 
-    private func editName(ofRow row: Int, in outline: NSOutlineView) {
+    func editName(ofRow row: Int, in outline: NSOutlineView) {
         guard let entry = entry(atRow: row, in: outline),
               let cell = outline.view(atColumn: 0, row: row, makeIfNecessary: true) as? NSTableCellView,
               let field = cell.textField else { return }

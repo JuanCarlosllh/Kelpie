@@ -62,6 +62,7 @@ public final class WorkspaceModel {
     /// The bundled and imported themes that every editor style reads.
     @ObservationIgnored public var themes: any ThemeLoading = ThemeLibrary.bundled
     var fileFilter = FileFilterState()
+    @ObservationIgnored var selectedFiles: [FolderEntry] = []
     var editors = InstalledEditors.current()
     @ObservationIgnored var sidebarWidth: Double?
     var workerColumnWidth: Double?
@@ -71,8 +72,6 @@ public final class WorkspaceModel {
     @ObservationIgnored lazy var entryCreation: (CommandDescriptor, [String: String]) async -> String? = { [weak self] in
         await self?.window?.createEntry($0, $1)
     }
-
-    @ObservationIgnored lazy var fileOpening: (String) -> Void = { [weak self] in self?.window?.openFromTree($0) }
 
     @ObservationIgnored private(set) lazy var pullRequestCard = PullRequestCard(model: self)
 
@@ -152,8 +151,13 @@ public final class WorkspaceModel {
         window?.collapseFolder(path)
     }
 
+    /// Only a click sends a binary to its default app. Over the socket, file.open refuses it.
     func openFile(_ path: String) {
-        fileOpening(path)
+        guard !TextFile.isBinary(path) else {
+            NSWorkspace.shared.open(URL(filePath: path))
+            return
+        }
+        run(MarkdownLink.isMarkdown(path) ? .openMarkdown : .openFile, ["path": path])
     }
 
     func openDiff(_ file: SourceControlContent.File, preview: Bool) {

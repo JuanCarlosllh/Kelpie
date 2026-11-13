@@ -12,8 +12,7 @@ final class FileOutlineSelectionTests {
     private let coordinator: FileOutline.Coordinator
     private let outline: NSOutlineView
     private let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 300), styleMask: [.titled], backing: .buffered, defer: false)
-    private var opened: [String] = []
-    private var ran: [[String: String]] = []
+    private var commands: [(CommandDescriptor, [String: String])] = []
 
     init() {
         coordinator = FileOutline.Coordinator(model: model)
@@ -22,8 +21,7 @@ final class FileOutlineSelectionTests {
         window.isReleasedWhenClosed = false
         Self.windows.append(window)
         window.contentView?.addSubview(outline)
-        model.fileOpening = { [unowned self] in opened.append($0) }
-        model.commands = { [unowned self] in ran.append($1) }
+        model.commands = { [unowned self] in commands.append(($0, $1)) }
         coordinator.update(tree(), in: outline)
         window.makeFirstResponder(outline)
     }
@@ -37,6 +35,14 @@ final class FileOutlineSelectionTests {
             FolderEntry(name: "c.md", path: "/r/c.md", isFolder: false),
         ], in: "/r")
         return tree
+    }
+
+    private var opened: [String] {
+        commands.filter { [.openFile, .openMarkdown].contains($0.0) }.compactMap { $0.1["path"] }
+    }
+
+    private var ran: [[String: String]] {
+        commands.map(\.1)
     }
 
     private func row(of path: String) -> Int {
@@ -178,7 +184,7 @@ final class FileOutlineSelectionTests {
 
     @Test func theMovedRowsAreSelectedOnceTheReloadShowsThem() {
         select("/r/a.md")
-        coordinator.selectMovedRows(["/r/src/a.md", "/r/src/c.md"])
+        coordinator.selectMoved(["/r/src/a.md", "/r/src/c.md"], awaiting: ["/r/src/a.md", "/r/src/c.md"])
         #expect(selected == ["/r/a.md"])
 
         var moved = FileTree(root: "/r")
@@ -194,6 +200,36 @@ final class FileOutlineSelectionTests {
         coordinator.update(moved, in: outline)
 
         #expect(selected == ["/r/src/a.md", "/r/src/c.md"])
+    }
+
+    /// An entry that already sat in the target shows before the reload, so it must not end the wait for the moved ones.
+    @Test func aMixedMoveSelectsEveryAnsweredPathOnceTheMovedOnesShow() {
+        var before = tree()
+        _ = before.expand("/r/src")
+        before.load([FolderEntry(name: "d.md", path: "/r/src/d.md", isFolder: false)], in: "/r/src")
+        coordinator.update(before, in: outline)
+
+        coordinator.selectMoved(["/r/src/d.md", "/r/src/a.md"], awaiting: ["/r/src/a.md"])
+        var after = before
+        after.load([
+            FolderEntry(name: "a.md", path: "/r/src/a.md", isFolder: false),
+            FolderEntry(name: "d.md", path: "/r/src/d.md", isFolder: false),
+        ], in: "/r/src")
+        coordinator.update(after, in: outline)
+
+        #expect(selected == ["/r/src/a.md", "/r/src/d.md"])
+    }
+
+    @Test func aMoveWhereNothingMovedSelectsTheGivenPathsAtOnce() {
+        coordinator.selectMoved(["/r/a.md", "/r/c.md"], awaiting: [])
+
+        #expect(selected == ["/r/a.md", "/r/c.md"])
+    }
+
+    @Test func theModelFollowsTheSelection() {
+        select("/r/a.md", "/r/c.md")
+
+        #expect(model.selectedFiles.map(\.path) == ["/r/a.md", "/r/c.md"])
     }
 
     @Test func returnOnOneFolderStillTogglesIt() throws {

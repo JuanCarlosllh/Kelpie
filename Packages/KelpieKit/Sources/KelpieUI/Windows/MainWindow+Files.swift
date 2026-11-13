@@ -98,7 +98,7 @@ extension MainWindow: FileListConfiguring {
         let paths = request.answer(moved: moved)
         expandFolders(down: request.folder)
         rereadFolders(holding: request.moving + moved)
-        fileOutline?.coordinator?.selectMovedRows(paths)
+        fileOutline?.coordinator?.selectMoved(paths, awaiting: moved)
         return paths
     }
 
@@ -151,7 +151,7 @@ extension MainWindow: FileListConfiguring {
             query: filter.query,
             isListing: filter.isListing,
             rows: shown.rows(limit: Self.rowLimit),
-            selected: shown.rows(of: fileOutline?.coordinator?.selectedEntries ?? []),
+            selected: shown.rows(of: model.selectedFiles),
             matchCount: filter.results.map { _ in filter.total },
             editors: model.editors.map(\.id),
         )
@@ -163,15 +163,6 @@ extension MainWindow: FileListConfiguring {
 
     func collapseFolder(_ path: String) {
         model.files.collapse(path)
-    }
-
-    /// Only a click sends a binary to its default app. Over the socket, file.open refuses it.
-    func openFromTree(_ path: String) {
-        guard !TextFile.isBinary(path) else {
-            NSWorkspace.shared.open(URL(filePath: path))
-            return
-        }
-        run(MarkdownLink.isMarkdown(path) ? .openMarkdown : .openFile, ["path": path])
     }
 
     private func load(_ folder: String) {
