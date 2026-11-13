@@ -26,11 +26,13 @@ extension FileOutline.Coordinator {
 
     /// The rows' pointing hand would stay on through the drag, so the window shows AppKit's drag cursors instead.
     func dragBegan(in outline: NSOutlineView) {
+        isDragging = true
         outline.window?.disableCursorRects()
         NSCursor.arrow.set()
     }
 
     func dragEnded(in outline: NSOutlineView) {
+        isDragging = false
         outline.window?.enableCursorRects()
         outline.window?.invalidateCursorRects(for: outline)
     }

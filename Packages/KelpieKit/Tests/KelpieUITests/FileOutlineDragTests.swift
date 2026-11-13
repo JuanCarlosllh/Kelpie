@@ -65,6 +65,15 @@ final class FileOutlineDragTests {
         #expect(window.areCursorRectsEnabled)
     }
 
+    /// A refused open would make the drag's hover retry it at once, opening folder after folder.
+    @Test func aFolderHoveredDuringADragOpensBeforeItsRowsAreRead() {
+        coordinator.dragBegan(in: outline)
+        outline.expandItem(item("/r/docs"))
+        coordinator.dragEnded(in: outline)
+
+        #expect(outline.isItemExpanded(item("/r/docs")))
+    }
+
     /// AppKit asks the data source for one writer per dragged row and puts them all on the drag's pasteboard.
     private func drag(_ paths: String...) throws -> DragInfo {
         let board = board()

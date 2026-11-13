@@ -67,6 +67,7 @@ struct FileOutline: NSViewRepresentable {
         private var items: [String: NSString] = [:]
         private var isUpdating = false
         var renaming: FileRename?
+        var isDragging = false
         var awaitedRow: AwaitedRow?
         /// A reload would recycle the cell under the user's typing, so it waits for the rename to end.
         var deferredTree: FileTree?
@@ -216,11 +217,12 @@ struct FileOutline: NSViewRepresentable {
         }
 
         /// A folder opens once its rows are read, so it never opens empty and its rows slide in.
+        /// A drag's hover retries a refused open at once, so during a drag the folder opens before its rows arrive.
         /// Filter results keep every folder they hold, so opening and closing them by hand never reads or forgets a folder.
         func outlineView(_: NSOutlineView, shouldExpandItem item: Any) -> Bool {
             guard !isUpdating, !tree.isFixed, let path = item as? String, tree.children(of: path) == nil else { return true }
             model.expandFolder(path)
-            return false
+            return isDragging
         }
 
         func outlineViewItemDidCollapse(_ notification: Notification) {
