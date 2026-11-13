@@ -25,7 +25,7 @@ extension FileOutline.Coordinator {
 
     func outlineView(_ outline: NSOutlineView, acceptDrop info: any NSDraggingInfo, item: Any?, childIndex _: Int) -> Bool {
         guard let move = move(of: info, onto: item, in: outline) else { return false }
-        model.run(.moveFiles, ["paths": move.paths.joined(separator: "\n"), "into": move.folder])
+        model.run(.moveFiles, ["paths": FilePaths.listing(move.paths), "into": move.folder])
         return true
     }
 

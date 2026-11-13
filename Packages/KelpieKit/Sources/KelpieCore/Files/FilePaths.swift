@@ -6,6 +6,15 @@ public enum FilePaths {
         return isInside ? resolved : nil
     }
 
+    /// A path inside another listed folder goes along with that folder, so acting on both would fail part way.
+    public static func outermost(_ paths: [String]) -> [String] {
+        var kept: [String] = []
+        for path in paths where !paths.contains(where: { path.hasPrefix($0 + "/") }) && !kept.contains(path) {
+            kept.append(path)
+        }
+        return kept
+    }
+
     private static func lexical(_ path: String) -> String? {
         guard path.hasPrefix("/") else { return nil }
         var parts: [Substring] = []

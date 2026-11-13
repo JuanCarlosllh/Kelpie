@@ -30,7 +30,7 @@ struct FilesDuplicateRequestTests {
     }
 
     @Test(arguments: [
-        ([:], "paths is required"),
+        ([:], "path is required"),
         (["path": "src/main.swift"], "path must be an absolute path"),
         (["path": "/etc/hosts"], "path is outside the folder of the space"),
         (["path": "/ROOT/src/gone.swift"], "path does not exist"),

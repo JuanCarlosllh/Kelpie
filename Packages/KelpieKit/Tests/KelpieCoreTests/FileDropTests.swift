@@ -38,4 +38,8 @@ struct FileDropTests {
     @Test func aDropWhereSomeEntriesAlreadySitMovesTheRest() {
         #expect(FileDrop(dragging: ["/r/docs/README.md", "/r/src/main.swift"], onto: readme, root: root) == .move(into: "/r/docs"))
     }
+
+    @Test func anEntryDraggedWithItsFolderGoesAlongWithThatFolder() {
+        #expect(FileDrop(dragging: ["/r/docs", "/r/docs/guide/a.md"], onto: nil, root: root) == .alreadyThere)
+    }
 }

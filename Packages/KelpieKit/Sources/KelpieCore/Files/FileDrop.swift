@@ -17,6 +17,7 @@ public enum FileDrop: Equatable, Sendable {
     }
 
     public init(moving paths: [String], into folder: String) {
+        let paths = FilePaths.outermost(paths)
         if paths.contains(where: { folder == $0 || folder.hasPrefix($0 + "/") }) {
             self = .intoItself
         } else if Self.leaving(paths, for: folder).isEmpty {
@@ -28,6 +29,10 @@ public enum FileDrop: Equatable, Sendable {
 
     /// As in Finder, entries that already sit in the folder stay where they are.
     public static func leaving(_ paths: [String], for folder: String) -> [String] {
-        paths.filter { ($0 as NSString).deletingLastPathComponent != folder }
+        paths.filter { !sits($0, in: folder) }
+    }
+
+    public static func sits(_ path: String, in folder: String) -> Bool {
+        (path as NSString).deletingLastPathComponent == folder
     }
 }

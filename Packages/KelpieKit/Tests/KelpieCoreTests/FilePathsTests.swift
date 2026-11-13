@@ -24,4 +24,10 @@ struct FilePathsTests {
     func aPathOutsideTheRootOrRelativeIsRefused(path: String) {
         #expect(FilePaths.resolve(path, inside: "/src/app") == nil)
     }
+
+    @Test func onlyTheOutermostPathsStayInTheirGivenOrder() {
+        let paths = ["/r/src/main.swift", "/r/docs", "/r/src", "/r/docs/guide/a.md", "/r/docs-old/b.md", "/r/src"]
+
+        #expect(FilePaths.outermost(paths) == ["/r/docs", "/r/src", "/r/docs-old/b.md"])
+    }
 }

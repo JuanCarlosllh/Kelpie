@@ -21,13 +21,21 @@ struct FilesTrashRequestTests {
     }
 
     @Test func aListNamesOneEntryPerLine() throws {
-        let request = try FilesTrashRequest(arguments: ["paths": "\(root)/src/main.swift\n\(root)/src\n"], root: root)
+        FileManager.default.createFile(atPath: root + "/README.md", contents: Data())
 
-        #expect(request.paths == [root + "/src/main.swift", root + "/src"])
+        let request = try FilesTrashRequest(arguments: ["paths": "\(root)/src/main.swift\n\(root)/README.md\n"], root: root)
+
+        #expect(request.paths == [root + "/src/main.swift", root + "/README.md"])
+    }
+
+    @Test func aFolderListedWithAnEntryInsideItIsTrashedAsOne() throws {
+        let request = try FilesTrashRequest(arguments: ["paths": "\(root)/src/main.swift\n\(root)/src"], root: root)
+
+        #expect(request.paths == [root + "/src"])
     }
 
     @Test(arguments: [
-        ([:], "paths is required"),
+        ([:], "path is required"),
         (["path": "src/main.swift"], "path must be an absolute path"),
         (["path": "/etc/hosts"], "path is outside the folder of the space"),
         (["path": "/ROOT/src/gone.swift"], "path does not exist"),

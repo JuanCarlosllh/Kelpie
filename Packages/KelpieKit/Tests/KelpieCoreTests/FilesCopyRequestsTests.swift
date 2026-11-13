@@ -41,7 +41,7 @@ struct FilesCopyRequestsTests {
     }
 
     @Test(arguments: [
-        ([:], "paths is required"),
+        ([:], "path is required"),
         (["path": "src/main.swift"], "path must be an absolute path"),
         (["path": "/etc/hosts"], "path is outside the folder of the space"),
         (["path": "/ROOT/../etc"], "path is outside the folder of the space"),

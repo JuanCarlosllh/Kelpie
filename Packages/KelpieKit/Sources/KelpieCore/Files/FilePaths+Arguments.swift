@@ -22,18 +22,20 @@ public extension FilePaths {
 
     /// File names hold commas but almost never line breaks, so `paths` carries one absolute path per line. A single `path` still works.
     static func listed(
-        in arguments: [String: String], checking check: (String) throws(CommandError) -> String,
+        in arguments: [String: String], checking check: (String?) throws(CommandError) -> String,
     ) throws(CommandError) -> [String] {
         switch (arguments["path"], arguments["paths"]) {
         case (_?, _?): throw .invalidArguments("pass path or paths, not both")
-        case let (path?, nil): return try [check(path)]
+        case let (path, nil): return try [check(path)]
         case let (nil, paths?):
             let lines = paths.split(whereSeparator: \.isNewline).map(String.init)
             guard !lines.isEmpty else { throw .invalidArguments("paths holds no path") }
-            guard lines.allSatisfy({ $0.hasPrefix("/") }) else { throw .invalidArguments("paths must hold one absolute path per line") }
             return try lines.map { line throws(CommandError) in try check(line) }
-        case (nil, nil): throw .invalidArguments("paths is required")
         }
+    }
+
+    static func listing(_ paths: [String]) -> String {
+        paths.joined(separator: "\n")
     }
 
     static func entryExists(_ path: String) -> Bool {

@@ -47,10 +47,17 @@ struct FilesMoveRequestTests {
         #expect(request.answer(moved: []) == [root + "/src/main.swift", root + "/src/lib"])
     }
 
+    @Test func aFolderListedWithAnEntryInsideItMovesAsOne() throws {
+        let request = try FilesMoveRequest(arguments: ["paths": "\(root)/src/main.swift\n\(root)/src", "into": root + "/docs"], root: root)
+
+        #expect(request.moving == [root + "/src"])
+        #expect(request.answer(moved: [root + "/docs/src"]) == [root + "/docs/src"])
+    }
+
     @Test(arguments: [
-        (["into": "/ROOT/docs"], "paths is required"),
+        (["into": "/ROOT/docs"], "path is required"),
         (["paths": "\n\n", "into": "/ROOT/docs"], "paths holds no path"),
-        (["paths": "/ROOT/README.md\nsrc/main.swift", "into": "/ROOT/docs"], "paths must hold one absolute path per line"),
+        (["paths": "/ROOT/README.md\nsrc/main.swift", "into": "/ROOT/docs"], "path must be an absolute path"),
         (["path": "/ROOT/README.md", "paths": "/ROOT/README.md", "into": "/ROOT/docs"], "pass path or paths, not both"),
         (["paths": "/ROOT/README.md\n/etc/hosts", "into": "/ROOT/docs"], "path is outside the folder of the space"),
         (["paths": "/ROOT/src/gone.swift", "into": "/ROOT/docs"], "path does not exist"),

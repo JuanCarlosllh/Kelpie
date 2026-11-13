@@ -53,7 +53,7 @@ struct FilesRevealRequestsTests {
     @Test(arguments: [
         (["path": "/ROOT/src", "paths": "/ROOT/src"], "pass path or paths, not both"),
         (["paths": "/ROOT/src\n/etc/hosts"], "path is outside the folder of the space"),
-        (["paths": "/ROOT/src\nsrc/main.swift"], "paths must hold one absolute path per line"),
+        (["paths": "/ROOT/src\nsrc/main.swift"], "path must be an absolute path"),
     ])
     func showInFinderRefusesAListItCannotShow(arguments: [String: String], message: String) {
         let arguments = arguments.mapValues { $0.replacingOccurrences(of: "/ROOT", with: root) }
