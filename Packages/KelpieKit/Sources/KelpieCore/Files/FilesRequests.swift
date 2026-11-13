@@ -29,6 +29,34 @@ public struct FilesEntryRequest: Equatable, Sendable {
 public typealias FilesTrashRequest = FilesEntryRequest
 public typealias FilesDuplicateRequest = FilesEntryRequest
 
+public struct FilesMoveRequest: Equatable, Sendable {
+    public let paths: [String]
+    public let folder: String
+
+    public init(arguments: [String: String], root: String) throws(CommandError) {
+        try arguments.rejectUnknown(allowing: "path", "paths", "into")
+        paths = try FilePaths.listed(in: arguments) { path throws(CommandError) in try FilePaths.below(path, root: root) }
+        guard let into = arguments["into"] else { throw .invalidArguments("into is required") }
+        guard let folder = FilePaths.resolve(into, inside: root), Folder.exists(folder) else {
+            throw .invalidArguments("into must be a folder inside the folder of the space")
+        }
+        guard FileDrop(moving: paths, into: folder) != .intoItself else {
+            throw .invalidArguments("into cannot be a moved folder or lie inside one")
+        }
+        self.folder = folder
+    }
+
+    public var moving: [String] {
+        FileDrop.leaving(paths, for: folder)
+    }
+
+    /// Every given path in its given order, at its new place when it moved.
+    public func answer(moved: [String]) -> [String] {
+        var moved = moved.makeIterator()
+        return paths.map { FileDrop.leaving([$0], for: folder).isEmpty ? $0 : moved.next() ?? $0 }
+    }
+}
+
 public struct FilesNewRequest: Equatable, Sendable {
     public let folder: String
 
@@ -104,7 +132,7 @@ public struct FilesOpenInBrowserRequest: Equatable, Sendable {
     }
 }
 
-private extension FilePaths {
+extension FilePaths {
     static func below(_ path: String?, root: String) throws(CommandError) -> String {
         let path = try existing(path, inside: root)
         guard path != resolve(root, inside: root) else { throw .invalidArguments("path cannot be the folder of the space") }

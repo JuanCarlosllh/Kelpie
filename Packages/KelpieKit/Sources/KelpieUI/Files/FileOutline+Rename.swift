@@ -29,6 +29,13 @@ extension FileOutline.Coordinator: NSTextFieldDelegate {
         showAwaitedRow()
     }
 
+    /// The outline selects one row for now, so the first moved row stands for the move.
+    func selectMovedRows(_ paths: [String]) {
+        guard let first = paths.first else { return }
+        awaitedRow = AwaitedRow(path: first, renames: false)
+        showAwaitedRow()
+    }
+
     func showAwaitedRow() {
         guard renaming == nil, let awaited = awaitedRow, let outline else { return }
         let row = row(of: awaited.path, in: outline)
