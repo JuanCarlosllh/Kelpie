@@ -77,6 +77,11 @@ Every item runs a command of the registry, so the socket and the tests reach the
 - **Open in Browser loads a local file.** Browser tabs accept only http and https today. This command alone may give a tab a file URL, and only for a file inside the root. The page gets read access to the folder of the space and no further. The address field and `browser.open` keep refusing file URLs.
 - **Open tabs are not retargeted.** A tab of a renamed or trashed file behaves as it does today when the file disappears on disk.
 - **`state` does not change.** `filesPanel.rows` already shows the result of each change.
+- **Clear the filter on create.** New File and New Folder from the menu clear the filter through `files.filter`, so the new row shows and can be named. Over the socket the filter stays.
+- **Open folders on socket create.** `files.newFile` and `files.newFolder` open the target folder and its parents, so the list shows the result.
+- **Commit on leaving the field.** Leaving the rename field commits the name, as Finder does.
+- **Hidden and ignored entries.** The socket may name entries the list hides, because the check is "inside the folder of the space", not "shown".
+- **Links.** Rename, Duplicate and Move to Trash act on a link itself, broken or not. The commands that read or open an entry follow it, and refuse it when its real target lies outside the real folder of the space.
 - **Docs.** Each ticket updates `docs/features/files-and-markdown.md` in the same commit, and `browser.md` for Open in Browser. Commands that bring Finder or another app to the front join the list in `AGENTS.md`.
 
 ## Testing Decisions
