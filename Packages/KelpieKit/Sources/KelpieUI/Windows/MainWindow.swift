@@ -126,13 +126,18 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
     }
 
     public func run(_ descriptor: CommandDescriptor, _ arguments: [String: String] = [:]) {
-        Task {
-            do {
-                try await registry.run(descriptor.id, arguments: arguments)
-            } catch {
-                Log.commands.commandFailed(descriptor, from: "the window", error)
-                present(error, from: descriptor)
-            }
+        Task { await answer(descriptor, arguments) }
+    }
+
+    /// Nil when the command failed, which the window has then logged and shown.
+    @discardableResult
+    func answer(_ descriptor: CommandDescriptor, _ arguments: [String: String]) async -> CommandOutput? {
+        do {
+            return try await registry.run(descriptor.id, arguments: arguments)
+        } catch {
+            Log.commands.commandFailed(descriptor, from: "the window", error)
+            present(error, from: descriptor)
+            return nil
         }
     }
 

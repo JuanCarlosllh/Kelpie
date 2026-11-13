@@ -22,16 +22,11 @@ extension MainWindow: FileListConfiguring {
     }
 
     func filterFiles(_ query: String) throws(CommandError) {
-        guard let root = model.files.root else { throw .invalidArguments(Self.noFolder) }
-        fileTasks.filter(query, root: root, visibility: model.fileVisibility)
+        try fileTasks.filter(query, root: filesRoot(), visibility: model.fileVisibility)
     }
 
     func refreshFiles() throws(CommandError) {
-        guard let root = model.files.root else { throw .invalidArguments(Self.noFolder) }
-        for folder in model.files.loadedFolders {
-            load(folder)
-        }
-        fileTasks.filter(model.fileFilter.query, root: root, visibility: model.fileVisibility, rereading: true)
+        try reread(model.files.loadedFolders, in: filesRoot())
     }
 
     func showFilesInFinder(_ request: FilesShowInFinderRequest) throws(CommandError) {
@@ -80,7 +75,7 @@ extension MainWindow: FileListConfiguring {
 
     func renameFile(_ request: FilesRenameRequest) async throws -> String {
         let renamed = try await disk.rename(request.path, to: request.name)
-        window.contentView.flatMap(FileOutlineView.find(in:))?.coordinator?.followRename(of: request.path, to: renamed)
+        fileOutline?.coordinator?.followRename(of: request.path, to: renamed)
         rereadFolders(holding: [request.path, renamed])
         return renamed
     }
@@ -93,14 +88,8 @@ extension MainWindow: FileListConfiguring {
     }
 
     func createEntry(_ command: CommandDescriptor, _ arguments: [String: String]) async -> String? {
-        do {
-            guard case let .path(path) = try await registry.run(command.id, arguments: arguments) else { return nil }
-            return path
-        } catch {
-            Log.commands.commandFailed(command, from: "the file list", error)
-            present(error, from: command)
-            return nil
-        }
+        guard case let .path(path) = await answer(command, arguments) else { return nil }
+        return path
     }
 
     private func expandFolders(down folder: String) {
@@ -112,14 +101,22 @@ extension MainWindow: FileListConfiguring {
     /// Nothing watches the disk, so a change reads again the folders it touched and the filter listing.
     func rereadFolders(holding paths: [String]) {
         guard let root = model.files.root else { return }
-        for folder in Set(paths.map { ($0 as NSString).deletingLastPathComponent }) {
+        reread(Set(paths.map { ($0 as NSString).deletingLastPathComponent }), in: root)
+    }
+
+    private func reread(_ folders: some Sequence<String>, in root: String) {
+        for folder in folders {
             load(folder)
         }
         fileTasks.filter(model.fileFilter.query, root: root, visibility: model.fileVisibility, rereading: true)
     }
 
+    private var fileOutline: FileOutlineView? {
+        window.contentView.flatMap(FileOutlineView.find(in:))
+    }
+
     func focusFileList() {
-        guard let outline = window.contentView.flatMap(FileOutlineView.find(in:)) else { return }
+        guard let outline = fileOutline else { return }
         window.makeFirstResponder(outline)
         if outline.selectedRow < 0 { outline.selectFirstFile() }
     }
