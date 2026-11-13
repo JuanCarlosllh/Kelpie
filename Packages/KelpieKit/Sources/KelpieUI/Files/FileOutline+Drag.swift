@@ -16,6 +16,25 @@ extension FileOutline.Coordinator {
         entry(atRow: outline.row(forItem: item), in: outline).map { URL(filePath: $0.path) as NSURL }
     }
 
+    func outlineView(_ outline: NSOutlineView, draggingSession _: NSDraggingSession, willBeginAt _: NSPoint, forItems _: [Any]) {
+        dragBegan(in: outline)
+    }
+
+    func outlineView(_ outline: NSOutlineView, draggingSession _: NSDraggingSession, endedAt _: NSPoint, operation _: NSDragOperation) {
+        dragEnded(in: outline)
+    }
+
+    /// The rows' pointing hand would stay on through the drag, so the window shows AppKit's drag cursors instead.
+    func dragBegan(in outline: NSOutlineView) {
+        outline.window?.disableCursorRects()
+        NSCursor.arrow.set()
+    }
+
+    func dragEnded(in outline: NSOutlineView) {
+        outline.window?.enableCursorRects()
+        outline.window?.invalidateCursorRects(for: outline)
+    }
+
     func outlineView(_ outline: NSOutlineView, validateDrop info: any NSDraggingInfo, proposedItem item: Any?, proposedChildIndex _: Int) -> NSDragOperation {
         guard let move = move(of: info, onto: item, in: outline) else { return [] }
         let row = row(of: move.folder, in: outline)

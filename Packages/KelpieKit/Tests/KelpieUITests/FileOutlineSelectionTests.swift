@@ -74,14 +74,24 @@ final class FileOutlineSelectionTests {
         ))
     }
 
+    /// A folder opens once its rows are read, so these tests toggle one that is already open.
+    private func openSource() {
+        var open = tree()
+        _ = open.expand("/r/src")
+        open.load([FolderEntry(name: "d.md", path: "/r/src/d.md", isFolder: false)], in: "/r/src")
+        coordinator.update(open, in: outline)
+    }
+
     @Test func aPlainClickOpensAFileAndTogglesAFolder() throws {
+        openSource()
+
         select("/r/b.md")
         try click("/r/b.md")
         select("/r/src")
         try click("/r/src")
 
         #expect(opened == ["/r/b.md"])
-        #expect(outline.isItemExpanded(outline.item(atRow: row(of: "/r/src"))))
+        #expect(!outline.isItemExpanded(outline.item(atRow: row(of: "/r/src"))))
     }
 
     @Test func aCommandClickThatLeavesOneRowOpensNothing() throws {
@@ -233,10 +243,11 @@ final class FileOutlineSelectionTests {
     }
 
     @Test func returnOnOneFolderStillTogglesIt() throws {
+        openSource()
         select("/r/src")
 
         try outline.keyDown(with: key(keyCode: 36, "\r"))
 
-        #expect(outline.isItemExpanded(outline.item(atRow: row(of: "/r/src"))))
+        #expect(!outline.isItemExpanded(outline.item(atRow: row(of: "/r/src"))))
     }
 }

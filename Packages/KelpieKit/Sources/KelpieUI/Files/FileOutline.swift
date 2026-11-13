@@ -75,33 +75,57 @@ struct FileOutline: NSViewRepresentable {
             self.model = model
         }
 
+        /// A reload would cut a folder's open or close animation short, so an update that changes no shown row skips it.
         func update(_ tree: FileTree, in outline: NSOutlineView) {
             guard renaming == nil else {
                 deferredTree = tree
                 return
             }
             guard tree != self.tree else { return }
+            let animates = tree.root == self.tree.root && outline.numberOfRows > 0
             if tree.root != self.tree.root {
                 entries = [:]
                 items = [:]
             }
+            let open = Set((0 ..< outline.numberOfRows).map(outline.item(atRow:)).filter(outline.isItemExpanded).compactMap { $0 as? String })
+            let shown = (0 ..< outline.numberOfRows).compactMap { entry(atRow: $0, in: outline) }
+            let selected = outline.selectedRowIndexes.compactMap { outline.item(atRow: $0) }
             self.tree = tree
             isUpdating = true
-            let selected = outline.selectedRowIndexes.compactMap { outline.item(atRow: $0) }
-            outline.reloadData()
+            let reloads = !animates || tree.isFixed || tree.root.map { rows(of: tree, in: $0, opening: open) } != shown
+            if reloads {
+                outline.reloadData()
+            }
             if tree.isFixed {
                 outline.expandItem(nil, expandChildren: true)
+            } else {
+                openFolders(in: outline, animatingAllBut: animates ? open : nil)
             }
+            if reloads {
+                outline.selectRowIndexes(IndexSet(selected.map(outline.row(forItem:)).filter { $0 >= 0 }), byExtendingSelection: false)
+            }
+            isUpdating = false
+            showAwaitedRow()
+        }
+
+        /// Folders the outline already showed open come back at once after a reload, and the rest slide open.
+        private func openFolders(in outline: NSOutlineView, animatingAllBut open: Set<String>?) {
             var row = 0
-            while !tree.isFixed, row < outline.numberOfRows {
-                if let path = outline.item(atRow: row) as? String, tree.isExpanded(path), tree.children(of: path) != nil {
-                    outline.expandItem(outline.item(atRow: row))
+            while row < outline.numberOfRows {
+                let item = outline.item(atRow: row)
+                if let path = item as? String, tree.isExpanded(path), tree.children(of: path) != nil, !outline.isItemExpanded(item) {
+                    let animates = open.map { !$0.contains(path) } ?? false
+                    (animates ? outline.animator() : outline).expandItem(item)
                 }
                 row += 1
             }
-            outline.selectRowIndexes(IndexSet(selected.map(outline.row(forItem:)).filter { $0 >= 0 }), byExtendingSelection: false)
-            isUpdating = false
-            showAwaitedRow()
+        }
+
+        /// The rows the tree shows when only the folders the outline already opened are open.
+        private func rows(of tree: FileTree, in folder: String, opening open: Set<String>) -> [FolderEntry] {
+            (tree.children(of: folder) ?? []).flatMap { entry in
+                [entry] + (open.contains(entry.path) && tree.isExpanded(entry.path) ? rows(of: tree, in: entry.path, opening: open) : [])
+            }
         }
 
         func row(of path: String, in outline: NSOutlineView) -> Int {
@@ -123,7 +147,7 @@ struct FileOutline: NSViewRepresentable {
                 model.openFile(path)
             case .toggle:
                 let item = outline.item(atRow: row)
-                if outline.isItemExpanded(item) { outline.collapseItem(item) } else { outline.expandItem(item) }
+                if outline.isItemExpanded(item) { outline.animator().collapseItem(item) } else { outline.animator().expandItem(item) }
             case nil:
                 break
             }
@@ -191,10 +215,12 @@ struct FileOutline: NSViewRepresentable {
             return created
         }
 
+        /// A folder opens once its rows are read, so it never opens empty and its rows slide in.
         /// Filter results keep every folder they hold, so opening and closing them by hand never reads or forgets a folder.
-        func outlineViewItemDidExpand(_ notification: Notification) {
-            guard !isUpdating, !tree.isFixed, let path = notification.userInfo?["NSObject"] as? String else { return }
+        func outlineView(_: NSOutlineView, shouldExpandItem item: Any) -> Bool {
+            guard !isUpdating, !tree.isFixed, let path = item as? String, tree.children(of: path) == nil else { return true }
             model.expandFolder(path)
+            return false
         }
 
         func outlineViewItemDidCollapse(_ notification: Notification) {
@@ -240,6 +266,13 @@ final class FileOutlineView: InspectorOutlineView {
 
     static func find(in view: NSView) -> FileOutlineView? {
         view as? FileOutlineView ?? view.subviews.lazy.compactMap(find(in:)).first
+    }
+
+    /// A click below the rows clears the selection, as in Finder.
+    override func mouseDown(with event: NSEvent) {
+        guard row(at: convert(event.locationInWindow, from: nil)) < 0 else { return super.mouseDown(with: event) }
+        window?.makeFirstResponder(self)
+        deselectAll(nil)
     }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {

@@ -57,6 +57,14 @@ final class FileOutlineDragTests {
         return board
     }
 
+    @Test func aDragTurnsOffTheRowsPointingHandUntilItEnds() {
+        coordinator.dragBegan(in: outline)
+        #expect(!window.areCursorRectsEnabled)
+
+        coordinator.dragEnded(in: outline)
+        #expect(window.areCursorRectsEnabled)
+    }
+
     /// AppKit asks the data source for one writer per dragged row and puts them all on the drag's pasteboard.
     private func drag(_ paths: String...) throws -> DragInfo {
         let board = board()
