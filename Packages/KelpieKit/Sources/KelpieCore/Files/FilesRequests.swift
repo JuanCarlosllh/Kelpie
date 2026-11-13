@@ -16,25 +16,18 @@ public struct FilesCopyRequest: Equatable, Sendable {
     }
 }
 
-public struct FilesTrashRequest: Equatable, Sendable {
+/// Names one entry below the folder of the space, for the commands that change only that entry.
+public struct FilesEntryRequest: Equatable, Sendable {
     public let path: String
 
     public init(arguments: [String: String], root: String) throws(CommandError) {
         try arguments.rejectUnknown(allowing: "path")
-        path = try FilePaths.existing(arguments["path"], inside: root)
-        guard path != FilePaths.resolve(root, inside: root) else { throw .invalidArguments("path cannot be the folder of the space") }
+        path = try FilePaths.below(arguments["path"], root: root)
     }
 }
 
-public struct FilesDuplicateRequest: Equatable, Sendable {
-    public let path: String
-
-    public init(arguments: [String: String], root: String) throws(CommandError) {
-        try arguments.rejectUnknown(allowing: "path")
-        path = try FilePaths.existing(arguments["path"], inside: root)
-        guard path != FilePaths.resolve(root, inside: root) else { throw .invalidArguments("path cannot be the folder of the space") }
-    }
-}
+public typealias FilesTrashRequest = FilesEntryRequest
+public typealias FilesDuplicateRequest = FilesEntryRequest
 
 public struct FilesNewRequest: Equatable, Sendable {
     public let folder: String
@@ -68,8 +61,7 @@ public struct FilesRenameRequest: Equatable, Sendable {
 
     public init(arguments: [String: String], root: String) throws(CommandError) {
         try arguments.rejectUnknown(allowing: "path", "name")
-        path = try FilePaths.existing(arguments["path"], inside: root)
-        guard path != FilePaths.resolve(root, inside: root) else { throw .invalidArguments("path cannot be the folder of the space") }
+        path = try FilePaths.below(arguments["path"], root: root)
         guard let name = arguments["name"] else { throw .invalidArguments("name is required") }
         self.name = name
     }
@@ -87,7 +79,7 @@ public struct FilesOpenWithRequest: Equatable, Sendable {
             throw .invalidArguments("\(app) is not an editor Kelpie knows; use a bundle ID such as dev.zed.Zed")
         }
         self.editor = editor
-        path = try arguments["path"].map { path throws(CommandError) in try FilePaths.followed(path, inside: root) } ?? root
+        path = try FilePaths.followed(ifGiven: arguments["path"], inside: root) ?? root
     }
 }
 
@@ -97,7 +89,7 @@ public struct FilesShowInFinderRequest: Equatable, Sendable {
 
     public init(arguments: [String: String], root: String) throws(CommandError) {
         try arguments.rejectUnknown(allowing: "path")
-        path = try arguments["path"].map { path throws(CommandError) in try FilePaths.followed(path, inside: root) }
+        path = try FilePaths.followed(ifGiven: arguments["path"], inside: root)
     }
 }
 
@@ -109,5 +101,18 @@ public struct FilesOpenInBrowserRequest: Equatable, Sendable {
         let path = try FilePaths.followed(arguments["path"], inside: root)
         guard File.exists(path), let page = LocalPage(file: path, in: root) else { throw .invalidArguments("path must be a file") }
         self.page = page
+    }
+}
+
+private extension FilePaths {
+    static func below(_ path: String?, root: String) throws(CommandError) -> String {
+        let path = try existing(path, inside: root)
+        guard path != resolve(root, inside: root) else { throw .invalidArguments("path cannot be the folder of the space") }
+        return path
+    }
+
+    static func followed(ifGiven path: String?, inside root: String) throws(CommandError) -> String? {
+        guard let path else { return nil }
+        return try followed(path, inside: root)
     }
 }

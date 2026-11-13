@@ -20,7 +20,7 @@ public struct DiskFiles: FileChanging {
         guard exists(path) else { throw .missing(path) }
         let name = (path as NSString).lastPathComponent
         let copy = try freePath(in: (path as NSString).deletingLastPathComponent) {
-            FileNames.copy(of: name, isFolder: isFolder(path), isTaken: $0)
+            FileNames.copy(of: name, isFolder: Folder.exists(path), isTaken: $0)
         }
         try attempt { try FileManager.default.copyItem(atPath: path, toPath: copy) }
         return copy
@@ -46,7 +46,7 @@ public struct DiskFiles: FileChanging {
     }
 
     private func freePath(in folder: String, naming: ((String) -> Bool) -> String) throws(FileChangeError) -> String {
-        guard isFolder(folder) else { throw .missing(folder) }
+        guard Folder.exists(folder) else { throw .missing(folder) }
         return child(of: folder, naming { exists(child(of: folder, $0)) })
     }
 
@@ -54,9 +54,8 @@ public struct DiskFiles: FileChanging {
         (folder as NSString).appendingPathComponent(name)
     }
 
-    /// Unlike `fileExists`, this sees a symbolic link whose target is gone.
     private func exists(_ path: String) -> Bool {
-        (try? FileManager.default.attributesOfItem(atPath: path)) != nil
+        FilePaths.entryExists(path)
     }
 
     /// On a case-insensitive volume a name that differs only in case is the same entry.
@@ -66,11 +65,6 @@ public struct DiskFiles: FileChanging {
         }
         guard let one = identifier(first), let other = identifier(second) else { return false }
         return one.isEqual(other)
-    }
-
-    private func isFolder(_ path: String) -> Bool {
-        var isDirectory: ObjCBool = false
-        return FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) && isDirectory.boolValue
     }
 
     private func attempt(_ change: () throws -> Void) throws(FileChangeError) {
