@@ -32,6 +32,7 @@ extension CommandOutput {
         case let .agents(agents): agents
         case let .projects(projects): projects
         case let .path(path): ["path": path]
+        case let .paths(paths): ["paths": paths]
         }
     }
 }

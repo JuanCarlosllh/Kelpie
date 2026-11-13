@@ -4,12 +4,12 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] A shared KelpieCore helper reads a `paths` argument, one absolute path per line, and the move request uses it. Ticket 04 reuses it.
-- [ ] `files.move` checks each path as rename and trash do, refuses the root, a path outside the root, a missing path and a target that is not a folder inside the root, and answers with the new paths.
-- [ ] A command output for several paths exists, and the CLI prints it as JSON.
-- [ ] The drop rule decides the receiving folder for a folder row, a file row and no row, refuses a folder into itself or below itself, and reports a no-op when every entry already sits in the target. It has its own pure tests.
-- [ ] After a move the window rereads the source folders and the target, opens the target, and selects the moved rows at their new paths once the reload shows them. The selection API may stay single-row until ticket 03 lands; select what the outline allows.
-- [ ] The Scratchpad refuses the command with the existing message.
-- [ ] The feature doc describes `files.move` and the `paths` argument.
+- [x] A shared KelpieCore helper reads a `paths` argument, one absolute path per line, and the move request uses it. Ticket 04 reuses it.
+- [x] `files.move` checks each path as rename and trash do, refuses the root, a path outside the root, a missing path and a target that is not a folder inside the root, and answers with the new paths.
+- [x] A command output for several paths exists, and the CLI prints it as JSON.
+- [x] The drop rule decides the receiving folder for a folder row, a file row and no row, refuses a folder into itself or below itself, and reports a no-op when every entry already sits in the target. It has its own pure tests.
+- [x] After a move the window rereads the source folders and the target, opens the target, and selects the moved rows at their new paths once the reload shows them. The selection API may stay single-row until ticket 03 lands; select what the outline allows.
+- [x] The Scratchpad refuses the command with the existing message.
+- [x] The feature doc describes `files.move` and the `paths` argument.

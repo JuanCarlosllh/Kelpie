@@ -80,6 +80,21 @@ extension MainWindow: FileListConfiguring {
         return renamed
     }
 
+    func moveFiles(_ request: FilesMoveRequest) async throws -> [String] {
+        let moved: [String]
+        do throws(FileChangeError) {
+            moved = request.moving.isEmpty ? [] : try await disk.move(request.moving, into: request.folder)
+        } catch {
+            if case let .partlyMoved(done, _) = error { rereadFolders(holding: request.moving + done) }
+            throw error
+        }
+        let paths = request.answer(moved: moved)
+        expandFolders(down: request.folder)
+        rereadFolders(holding: request.moving + moved)
+        fileOutline?.coordinator?.selectMovedRows(paths)
+        return paths
+    }
+
     func newEntry(_ request: FilesNewRequest, isFolder: Bool) async throws -> String {
         let path = try await isFolder ? disk.createFolder(in: request.folder) : disk.createFile(in: request.folder)
         expandFolders(down: request.folder)

@@ -52,6 +52,7 @@ public extension CommandDescriptor {
     static let renameFile = CommandDescriptor(id: "files.rename", title: "Rename")
     static let openFileInBrowser = CommandDescriptor(id: "files.openInBrowser", title: "Open in Browser")
     static let trashFile = CommandDescriptor(id: "files.trash", title: "Move to Trash")
+    static let moveFiles = CommandDescriptor(id: "files.move", title: "Move")
     static let newFile = CommandDescriptor(id: "files.newFile", title: "New File")
     static let newFolder = CommandDescriptor(id: "files.newFolder", title: "New Folder")
     static let openBrowser = CommandDescriptor(id: "browser.open", title: "New Browser Tab")

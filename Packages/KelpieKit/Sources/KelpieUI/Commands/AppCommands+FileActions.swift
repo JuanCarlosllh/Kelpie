@@ -24,6 +24,9 @@ extension AppCommands {
         registry.register(answering: .newFolder) { arguments in
             try await .path(window.newEntry(FilesNewRequest(arguments: arguments, root: window.filesRoot()), isFolder: true))
         }
+        registry.register(answering: .moveFiles) { arguments in
+            try await .paths(window.moveFiles(FilesMoveRequest(arguments: arguments, root: window.filesRoot())))
+        }
         registry.register(.trashFile) { arguments in
             try await window.trashFile(FilesTrashRequest(arguments: arguments, root: window.filesRoot()))
         }
