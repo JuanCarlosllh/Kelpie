@@ -123,11 +123,13 @@ extension MainWindow: FileListConfiguring {
 
     func filesPanel() -> FilesPanelSnapshot {
         let filter = model.fileFilter
+        let shown = filter.results ?? model.files
         return FilesPanelSnapshot(
             root: model.files.root,
             query: filter.query,
             isListing: filter.isListing,
-            rows: (filter.results ?? model.files).rows(limit: Self.rowLimit),
+            rows: shown.rows(limit: Self.rowLimit),
+            selected: shown.rows(of: fileOutline?.coordinator?.selectedEntries ?? []),
             matchCount: filter.results.map { _ in filter.total },
             editors: model.editors.map(\.id),
         )

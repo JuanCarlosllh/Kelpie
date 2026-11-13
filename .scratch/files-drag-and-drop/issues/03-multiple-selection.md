@@ -4,13 +4,13 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] ⌘-click adds or removes a row, ⇧-click selects a range, ⇧↑ and ⇧↓ extend, and ⌘A selects every shown row while the list has the focus.
-- [ ] A ⌘-click or ⇧-click only changes the selection. It never opens a file or toggles a folder.
-- [ ] A plain click still selects one row and opens a file or toggles a folder, as today.
-- [ ] Return opens every selected file and ignores folders. With one row it behaves as today.
-- [ ] A reload keeps every selected row that still exists.
-- [ ] The rename of the row menu still works, and F2 starts it only with one row selected.
-- [ ] `filesPanel.selected` lists the selected rows as relative paths in outline order, in the form of `rows`.
-- [ ] The feature doc describes the keys and the `selected` field.
+- [x] ⌘-click adds or removes a row, ⇧-click selects a range, ⇧↑ and ⇧↓ extend, and ⌘A selects every shown row while the list has the focus.
+- [x] A ⌘-click or ⇧-click only changes the selection. It never opens a file or toggles a folder.
+- [x] A plain click still selects one row and opens a file or toggles a folder, as today.
+- [x] Return opens every selected file and ignores folders. With one row it behaves as today.
+- [x] A reload keeps every selected row that still exists.
+- [x] The rename of the row menu still works, and F2 starts it only with one row selected.
+- [x] `filesPanel.selected` lists the selected rows as relative paths in outline order, in the form of `rows`.
+- [x] The feature doc describes the keys and the `selected` field.

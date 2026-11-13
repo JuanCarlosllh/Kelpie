@@ -72,6 +72,8 @@ public final class WorkspaceModel {
         await self?.window?.createEntry($0, $1)
     }
 
+    @ObservationIgnored lazy var fileOpening: (String) -> Void = { [weak self] in self?.window?.openFromTree($0) }
+
     @ObservationIgnored private(set) lazy var pullRequestCard = PullRequestCard(model: self)
 
     public init() {}
@@ -151,7 +153,7 @@ public final class WorkspaceModel {
     }
 
     func openFile(_ path: String) {
-        window?.openFromTree(path)
+        fileOpening(path)
     }
 
     func openDiff(_ file: SourceControlContent.File, preview: Bool) {

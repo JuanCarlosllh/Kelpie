@@ -38,6 +38,7 @@ struct FileOutline: NSViewRepresentable {
         outline.outlineTableColumn = column
         outline.headerView = nil
         outline.style = .sourceList
+        outline.allowsMultipleSelection = true
         outline.columnAutoresizingStyle = .uniformColumnAutoresizingStyle
         outline.dataSource = coordinator
         outline.delegate = coordinator
@@ -105,6 +106,19 @@ struct FileOutline: NSViewRepresentable {
             items[path].map(outline.row(forItem:)) ?? -1
         }
 
+        var selectedEntries: [FolderEntry] {
+            guard let outline else { return [] }
+            return outline.selectedRowIndexes.compactMap { entry(atRow: $0, in: outline) }
+        }
+
+        /// Paths the list does not show are left out.
+        func select(_ paths: [String]) {
+            guard let outline else { return }
+            let rows = IndexSet(paths.map { row(of: $0, in: outline) }.filter { $0 >= 0 })
+            outline.selectRowIndexes(rows, byExtendingSelection: false)
+            rows.first.map(outline.scrollRowToVisible)
+        }
+
         func entry(atRow row: Int, in outline: NSOutlineView) -> FolderEntry? {
             guard (0 ..< outline.numberOfRows).contains(row), let path = outline.item(atRow: row) as? String else { return nil }
             return entries[path]
@@ -126,12 +140,27 @@ struct FileOutline: NSViewRepresentable {
             }
         }
 
+        /// Several rows open each file and leave the folders as they are.
+        func activateSelection(in outline: NSOutlineView) {
+            let rows = outline.selectedRowIndexes
+            guard rows.count > 1 else { return activate(row: outline.selectedRow, in: outline) }
+            for case let .open(path)? in rows.map({ activation(ofRow: $0, in: outline) }) {
+                model.openFile(path)
+            }
+        }
+
         func leave() {
             model.focusTerminal()
         }
 
         @objc func clicked(_ outline: NSOutlineView) {
-            guard let outline = outline as? FileOutlineView, let event = NSApp.currentEvent,
+            NSApp.currentEvent.map { click($0, in: outline) }
+        }
+
+        /// A click that builds a selection only changes it, so ⌘ and ⇧ never open or toggle.
+        func click(_ event: NSEvent, in outline: NSOutlineView) {
+            guard let outline = outline as? FileOutlineView, event.modifierFlags.isDisjoint(with: [.command, .shift]),
+                  outline.selectedRowIndexes.count == 1,
                   let row = outline.activatedRow(clickAt: event.locationInWindow, clickCount: event.clickCount) else { return }
             activate(row: row, in: outline)
         }
@@ -226,7 +255,7 @@ final class FileOutlineView: InspectorOutlineView {
     }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        guard window?.firstResponder === self, let coordinator, coordinator.performShortcut(event, onRow: selectedRow) else {
+        guard window?.firstResponder === self, let coordinator, coordinator.performShortcut(event) else {
             return super.performKeyEquivalent(with: event)
         }
         return true

@@ -83,12 +83,21 @@ public struct FileTree: Equatable, Sendable {
         var rows: [String] = []
         var pending = Array((children(of: root) ?? []).reversed())
         while let entry = pending.popLast(), rows.count < limit {
-            rows.append(String(entry.path.dropFirst(root.count + 1)) + (entry.isFolder ? "/" : ""))
+            rows.append(Self.row(of: entry, below: root))
             if entry.isFolder, isExpanded(entry.path) {
                 pending += (children(of: entry.path) ?? []).reversed()
             }
         }
         return rows
+    }
+
+    public func rows(of entries: [FolderEntry]) -> [String] {
+        guard let root else { return [] }
+        return entries.map { Self.row(of: $0, below: root) }
+    }
+
+    private static func row(of entry: FolderEntry, below root: String) -> String {
+        String(entry.path.dropFirst(root.count + 1)) + (entry.isFolder ? "/" : "")
     }
 
     public func isExpanded(_ folder: String) -> Bool {
