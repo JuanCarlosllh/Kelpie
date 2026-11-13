@@ -15,6 +15,7 @@ final class FileOutlineMenuTests {
         coordinator = FileOutline.Coordinator(model: model)
         outline = FileOutline.makeOutline(coordinator: coordinator)
         model.commands = { [unowned self] command, arguments in ran.append((command.id.rawValue, arguments)) }
+        model.editors = [InstalledEditor(editor: ExternalEditor("dev.zed.Zed", "Zed"), application: URL(filePath: "/Applications/Zed.app"))]
     }
 
     private func show(_ tree: FileTree) {
@@ -56,7 +57,10 @@ final class FileOutlineMenuTests {
 
         let items = coordinator.menuItems(forRow: row(of: "/r/README.md"))
 
-        #expect(items.map { $0.isSeparatorItem ? "-" : $0.title } == ["Copy", "Copy Path", "Copy Relative Path", "-", "Open", "-", "Move to Trash"])
+        #expect(items.map { $0.isSeparatorItem ? "-" : $0.title } == [
+            "Copy", "Copy Path", "Copy Relative Path", "-", "Open", "Open With", "Reveal in Finder", "-", "Move to Trash",
+        ])
+        #expect(items[5].submenu?.items.map(\.title) == ["Zed"])
         #expect(items[1].keyEquivalent == "c")
         #expect(items[1].keyEquivalentModifierMask == [.command, .option])
         #expect(items[2].keyEquivalentModifierMask == [.command, .option, .shift])
@@ -92,6 +96,18 @@ final class FileOutlineMenuTests {
 
         #expect(ran.map(\.0) == ["files.copyPath"])
         #expect(ran.map(\.1) == [["path": "/r/README.md"]])
+    }
+
+    @Test func openWithAndRevealActOnTheClickedRow() throws {
+        show(tree())
+        outline.selectRowIndexes([row(of: "/r/README.md")], byExtendingSelection: false)
+        let items = coordinator.menuItems(forRow: row(of: "/r/src"))
+
+        try coordinator.choose(#require(items.first { $0.title == "Open With" }?.submenu?.items.first))
+        try coordinator.choose(#require(items.first { $0.title == "Reveal in Finder" }))
+
+        #expect(ran.map(\.0) == ["files.openWith", "files.showInFinder"])
+        #expect(ran.map(\.1) == [["app": "dev.zed.Zed", "path": "/r/src"], ["path": "/r/src"]])
     }
 
     @Test func theEmptyAreaHasNoMenuYet() {

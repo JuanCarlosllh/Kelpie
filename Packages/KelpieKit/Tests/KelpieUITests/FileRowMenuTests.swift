@@ -22,6 +22,19 @@ struct FileRowMenuTests {
         ]
     }
 
+    private let editors = [ExternalEditor("dev.zed.Zed", "Zed"), ExternalEditor("com.microsoft.VSCode", "Visual Studio Code")]
+
+    private func openWith(_ path: String) -> FileRowMenuEntry {
+        .submenu("Open With", [
+            FileRowMenuItem(title: "Zed", action: .run(.openFilesWith, ["app": "dev.zed.Zed", "path": path])),
+            FileRowMenuItem(title: "Visual Studio Code", action: .run(.openFilesWith, ["app": "com.microsoft.VSCode", "path": path])),
+        ])
+    }
+
+    private func reveal(_ path: String) -> FileRowMenuEntry {
+        .item(FileRowMenuItem(title: "Reveal in Finder", action: .run(.showFilesInFinder, ["path": path])))
+    }
+
     private func trashItem(_ path: String) -> FileRowMenuEntry {
         .item(FileRowMenuItem(
             title: "Move to Trash", action: .run(.trashFile, ["path": path]),
@@ -29,20 +42,28 @@ struct FileRowMenuTests {
         ))
     }
 
-    @Test func aFileGetsTheCopyItemsThenOpenThenMoveToTrash() {
-        #expect(FileRowMenu.entries(for: file) == copyItems("/r/README.md") + [
+    @Test func aFileGetsTheCopyItemsThenOpenOpenWithAndRevealThenMoveToTrash() {
+        #expect(FileRowMenu.entries(for: file, editors: editors) == copyItems("/r/README.md") + [
             .separator,
             .item(FileRowMenuItem(title: "Open", action: .open("/r/README.md"))),
+            openWith("/r/README.md"),
+            reveal("/r/README.md"),
             .separator,
             trashItem("/r/README.md"),
         ])
     }
 
-    @Test func aFolderGetsTheCopyItemsThenMoveToTrashAndNoOpen() {
-        #expect(FileRowMenu.entries(for: folder) == copyItems("/r/src") + [.separator, trashItem("/r/src")])
+    @Test func aFolderGetsTheCopyItemsThenOpenWithAndRevealButNoOpenThenMoveToTrash() {
+        #expect(FileRowMenu.entries(for: folder, editors: editors) == copyItems("/r/src") + [
+            .separator, openWith("/r/src"), reveal("/r/src"), .separator, trashItem("/r/src"),
+        ])
+    }
+
+    @Test func openWithIsLeftOutWhenNoEditorIsInstalled() {
+        #expect(FileRowMenu.entries(for: folder, editors: []) == copyItems("/r/src") + [.separator, reveal("/r/src"), .separator, trashItem("/r/src")])
     }
 
     @Test func theEmptyAreaGetsNoItemsYet() {
-        #expect(FileRowMenu.entries(for: nil).isEmpty)
+        #expect(FileRowMenu.entries(for: nil, editors: editors).isEmpty)
     }
 }
