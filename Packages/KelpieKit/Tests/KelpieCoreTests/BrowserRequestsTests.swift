@@ -126,6 +126,14 @@ extension BrowserRequestsTests {
         #expect(throws: CommandError.self) { try BrowserOpenRequest(arguments: ["url": page]) }
     }
 
+    @Test("Catches: a file given to browser.open or browser.load, since only Open in Browser may show one", arguments: [
+        "file:///etc/hosts", "FILE:///Users/me/site/index.html", "file://localhost/etc/hosts",
+    ])
+    func openAndLoadRefuseAFile(url: String) {
+        #expect(throws: CommandError.self) { try BrowserOpenRequest(arguments: ["url": url]) }
+        #expect(throws: CommandError.self) { try BrowserLoadRequest(arguments: ["url": url]) }
+    }
+
     @Test("Catches: the extension page rule letting other schemes through browser.open", arguments: [
         "javascript:alert(1)", "data:text/html,hi", "ftp://example.com/", "blob:https://example.com/x",
     ])

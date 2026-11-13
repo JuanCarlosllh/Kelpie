@@ -63,3 +63,14 @@ public struct FilesShowInFinderRequest: Equatable, Sendable {
         path = try arguments["path"].map { path throws(CommandError) in try FilePaths.existing(path, inside: root) }
     }
 }
+
+public struct FilesOpenInBrowserRequest: Equatable, Sendable {
+    public let page: LocalPage
+
+    public init(arguments: [String: String], root: String) throws(CommandError) {
+        try arguments.rejectUnknown(allowing: "path")
+        let path = try FilePaths.existing(arguments["path"], inside: root)
+        guard File.exists(path), let page = LocalPage(file: path, in: root) else { throw .invalidArguments("path must be a file") }
+        self.page = page
+    }
+}

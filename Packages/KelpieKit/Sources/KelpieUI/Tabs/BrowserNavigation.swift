@@ -29,7 +29,7 @@ final class BrowserNavigation: NSObject, WKNavigationDelegate {
             open(url)
             return .cancel
         }
-        if Self.inPlace.contains(scheme) { return .allow }
+        if Self.inPlace.contains(scheme) || content?.localPage(url) != nil { return .allow }
         if Self.external.contains(scheme), action.navigationType == .linkActivated {
             openExternally(url)
         } else {

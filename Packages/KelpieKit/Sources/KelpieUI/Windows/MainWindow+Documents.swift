@@ -21,7 +21,7 @@ extension MainWindow {
     func restore(_ document: SavedDocument, scrollingTo file: String?) {
         guard let kind = documentKinds.first(where: { $0.kind == document.kind }) else { return workspace.detach(document.id) }
         do {
-            let content = try kind.open(document.location) { [weak self] in self?.sync() }
+            let content = try openSaved(document, as: kind)
             content.apply(model.editorStyle)
             stack.add(content.view)
             tabs.add(content, as: document.id)

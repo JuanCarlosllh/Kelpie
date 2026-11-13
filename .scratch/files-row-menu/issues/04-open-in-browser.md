@@ -4,12 +4,12 @@
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] `files.openInBrowser path=P` opens a browser tab in the selected space that shows the file.
-- [ ] The page can read the folder of the space and nothing outside it.
-- [ ] The command refuses a folder, a path outside the root and a missing path.
-- [ ] The address field, `browser.open` and `browser.load` still refuse file URLs.
-- [ ] A relaunch restores the tab or drops it cleanly, never a broken tab.
-- [ ] The menu shows the item on files only.
-- [ ] The files and browser feature docs describe the command.
+- [x] `files.openInBrowser path=P` opens a browser tab in the selected space that shows the file.
+- [x] The page can read the folder of the space and nothing outside it.
+- [x] The command refuses a folder, a path outside the root and a missing path.
+- [x] The address field, `browser.open` and `browser.load` still refuse file URLs.
+- [x] A relaunch restores the tab or drops it cleanly, never a broken tab.
+- [x] The menu shows the item on files only.
+- [x] The files and browser feature docs describe the command.

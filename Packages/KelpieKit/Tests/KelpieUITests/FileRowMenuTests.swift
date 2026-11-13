@@ -40,6 +40,7 @@ struct FileRowMenuTests {
         #expect(FileRowMenu.entries(for: file, editors: editors) == copyItems("/r/README.md") + [
             .separator,
             .item(FileRowMenuItem(title: "Open", action: .open("/r/README.md"))),
+            .item(FileRowMenuItem(title: "Open in Browser", action: .run(.openFileInBrowser, ["path": "/r/README.md"]))),
             openWith("/r/README.md"),
             reveal("/r/README.md"),
         ])

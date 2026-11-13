@@ -67,7 +67,10 @@ enum FileRowMenu: CaseIterable {
             ]
         case .open:
             let openWith = editors.map { FileRowMenuItem(title: $0.name, action: .run(.openFilesWith, path.merging(["app": $0.id]) { $1 })) }
-            return (row.isFolder ? [] : [.item(FileRowMenuItem(title: "Open", action: .open(row.path)))])
+            return (row.isFolder ? [] : [
+                .item(FileRowMenuItem(title: "Open", action: .open(row.path))),
+                .item(FileRowMenuItem(title: CommandDescriptor.openFileInBrowser.title, action: .run(.openFileInBrowser, path))),
+            ])
                 + (openWith.isEmpty ? [] : [.submenu(CommandDescriptor.openFilesWith.title, openWith)])
                 + [.item(FileRowMenuItem(title: "Reveal in Finder", action: .run(.showFilesInFinder, path)))]
         case .change:
