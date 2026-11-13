@@ -3,6 +3,8 @@ public protocol WorktreeManaging: Sendable {
     func add(at path: String, branch: String, in folder: String) async throws(WorktreeError)
     func deletion(of path: String, in folder: String) async throws(WorktreeError) -> WorktreeDeletion
     func delete(at path: String, in folder: String, branches: [String]) async throws(WorktreeError)
+    /// Brings origin's main up to date, so a pull request merged on the remote counts as merged. Returns false when it could not.
+    func fetchMain(in folder: String) async -> Bool
 }
 
 public enum WorktreeError: Error, Equatable, CustomStringConvertible {

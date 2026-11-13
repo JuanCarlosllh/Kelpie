@@ -34,14 +34,48 @@ extension MainWindow {
         let (worker, session) = try ownedWorker(target.terminal)
         orchestration?.stopping.insert(worker.session)
         defer { orchestration?.stopping.remove(worker.session) }
-        if let status = agents.live[target.terminal], let steer = AgentSteer.stop(status) {
-            sessions.steer(session, steer)
-            let after = await agentChange(of: target.terminal, from: status, timeout: .seconds(5)) { $0?.agentSession != status.agentSession }
-            guard after?.agentSession != status.agentSession else { throw WorkerError.didNotEnd(target.terminal) }
-        }
+        try await endAgent(in: target.terminal, of: session)
         orchestration?.remove(worker.session, of: target.terminal, as: .stopped)
         Log.orchestrator.info("stopped the worker in terminal \(target.terminal.rawValue, privacy: .public)")
         sync()
+    }
+
+    /// Only a worktree whose work is all merged goes, and never with force, so the orchestrator cannot lose a commit.
+    func removeWorker(_ target: WorkerTarget) async throws {
+        let (worker, session) = try ownedWorker(target.terminal)
+        try requireResting(target.terminal)
+        let path = Folder.realPath(worker.worktree) ?? worker.worktree
+        let project = try workspace.deletionTarget(of: path)
+        let fetched = await worktreeTasks.fetchMain(of: project)
+        let deletion = try await worktreeTasks.deletion(of: path, in: project)
+        let work = deletion.lostWork(deleting: deletion.branches)
+        guard work.isEmpty else { throw WorkerError.keepsWork(target.terminal, work, fetched: fetched) }
+        try requireSafeToEnd(workspace.terminals(in: .worktree(path)).filter { $0 != target.terminal }, force: false)
+        try requireResting(target.terminal)
+        orchestration?.stopping.insert(session)
+        orchestration?.removing.insert(session)
+        defer {
+            orchestration?.stopping.remove(session)
+            orchestration?.removing.remove(session)
+        }
+        try await endAgent(in: target.terminal, of: session)
+        try await deleteWorktree(WorktreeDeletionRequest(path: path, branches: nil, force: false))
+        orchestration?.remove(session, of: target.terminal, as: .removed)
+        Log.orchestrator.info("removed the worker in terminal \(target.terminal.rawValue, privacy: .public) and its worktree")
+    }
+
+    /// A worker that runs or waits may be starting the next pull request of the same task, which git cannot see yet.
+    private func requireResting(_ terminal: TerminalID) throws {
+        if let state = agents.live[terminal]?.state, state == .running || state == .waiting {
+            throw WorkerError.stillWorking(terminal, state)
+        }
+    }
+
+    private func endAgent(in terminal: TerminalID, of session: SessionID) async throws {
+        guard let status = agents.live[terminal], let steer = AgentSteer.stop(status) else { return }
+        sessions.steer(session, steer)
+        let after = await agentChange(of: terminal, from: status, timeout: .seconds(5)) { $0?.agentSession != status.agentSession }
+        guard after?.agentSession != status.agentSession else { throw WorkerError.didNotEnd(terminal) }
     }
 
     func noteWorkerTurn(_ current: AgentStatus?, after previous: AgentStatus?, of id: TerminalID) {

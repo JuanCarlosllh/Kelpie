@@ -65,7 +65,7 @@ extension MainWindow {
             since: status?.since.formatted(.iso8601), workflow: worker.workflow, step: worker.step,
             lastMessageLine: worker.lastMessage?.split(whereSeparator: \.isNewline).lazy
                 .map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty },
-            approval: worker.approval?.summary,
+            approval: worker.approval?.summary, pullRequest: model.pullRequest(of: .worktree(worker.worktree)).map(WorkerPullRequest.init),
         )
     }
 
@@ -73,6 +73,9 @@ extension MainWindow {
     func syncWorkerRows() {
         let rows = (orchestration?.roster.workers ?? []).compactMap { worker in
             snapshot(of: worker).map { WorkerRow(worker: $0, since: agents.live[$0.terminal]?.since, approval: worker.approval) }
+        }
+        for event in WorkerEvent.merges(from: model.workerRows.map(\.worker), to: rows.map(\.worker)) {
+            orchestration?.events.raise(event)
         }
         if model.workerRows != rows { model.workerRows = rows }
         let clones = orchestration?.cloneRequests ?? []

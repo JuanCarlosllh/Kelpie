@@ -1,140 +1,157 @@
 ---
 name: kelpie
-description: Kelpie's orchestration commands for workers. Use before starting, listing, steering, answering or stopping a worker, waiting on one, checking the state of every agent in Kelpie, or finding or cloning the project for a task.
+description: Kelpie's orchestration commands. Load before your first `kelpie` command, to start, read, steer or remove a worker, handle a `kelpie wait` event, or list projects, workflows and agents.
 ---
 
 # Kelpie orchestration commands
 
-You reach Kelpie with the `kelpie` command-line tool. Your folder's Claude Code settings let you run it without a prompt. It talks to your own socket, which runs only the commands below. Your shell runs in Claude Code's sandbox, which reaches no other Kelpie socket, so never pass `--socket` or set `KELPIE_SOCKET`. Every result is one JSON line on stdout, and every error is JSON on stderr with a non-zero exit.
+You reach Kelpie only through `kelpie`. Run it by that name, with no path, no `--socket` and no `KELPIE_SOCKET`, because your sandbox reaches only your own socket. A result is one JSON line on stdout. An error is JSON on stderr with a non-zero exit, and its message names the cause. `kelpie <command> --help` lists a command's arguments.
 
-A worker is named by its `terminal` number. Use that number whenever a command asks for a worker.
+A worker is named by its `terminal` number. Every command that takes a terminal acts only on the workers you own, and fails for any other with "not a worker of the orchestrator".
 
-## Start a worker
-
-```
-kelpie worker start --project <name|folder|id> --name <branch> --prompt - [--model <model>] [--mode <mode>] [--workflow <name>] <<'PROMPT'
-<the task, in full>
-PROMPT
-```
-
-- **Kelpie makes a new worktree and branch** in the project from its main branch, then starts Claude Code there with your text as its starting prompt.
-- **Give `--issue <KEY or Jira link>` instead of `--name`** when the task has a Jira issue. The branch then comes from the issue's key and summary.
-- **Write the prompt as a complete brief.** The worker knows nothing of your conversation. Pass it on standard input with `--prompt -` and a quoted heredoc, or as `--prompt "<text>"` when it is one line.
-- **`--model`** takes a Claude model such as `opus` or `sonnet`. **`--mode`** takes `acceptEdits`, `auto`, `dontAsk`, `manual` or `plan`. Leave both out to use the user's defaults.
-- **Kelpie refuses any way to skip permissions.** Never try `bypassPermissions` or a dangerous flag.
-- **The worker cap** is a setting, 4 by default. A start past it fails with an error that names the cap. Tell the user and wait for a worker to finish instead of retrying.
-- **`--workflow`** names the workflow skill you follow for this worker. The user's dashboard shows it.
-- **The project** is the user's project name, such as `kelpie`. `kelpie projects` lists them. An unknown name fails with the list of projects.
-
-The result is the new worker:
+## Wait for events
 
 ```
-{"branch":"ACME-12/fix-login","project":"kelpie","terminal":7,"worktree":"/Users/me/kelpie/workspaces/kelpie/acme-12-fix-login"}
+kelpie wait
 ```
 
-## List the workflows
+`kelpie wait` is what wakes you. Run it with the Bash tool's `run_in_background`. It prints nothing until something happens, then prints one line per event and exits, and Claude Code wakes you.
 
-```
-kelpie workflows
-```
+- **Keep exactly one running**, from your first `kelpie` command on. Keep it also while you own no worker, so a handover or a clone decision still reaches you.
+- **When it exits, start the next one first**, then handle the lines it printed.
+- **Events queue while no wait runs**, and the next wait prints them oldest first. Two waits only split the events between them. So start one whenever you are not sure that one runs.
+- **Let the wait tell you when a worker is done.** Polling with `kelpie worker show` or `sleep` only spends your context.
 
-It prints a JSON array of the user's workflows, each with `name` and `description`, a missing description left out:
+Each line is the event's kind, then `terminal=<N>` for a worker's event, then details as `key=value`. A value with a space is a JSON string, as in `note="split story 2"`.
 
-```
-[{"description":"Takes a Jira issue to an open pull request, with an approval after the plan.","name":"plan-work-review"}]
-```
+| Line | Means | Do next |
+|---|---|---|
+| `turn-finished terminal=N` | The worker finished a turn and is `done`. | `kelpie worker show N` to read its `lastMessage`, then send the next step or report to the user. |
+| `question terminal=N options=K wait=W` | The worker waits on a question with K options. The user sees it too. | `kelpie worker questions`, then answer with `--wait W` if the choice is clear, else leave it to the user. |
+| `approval terminal=N decision=granted` | The user granted the approval, maybe with a `note`. | Send the worker its next step, with the note. |
+| `approval terminal=N decision=refused` | The user refused it, maybe with a `note` that says why. | Tell the worker what to change, or ask the user. Ask for the approval again when it is ready. |
+| `merged terminal=N number=P` | Pull request P of the worker's branch is merged. | Send the worker its next pull request if its task has more. Once its whole task is merged, `kelpie worker remove N` and move its issue to done. |
+| `handover terminal=N workflow=W` | The user started worker N from Kelpie's form and handed it to you. It already runs its starting prompt. | Load the `workflows:W` skill, record the step the worker is in, and take it through the workflow. Without `workflow`, follow the worker and report when it is done. |
+| `clone decision=granted project=P url=U` | The user cloned the repository as project P. | Start the worker that needed it in project P. |
+| `clone decision=refused url=U` | The user does not want the repository cloned. | Ask the user how to go on with the task that needed it. |
+| `ended terminal=N` | The worker's Claude Code ended on its own, or the user closed its terminal, removed its project or deleted its worktree. | Tell the user. It is no longer yours. |
+| `stopped terminal=N`, `removed terminal=N` | Your own stop or remove went through. | Nothing. It is no longer yours. |
+| `restarted` | Kelpie relaunched. Terminal numbers may have changed, and clone requests that waited are gone. | `kelpie worker list` to learn the new numbers. Ask again for a clone you still need. |
 
-- **Each workflow is a skill you already have**, named `workflows:<name>`. Load it before you start a worker on it, and follow it.
-- **Pass `--workflow <name>`** to `kelpie worker start`, so the user's dashboard shows it, and record each step with `kelpie worker step`.
-- **The user writes the workflows.** One they add while you run is listed at once but may not be a skill until you resume. Then read `workflows/<name>/SKILL.md` in your folder instead.
+- **A relaunch repeats events.** After `restarted`, Kelpie raises `turn-finished` again for each worker that is `done`, and `question` again with the same `wait`. A line for a turn or a `wait` you already handled needs nothing.
+- **For a kind this table lacks**, read its terminal and run `kelpie worker show`.
 
-## List your workers
+## Read your workers
 
 ```
 kelpie worker list
+kelpie worker show <terminal>
 ```
 
-It prints a JSON array of the workers you own, oldest first, each with `terminal`, `project`, `worktree`, `branch`, `agent`, `since`, `workflow`, `step` and `lastMessageLine`, the first line of its last message. A field without a value is missing. The agent is `idle`, `running`, `waiting` or `done`, and missing until the worker's Claude Code reports. A worker whose terminal the user closed is no longer yours.
-
-Your workers belong to the orchestrator role, not to this conversation. After a new orchestrator session or a relaunch of Kelpie, run `kelpie worker list` to find them again. When Claude Code compacts your context, Kelpie adds that list to it for you. Load again the `workflows:<name>` skill of each workflow it shows before you send a worker its next step.
-
-## List every agent
+`show` prints one worker:
 
 ```
-kelpie agents
+{"agent":"done","branch":"ACME-12/fix-login","finished":"2026-11-10T16:40:12Z","lastMessage":"Fixed the login form. Tests pass.","project":"kelpie","pullRequest":{"checks":"success","number":42,"state":"open","url":"https://github.com/acme/kelpie/pull/42"},"seconds":42,"since":"2026-11-10T16:40:12Z","step":"review","terminal":7,"workflow":"plan-work-review","worktree":"/Users/me/kelpie/workspaces/kelpie/acme-12-fix-login"}
 ```
 
-It prints a JSON array of every agent in Kelpie, yours and the user's, each with `terminal`, `project`, `branch`, `agent`, `since` and `worker`, which is true for the workers you own:
+`list` prints an array of your workers, oldest first. It has `lastMessageLine`, the first line of the last message, in place of `lastMessage`, `finished` and `seconds`. A field without a value is missing.
 
-```
-[{"agent":"waiting","branch":"main","project":"kelpie","since":"2026-11-10T16:40:12Z","terminal":3,"worker":false},{"agent":"running","branch":"ACME-12/fix-login","project":"kelpie","since":"2026-11-10T16:41:02Z","terminal":7,"worker":true}]
-```
-
-- **Use it to see what else runs**, for example before you start a worker in a project where the user already has an agent.
-- **It is read-only.** It never shows what an agent was asked or asks, and you act only on the agents with `worker` true.
+- **`agent`** is `idle`, `running`, `waiting` or `done`, with `since` and the `seconds` in that state. It is missing until the worker's Claude Code reports. One that stays missing after a start usually means Claude Code asks whether to trust the folder, which the user answers in the worker's terminal.
+- **`waiting`** means the worker asks something. You may answer a question with options. Everything else, permission prompts included, is the user's to answer in Kelpie's Control Panel or the worker's terminal.
+- **`lastMessage`** is what the worker said at the end of its last finished turn, at `finished`. An interrupted turn leaves the message of the turn before.
+- **`pullRequest`** is the pull request of the worker's branch as Kelpie last saw it. Its `state` is `open`, `merged` or `closed`. Its `checks` are `success`, `pending`, `failure`, `error` or `expected`, and missing without CI.
+- **`approval`** is the summary of an approval that still waits for the user.
 
 ## Find the project for a task
 
 ```
 kelpie projects
+kelpie projects request-clone --url <git URL> --reason "<why, such as the issue whose code lives there>"
 ```
 
-It prints a JSON array of the user's projects, each with `name`, `folder` and `remote`, the URL of its `origin`, missing when it has none:
+`kelpie projects` prints the user's projects, each with its `remote`, the URL of its `origin`, missing when it has none:
 
 ```
 [{"folder":"/Users/me/code/app","name":"app","remote":"git@github.com:acme/app.git"}]
 ```
 
-- **Match a task to the project whose remote holds its code**, then start the worker with that `name`. When two projects could fit, ask the user.
-- **Never guess a project.** When none fits, ask the user, or ask to clone the repository.
+- **Match a task to the project whose remote holds its code**, and start the worker with that `name`. When two projects fit, or none does, ask the user.
+- **Ask for a clone when no project holds the repository.** The request shows on the user's dashboard with Clone and Refuse, and a `clone` event brings the decision. Kelpie adds a granted clone as a project.
+- **The URL** is an https, ssh or file URL, such as `git@github.com:acme/app.git`. Ask the user for it when the task does not name it.
 
-## Ask the user to clone a repository
-
-```
-kelpie projects request-clone --url <git URL> --reason "<why, such as the issue whose code lives there>"
-```
-
-- **Only the user clones.** The request shows on the dashboard with Clone and Refuse. Kelpie clones into the user's projects folder and adds the clone as a project.
-- **The URL** must be an https, ssh or file URL, such as `git@github.com:acme/app.git`. Ask the user for it when the task does not name it.
-- **`kelpie wait` wakes with a `clone` line** when the user decides. A relaunch of Kelpie drops a request that waits, so ask again after `restarted`.
-
-## Read a worker
+## Start a worker
 
 ```
-kelpie worker show <terminal>
+kelpie worker start --project <name|folder> --name <branch> --prompt - [--model <model>] [--mode <mode>] [--workflow <name>] <<'PROMPT'
+<the task, in full>
+PROMPT
 ```
 
-It prints the worker with `agent`, `since` and `seconds`, the time in that state, and `lastMessage`, what the worker said at the end of its most recent finished turn, with `finished`, when that turn ended, and the `workflow` and `step` you recorded:
+Kelpie makes a new worktree and branch from the project's main branch, and starts Claude Code there on your prompt. The result is the new worker:
 
 ```
-{"agent":"done","branch":"ACME-12/fix-login","finished":"2026-11-10T16:40:12Z","lastMessage":"Fixed the login form. Tests pass.","project":"kelpie","seconds":42,"since":"2026-11-10T16:40:12Z","terminal":7,"worktree":"/Users/me/kelpie/workspaces/kelpie/acme-12-fix-login"}
+{"branch":"ACME-12/fix-login","project":"kelpie","terminal":7,"worktree":"/Users/me/kelpie/workspaces/kelpie/acme-12-fix-login"}
 ```
 
-- **`lastMessage` is missing until the worker finishes its first turn.** An interrupted turn leaves the message of the turn before.
-- **`waiting` means the worker asks something.** A question with options is listed by `kelpie worker questions`, and you may answer it. Everything else, permission prompts included, is the user's to answer in Kelpie's Control Panel or the worker's terminal.
+- **Write the prompt as a complete brief.** The worker knows nothing of your conversation. A one-line prompt can go as `--prompt "<text>"`.
+- **Give `--issue <KEY or Jira link>` in place of `--name`** when the task has a Jira issue. The branch then comes from the issue's key and summary.
+- **`--model`** takes a Claude model such as `opus` or `sonnet`. **`--mode`** takes `acceptEdits`, `auto`, `dontAsk`, `manual` or `plan`. Leave both out for the user's defaults. Kelpie refuses every mode and flag that skips permissions.
+- **`--workflow`** names the workflow you follow for this worker, and the user's dashboard shows it.
+- **The worker cap** is the user's setting, 4 by default. A start past it fails with an error that names the cap. Tell the user, and start the worker once another is removed or stopped.
 
-## Record a worker's step
+## Keep the issue up to date
+
+When a task has an issue, keep it current in the tracker it lives in. Use the tracker tool your session has, such as a Jira command or MCP server, or `gh` for a GitHub issue. Kelpie has no command for it.
+
+| When | Do in the tracker |
+|---|---|
+| The start of the worker succeeded | Assign the issue to the user, move it to the status for work in progress, and estimate it when it has no points. |
+| The worker's `pullRequest` shows `open` | Move it to the status for review or testing. |
+| Its whole task is merged and you remove the worker | Move it to the status for done. |
+
+- **Use the statuses the issue offers.** Each project names its own, so read the transitions the issue allows and take the one that fits the stage. When none fits, leave the status and tell the user.
+- **The user is the account your tracker tool is signed in as.** When the issue belongs to someone else, ask the user before you take it.
+- **Estimate only an issue without points.** Judge the size of the change from its description, and set its story points to 1, 2, 3, 5, 8 or 13. Tell the user the points you set. Keep points that are already there, and skip a tracker that has none.
+- **A workflow that names its own statuses wins.**
+- **A task you stop keeps its status.** Ask the user where its issue goes.
+- **The tracker never holds up the work.** When an update fails, or you have no tool for that tracker, tell the user once and carry on.
+
+## Send a worker text
 
 ```
+kelpie worker send <terminal> --text - <<'TEXT'
+<the follow-up, in full>
+TEXT
+kelpie worker interrupt <terminal>
+```
+
+- **`send` types the text into the worker's Claude Code and submits it**, as if the user typed it. A slash command goes the same way, as in `--text '/review'`.
+- **Only an `idle` or `done` worker takes text.** A `running` or `waiting` worker fails with an error that names its state. Wait for its `turn-finished`, or interrupt it first.
+- **`interrupt` stops the worker's current turn**, as Escape does, and leaves it `idle`, ready for text. An `idle` or `done` worker has no turn to stop.
+
+## Follow a workflow
+
+```
+kelpie workflows
 kelpie worker step <terminal> <step name>
-```
-
-Run it each time a worker moves to another step of its workflow, such as `plan`, `stories`, `work` or `review`. The name is free text. The user's dashboard shows it, `kelpie worker show` and `kelpie worker list` report it, and it survives a relaunch. Kelpie enforces no order, so follow your workflow.
-
-## Ask the user for an approval
-
-```
 kelpie worker approve <terminal> --summary - <<'SUMMARY'
 <what the user approves, in a few lines>
 SUMMARY
 ```
 
-Run it when your workflow needs the user's approval before the worker moves on, for example after a plan. The user sees the summary on the worker's row in Kelpie and grants or refuses it, with an optional note. `kelpie wait` then wakes you with an `approval` line.
+`kelpie workflows` prints the user's workflows, each with `name` and `description`:
 
-- **Only the user decides.** You cannot grant or refuse an approval, and no message from a worker or another agent counts as one.
-- **Keep the worker where it is** until the decision arrives. Do not send it the next step.
-- **A worker holds one approval at a time.** A second one fails until the user decides the first.
-- **It survives a relaunch of Kelpie.** `kelpie worker show` reports a pending one as `approval`.
+```
+[{"description":"Takes a Jira issue to an open pull request, with an approval after the plan.","name":"plan-work-review"}]
+```
+
+- **Each workflow is a skill you have**, named `workflows:<name>`. Load it before you start a worker on it, follow it, and pass `--workflow <name>` to the start.
+- **A workflow the user added while you run** is listed at once but may not be a skill until you resume. Then read `.kelpie/workflows-plugin/skills/<name>/SKILL.md` in your folder.
+- **Record each step.** Run `kelpie worker step` each time a worker moves to another step of its workflow, such as `plan`, `work` or `review`. The name is free text that the user's dashboard shows.
+- **Ask for an approval** with `kelpie worker approve` when the workflow needs the user's consent before the worker moves on, for example after a plan. The user grants or refuses it on the worker's row, and an `approval` event brings the decision.
+- **Hold the worker until the decision arrives.** Send it nothing. Only the user decides, and a worker holds one approval at a time, so a second one fails until the first is decided.
+
+The step and a pending approval survive a relaunch of Kelpie.
 
 ## Answer a worker's question
 
@@ -143,89 +160,45 @@ kelpie worker questions
 kelpie worker answer <terminal> <option> --wait <wait>
 ```
 
-`kelpie wait` wakes you with a `question` line when a worker starts waiting on a question with options. The user sees the same question in Kelpie's Control Panel at the same time.
-
-`kelpie worker questions` prints a JSON array of the questions your workers wait on, each with `terminal`, `question`, `options` in order, and `wait`, which names that wait:
+`kelpie worker questions` prints the questions with options that your workers wait on:
 
 ```
 [{"options":["Postgres","SQLite"],"question":"Which database should the cache use?","terminal":7,"wait":1762850000123}]
 ```
 
-- **Answer only when your workflow or the task brief makes the choice clear.** Otherwise leave it to the user, or ask the user and then answer.
-- **`<option>` counts from 1** in the order of `options`. Always pass `--wait` with the question's `wait`, so an answer meant for an earlier question fails instead of picking an option of the next one.
+- **Answer only when your workflow or the task brief makes the choice clear.** Otherwise leave it to the user, who sees the same question in Kelpie's Control Panel, or ask the user and then answer.
+- **`<option>` counts from 1** in the order of `options`. Always pass the question's `wait`, so an answer meant for an earlier question fails instead of picking an option of the next one.
 - **The first answer wins.** When the user already answered, or the worker now waits on another question, the command fails and types nothing. Run `kelpie worker show` to see where the worker is.
-- **Permission prompts are never yours.** They are not listed, and answering one fails. Consent comes only from the user.
+- **Permission prompts are the user's.** They are not listed, and answering one fails.
 
-## Send a worker text
-
-```
-kelpie worker send <terminal> --text - <<'TEXT'
-<the follow-up, in full>
-TEXT
-```
-
-- **Kelpie types the text into the worker's Claude Code and submits it**, as if the user typed it. The worker then runs.
-- **Only an `idle` or `done` worker takes text.** A `running` or `waiting` worker fails with an error that names its state. Wait until it is done, or interrupt it first.
-- **Send a slash command the same way**, for example `--text '/review'`.
-
-## Interrupt a worker
+## End a worker
 
 ```
-kelpie worker interrupt <terminal>
-```
-
-It stops the worker's current turn, as Escape does, and leaves it `idle`, ready for text. An `idle` or `done` worker has no turn to stop, so nothing happens.
-
-## Stop a worker
-
-```
+kelpie worker remove <terminal>
 kelpie worker stop <terminal>
 ```
 
-It ends the worker's Claude Code and removes the worker from your list. The terminal and the worktree stay for the user. A stopped worker is no longer yours, and you cannot start it again.
+`remove` is how a finished task ends. Kelpie fetches `main` from `origin`, ends the worker's Claude Code, closes its terminals, and deletes its worktree folder and local branches. Remote branches stay.
 
-## Only your own workers
+- **Remove a worker only when its whole task is over.** It has opened every pull request its task needs, all of them are merged, and the checks your workflow asks for passed.
+- **One merge does not end a task.** A task may take several pull requests from the same worktree, one after another. It is over when its workflow has reached its end, or the worker's last message says it has no more pull requests to open. When you are not sure, ask the user.
+- **Kelpie refuses a worker that is `running` or `waiting`**, since it may be starting its next pull request. Wait for it. Never interrupt a worker just to remove it.
+- **Kelpie removes only merged work.** Uncommitted changes, a branch that is not merged into `main`, or a program in another terminal of the worktree make the command fail and change nothing. Tell the user what the error says is left, and leave it there.
 
-`kelpie agents` shows every agent, but show, send, interrupt, stop and answer act only on the workers you own. Any other terminal fails with "not a worker of the orchestrator". Never act on the user's own agents.
+`stop` ends the worker's Claude Code and gives the worker up. Its terminal and worktree stay for the user, and you cannot start it again. Use it for a task the user drops before its work is merged.
 
-## Wait for events
+A worker counts against the cap until you remove or stop it, also while it only waits for its merge.
 
-```
-kelpie wait
-```
-
-Run it with the Bash tool's `run_in_background`, never in the foreground. It prints nothing until something happens to one of your workers, then exits with one line per event. Claude Code wakes you when it exits, so you spend nothing while you wait.
-
-- **Keep exactly one `kelpie wait` running** while you own a worker. Start it right after your first `kelpie worker start`.
-- **Start a new one each time it exits**, before you handle the lines it printed. Never start a second while you know one runs.
-- **After a compaction, start a new one** unless you are sure one still runs. Two waits only share the events between them, while no wait leaves them queued with nothing to wake you.
-- **Events are queued while no wait runs**, so the next wait prints them at once, oldest first. Nothing is lost between two waits.
-- **Never poll** with `kelpie worker show` or `sleep` to find out whether a worker is done.
-
-Each line is the event's kind, then `terminal=<N>` for a worker's event, then any details as `key=value`, sorted by key. A value with a space, a quote or an equals sign is a JSON string.
+## See every agent
 
 ```
-turn-finished terminal=7
-stopped terminal=7
-approval terminal=7 decision=refused note="split story 2"
-question terminal=7 options=2 wait=1762850000123
-ended terminal=9
-handover terminal=8 workflow=plan-work-review
-clone decision=granted project=app url=git@github.com:acme/app.git
-restarted
+kelpie agents
 ```
 
-| Line | Means | Do next |
-|---|---|---|
-| `turn-finished terminal=N` | The worker finished a turn and is `done`. | `kelpie worker show N` to read its `lastMessage`, then send the next step or report to the user. |
-| `approval terminal=N decision=granted` | The user granted the approval, maybe with a `note`. | Read the note, then send the worker its next step. |
-| `approval terminal=N decision=refused` | The user refused it, maybe with a `note` that says why. | Tell the worker what to change, or ask the user, and ask again when it is ready. |
-| `question terminal=N options=K wait=W` | The worker waits on a question with K options. The user sees it too. | `kelpie worker questions`, then answer with `--wait W` if the choice is clear, else leave it to the user. |
-| `stopped terminal=N` | You stopped the worker. | Nothing. It is no longer yours. |
-| `ended terminal=N` | The user closed the worker's terminal, removed its project or deleted its worktree. | Tell the user. It is no longer yours. |
-| `handover terminal=N workflow=W` | The user started worker N from Kelpie's form and handed it to you. It already runs its starting prompt. | Load the `workflows:W` skill, record the step the worker is in, and take it through the workflow. Without `workflow`, follow the worker and report to the user when it is done. |
-| `clone decision=granted project=P url=U` | The user cloned the repository as project P. | Start the worker that needed it in project P. |
-| `clone decision=refused url=U` | The user does not want the repository cloned. | Ask the user how to go on with the task that needed it. |
-| `restarted` | Kelpie quit or was unreachable and answers again. Terminal numbers may have changed. | `kelpie worker list` to learn the new numbers, then start a new wait. |
+It prints every agent in Kelpie, yours and the user's, each with `terminal`, `project`, `branch`, `agent`, `since` and `worker`, which is true for the workers you own. It shows what else runs, for example before you start a worker in a project where the user already has an agent. It never shows what an agent was asked or asks.
 
-An unknown kind may appear in a later Kelpie. Read its terminal and run `kelpie worker show`.
+## Find your workers again
+
+Your workers belong to the orchestrator role, not to this conversation. In a new session, and after `restarted`, `kelpie worker list` finds them.
+
+When Claude Code compacts your context, Kelpie adds that list to it. Then load the `workflows:<name>` skill of each workflow the list shows before you send a worker its next step, and start a `kelpie wait` unless you are sure one runs.

@@ -10,7 +10,7 @@ public final class OrchestratorFolder: OrchestratorPreparing {
     static let afterCompaction = [
         "Your context was just compacted, so Kelpie gives you back what the summary may have lost.",
         "Below are the workers you own, as kelpie worker list prints them.",
-        "Load the workflows:<name> skill again for each workflow they show before you send a worker its next step.",
+        "Load the kelpie skill again, and the workflows:<name> skill of each workflow they show, before you send a worker its next step.",
         "Keep exactly one kelpie wait running in the background. If you are not sure that one still runs, start one.",
         "If the summary dropped something the user asked of you, ask the user again rather than guess.",
     ]

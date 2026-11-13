@@ -7,7 +7,19 @@ struct Worker: ParsableCommand {
     static let configuration = CommandConfiguration(
         abstract: "Start, list, read and steer the orchestrator's workers.",
         discussion: "In the orchestrator's terminal these reach Kelpie through the orchestrator's own socket. A worker is named by its terminal ID.",
-        subcommands: [Start.self, List.self, Show.self, Send.self, Interrupt.self, Stop.self, Step.self, Approve.self, Questions.self, Answer.self],
+        subcommands: [
+            Start.self,
+            List.self,
+            Show.self,
+            Send.self,
+            Interrupt.self,
+            Stop.self,
+            Remove.self,
+            Step.self,
+            Approve.self,
+            Questions.self,
+            Answer.self,
+        ],
     )
 
     struct Start: ParsableCommand {
@@ -126,6 +138,22 @@ struct Worker: ParsableCommand {
 
         func run() {
             Worker.invoke(CommandDescriptor.stopWorker, ["terminal": String(terminal)], connection: connection, timeout: 10)
+        }
+    }
+
+    struct Remove: ParsableCommand {
+        static let configuration = CommandConfiguration(
+            abstract: "End a worker's agent, then delete its worktree and branches once all of its work is merged into main.",
+            discussion: "Kelpie fetches origin's main first. Uncommitted changes, an unmerged branch or a busy terminal fail it, and nothing changes.",
+        )
+
+        @Argument(help: "The worker's terminal ID, from kelpie worker list.")
+        var terminal: Int
+
+        @OptionGroup var connection: Connection
+
+        func run() {
+            Worker.invoke(CommandDescriptor.removeWorker, ["terminal": String(terminal)], connection: connection, timeout: 90)
         }
     }
 

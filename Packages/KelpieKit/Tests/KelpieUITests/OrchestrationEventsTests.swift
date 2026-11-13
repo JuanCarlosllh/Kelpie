@@ -79,6 +79,16 @@ final class OrchestrationEventsTests {
         #expect(await queued() == ["stopped terminal=6"])
     }
 
+    @Test func aTerminalThatEndsWhileItsWorktreeIsRemovedSaysRemoved() async {
+        own()
+        orchestration.removing.insert(session)
+
+        orchestration.remove(session, of: terminal, as: .ended)
+
+        #expect(await queued() == ["removed terminal=6"])
+        #expect(store.load().isEmpty)
+    }
+
     @Test func aStepIsSavedForTheNextLaunchAndWakesNobody() async {
         own()
         var changes = 0

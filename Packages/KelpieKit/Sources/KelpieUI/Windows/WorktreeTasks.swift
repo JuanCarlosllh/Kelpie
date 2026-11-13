@@ -35,6 +35,10 @@ final class WorktreeTasks {
         try await worktrees.delete(at: path, in: project.folder, branches: branches)
     }
 
+    func fetchMain(of project: Project) async -> Bool {
+        await worktrees.fetchMain(in: project.folder)
+    }
+
     /// Projects are listed in parallel, and an older refresh that finishes late never replaces a newer list.
     func refresh(_ projects: [Project], apply: (ProjectID, [Worktree]?) -> Void) async {
         refreshes += 1
