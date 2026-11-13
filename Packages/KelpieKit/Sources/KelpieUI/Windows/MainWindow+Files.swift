@@ -92,11 +92,9 @@ extension MainWindow: FileListConfiguring {
         return path
     }
 
-    /// The menu names the entry in the tree, where filter results would hide it.
     func createEntry(_ command: CommandDescriptor, _ arguments: [String: String]) async -> String? {
         do {
             guard case let .path(path) = try await registry.run(command.id, arguments: arguments) else { return nil }
-            try filterFiles("")
             return path
         } catch {
             Log.commands.commandFailed(command, from: "the file list", error)

@@ -103,8 +103,11 @@ public final class WorkspaceModel {
         commands(descriptor, arguments)
     }
 
+    /// The menu names the entry in the tree, where filter results would hide it.
     func createEntry(_ descriptor: CommandDescriptor, _ arguments: [String: String]) async -> String? {
-        await entryCreation(descriptor, arguments)
+        guard let path = await entryCreation(descriptor, arguments) else { return nil }
+        if !fileFilter.query.isEmpty { run(.filterFiles, ["query": ""]) }
+        return path
     }
 
     func placeWorkers(_ placement: WorkerPlacement) {

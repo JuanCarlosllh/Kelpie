@@ -103,12 +103,24 @@ final class FileOutlineCreateTests {
     }
 
     @Test func aFailedCreationNamesNothing() async throws {
+        model.fileFilter.query = "read"
         try choose("New File", onRow: row(of: "/r/src"))
         #expect(await eventually { !created.isEmpty })
 
         coordinator.update(tree(src: [FolderEntry(name: "untitled", path: "/r/src/untitled", isFolder: false)]), in: outline)
 
         #expect(editor == nil)
+        #expect(ran.isEmpty)
+    }
+
+    @Test func aCreationClearsTheFilterThroughItsCommand() async throws {
+        model.fileFilter.query = "read"
+        answer = "/r/src/untitled"
+        try choose("New File", onRow: row(of: "/r/src"))
+
+        #expect(await eventually { !ran.isEmpty })
+        #expect(ran.map(\.0) == ["files.filter"])
+        #expect(ran.map(\.1) == [["query": ""]])
     }
 
     private func key(keyCode: UInt16, _ characters: String) throws -> NSEvent {
