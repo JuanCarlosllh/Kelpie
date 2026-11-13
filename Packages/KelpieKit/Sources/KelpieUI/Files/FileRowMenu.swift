@@ -57,45 +57,63 @@ enum FileRowMenu: CaseIterable {
 
     private func entries(for rows: [FolderEntry], editors: [ExternalEditor]) -> [FileRowMenuEntry] {
         guard let row = rows.first else { return self == .create ? Self.createItems(in: nil) : [] }
-        let isOne = rows.count == 1
-        let path = isOne ? ["path": row.path] : ["paths": rows.map(\.path).joined(separator: "\n")]
-        let reveal = FileRowMenuEntry.item(FileRowMenuItem(title: "Reveal in Finder", action: .run(.showFilesInFinder, path)))
+        guard rows.count == 1 else { return entries(forSeveral: rows) }
+        let path = ["path": row.path]
         switch self {
         case .create:
-            return isOne ? Self.createItems(in: row) : []
+            return Self.createItems(in: row)
         case .copy:
-            return [
-                .item(FileRowMenuItem(title: CommandDescriptor.copyFile.title, action: .run(.copyFile, path))),
-                .item(FileRowMenuItem(
-                    title: CommandDescriptor.copyFilePath.title, action: .run(.copyFilePath, path),
-                    shortcut: MenuShortcut(key: "c", modifiers: [.command, .option]),
-                )),
-                .item(FileRowMenuItem(
-                    title: "Copy Relative Path", action: .run(.copyFilePath, path.merging(["relative": "true"]) { $1 }),
-                    shortcut: MenuShortcut(key: "c", modifiers: [.command, .option, .shift]),
-                )),
-                .item(FileRowMenuItem(title: CommandDescriptor.duplicateFile.title, action: .run(.duplicateFile, path))),
-            ]
+            return Self.copyItems(path)
         case .open:
-            guard isOne else { return [reveal] }
             let openWith = editors.map { FileRowMenuItem(title: $0.name, action: .run(.openFilesWith, path.merging(["app": $0.id]) { $1 })) }
             return (row.isFolder ? [] : [
                 .item(FileRowMenuItem(title: "Open", action: .open(row.path))),
                 .item(FileRowMenuItem(title: CommandDescriptor.openFileInBrowser.title, action: .run(.openFileInBrowser, path))),
             ])
                 + (openWith.isEmpty ? [] : [.submenu(CommandDescriptor.openFilesWith.title, openWith)])
-                + [reveal]
+                + [Self.reveal(path)]
         case .change:
             let rename = FileRowMenuItem(
                 title: CommandDescriptor.renameFile.title, action: .rename(row.path), shortcut: MenuShortcut(key: MenuShortcut.f2Key, modifiers: []),
             )
-            return (isOne ? [.item(rename)] : []) + [
-                .item(FileRowMenuItem(
-                    title: CommandDescriptor.trashFile.title, action: .run(.trashFile, path),
-                    shortcut: MenuShortcut(key: MenuShortcut.backspace, modifiers: [.command]), isDestructive: true,
-                )),
-            ]
+            return [.item(rename), Self.trash(path)]
         }
+    }
+
+    private func entries(forSeveral rows: [FolderEntry]) -> [FileRowMenuEntry] {
+        let paths = ["paths": FilePaths.listing(rows.map(\.path))]
+        switch self {
+        case .create: return []
+        case .copy: return Self.copyItems(paths)
+        case .open: return [Self.reveal(paths)]
+        case .change: return [Self.trash(paths)]
+        }
+    }
+
+    private static func copyItems(_ paths: [String: String]) -> [FileRowMenuEntry] {
+        [
+            .item(FileRowMenuItem(title: CommandDescriptor.copyFile.title, action: .run(.copyFile, paths))),
+            .item(FileRowMenuItem(
+                title: CommandDescriptor.copyFilePath.title, action: .run(.copyFilePath, paths),
+                shortcut: MenuShortcut(key: "c", modifiers: [.command, .option]),
+            )),
+            .item(FileRowMenuItem(
+                title: "Copy Relative Path", action: .run(.copyFilePath, paths.merging(["relative": "true"]) { $1 }),
+                shortcut: MenuShortcut(key: "c", modifiers: [.command, .option, .shift]),
+            )),
+            .item(FileRowMenuItem(title: CommandDescriptor.duplicateFile.title, action: .run(.duplicateFile, paths))),
+        ]
+    }
+
+    private static func reveal(_ paths: [String: String]) -> FileRowMenuEntry {
+        .item(FileRowMenuItem(title: "Reveal in Finder", action: .run(.showFilesInFinder, paths)))
+    }
+
+    private static func trash(_ paths: [String: String]) -> FileRowMenuEntry {
+        .item(FileRowMenuItem(
+            title: CommandDescriptor.trashFile.title, action: .run(.trashFile, paths),
+            shortcut: MenuShortcut(key: MenuShortcut.backspace, modifiers: [.command]), isDestructive: true,
+        ))
     }
 }
 
