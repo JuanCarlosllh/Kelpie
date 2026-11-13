@@ -4,12 +4,18 @@ import KelpieCore
 /// A click on a selected row targets the selection, and on another row that row alone, which AppKit rings as in Finder.
 /// VoiceOver and the keyboard open the menu without a click, so it then targets the selection.
 extension FileOutline.Coordinator: NSMenuDelegate {
+    private static let clicks: Set<NSEvent.EventType> = [.rightMouseDown, .leftMouseDown, .otherMouseDown]
+
     func menuNeedsUpdate(_ menu: NSMenu) {
-        guard let outline else { return }
-        menu.items = menuItems(forRow: outline.clickedRow >= 0 ? outline.clickedRow : outline.selectedRowIndexes.first ?? -1)
+        menu.items = menuItems(openedBy: NSApp.currentEvent)
     }
 
-    func menuItems(forRow row: Int) -> [NSMenuItem] {
+    func menuItems(openedBy event: NSEvent?) -> [NSMenuItem] {
+        menuItems(forRow: event.flatMap(clickedRow(of:)))
+    }
+
+    /// Nil targets the selection, and a row the list does not hold targets the empty area.
+    func menuItems(forRow row: Int?) -> [NSMenuItem] {
         FileRowMenu.entries(for: targets(ofRow: row), editors: model.editors.map(\.editor)).map(menuItem)
     }
 
@@ -20,9 +26,14 @@ extension FileOutline.Coordinator: NSMenuDelegate {
         return true
     }
 
-    private func targets(ofRow row: Int) -> [FolderEntry] {
+    private func clickedRow(of event: NSEvent) -> Int? {
+        guard let outline, Self.clicks.contains(event.type) else { return nil }
+        return outline.row(at: outline.convert(event.locationInWindow, from: nil))
+    }
+
+    private func targets(ofRow row: Int?) -> [FolderEntry] {
         guard let outline else { return [] }
-        if outline.selectedRowIndexes.contains(row) { return selectedEntries }
+        guard let row, !outline.selectedRowIndexes.contains(row) else { return selectedEntries }
         return entry(atRow: row, in: outline).map { [$0] } ?? []
     }
 

@@ -120,6 +120,47 @@ final class FileOutlineMenuTests {
         #expect(coordinator.menuItems(forRow: -1).map(\.title) == ["New File", "New Folder"])
     }
 
+    private func rightClick(on path: String?, in window: NSWindow) throws -> NSEvent {
+        outline.frame = NSRect(x: 0, y: 0, width: 300, height: 300)
+        let height = path.map { outline.rect(ofRow: row(of: $0)).midY } ?? outline.rect(ofRow: outline.numberOfRows - 1).maxY + 40
+        return try #require(NSEvent.mouseEvent(
+            with: .rightMouseDown, location: outline.convert(NSPoint(x: 40, y: height), to: nil), modifierFlags: [], timestamp: 0,
+            windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 0,
+        ))
+    }
+
+    @Test func aRightClickOnTheEmptyAreaShowsOnlyNewFileAndNewFolderEvenWithASelection() throws {
+        show(tree())
+        let window = window(focused: true)
+        outline.selectRowIndexes([row(of: "/r/README.md")], byExtendingSelection: false)
+
+        let items = try coordinator.menuItems(openedBy: rightClick(on: nil, in: window))
+
+        #expect(items.map(\.title) == ["New File", "New Folder"])
+    }
+
+    @Test func aRightClickOnARowTargetsThatRow() throws {
+        show(tree())
+        let window = window(focused: true)
+        outline.selectRowIndexes([row(of: "/r/README.md")], byExtendingSelection: false)
+
+        let items = try coordinator.menuItems(openedBy: rightClick(on: "/r/src", in: window))
+        try coordinator.choose(#require(items.first { $0.title == "Copy Path" }))
+
+        #expect(ran.map(\.1) == [["path": "/r/src"]])
+    }
+
+    @Test func aMenuOpenedByTheKeyboardTargetsTheSelection() throws {
+        show(tree())
+        let window = window(focused: true)
+        outline.selectRowIndexes([row(of: "/r/README.md")], byExtendingSelection: false)
+
+        let items = try coordinator.menuItems(openedBy: key("m", [.control, .option], keyCode: 46, in: window))
+        try coordinator.choose(#require(items.first { $0.title == "Copy Path" }))
+
+        #expect(ran.map(\.1) == [["path": "/r/README.md"]])
+    }
+
     @Test func aMenuOpenedWithoutAClickTargetsTheSelectedRow() throws {
         show(tree())
         outline.selectRowIndexes([row(of: "/r/README.md")], byExtendingSelection: false)
