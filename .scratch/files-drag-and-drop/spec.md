@@ -73,6 +73,9 @@ Every move runs one new registry command, `files.move`, so the socket and the te
 - **After a move.** The window reads again the source folders and the target folder, and the filter listing while a filter is on, through the existing reread. It opens the target folder and selects the moved rows at their new paths once the reload shows them. Open tabs of moved files are not retargeted, as with rename.
 - **State.** `filesPanel` gains `selected`, the selected rows as relative paths in outline order, in the same form as `rows`.
 - **The Scratchpad has no folder,** so it has no drag, no drop and no move, and every command keeps failing there with the existing message.
+- **Single path for the move.** `files.move` accepts a single `path` as well as `paths`, like the other Files commands.
+- **VoiceOver count.** VoiceOver's selection count comes from AppKit's outline, with no code of ours.
+- **Drags inside the app.** A drag inside the app offers move only, so editor tabs do not accept a dragged row.
 - **Docs.** `docs/features/files-and-markdown.md` describes the selection keys, the drag and drop rules, `files.move`, the `paths` argument and the new `selected` field, in the same commit as the behaviour.
 
 ## Testing Decisions
