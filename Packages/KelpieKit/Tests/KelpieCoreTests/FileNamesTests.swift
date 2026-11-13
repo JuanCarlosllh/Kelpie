@@ -21,6 +21,12 @@ struct FileNamesTests {
         #expect(FileNames.copy(of: "archive.tar.gz", isFolder: false) { _ in false } == "archive.tar copy.gz")
     }
 
+    @Test func theStemDropsOnlyTheLastExtensionOfAFile() {
+        #expect(FileNames.stem(of: "archive.tar.gz", isFolder: false) == "archive.tar")
+        #expect(FileNames.stem(of: ".env", isFolder: false) == ".env")
+        #expect(FileNames.stem(of: "Kelpie.app", isFolder: true) == "Kelpie.app")
+    }
+
     @Test func aFolderCopyNeverSplitsAnExtension() {
         #expect(FileNames.copy(of: "Kelpie.app", isFolder: true) { _ in false } == "Kelpie.app copy")
         #expect(FileNames.copy(of: "src", isFolder: true) { ["src copy"].contains($0) } == "src copy 2")

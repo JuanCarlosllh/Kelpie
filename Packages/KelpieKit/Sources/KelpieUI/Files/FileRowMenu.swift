@@ -3,6 +3,7 @@ import KelpieCore
 
 struct MenuShortcut: Equatable {
     static let backspace = "\u{8}"
+    static let f2Key = "\u{F705}"
 
     let key: String
     let modifiers: NSEvent.ModifierFlags
@@ -82,7 +83,9 @@ enum FileRowMenu: CaseIterable {
                 + [.item(FileRowMenuItem(title: "Reveal in Finder", action: .run(.showFilesInFinder, path)))]
         case .change:
             return [
-                .item(FileRowMenuItem(title: "Rename", action: .rename(row.path), shortcut: MenuShortcut(key: "\u{F705}", modifiers: []))),
+                .item(FileRowMenuItem(
+                    title: CommandDescriptor.renameFile.title, action: .rename(row.path), shortcut: MenuShortcut(key: MenuShortcut.f2Key, modifiers: []),
+                )),
                 .item(FileRowMenuItem(
                     title: CommandDescriptor.trashFile.title, action: .run(.trashFile, path),
                     shortcut: MenuShortcut(key: MenuShortcut.backspace, modifiers: [.command]), isDestructive: true,
@@ -97,15 +100,5 @@ extension FileRowMenu {
     private static func createItems(in row: FolderEntry?) -> [FileRowMenuEntry] {
         let folder = row.map { ["path": $0.isFolder ? $0.path : ($0.path as NSString).deletingLastPathComponent] } ?? [:]
         return [CommandDescriptor.newFile, .newFolder].map { .item(FileRowMenuItem(title: $0.title, action: .create($0, folder))) }
-    }
-}
-
-extension WorkspaceModel {
-    func perform(_ item: FileRowMenuItem) {
-        switch item.action {
-        case let .open(path): openFile(path)
-        case let .run(command, arguments): run(command, arguments)
-        case .rename, .create: break
-        }
     }
 }

@@ -9,13 +9,18 @@ public enum FileNames {
     }
 
     public static func copy(of name: String, isFolder: Bool, isTaken: (String) -> Bool) -> String {
-        let fileExtension = isFolder ? "" : (name as NSString).pathExtension
-        let stem = fileExtension.isEmpty ? name : (name as NSString).deletingPathExtension
+        let stem = stem(of: name, isFolder: isFolder)
         let original = stem.replacing(/^(?<original>.+) copy( \d+)?$/) { $0.output.original }
-        let suffix = fileExtension.isEmpty ? "" : ".\(fileExtension)"
+        let suffix = name.dropFirst(stem.count)
         return firstFree(isTaken) { number in
             number == 1 ? "\(original) copy\(suffix)" : "\(original) copy \(number)\(suffix)"
         }
+    }
+
+    /// The name without its extension. A folder keeps its whole name, as `Kelpie.app` does in Finder.
+    public static func stem(of name: String, isFolder: Bool) -> String {
+        let fileExtension = isFolder ? "" : (name as NSString).pathExtension
+        return fileExtension.isEmpty ? name : (name as NSString).deletingPathExtension
     }
 
     public static func check(_ name: String, isTaken: (String) -> Bool) throws(FileChangeError) {

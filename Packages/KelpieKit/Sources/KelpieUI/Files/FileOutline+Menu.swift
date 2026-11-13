@@ -26,6 +26,10 @@ extension FileOutline.Coordinator: NSMenuDelegate {
 
     private func perform(_ item: FileRowMenuItem) {
         switch item.action {
+        case let .open(path):
+            model.openFile(path)
+        case let .run(command, arguments):
+            model.run(command, arguments)
         case let .rename(path):
             beginRename(of: path)
         case let .create(command, arguments):
@@ -33,8 +37,6 @@ extension FileOutline.Coordinator: NSMenuDelegate {
                 guard let path = await model.createEntry(command, arguments) else { return }
                 beginRename(of: path)
             }
-        case .open, .run:
-            model.perform(item)
         }
     }
 

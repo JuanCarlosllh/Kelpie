@@ -65,7 +65,7 @@ extension FileOutline.Coordinator: NSTextFieldDelegate {
         field.cell?.isScrollable = true
         field.delegate = self
         guard outline.window?.makeFirstResponder(field) == true else { return finishRename(as: nil) }
-        let stem = entry.isFolder ? entry.name : (entry.name as NSString).deletingPathExtension
+        let stem = FileNames.stem(of: entry.name, isFolder: entry.isFolder)
         field.currentEditor()?.selectedRange = NSRange(location: 0, length: (stem as NSString).length)
     }
 
