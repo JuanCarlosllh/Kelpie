@@ -63,6 +63,7 @@ enum FileRowMenu: CaseIterable {
                     title: "Copy Relative Path", action: .run(.copyFilePath, path.merging(["relative": "true"]) { $1 }),
                     shortcut: MenuShortcut(key: "c", modifiers: [.command, .option, .shift]),
                 )),
+                .item(FileRowMenuItem(title: CommandDescriptor.duplicateFile.title, action: .run(.duplicateFile, path))),
             ]
         case .open:
             let openWith = editors.map { FileRowMenuItem(title: $0.name, action: .run(.openFilesWith, path.merging(["app": $0.id]) { $1 })) }

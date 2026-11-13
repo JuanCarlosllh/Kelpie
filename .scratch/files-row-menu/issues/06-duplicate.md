@@ -4,10 +4,10 @@
 
 **Blocked by:** 01, 02
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] `files.duplicate path=P` copies the entry through the port of ticket 01 and answers with the new path.
-- [ ] The command refuses the root, a path outside the root and a missing path.
-- [ ] After it runs, the folder is read again, and the listing too while a filter is on.
-- [ ] The menu shows Duplicate on every row, after the copy items.
-- [ ] The feature doc describes the command.
+- [x] `files.duplicate path=P` copies the entry through the port of ticket 01 and answers with the new path.
+- [x] The command refuses the root, a path outside the root and a missing path.
+- [x] After it runs, the folder is read again, and the listing too while a filter is on.
+- [x] The menu shows Duplicate on every row, after the copy items.
+- [x] The feature doc describes the command.

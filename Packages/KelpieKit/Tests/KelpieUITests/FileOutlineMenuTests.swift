@@ -58,9 +58,9 @@ final class FileOutlineMenuTests {
         let items = coordinator.menuItems(forRow: row(of: "/r/README.md"))
 
         #expect(items.map { $0.isSeparatorItem ? "-" : $0.title } == [
-            "Copy", "Copy Path", "Copy Relative Path", "-", "Open", "Open With", "Reveal in Finder",
+            "Copy", "Copy Path", "Copy Relative Path", "Duplicate", "-", "Open", "Open With", "Reveal in Finder",
         ])
-        #expect(items[5].submenu?.items.map(\.title) == ["Zed"])
+        #expect(items[6].submenu?.items.map(\.title) == ["Zed"])
         #expect(items[1].keyEquivalent == "c")
         #expect(items[1].keyEquivalentModifierMask == [.command, .option])
         #expect(items[2].keyEquivalentModifierMask == [.command, .option, .shift])

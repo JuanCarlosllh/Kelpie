@@ -111,6 +111,7 @@ public enum AppCommands {
         registry.register(.copyFilePath) { arguments in
             try window.copyFilePath(FilesCopyPathRequest(arguments: arguments, root: window.filesRoot()))
         }
+        registerFileChanges(in: registry, window: window)
     }
 
     private static func registerPanes(in registry: CommandRegistry, window: MainWindow) {

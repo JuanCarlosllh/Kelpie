@@ -67,6 +67,21 @@ extension MainWindow: FileListConfiguring {
         FilesPasteboard.copy(text: request.text, to: .general)
     }
 
+    func duplicateFile(_ request: FilesDuplicateRequest) async throws -> String {
+        let copy = try await disk.duplicate(request.path)
+        rereadFolders(holding: [copy])
+        return copy
+    }
+
+    /// Nothing watches the disk, so a change reads again the folders it touched and the filter listing.
+    func rereadFolders(holding paths: [String]) {
+        guard let root = model.files.root else { return }
+        for folder in Set(paths.map { ($0 as NSString).deletingLastPathComponent }) {
+            load(folder)
+        }
+        fileTasks.filter(model.fileFilter.query, root: root, visibility: model.fileVisibility, rereading: true)
+    }
+
     func focusFileList() {
         guard let outline = window.contentView.flatMap(FileOutlineView.find(in:)) else { return }
         window.makeFirstResponder(outline)

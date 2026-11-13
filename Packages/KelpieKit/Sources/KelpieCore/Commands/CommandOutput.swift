@@ -6,4 +6,5 @@ public enum CommandOutput: Codable, Sendable, Equatable {
     case workflows([Workflow])
     case agents([AgentListing])
     case projects([ProjectListing])
+    case path(String)
 }
