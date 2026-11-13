@@ -184,6 +184,26 @@ final class FileOutlineSelectionTests {
         #expect(selected == ["/r/a.md", "/r/c.md"])
     }
 
+    @Test func theMovedRowsAreSelectedOnceTheReloadShowsThem() {
+        select("/r/a.md")
+        coordinator.selectMovedRows(["/r/src/a.md", "/r/src/c.md"])
+        #expect(selected == ["/r/a.md"])
+
+        var moved = FileTree(root: "/r")
+        moved.load([
+            FolderEntry(name: "src", path: "/r/src", isFolder: true),
+            FolderEntry(name: "b.md", path: "/r/b.md", isFolder: false),
+        ], in: "/r")
+        _ = moved.expand("/r/src")
+        moved.load([
+            FolderEntry(name: "a.md", path: "/r/src/a.md", isFolder: false),
+            FolderEntry(name: "c.md", path: "/r/src/c.md", isFolder: false),
+        ], in: "/r/src")
+        coordinator.update(moved, in: outline)
+
+        #expect(selected == ["/r/src/a.md", "/r/src/c.md"])
+    }
+
     @Test func returnOnOneFolderStillTogglesIt() throws {
         select("/r/src")
 

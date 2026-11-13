@@ -9,7 +9,7 @@ struct FileRename {
 }
 
 struct AwaitedRow {
-    let path: String
+    let paths: [String]
     let renames: Bool
 }
 
@@ -18,31 +18,29 @@ extension FileOutline.Coordinator: NSTextFieldDelegate {
     /// Waits for the row when a reload has yet to show it, as for an entry just created.
     func beginRename(of path: String) {
         if let field = renaming?.field { finishRename(as: field.currentEditor()?.string ?? field.stringValue) }
-        awaitedRow = AwaitedRow(path: path, renames: true)
+        awaitedRow = AwaitedRow(paths: [path], renames: true)
         showAwaitedRow()
     }
 
     /// The outline keeps its selection by row, and a renamed entry comes back as a new row.
     func followRename(of old: String, to new: String) {
         guard let outline, outline.item(atRow: outline.selectedRow) as? String == old else { return }
-        awaitedRow = AwaitedRow(path: new, renames: false)
+        awaitedRow = AwaitedRow(paths: [new], renames: false)
         showAwaitedRow()
     }
 
-    /// The outline selects one row for now, so the first moved row stands for the move.
     func selectMovedRows(_ paths: [String]) {
-        guard let first = paths.first else { return }
-        awaitedRow = AwaitedRow(path: first, renames: false)
+        guard !paths.isEmpty else { return }
+        awaitedRow = AwaitedRow(paths: paths, renames: false)
         showAwaitedRow()
     }
 
+    /// The first awaited row to show selects every awaited row the list shows, so a hidden entry never blocks the rest.
     func showAwaitedRow() {
-        guard renaming == nil, let awaited = awaitedRow, let outline else { return }
-        let row = row(of: awaited.path, in: outline)
-        guard row >= 0 else { return }
+        guard renaming == nil, let awaited = awaitedRow, let outline,
+              let row = awaited.paths.lazy.map({ self.row(of: $0, in: outline) }).first(where: { $0 >= 0 }) else { return }
         awaitedRow = nil
-        outline.selectRowIndexes([row], byExtendingSelection: false)
-        outline.scrollRowToVisible(row)
+        select(awaited.paths)
         if awaited.renames { editName(ofRow: row, in: outline) }
     }
 
