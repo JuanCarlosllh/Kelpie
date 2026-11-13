@@ -36,21 +36,27 @@ struct FileRowMenuTests {
         .item(FileRowMenuItem(title: "Reveal in Finder", action: .run(.showFilesInFinder, ["path": path])))
     }
 
-    @Test func aFileGetsTheCopyItemsThenOpenOpenWithAndReveal() {
+    private func rename(_ path: String) -> [FileRowMenuEntry] {
+        [.separator, .item(FileRowMenuItem(title: "Rename", action: .rename(path), shortcut: MenuShortcut(key: "\u{F705}", modifiers: [])))]
+    }
+
+    @Test func aFileGetsTheCopyItemsThenOpenOpenWithAndRevealThenRename() {
         #expect(FileRowMenu.entries(for: file, editors: editors) == copyItems("/r/README.md") + [
             .separator,
             .item(FileRowMenuItem(title: "Open", action: .open("/r/README.md"))),
             openWith("/r/README.md"),
             reveal("/r/README.md"),
-        ])
+        ] + rename("/r/README.md"))
     }
 
     @Test func aFolderGetsTheCopyItemsThenOpenWithAndRevealButNoOpen() {
-        #expect(FileRowMenu.entries(for: folder, editors: editors) == copyItems("/r/src") + [.separator, openWith("/r/src"), reveal("/r/src")])
+        let expected = copyItems("/r/src") + [.separator, openWith("/r/src"), reveal("/r/src")] + rename("/r/src")
+
+        #expect(FileRowMenu.entries(for: folder, editors: editors) == expected)
     }
 
     @Test func openWithIsLeftOutWhenNoEditorIsInstalled() {
-        #expect(FileRowMenu.entries(for: folder, editors: []) == copyItems("/r/src") + [.separator, reveal("/r/src")])
+        #expect(FileRowMenu.entries(for: folder, editors: []) == copyItems("/r/src") + [.separator, reveal("/r/src")] + rename("/r/src"))
     }
 
     @Test func theEmptyAreaGetsNoItemsYet() {

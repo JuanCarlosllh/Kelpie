@@ -63,12 +63,20 @@ struct FileOutline: NSViewRepresentable {
         /// The outline tracks rows by object, so each path keeps one string object across reloads.
         private var items: [String: NSString] = [:]
         private var isUpdating = false
+        var renaming: FileRename?
+        var awaitedRow: AwaitedRow?
+        /// A reload would recycle the cell under the user's typing, so it waits for the rename to end.
+        var deferredTree: FileTree?
 
         init(model: WorkspaceModel) {
             self.model = model
         }
 
         func update(_ tree: FileTree, in outline: NSOutlineView) {
+            guard renaming == nil else {
+                deferredTree = tree
+                return
+            }
             guard tree != self.tree else { return }
             if tree.root != self.tree.root {
                 entries = [:]
@@ -90,6 +98,11 @@ struct FileOutline: NSViewRepresentable {
             }
             outline.selectRowIndexes(IndexSet(selected.map(outline.row(forItem:)).filter { $0 >= 0 }), byExtendingSelection: false)
             isUpdating = false
+            showAwaitedRow()
+        }
+
+        func row(of path: String, in outline: NSOutlineView) -> Int {
+            items[path].map(outline.row(forItem:)) ?? -1
         }
 
         func entry(atRow row: Int, in outline: NSOutlineView) -> FolderEntry? {

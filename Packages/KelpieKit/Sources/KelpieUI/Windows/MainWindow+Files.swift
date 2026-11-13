@@ -73,6 +73,13 @@ extension MainWindow: FileListConfiguring {
         return copy
     }
 
+    func renameFile(_ request: FilesRenameRequest) async throws -> String {
+        let renamed = try await disk.rename(request.path, to: request.name)
+        window.contentView.flatMap(FileOutlineView.find(in:))?.coordinator?.followRename(of: request.path, to: renamed)
+        rereadFolders(holding: [request.path, renamed])
+        return renamed
+    }
+
     /// Nothing watches the disk, so a change reads again the folders it touched and the filter listing.
     func rereadFolders(holding paths: [String]) {
         guard let root = model.files.root else { return }

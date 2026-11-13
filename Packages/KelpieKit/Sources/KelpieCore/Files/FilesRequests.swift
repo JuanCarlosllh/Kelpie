@@ -38,6 +38,19 @@ public struct FilesCopyPathRequest: Equatable, Sendable {
     }
 }
 
+public struct FilesRenameRequest: Equatable, Sendable {
+    public let path: String
+    public let name: String
+
+    public init(arguments: [String: String], root: String) throws(CommandError) {
+        try arguments.rejectUnknown(allowing: "path", "name")
+        path = try FilePaths.existing(arguments["path"], inside: root)
+        guard path != FilePaths.resolve(root, inside: root) else { throw .invalidArguments("path cannot be the folder of the space") }
+        guard let name = arguments["name"] else { throw .invalidArguments("name is required") }
+        self.name = name
+    }
+}
+
 /// Only an editor from the table, so the socket can never launch an arbitrary app on the folder.
 public struct FilesOpenWithRequest: Equatable, Sendable {
     public let editor: ExternalEditor

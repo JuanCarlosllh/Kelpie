@@ -15,6 +15,7 @@ struct FileRowMenuItem: Equatable {
     enum Action: Equatable {
         case open(String)
         case run(CommandDescriptor, [String: String])
+        case rename(String)
     }
 
     let title: String
@@ -71,7 +72,7 @@ enum FileRowMenu: CaseIterable {
                 + (openWith.isEmpty ? [] : [.submenu(CommandDescriptor.openFilesWith.title, openWith)])
                 + [.item(FileRowMenuItem(title: "Reveal in Finder", action: .run(.showFilesInFinder, path)))]
         case .change:
-            return []
+            return [.item(FileRowMenuItem(title: "Rename", action: .rename(row.path), shortcut: MenuShortcut(key: "\u{F705}", modifiers: [])))]
         }
     }
 }
@@ -81,6 +82,7 @@ extension WorkspaceModel {
         switch item.action {
         case let .open(path): openFile(path)
         case let .run(command, arguments): run(command, arguments)
+        case .rename: break
         }
     }
 }

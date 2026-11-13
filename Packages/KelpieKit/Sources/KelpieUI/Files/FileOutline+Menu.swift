@@ -14,12 +14,17 @@ extension FileOutline.Coordinator: NSMenuDelegate {
 
     func performShortcut(_ event: NSEvent, onRow row: Int) -> Bool {
         guard let outline, let item = FileRowMenu.item(matching: event, for: entry(atRow: row, in: outline)) else { return false }
-        model.perform(item)
+        perform(item)
         return true
     }
 
     @objc func choose(_ item: NSMenuItem) {
-        (item.representedObject as? ChosenFileItem).map { model.perform($0.item) }
+        (item.representedObject as? ChosenFileItem).map { perform($0.item) }
+    }
+
+    private func perform(_ item: FileRowMenuItem) {
+        guard case let .rename(path) = item.action else { return model.perform(item) }
+        beginRename(of: path)
     }
 
     private func menuItem(_ entry: FileRowMenuEntry) -> NSMenuItem {
