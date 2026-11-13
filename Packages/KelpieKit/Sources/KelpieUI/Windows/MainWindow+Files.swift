@@ -69,16 +69,22 @@ extension MainWindow: FileListConfiguring {
 
     func trashFile(_ request: FilesTrashRequest) async throws {
         try await disk.trash(request.path)
-        reloadFolders(touchedBy: [request.path])
+        rereadFolders(holding: [request.path])
     }
 
-    /// Nothing watches the disk, so a change made from the Files section reads again what it altered.
-    func reloadFolders(touchedBy paths: [String]) {
-        for folder in model.files.folders(touchedBy: paths) {
+    func duplicateFile(_ request: FilesDuplicateRequest) async throws -> String {
+        let copy = try await disk.duplicate(request.path)
+        rereadFolders(holding: [copy])
+        return copy
+    }
+
+    /// Nothing watches the disk, so a change reads again the folders it touched and the filter listing.
+    func rereadFolders(holding paths: [String]) {
+        guard let root = model.files.root else { return }
+        for folder in Set(paths.map { ($0 as NSString).deletingLastPathComponent }) {
             load(folder)
         }
-        guard !model.fileFilter.query.trimmingCharacters(in: .whitespaces).isEmpty else { return }
-        fileTasks.filter(model.fileFilter.query, root: model.files.root, visibility: model.fileVisibility, rereading: true)
+        fileTasks.filter(model.fileFilter.query, root: root, visibility: model.fileVisibility, rereading: true)
     }
 
     func focusFileList() {

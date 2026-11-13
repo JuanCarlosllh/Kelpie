@@ -19,6 +19,7 @@ struct FileRowMenuTests {
                 title: "Copy Relative Path", action: .run(.copyFilePath, ["path": path, "relative": "true"]),
                 shortcut: MenuShortcut(key: "c", modifiers: [.command, .option, .shift]),
             )),
+            .item(FileRowMenuItem(title: "Duplicate", action: .run(.duplicateFile, ["path": path]))),
         ]
     }
 

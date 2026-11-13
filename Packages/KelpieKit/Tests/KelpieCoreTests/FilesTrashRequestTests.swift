@@ -25,8 +25,8 @@ struct FilesTrashRequestTests {
         (["path": "src/main.swift"], "path must be an absolute path"),
         (["path": "/etc/hosts"], "path is outside the folder of the space"),
         (["path": "/ROOT/src/gone.swift"], "path does not exist"),
-        (["path": "/ROOT"], "path is the folder of the space"),
-        (["path": "/ROOT/src/.."], "path is the folder of the space"),
+        (["path": "/ROOT"], "path cannot be the folder of the space"),
+        (["path": "/ROOT/src/.."], "path cannot be the folder of the space"),
         (["path": "/ROOT/src", "force": "true"], "unknown argument force"),
     ])
     func itRefusesWhatTheFilesSectionMustNotTrash(arguments: [String: String], message: String) {

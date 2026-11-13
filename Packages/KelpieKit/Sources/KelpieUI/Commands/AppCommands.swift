@@ -111,9 +111,7 @@ public enum AppCommands {
         registry.register(.copyFilePath) { arguments in
             try window.copyFilePath(FilesCopyPathRequest(arguments: arguments, root: window.filesRoot()))
         }
-        registry.register(.trashFile) { arguments in
-            try await window.trashFile(FilesTrashRequest(arguments: arguments, root: window.filesRoot()))
-        }
+        registerFileChanges(in: registry, window: window)
     }
 
     private static func registerPanes(in registry: CommandRegistry, window: MainWindow) {
@@ -216,6 +214,16 @@ public enum AppCommands {
         }
         registry.register(.inspectBrowser) { arguments in
             try await window.browser(TerminalID.target(in: arguments)).toggleInspector()
+        }
+    }
+
+    private static func registerInspector(in registry: CommandRegistry, window: MainWindow) {
+        registry.register(.toggleInspector) { arguments in
+            try arguments.rejectUnknown()
+            window.toggleInspector()
+        }
+        registry.register(.selectInspectorSection) { arguments in
+            try window.showInspector(InspectorSection.target(in: arguments))
         }
     }
 

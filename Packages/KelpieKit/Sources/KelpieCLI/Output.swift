@@ -31,6 +31,7 @@ extension CommandOutput {
         case let .workflows(workflows): workflows
         case let .agents(agents): agents
         case let .projects(projects): projects
+        case let .path(path): ["path": path]
         }
     }
 }
