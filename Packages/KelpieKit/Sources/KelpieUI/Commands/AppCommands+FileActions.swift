@@ -2,8 +2,16 @@ import Foundation
 import KelpieCore
 
 extension AppCommands {
-    static func registerFileChanges(in registry: CommandRegistry, window: MainWindow) {
-        registerOpenInBrowser(in: registry, window: window)
+    static func registerFileActions(in registry: CommandRegistry, window: MainWindow) {
+        registry.register(.copyFile) { arguments in
+            try window.copyFile(FilesCopyRequest(arguments: arguments, root: window.filesRoot()))
+        }
+        registry.register(.copyFilePath) { arguments in
+            try window.copyFilePath(FilesCopyPathRequest(arguments: arguments, root: window.filesRoot()))
+        }
+        registry.register(.openFileInBrowser) { arguments in
+            try window.openInBrowser(FilesOpenInBrowserRequest(arguments: arguments, root: window.filesRoot()))
+        }
         registry.register(answering: .duplicateFile) { arguments in
             try await .path(window.duplicateFile(FilesDuplicateRequest(arguments: arguments, root: window.filesRoot())))
         }
