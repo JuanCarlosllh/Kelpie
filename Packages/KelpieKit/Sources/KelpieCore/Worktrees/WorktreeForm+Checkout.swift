@@ -50,7 +50,7 @@ public extension WorktreeForm {
     mutating func editFolders(_ tokens: [String]) {
         var folders: [String] = []
         for token in tokens {
-            let folder = Self.folder(token)
+            let folder = WorktreeCheckout.folder(token)
             if !folder.isEmpty, !folders.contains(folder) { folders.append(folder) }
         }
         sparse.folders = folders
@@ -100,10 +100,6 @@ extension WorktreeForm {
         return shown.isEmpty ? defaultBase : shown
     }
 
-    static func folder(_ typed: String) -> String {
-        typed.trimmingCharacters(in: .whitespaces).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-    }
-
     private static func trimmedStart(_ typed: String) -> String {
         String(typed.trimmingCharacters(in: .whitespaces).drop { $0 == "/" })
     }
@@ -111,7 +107,7 @@ extension WorktreeForm {
     private static func parent(of typed: String) -> String {
         let start = trimmedStart(typed)
         guard let slash = start.lastIndex(of: "/") else { return "" }
-        return folder(String(start[..<slash]))
+        return WorktreeCheckout.folder(String(start[..<slash]))
     }
 
     private static func leaf(of folder: String) -> String {

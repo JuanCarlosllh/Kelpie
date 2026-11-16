@@ -10,7 +10,7 @@ public enum WorktreeCheckout: Equatable, Sendable {
     public init(sparse text: String) throws(CommandError) {
         var folders: [String] = []
         for line in text.split(whereSeparator: \.isNewline) {
-            let folder = line.trimmingCharacters(in: .whitespaces).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+            let folder = Self.folder(String(line))
             guard !folder.isEmpty else { continue }
             guard !folder.split(separator: "/").contains(where: { $0 == "." || $0 == ".." }) else {
                 throw .invalidArguments("the sparse folder \(folder) is not a folder of the repository")
@@ -19,6 +19,10 @@ public enum WorktreeCheckout: Equatable, Sendable {
         }
         guard !folders.isEmpty else { throw .invalidArguments("the sparse folder list is empty") }
         self = .sparse(folders)
+    }
+
+    static func folder(_ typed: String) -> String {
+        typed.trimmingCharacters(in: .whitespaces).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
     }
 }
 
