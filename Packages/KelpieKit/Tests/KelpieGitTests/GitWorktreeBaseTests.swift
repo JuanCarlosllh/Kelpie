@@ -134,8 +134,8 @@ struct GitWorktreeBaseTests {
         #expect(listed.first { $0.name == "main" } == ListedBranch(
             name: "main", location: .local, committed: committed, upstream: "origin/main",
         ))
-        #expect(listed.first { $0.name == "busy" }?.checkout == path)
-        #expect(listed.first { $0.name == "feature" }?.checkout == repo)
+        #expect(listed.first { $0.name == "busy" }?.worktreePath == path)
+        #expect(listed.first { $0.name == "feature" }?.worktreePath == repo)
         #expect(listed.first { $0.name == "origin/main" } == ListedBranch(name: "origin/main", location: .origin, committed: committed))
     }
 }

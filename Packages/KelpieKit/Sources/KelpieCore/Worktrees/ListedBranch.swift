@@ -16,19 +16,19 @@ public struct ListedBranch: Equatable, Sendable {
     /// The upstream as `origin/NAME`.
     public let upstream: String?
     /// The worktree that has the branch checked out.
-    public let checkout: String?
+    public let worktreePath: String?
 
-    public init(name: String, location: Location, committed: Date, upstream: String? = nil, checkout: String? = nil) {
+    public init(name: String, location: Location, committed: Date, upstream: String? = nil, worktreePath: String? = nil) {
         self.name = name
         self.location = location
         self.committed = committed
         self.upstream = upstream
-        self.checkout = checkout
+        self.worktreePath = worktreePath
     }
 
     /// The folder of the worktree that has the branch checked out.
-    public var worktreeName: String? {
-        checkout.map { ($0 as NSString).lastPathComponent }
+    public var worktreeFolderName: String? {
+        worktreePath.map { ($0 as NSString).lastPathComponent }
     }
 
     /// A branch of origin also starts with the text when its name without `origin/` does.
@@ -56,7 +56,8 @@ public extension [ListedBranch] {
             if branch.location == .origin { return local.contains(String(branch.name.dropFirst("origin/".count))) ? nil : branch }
             guard let committed = origin["origin/\(branch.name)"] else { return branch }
             return ListedBranch(
-                name: branch.name, location: .both, committed: Swift.max(branch.committed, committed), upstream: branch.upstream, checkout: branch.checkout,
+                name: branch.name, location: .both, committed: Swift.max(branch.committed, committed), upstream: branch.upstream,
+                worktreePath: branch.worktreePath,
             )
         }
     }

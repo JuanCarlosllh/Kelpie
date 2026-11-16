@@ -29,11 +29,11 @@ public extension WorktreeForm {
     var existingBranch: ListedBranch? {
         let name = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let local = name.hasPrefix("origin/") ? String(name.dropFirst("origin/".count)) : nil
-        return branches.mergedWithOrigin().first { ($0.name == name || ($0.location != .origin && $0.name == local)) && $0.checkout == nil }
+        return branches.mergedWithOrigin().first { ($0.name == name || ($0.location != .origin && $0.name == local)) && $0.worktreePath == nil }
     }
 
     mutating func pick(_ branch: ListedBranch) {
-        guard segment == .branch, branch.checkout == nil else { return }
+        guard segment == .branch, branch.worktreePath == nil else { return }
         edit(branch.name)
         branchList.isDismissed = true
     }

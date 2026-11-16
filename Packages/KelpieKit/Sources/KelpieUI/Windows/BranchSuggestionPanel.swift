@@ -39,21 +39,21 @@ private struct BranchSuggestionRows: View {
                 Image(systemName: "arrow.triangle.branch").foregroundStyle(secondary).frame(width: 16).accessibilityHidden(true)
                 Text(verbatim: branch.name).lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 8)
-                if let worktree = branch.worktreeName {
+                if let worktree = branch.worktreeFolderName {
                     Text("In \(worktree)").font(.callout).foregroundStyle(secondary).lineLimit(1).truncationMode(.middle)
                 }
                 Text(branch.location.title).font(.callout).foregroundStyle(secondary).lineLimit(1)
             }
-            .opacity(branch.checkout == nil ? 1 : 0.5)
+            .opacity(branch.worktreePath == nil ? 1 : 0.5)
         }
-        .disabled(branch.checkout != nil)
+        .disabled(branch.worktreePath != nil)
     }
 }
 
 private extension ListedBranch {
     var spoken: String {
         let place = "\(name), \(location.title)"
-        return worktreeName.map { "\(place), unavailable, checked out in \($0)" } ?? place
+        return worktreeFolderName.map { "\(place), unavailable, checked out in \($0)" } ?? place
     }
 }
 

@@ -5,22 +5,22 @@ import Testing
 struct WorktreeFormExistingTests {
     private let project = ProjectID(rawValue: 3)
 
-    private static func branch(_ name: String, daysAgo: Double, checkout: String? = nil) -> ListedBranch {
+    private static func branch(_ name: String, daysAgo: Double, worktreePath: String? = nil) -> ListedBranch {
         ListedBranch(
             name: name,
             location: name.hasPrefix("origin/") ? .origin : .local,
             committed: Date(timeIntervalSince1970: 1_800_000_000 - daysAgo * 86400),
-            checkout: checkout,
+            worktreePath: worktreePath,
         )
     }
 
     private static let branches = [
-        branch("main", daysAgo: 3, checkout: "/work/app"),
+        branch("main", daysAgo: 3, worktreePath: "/work/app"),
         branch("origin/main", daysAgo: 2),
         branch("review", daysAgo: 1),
         branch("origin/review", daysAgo: 1),
         branch("origin/colleague", daysAgo: 4),
-        branch("busy", daysAgo: 5, checkout: "/work/workspaces/app/busy-work"),
+        branch("busy", daysAgo: 5, worktreePath: "/work/workspaces/app/busy-work"),
         branch("fix-review", daysAgo: 0.5),
     ]
 
@@ -57,9 +57,9 @@ struct WorktreeFormExistingTests {
     @Test func aBranchCheckedOutElsewhereIsUnavailableWithItsWorktreesName() {
         let suggestions = loaded().branchSuggestions
 
-        #expect(suggestions.first { $0.name == "busy" }?.worktreeName == "busy-work")
-        #expect(suggestions.first { $0.name == "main" }?.worktreeName == "app")
-        #expect(suggestions.first { $0.name == "review" }?.worktreeName == nil)
+        #expect(suggestions.first { $0.name == "busy" }?.worktreeFolderName == "busy-work")
+        #expect(suggestions.first { $0.name == "main" }?.worktreeFolderName == "app")
+        #expect(suggestions.first { $0.name == "review" }?.worktreeFolderName == nil)
     }
 
     @Test func anUnavailableBranchCannotBePicked() throws {

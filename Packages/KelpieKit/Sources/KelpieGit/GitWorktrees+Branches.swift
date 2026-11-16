@@ -25,7 +25,7 @@ extension GitWorktrees {
                 location: isLocal ? .local : .origin,
                 committed: Date(timeIntervalSince1970: TimeInterval(fields[2]) ?? 0),
                 upstream: fields[3].isEmpty ? nil : fields[3],
-                checkout: fields[4].isEmpty ? nil : Folder.realPath(fields[4]) ?? fields[4],
+                worktreePath: fields[4].isEmpty ? nil : Folder.realPath(fields[4]) ?? fields[4],
             )
         }
     }
