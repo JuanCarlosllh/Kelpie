@@ -1,7 +1,7 @@
 public protocol WorktreeManaging: Sendable {
     func list(in folder: String) async throws(WorktreeError) -> [Worktree]
     /// A start on origin is fetched first. A failed fetch starts at the last fetched commit.
-    func add(at path: String, start: WorktreeStart, in folder: String) async throws(WorktreeError) -> WorktreeAddition
+    func add(at path: String, start: WorktreeStart, checkout: WorktreeCheckout, in folder: String) async throws(WorktreeError) -> WorktreeAddition
     func deletion(of path: String, in folder: String) async throws(WorktreeError) -> WorktreeDeletion
     func delete(at path: String, in folder: String, branches: [String]) async throws(WorktreeError)
     /// Brings origin's main up to date, so a pull request merged on the remote counts as merged. Returns false when it could not.
@@ -12,6 +12,8 @@ public protocol WorktreeManaging: Sendable {
     func defaultBase(in folder: String) async throws(WorktreeError) -> String
     /// Local branches and branches of origin, from local refs only.
     func branches(in folder: String) async throws(WorktreeError) -> [ListedBranch]
+    /// The folders right below `parent` in the tree of a local branch or `origin/NAME`, as paths from the root.
+    func folders(of base: String, under parent: String, in folder: String) async throws(WorktreeError) -> [String]
 }
 
 public enum WorktreeError: Error, Equatable, CustomStringConvertible {
@@ -29,6 +31,7 @@ public enum WorktreeError: Error, Equatable, CustomStringConvertible {
     case branchExists
     case branchConflict(existing: String, new: String)
     case unknownBase(String)
+    case unknownFolder(String)
 
     public var description: String {
         switch self {
@@ -46,6 +49,7 @@ public enum WorktreeError: Error, Equatable, CustomStringConvertible {
         case .branchExists: "a branch with this name already exists"
         case let .branchConflict(existing, new): "the branch \(existing) already exists, so git cannot create \(new)"
         case let .unknownBase(base): "there is no branch \(base) to start from, give a local branch or origin/NAME"
+        case let .unknownFolder(folder): "the base has no folder \(folder) to check out"
         }
     }
 

@@ -12,6 +12,7 @@ public struct WorktreeRequest: Equatable, Sendable {
     public let base: String?
     /// Replaces the branch the source gives, while the folder still follows the source.
     public let branch: String?
+    public private(set) var checkout = WorktreeCheckout.full
 
     public init(project: ProjectID?, source: Source, base: String? = nil, branch: String? = nil) {
         self.project = project
@@ -31,6 +32,7 @@ public struct WorktreeRequest: Equatable, Sendable {
         let issue = rest.removeValue(forKey: "issue")
         let base = try rest.removeValue(forKey: "base").map(Self.base)
         let branch = try rest.removeValue(forKey: "branch").map(Self.branch)
+        let checkout = try rest.removeValue(forKey: "sparse").map(WorktreeCheckout.init(sparse:)) ?? .full
         try rest.rejectUnknown()
         switch (typed, issue) {
         case (nil, nil): throw .invalidArguments("name or issue is required")
@@ -41,6 +43,7 @@ public struct WorktreeRequest: Equatable, Sendable {
             guard !text.isEmpty else { throw .invalidArguments("the issue is empty") }
             self.init(project: project, source: .issue(text), base: base, branch: branch)
         }
+        self.checkout = checkout
     }
 
     private static func base(_ text: String) throws(CommandError) -> String {

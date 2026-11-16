@@ -29,7 +29,7 @@ public final class GitWorktrees: WorktreeManaging {
         let result = try await git(["-C", folder, "worktree", "list", "--porcelain", "-z"], timeout: Self.readTimeout)
         guard result.status != Self.notRepository else { throw .notRepository }
         guard result.status == 0 else { throw .gitFailed }
-        return WorktreeList.parse(result.output).map { worktree in
+        return try await withSparseFolders(WorktreeList.parse(result.output).map { worktree in
             let path = Folder.realPath(worktree.path) ?? worktree.path
             return Worktree(
                 path: path,
@@ -39,13 +39,13 @@ public final class GitWorktrees: WorktreeManaging {
                 isPrunable: worktree.isPrunable,
                 isLocked: worktree.isLocked,
             )
-        }
+        }, in: folder)
     }
 
     /// A killed checkout leaves a locked half worktree behind, so the add has no timeout.
     /// The branch starts at a commit, not a ref of origin, so git gives it no upstream.
     @discardableResult
-    public func add(at path: String, start: WorktreeStart, in folder: String) async throws(WorktreeError) -> WorktreeAddition {
+    public func add(at path: String, start: WorktreeStart, checkout: WorktreeCheckout, in folder: String) async throws(WorktreeError) -> WorktreeAddition {
         guard !FileManager.default.fileExists(atPath: path) else { throw .folderExists }
         let (branch, chosen) = switch start {
         case let .newBranch(branch, base): (branch, base)
@@ -55,14 +55,16 @@ public final class GitWorktrees: WorktreeManaging {
         var fetched: Bool?
         if let name = try await baseOnOrigin(base, in: folder) { fetched = await fetch(name, in: folder) }
         guard let commit = try await commit(of: Self.ref(of: base), in: folder) else { throw .unknownBase(base) }
+        try await checkFolders(of: checkout, at: commit, in: folder)
         do {
             try FileManager.default.createDirectory(atPath: (path as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
         } catch {
             Log.git.error("worktree parent not created: \(String(describing: error), privacy: .private)")
             throw .folderNotCreated
         }
-        let result = try await git(["-C", folder, "worktree", "add", "-b", branch, "--", path, commit], timeout: nil)
+        let result = try await git(["-C", folder, "worktree", "add"] + Self.addOptions(for: checkout) + ["-b", branch, "--", path, commit], timeout: nil)
         guard result.status == 0 else { throw .gitFailed }
+        try await checkOut(checkout, at: path)
         return WorktreeAddition(unfetched: fetched == false ? base : nil)
     }
 
