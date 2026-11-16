@@ -9,8 +9,12 @@ APP := $(DERIVED)/Build/Products/Debug/Kelpie.app
 OPTIMIZE_C := -Xcc -O2
 XCODEBUILD := xcodebuild -project Kelpie.xcodeproj -scheme Kelpie -configuration Debug GCC_OPTIMIZATION_LEVEL=2 \
 	-derivedDataPath $(DERIVED) -destination 'platform=macOS,arch=arm64'
+# Its own folder, so a release build never replaces the files of the running debug app.
+RELEASE := build/Release
+RELEASE_APP := $(RELEASE)/Build/Products/Release/Kelpie.app
+INSTALLED := /Applications/Kelpie.app
 
-.PHONY: bootstrap ghostty test cli generate build run stop smoke lint format check clean
+.PHONY: bootstrap ghostty test cli generate build run stop install smoke lint format check clean
 
 bootstrap:
 	@xcodebuild -version | grep -q '^Xcode 27' || { echo "Kelpie needs Xcode 27, select it with xcode-select" >&2; exit 1; }
@@ -42,6 +46,12 @@ run: build cli
 
 stop:
 	scripts/stop.sh $(APP)
+
+install: generate
+	set -o pipefail; xcodebuild -project Kelpie.xcodeproj -scheme Kelpie -configuration Release ARCHS=arm64 \
+		-derivedDataPath $(RELEASE) -clonedSourcePackagesDirPath $(DERIVED)/SourcePackages \
+		-destination 'platform=macOS,arch=arm64' build | xcbeautify --quiet
+	rsync -a --delete $(RELEASE_APP)/ $(INSTALLED)/
 
 smoke:
 	scripts/smoke.sh

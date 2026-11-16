@@ -8,11 +8,13 @@ source scripts/app-paths.sh
 mkdir -p "$1"
 target="$1/kelpie"
 
+# Xcode names the configuration, and a Release app must not carry a debug helper, which talks to the debug socket.
+configuration="$(tr '[:upper:]' '[:lower:]' <<<"${CONFIGURATION:-debug}")"
 # Xcode's build environment steers the Swift driver, so SwiftPM runs with a clean one.
 env -i HOME="$HOME" PATH="/usr/bin:/bin:/usr/sbin:/sbin" TMPDIR="${TMPDIR:-/tmp}" \
-    swift build --package-path Packages/KelpieKit --product kelpie --quiet \
+    swift build -c "$configuration" --package-path Packages/KelpieKit --product kelpie --quiet \
     || kelpie_fail embed "swift build of kelpie failed"
-built="$(cd Packages/KelpieKit && swift build --package-path . --product kelpie --show-bin-path 2>/dev/null)/kelpie"
+built="$(cd Packages/KelpieKit && swift build -c "$configuration" --package-path . --product kelpie --show-bin-path 2>/dev/null)/kelpie"
 [[ -x "$built" ]] || kelpie_fail embed "kelpie was not built at $built"
 
 cp -f "$built" "$target"

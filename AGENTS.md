@@ -10,6 +10,7 @@ make ghostty     build GhosttyKit from the commit and Zig in ghostty.pin, once p
 make test        swift test on Packages/KelpieKit, no app needed; FILTER=regex runs only the matching suites and tests
 make run         build, launch this checkout's app, return once it answers; prints the ping JSON; in front from a terminal, else in the background
 make stop        quit this checkout's app: app.quit, then TERM, then KILL; the session hosts and their programs keep running
+make install     build the Release configuration in build/Release and copy it to /Applications/Kelpie.app; it keeps its own state, apart from the debug app
 make smoke       end to end on a copy of the app with its own socket: the window, real terminals, projects, text reads, exit codes, relaunch, quit
 make lint        swiftformat --lint and swiftlint --strict
 make format      apply swiftformat
