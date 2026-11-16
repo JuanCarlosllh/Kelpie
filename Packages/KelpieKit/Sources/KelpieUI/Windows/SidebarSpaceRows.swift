@@ -27,6 +27,7 @@ struct WorktreeRowView: View {
                 Text(row.name)
                     .foregroundStyle(isDimmed ? .secondary : .primary)
                 Spacer(minLength: 0)
+                if let worker { WorkerMark(step: worker.step) }
                 if let jira = row.jiraIssue { JiraIssueBadge(jira: jira, space: .worktree(row.path), model: model) }
                 if let pullRequest = row.pullRequest { PullRequestBadge(pullRequest: pullRequest, space: .worktree(row.path), model: model) }
             }
@@ -40,8 +41,14 @@ struct WorktreeRowView: View {
     private var twoLines: some View {
         Label {
             VStack(alignment: .leading, spacing: 4) {
-                Text(row.name)
-                    .foregroundStyle(isDimmed ? .secondary : .primary)
+                HStack(spacing: 6) {
+                    Text(row.name)
+                        .foregroundStyle(isDimmed ? .secondary : .primary)
+                    if let worker {
+                        Spacer(minLength: 0)
+                        WorkerMark(step: worker.step)
+                    }
+                }
                 HStack(spacing: 6) {
                     if let jira = row.jiraIssue, !row.isDeleting {
                         JiraIssueBadge(jira: jira, space: .worktree(row.path), model: model)
@@ -64,6 +71,10 @@ struct WorktreeRowView: View {
         }
         .padding(.vertical, 6)
         .help(help)
+    }
+
+    private var worker: WorkerSnapshot? {
+        row.isDeleting ? nil : model.worker(in: .worktree(row.path))
     }
 
     private var detail: String {

@@ -22,6 +22,10 @@ struct AgentCardView: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .truncationMode(.middle)
+                    if let worker = model.worker(holding: card.id) {
+                        Spacer(minLength: 0)
+                        WorkerMark(step: worker.step)
+                    }
                 }
                 stateLines
                 if !card.detail.subagents.isEmpty { SubagentList(subagents: card.detail.subagents) }
@@ -158,7 +162,8 @@ struct AgentCardView: View {
 
     private var spokenLabel: String {
         let subagents = card.detail.subagents.isEmpty ? nil : Subagent.summary(of: card.detail.subagents)
-        let parts = [card.title, card.state.spokenName, card.projectName, card.branch, card.state == .waiting ? card.detail.question : nil, subagents]
+        let worker = model.worker(holding: card.id).map { worker in worker.step.map { "worker, step \($0)" } ?? "worker" }
+        let parts = [card.title, card.state.spokenName, worker, card.projectName, card.branch, card.state == .waiting ? card.detail.question : nil, subagents]
         return parts.compactMap(\.self).joined(separator: ", ")
     }
 }
