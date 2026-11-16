@@ -80,10 +80,32 @@ struct GitWorktreeExistingTests {
         try fixture.run("fetch", "-q", "origin", in: repo)
         try fixture.run("branch", "review", "main", in: repo)
 
-        try await git.add(at: path, start: .existing("origin/review"), in: repo)
+        let added = try await git.add(at: path, start: .existing("origin/review"), in: repo)
 
         #expect(try fixture.run("branch", "--show-current", in: path) == "review")
         #expect(try fixture.run("rev-parse", "HEAD", in: path) == fixture.run("rev-parse", "main", in: repo))
+        #expect(added.note == "the local branch review was opened, which is 1 commit behind origin/review")
+    }
+
+    // Catches: the user expecting origin's commits silently given a local branch that holds others
+    @Test(arguments: [
+        (0, false, nil),
+        (2, false, "the local branch review was opened, which is 2 commits ahead of origin/review"),
+        (1, true, "the local branch review was opened, which is 1 commit ahead of and 1 commit behind origin/review"),
+    ])
+    func anOriginBranchWithALocalBranchSaysHowTheLocalBranchDiffers(local: Int, isBehind: Bool, note: String?) async throws {
+        try pushReview()
+        try fixture.run("fetch", "-q", "origin", in: repo)
+        try fixture.run("branch", "review", isBehind ? "main" : "origin/review", in: repo)
+        try fixture.run("switch", "-q", "review", in: repo)
+        for index in 0 ..< local {
+            try fixture.commit("local \(index)", to: "l\(index).txt", in: repo)
+        }
+        try fixture.run("switch", "-q", "main", in: repo)
+
+        let added = try await git.add(at: path, start: .existing("origin/review"), in: repo)
+
+        #expect(added.note == note)
     }
 
     // Catches: git's own refusal reaching the user without the worktree that holds the branch
