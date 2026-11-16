@@ -245,6 +245,7 @@ public final class SettingsModel {
             icons.apply(AppIconStyle(values: changed))
             usage?.apply(ClaudeUsageVisibility(values: changed))
             workers?.apply(WorkerPlacement(values: changed))
+            workers?.apply(WorkerCap(values: changed))
             if BuiltInSettings.descriptor(key)?.section == .terminal { try terminal.apply(changed) }
             failures[key] = nil
         } catch {

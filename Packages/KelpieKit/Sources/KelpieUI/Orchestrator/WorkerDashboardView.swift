@@ -36,13 +36,19 @@ struct WorkerDashboardView: View {
     private var content: some View {
         let groups = WorkerDashboard.groups(of: model.workerRows)
         return VStack(alignment: .leading, spacing: 0) {
-            header(groups)
+            if groups.isEmpty, model.cloneRequests.isEmpty {
+                Text("No workers yet. Start one with New Worker, or ask the orchestrator.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+            }
             if !model.cloneRequests.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(model.cloneRequests, id: \.url) { CloneBox(request: $0, model: model) }
                 }
                 .padding(.horizontal, 12)
-                .padding(.bottom, 8)
+                .padding(.vertical, 8)
             }
             if !groups.isEmpty {
                 ScrollView {
@@ -52,7 +58,7 @@ struct WorkerDashboardView: View {
                         }
                     }
                     .padding(.horizontal, 12)
-                    .padding(.bottom, 10)
+                    .padding(.vertical, 10)
                     .onGeometryChange(for: Double.self) { $0.size.height } action: { contentHeight = $0 }
                 }
                 .scrollBounceBehavior(.basedOnSize)
@@ -85,64 +91,6 @@ struct WorkerDashboardView: View {
             .accessibilityHidden(true)
     }
 
-    @ViewBuilder private func header(_ groups: [WorkerRowGroup]) -> some View {
-        let summary = Text(groups.isEmpty ? "None yet. Start one here, or ask the orchestrator." : summary(groups))
-            .font(.callout)
-            .foregroundStyle(.secondary)
-        if !placement.isBeside {
-            HStack(spacing: 8) {
-                Text("Workers").font(.headline)
-                summary.lineLimit(1)
-                Spacer(minLength: 0)
-                placementMenu
-                newWorkerButton
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-        } else {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 8) {
-                    Text("Workers").font(.headline)
-                    Spacer(minLength: 0)
-                    placementMenu
-                    newWorkerButton
-                }
-                summary.lineLimit(2)
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-        }
-    }
-
-    private var newWorkerButton: some View {
-        Button { model.showWorkerForm() } label: {
-            Label("New Worker", systemImage: "plus")
-        }
-        .buttonStyle(.borderless)
-        .fixedSize()
-        .help("Start a worker on a prompt and hand it to the orchestrator")
-        .popover(isPresented: Bindable(model).isWorkerFormShown, arrowEdge: placement.isBeside ? .bottom : .top) { WorkerStartPopover(model: model) }
-    }
-
-    private var placementMenu: some View {
-        Menu {
-            Picker("Worker List", selection: Binding(get: { placement }, set: { model.placeWorkers($0) })) {
-                ForEach(WorkerPlacement.allCases, id: \.self) { option in
-                    Label(option.title, systemImage: option.symbol).tag(option)
-                }
-            }
-            .pickerStyle(.inline)
-        } label: {
-            Image(systemName: placement.symbol)
-        }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .help("Move the worker list below or beside the terminals")
-        .accessibilityLabel("Worker list position")
-        .accessibilityValue(placement.title)
-    }
-
     private func section(_ group: WorkerRowGroup) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("\(group.group.title) \(group.rows.count)")
@@ -154,17 +102,6 @@ struct WorkerDashboardView: View {
                 WorkerRowView(row: row, model: model)
             }
         }
-    }
-
-    private func summary(_ groups: [WorkerRowGroup]) -> String {
-        groups.map { group in
-            let count = group.rows.count
-            return switch group.group {
-            case .needsYou: "\(count) \(count == 1 ? "needs" : "need") you"
-            case .running: "\(count) running"
-            case .done: "\(count) done"
-            }
-        }.joined(separator: " · ")
     }
 }
 
@@ -306,15 +243,5 @@ enum WorkerColumn {
 
     static func width(_ saved: Double?) -> Double {
         min(max(saved ?? standardWidth, widths.lowerBound), widths.upperBound)
-    }
-}
-
-private extension WorkerPlacement {
-    var symbol: String {
-        switch self {
-        case .bottom: "rectangle.bottomthird.inset.filled"
-        case .left: "sidebar.left"
-        case .right: "sidebar.right"
-        }
     }
 }

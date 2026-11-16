@@ -82,6 +82,8 @@ extension MainWindow {
         if model.cloneRequests != clones { model.cloneRequests = clones }
         let running = hasOrchestratorAgent()
         if model.isOrchestratorRunning != running { model.isOrchestratorRunning = running }
+        let state = orchestratorTerminals().lazy.compactMap { self.agents.live[$0]?.state }.first
+        if model.orchestratorAgent != state { model.orchestratorAgent = state }
         syncWaiting()
     }
 
@@ -95,5 +97,9 @@ extension MainWindow {
 extension MainWindow: WorkerPlacementConfiguring {
     public func apply(_ placement: WorkerPlacement) {
         model.workerPlacement = placement
+    }
+
+    public func apply(_ cap: WorkerCap) {
+        model.workerCap = cap.limit
     }
 }

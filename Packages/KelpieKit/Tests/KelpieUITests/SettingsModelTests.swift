@@ -207,6 +207,12 @@ struct SettingsModelTests {
         #expect(workers.placements.last == .bottom)
     }
 
+    @Test func theWorkerCapReachesTheWindowForTheHeader() throws {
+        try model().set("orchestrator.max-workers", to: "6")
+
+        #expect(workers.caps.last?.limit == 6)
+    }
+
     /// The Dock shows the icon of the running app, so a pick must replace it at once and Automatic must give it back.
     @Test func anIconColourReachesTheDockAndAutomaticGivesItBack() throws {
         try model().set("general.app-icon", to: "night")

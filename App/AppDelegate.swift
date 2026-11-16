@@ -108,6 +108,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.apply(DiffLayout(values: savedSettings))
         window.apply(DiffOptions(values: savedSettings))
         window.apply(WorkerPlacement(values: savedSettings))
+        window.apply(WorkerCap(values: savedSettings))
         model.themes = themeFolder
         window.apply(EditorSettings(values: savedSettings, catalog: ThemeCatalog(extensions: themeFolder.extensions())))
         dockIcon.apply(AppIconStyle(values: savedSettings))

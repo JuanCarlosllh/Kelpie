@@ -25,8 +25,9 @@ public enum WorkerPlacement: String, CaseIterable, Sendable {
     }
 }
 
-/// Receives the placement whenever the setting changes.
+/// Receives the placement and the cap whenever a setting changes.
 @MainActor
 public protocol WorkerPlacementConfiguring: AnyObject {
     func apply(_ placement: WorkerPlacement)
+    func apply(_ cap: WorkerCap)
 }

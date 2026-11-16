@@ -43,6 +43,8 @@ public final class WorkspaceModel {
     var workerRows: [WorkerRow] = []
     var cloneRequests: [CloneRequest] = []
     var isOrchestratorRunning = false
+    var orchestratorAgent: AgentState?
+    var workerCap = 4
     var isWorkerFormShown = false
     var workerForm = WorkerStartForm()
     var waitingBadge = 0
@@ -290,27 +292,9 @@ struct MainView: View {
                     max: SidebarSplit.widths.upperBound,
                 )
         } detail: {
-            HStack(spacing: 0) {
-                if model.shownWorkerPlacement == .left { WorkerDashboardView(model: model) }
-                VStack(spacing: 0) {
-                    TerminalStackPane(stack: stack)
-                        .overlay(alignment: .top) { Divider().allowsHitTesting(false) }
-                        .overlay {
-                            if model.panes.isEmpty {
-                                ContentUnavailableView(
-                                    "No Terminals",
-                                    systemImage: "pawprint",
-                                    description: Text("Open a terminal here with Command-T."),
-                                )
-                            }
-                        }
-                    if model.shownWorkerPlacement == .bottom { WorkerDashboardView(model: model) }
-                }
-                .frame(minWidth: model.shownWorkerPlacement?.isBeside == true ? WorkerColumn.terminalMinWidth : nil)
-                if model.shownWorkerPlacement == .right { WorkerDashboardView(model: model) }
-            }
-            .overlay {
-                if model.isControlPanelShown { ControlPanelView(model: model) }
+            VStack(spacing: 0) {
+                if model.selected == .orchestrator, !model.isControlPanelShown { OrchestratorHeaderView(model: model) }
+                spaceContent
             }
         }
         .inspector(isPresented: Bindable(model).isInspectorPresented) {
@@ -320,5 +304,30 @@ struct MainView: View {
         .frame(minWidth: 720, minHeight: 440)
         .onChange(of: model.sidebar) { model.pullRequestCard.dismiss() }
         .onChange(of: model.shownInspectorSection) { model.followInspector() }
+    }
+
+    private var spaceContent: some View {
+        HStack(spacing: 0) {
+            if model.shownWorkerPlacement == .left { WorkerDashboardView(model: model) }
+            VStack(spacing: 0) {
+                TerminalStackPane(stack: stack)
+                    .overlay(alignment: .top) { Divider().allowsHitTesting(false) }
+                    .overlay {
+                        if model.panes.isEmpty {
+                            ContentUnavailableView(
+                                "No Terminals",
+                                systemImage: "pawprint",
+                                description: Text("Open a terminal here with Command-T."),
+                            )
+                        }
+                    }
+                if model.shownWorkerPlacement == .bottom { WorkerDashboardView(model: model) }
+            }
+            .frame(minWidth: model.shownWorkerPlacement?.isBeside == true ? WorkerColumn.terminalMinWidth : nil)
+            if model.shownWorkerPlacement == .right { WorkerDashboardView(model: model) }
+        }
+        .overlay {
+            if model.isControlPanelShown { ControlPanelView(model: model) }
+        }
     }
 }
