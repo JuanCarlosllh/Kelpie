@@ -12,6 +12,8 @@ public struct WorktreeForm: Equatable, Sendable {
     public private(set) var isCreating = false
     /// Why the last creation failed.
     public private(set) var failure: String?
+    /// Overrides the branch the source gives, and stays empty to keep it.
+    public private(set) var branchName = ""
     private var texts: [Segment: String] = [:]
     var smartNote: String?
     var smartSearch = SmartSearch()
@@ -36,7 +38,19 @@ public struct WorktreeForm: Equatable, Sendable {
 
     public var arguments: [String: String] {
         let source = segment == .smart && JiraIssueInput.classify(trimmedText) != .name ? "issue" : "name"
-        return ["project": String(project.rawValue), source: trimmedText]
+        var arguments = ["project": String(project.rawValue), source: trimmedText]
+        let branch = branchName.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !branch.isEmpty { arguments["branch"] = branch }
+        return arguments
+    }
+
+    /// A key sent as an issue gets its slug from the tracker only on creation.
+    public var branchNamePlaceholder: String {
+        switch JiraIssueInput.classify(trimmedText) {
+        case let .key(key) where segment == .smart: "\(key)/…"
+        case .link: "From the issue"
+        case .key, .name: (try? WorktreeName(trimmedText))?.branch ?? (segment == .smart ? "From the issue" : "Same as the name")
+        }
     }
 
     /// Git refuses some characters in a branch, but a link must stay whole to be looked up.
@@ -77,6 +91,11 @@ public struct WorktreeForm: Equatable, Sendable {
         case .failure(.unknown):
             smartNote = "the issue could not be looked up"
         }
+    }
+
+    public mutating func editBranchName(_ text: String) {
+        branchName = WorktreeName.typeable(text)
+        failure = nil
     }
 
     public mutating func startCreating() {

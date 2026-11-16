@@ -18,6 +18,7 @@ struct WorktreeSheet: View {
     let projects: [Project]
     let actions: WorktreeSheetActions
     @State var form: WorktreeForm
+    @State private var showsAdvanced = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -28,6 +29,7 @@ struct WorktreeSheet: View {
                 }
                 .fixedSize()
                 LabeledContent("Source:") { source }
+                advanced
             }
             .formStyle(.columns)
             .disabled(form.isCreating)
@@ -60,6 +62,26 @@ struct WorktreeSheet: View {
             )
             .frame(minWidth: 300)
             message
+        }
+    }
+
+    /// The rows sit outside the group, because a columns form moves an open group's title to the label column.
+    @ViewBuilder private var advanced: some View {
+        DisclosureGroup("Advanced", isExpanded: $showsAdvanced) {}
+        if showsAdvanced {
+            LabeledContent("Branch name:") {
+                WorktreeSourceField(
+                    text: form.branchName,
+                    prompt: form.branchNamePlaceholder,
+                    label: "Branch name",
+                    onEdit: { form.editBranchName($0) },
+                    onSubmit: create,
+                    onCancel: close,
+                    accepting: WorktreeName.typeable,
+                    takesFocus: false,
+                )
+                .frame(minWidth: 300)
+            }
         }
     }
 

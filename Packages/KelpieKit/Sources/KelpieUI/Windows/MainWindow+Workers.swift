@@ -44,10 +44,11 @@ extension MainWindow {
         let project = try workspace.targetProject(request.project)
         let name = try await worktreeName(of: request.source)
         let path = "\(workspacesRoot)/\(project.name)/\(name.folder)"
-        try await worktreeTasks.add(at: path, branch: name.branch, in: project)
+        let branch = request.branch ?? name.branch
+        try await worktreeTasks.add(at: path, branch: branch, in: project)
         await refreshWorktrees(of: [project.id])
         model.collapsed.remove(project.id)
-        return (Folder.realPath(path) ?? path, name.branch)
+        return (Folder.realPath(path) ?? path, branch)
     }
 
     func forgetGoneWorkers() {
