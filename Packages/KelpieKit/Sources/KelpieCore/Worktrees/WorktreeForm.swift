@@ -5,7 +5,22 @@ public struct WorktreeForm: Equatable, Sendable {
         case name
     }
 
-    public var project: ProjectID
+    /// Another project has other branches, so its base and suggestions wait for its own.
+    public var project: ProjectID {
+        didSet {
+            guard project != oldValue else { return }
+            base = ""
+            defaultBase = nil
+            branches = []
+        }
+    }
+
+    /// Start from. The project's default base until the user picks another.
+    public private(set) var base = ""
+    /// Why the created worktree may not start where the user expects. The sheet stays open to show it.
+    public private(set) var createdNote: String?
+    private var defaultBase: String?
+    private var branches: [ListedBranch] = []
     public private(set) var segment: Segment
     /// The Smart text that waits for the tracker's answer.
     public private(set) var lookup: String?
@@ -30,12 +45,35 @@ public struct WorktreeForm: Equatable, Sendable {
     }
 
     public var canCreate: Bool {
-        !isCreating && !trimmedText.isEmpty && !JiraIssueInput.classify(text).isLink
+        !isCreating && createdNote == nil && !trimmedText.isEmpty && !JiraIssueInput.classify(text).isLink
     }
 
     public var arguments: [String: String] {
         let source = segment == .smart && JiraIssueInput.classify(trimmedText) != .name ? "issue" : "name"
-        return ["project": String(project.rawValue), source: trimmedText]
+        var arguments = ["project": String(project.rawValue), source: trimmedText]
+        let base = base.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !base.isEmpty, base != defaultBase { arguments["base"] = base }
+        return arguments
+    }
+
+    /// A base that names a listed branch was picked, so the whole list stays on offer.
+    public var baseSuggestions: [String] {
+        let typed = base.trimmingCharacters(in: .whitespacesAndNewlines)
+        let query = branches.contains { $0.name == typed } ? "" : typed
+        return branches.ranked(matching: query).map(\.name)
+    }
+
+    /// Branches listed for a project the user has since left are dropped.
+    public mutating func load(_ branches: [ListedBranch], defaultBase: String?, for project: ProjectID) {
+        guard project == self.project else { return }
+        self.branches = branches
+        self.defaultBase = defaultBase
+        if base.isEmpty { base = defaultBase ?? "" }
+    }
+
+    public mutating func editBase(_ text: String) {
+        base = text
+        failure = nil
     }
 
     /// Git refuses some characters in a branch, but a link must stay whole to be looked up.
@@ -79,6 +117,11 @@ public struct WorktreeForm: Equatable, Sendable {
     public mutating func startCreating() {
         isCreating = true
         failure = nil
+    }
+
+    public mutating func finish(note: String?) {
+        isCreating = false
+        createdNote = note
     }
 
     public mutating func fail(_ reason: String) {

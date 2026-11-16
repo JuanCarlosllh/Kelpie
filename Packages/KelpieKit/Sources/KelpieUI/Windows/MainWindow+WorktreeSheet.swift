@@ -16,12 +16,13 @@ public extension MainWindow {
             lookUp: { [weak self] text in
                 await self?.lookUpWorktreeIssue(text) ?? .failure(.unknown(CommandDescriptor.createWorktree.id))
             },
-            create: { [weak self] arguments in await self?.createWorktreeFromSheet(arguments) },
+            create: { [weak self] arguments in await self?.createWorktreeFromSheet(arguments) ?? .created(note: nil) },
             close: { [weak self, weak sheet] segment in
                 self?.model.lastWorktreeSegment = segment
                 guard let sheet else { return }
                 sheet.sheetParent?.endSheet(sheet)
             },
+            branches: { [weak self] id in await self?.worktreeBranches(of: id) ?? ([], nil) },
         ), form: form)
         window.beginSheet(sheet)
     }
@@ -32,14 +33,22 @@ extension MainWindow {
         jiraTasks.account?.keychainAccount != nil && !jiraTasks.lacksToken
     }
 
-    private func createWorktreeFromSheet(_ arguments: [String: String]) async -> String? {
+    private func createWorktreeFromSheet(_ arguments: [String: String]) async -> WorktreeCreation {
         let descriptor = CommandDescriptor.createWorktree
         do {
-            _ = try await registry.run(descriptor.id, arguments: arguments)
-            return nil
+            guard case let .createdWorktree(created)? = try await registry.run(descriptor.id, arguments: arguments) else { return .created(note: nil) }
+            return .created(note: created.note)
         } catch {
             Log.commands.commandFailed(descriptor, from: "the New Worktree sheet", error)
-            return FailureText.of(error, from: descriptor)?.details ?? String(describing: error)
+            return .failed(FailureText.of(error, from: descriptor)?.details ?? String(describing: error))
         }
+    }
+
+    /// Suggestions come from local refs only, so a failure leaves the list empty instead of blocking the sheet.
+    private func worktreeBranches(of id: ProjectID) async -> (branches: [ListedBranch], defaultBase: String?) {
+        guard let project = workspace.project(id) else { return ([], nil) }
+        let branches = try? await worktreeTasks.branches(of: project)
+        let base = try? await worktreeTasks.defaultBase(of: project)
+        return (branches ?? [], base)
     }
 }
