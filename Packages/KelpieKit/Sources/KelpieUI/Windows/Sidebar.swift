@@ -23,36 +23,14 @@ struct Sidebar: View {
         ScrollViewReader { proxy in
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 0) {
-                    controlPanelItem(isSelected: shown == SidebarRow.controlPanelID)
-                    SidebarItem(isSelected: shown == SidebarRow.orchestratorID, isEmphasized: isEmphasized) {
-                        SpaceAgents(model: model, space: .orchestrator, indent: 0) {
-                            Label("Orchestrator", systemImage: "point.3.connected.trianglepath.dotted")
-                        }
-                    }
-                    .onTapGesture { leave(to: .orchestrator) }
-                    .accessibilityAction { leave(to: .orchestrator) }
-                    .accessibilityActions { AgentActions(model: model, space: .orchestrator) }
-                    .id(SidebarRow.orchestratorID)
-                    SidebarItem(isSelected: shown == SidebarRow.scratchpadID, isEmphasized: isEmphasized) {
-                        SpaceAgents(model: model, space: .scratchpad, indent: 0) {
-                            Label("Scratchpad", systemImage: "note.text")
-                        }
-                    }
-                    .onTapGesture { leave(to: .scratchpad) }
-                    .accessibilityAction { leave(to: .scratchpad) }
-                    .accessibilityActions { AgentActions(model: model, space: .scratchpad) }
+                    SidebarSearchField(model: model)
+                    SidebarFixedRows(model: model, shown: shown, isEmphasized: isEmphasized, leave: { leave(to: $0) }, showControlPanel: showControlPanel)
                     ProjectsHeader(model: model)
                 }
                 .padding(.horizontal, 8)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
-                        if model.projectOrder == .activity, rows.isEmpty {
-                            Text("No agents in projects")
-                                .font(.callout)
-                                .foregroundStyle(.secondary)
-                                .padding(.horizontal, 8)
-                                .padding(.top, 6)
-                        }
+                        if rows.isEmpty, model.fixedRows.isEmpty || model.activeSidebarSearch == nil { SidebarEmptyNote(model: model) }
                         ForEach(rows) { row in
                             if case let .group(group, count) = row {
                                 SidebarGroupHeader(group: group, count: count)
@@ -98,6 +76,7 @@ struct Sidebar: View {
                     .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: rows.map(\.id))
                 }
             }
+            .environment(\.sidebarSearch, model.activeSidebarSearch)
             .focusable(interactions: .edit)
             .focusEffectDisabled()
             .focused($isFocused)
@@ -162,14 +141,6 @@ struct Sidebar: View {
         model.isControlPanelShown ? SidebarRow.controlPanelID : SidebarRow.highlighted(model.selected, in: rows, model: model)
     }
 
-    private func controlPanelItem(isSelected: Bool) -> some View {
-        SidebarItem(isSelected: isSelected, isEmphasized: isEmphasized) {
-            ControlPanelRow(waiting: model.waitingAgents)
-        }
-        .onTapGesture(perform: showControlPanel)
-        .accessibilityAction { showControlPanel() }
-    }
-
     private var isEmphasized: Bool {
         isFocused && appearsActive
     }
@@ -186,7 +157,7 @@ struct Sidebar: View {
                 Label {
                     HStack(spacing: 6) {
                         if let jiraIssue { JiraIssueBadge(jira: jiraIssue, space: .project(project.id), model: model) }
-                        Text(label)
+                        SearchHighlightedText(label)
                             .help(project.folder)
                     }
                 } icon: {
@@ -286,7 +257,9 @@ private extension Sidebar {
         fold(.project(project))
     }
 
+    /// A search shows every match, so a fold would only hide one.
     func fold(_ fold: SidebarFold) {
+        guard model.activeSidebarSearch == nil else { return }
         withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { model.toggle(fold) }
     }
 

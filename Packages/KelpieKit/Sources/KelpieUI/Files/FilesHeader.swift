@@ -6,7 +6,7 @@ struct FilesHeader: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            FileFilterField(text: model.fileFilter.query, onChange: model.filterFiles, onDown: model.focusFileList, onLeave: model.focusTerminal)
+            FilterField(text: model.fileFilter.query, onChange: model.filterFiles, onDown: model.focusFileList, onLeave: model.focusTerminal)
             RefreshButton(model: model)
             Menu("More", systemImage: "ellipsis.circle") { FilesMenu(model: model) }
                 .labelStyle(.iconOnly)

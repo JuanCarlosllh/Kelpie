@@ -51,6 +51,11 @@ public final class WorkspaceModel {
     var panes: [PaneID: PaneStrip] = [:]
     var sidebar = NavigationSplitViewVisibility.all
     var sidebarFocusRequested = false
+    var sidebarSearch = SidebarSearch("")
+    var showsSidebarSearchSetting = true
+    /// Set while View > Search Sidebar shows the field that the setting hides.
+    var isSidebarSearchSummoned = false
+    var sidebarSearchFocusRequest = 0
     var isInspectorPresented = false
     var inspectorSection = InspectorSection.files
     var pullRequestPanel = PullRequestPanel.absent(.scratchpad)

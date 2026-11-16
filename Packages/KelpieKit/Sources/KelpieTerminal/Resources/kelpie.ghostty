@@ -15,6 +15,7 @@ keybind = super+shift+w=unbind
 keybind = super+shift+alt+w=unbind
 keybind = super+q=unbind
 keybind = super+ctrl+f=unbind
+keybind = super+alt+f=unbind
 keybind = super+[=unbind
 keybind = super+]=unbind
 keybind = super+shift+[=unbind

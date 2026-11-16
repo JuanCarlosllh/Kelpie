@@ -32,6 +32,7 @@ public final class SettingsModel {
     @ObservationIgnored private let jira: any JiraConfiguring
     @ObservationIgnored private let usage: (any ClaudeUsageConfiguring)?
     @ObservationIgnored private let workers: (any WorkerPlacementConfiguring)?
+    @ObservationIgnored private let sidebar: (any SidebarSearchConfiguring)?
     @ObservationIgnored let themeStore: (any ThemeStoring)?
     @ObservationIgnored let themeImporter: (any ThemeImporting)?
     var importedExtensions: [ImportedExtension] = []
@@ -56,6 +57,7 @@ public final class SettingsModel {
         themeStore: (any ThemeStoring)? = nil,
         themeImporter: (any ThemeImporting)? = nil,
         usage: (any ClaudeUsageConfiguring)? = nil,
+        sidebar: (any SidebarSearchConfiguring)? = nil,
     ) {
         self.values = values
         self.store = store
@@ -71,6 +73,7 @@ public final class SettingsModel {
         self.themeImporter = themeImporter
         self.usage = usage
         self.workers = workers
+        self.sidebar = sidebar
         importedExtensions = themeStore?.extensions() ?? []
         themes = ThemeCatalog(extensions: importedExtensions)
         hasJiraToken = hasToken(for: values)
@@ -245,6 +248,7 @@ public final class SettingsModel {
             icons.apply(AppIconStyle(values: changed))
             usage?.apply(ClaudeUsageVisibility(values: changed))
             workers?.apply(WorkerPlacement(values: changed))
+            sidebar?.apply(SidebarSearchVisibility(values: changed))
             if BuiltInSettings.descriptor(key)?.section == .terminal { try terminal.apply(changed) }
             failures[key] = nil
         } catch {
