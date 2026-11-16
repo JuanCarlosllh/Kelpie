@@ -60,7 +60,7 @@ public final class WorkspaceModel {
     var files = FileTree()
     var fileVisibility = FileVisibility()
     var diffLayout = DiffLayout.unified
-    var workerPlacement = WorkerPlacement.bottom
+    var workerPlacement = WorkerPlacement.left
     @ObservationIgnored var diffOptions = DiffOptions()
     @ObservationIgnored var editorStyle = EditorStyle()
     /// The bundled and imported themes that every editor style reads.

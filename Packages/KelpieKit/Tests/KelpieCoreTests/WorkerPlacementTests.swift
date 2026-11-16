@@ -1,10 +1,14 @@
 import KelpieCore
 import Testing
 
-/// The dashboard has always sat below the terminals, so an unset value must keep it there.
+/// The worker list is a column on the left unless the user chose otherwise, so a chosen placement must stay.
 struct WorkerPlacementTests {
-    @Test func anUnsetPlacementIsTheBottom() {
-        #expect(WorkerPlacement() == .bottom)
+    @Test func anUnsetPlacementIsTheLeftColumn() {
+        #expect(WorkerPlacement() == .left)
+    }
+
+    @Test func aChosenBottomStays() throws {
+        #expect(try WorkerPlacement(values: SettingValues().setting("orchestrator.worker-placement", to: "bottom")) == .bottom)
     }
 
     @Test func aStoredPlacementWinsAndAnUnknownOneIsRefused() throws {

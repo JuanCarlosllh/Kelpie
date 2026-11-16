@@ -4,10 +4,10 @@
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] A user who never chose a placement gets the left column.
-- [ ] A user who chose a placement keeps it.
-- [ ] In a column, the key and time share the first line, and the summary, project and step, message and chips each get their own.
-- [ ] Bottom and right still work.
-- [ ] `orchestrator.md` and `settings.md` give the new default.
+- [x] A user who never chose a placement gets the left column.
+- [x] A user who chose a placement keeps it.
+- [x] In a column, the key and time share the first line, and the summary, project and step, message and chips each get their own.
+- [x] Bottom and right still work.
+- [x] `orchestrator.md` and `settings.md` give the new default.

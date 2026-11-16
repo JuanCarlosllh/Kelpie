@@ -197,14 +197,14 @@ struct SettingsModelTests {
         #expect(model().shown("markdown.width") == .string("medium"))
     }
 
-    @Test func theWorkerPlacementReachesTheWindowAndResetsToTheBottom() throws {
+    @Test func theWorkerPlacementReachesTheWindowAndResetsToTheLeft() throws {
         try model().set("orchestrator.worker-placement", to: "right")
 
         #expect(workers.placements.last == .right)
         #expect(model().shown("orchestrator.worker-placement") == .string("right"))
 
         try model().reset("orchestrator.worker-placement")
-        #expect(workers.placements.last == .bottom)
+        #expect(workers.placements.last == .left)
     }
 
     @Test func theWorkerCapReachesTheWindowForTheHeader() throws {

@@ -6,10 +6,10 @@ public enum WorkerPlacement: String, CaseIterable, Sendable {
 
     public init(values: SettingValues = SettingValues()) {
         guard case let .string(text) = values.effective(SettingDescriptor.workerPlacement.key) else {
-            self = .bottom
+            self = .left
             return
         }
-        self = Self(rawValue: text) ?? .bottom
+        self = Self(rawValue: text) ?? .left
     }
 
     public var isBeside: Bool {

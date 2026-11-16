@@ -7,7 +7,7 @@ public extension SettingDescriptor {
     static let workerPlacement = SettingDescriptor(
         key: "orchestrator.worker-placement", title: "Worker list", keywords: ["dashboard", "sidebar", "position", "side", "left", "right", "bottom"],
         section: .orchestrator, group: "Workers", kind: .choice(WorkerPlacement.allCases.map { SettingChoice($0.rawValue, $0.title) }),
-        note: "Where the orchestrator shows its workers: below its terminals, or as a column beside them.", fallback: .string(WorkerPlacement.bottom.rawValue),
+        note: "Where the orchestrator shows its workers: below its terminals, or as a column beside them.", fallback: .string(WorkerPlacement.left.rawValue),
     )
     static let skipWorkerPermissions = SettingDescriptor(
         key: "orchestrator.skip-worker-permissions", title: "Skip worker permissions", keywords: ["yolo", "dangerously", "bypass", "prompts", "approval"],
