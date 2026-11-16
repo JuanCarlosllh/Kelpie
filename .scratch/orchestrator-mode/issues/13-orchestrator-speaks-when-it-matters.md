@@ -4,10 +4,14 @@
 
 **Blocked by:** 08, 10
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The system prompt says what deserves a message: a question for the user, an approval it raised, an opened pull request, a finished task, and a failure it cannot handle.
-- [ ] It says that step changes, sent commands and answered questions need no message.
-- [ ] The skill stays below its size limit.
+- [x] The system prompt says what deserves a message: a question for the user, an approval it raised, an opened pull request, a finished task, and a failure it cannot handle.
+- [x] It says that step changes, sent commands and answered questions need no message.
+- [x] The skill stays below its size limit.
 - [ ] A run with a worker through a workflow shows only those messages in the conversation.
-- [ ] `orchestrator.md` describes the rule.
+- [x] `orchestrator.md` describes the rule.
+
+## Comments
+
+The run of a real orchestrator through a workflow was not checked. It needs a Claude Code login and live workers, so the user checks it on the first real task.

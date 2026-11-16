@@ -26,12 +26,12 @@ Each line is the event's kind, then `terminal=<N>` for a worker's event, then de
 
 | Line | Means | Do next |
 |---|---|---|
-| `turn-finished terminal=N` | The worker finished a turn and is `done`. | `kelpie worker show N` to read its `lastMessage`, then send the next step or report to the user. |
+| `turn-finished terminal=N` | The worker finished a turn and is `done`. | `kelpie worker show N` to read its `lastMessage`, then send the next step. Tell the user only what the system prompt says deserves a message. |
 | `question terminal=N options=K wait=W` | The worker waits on a question with K options. The user sees it too. | `kelpie worker questions`, then answer with `--wait W` if the choice is clear, else leave it to the user. |
 | `approval terminal=N decision=granted` | The user granted the approval, maybe with a `note`. | Send the worker its next step, with the note. |
 | `approval terminal=N decision=refused` | The user refused it, maybe with a `note` that says why. | Tell the worker what to change, or ask the user. Ask for the approval again when it is ready. |
 | `merged terminal=N number=P` | Pull request P of the worker's branch is merged. | Send the worker its next pull request if its task has more. Once its whole task is merged, `kelpie worker remove N` and move its issue to done. |
-| `handover terminal=N workflow=W` | The user started worker N from Kelpie's form and handed it to you. It already runs its starting prompt. | Load the `workflows:W` skill, record the step the worker is in, and take it through the workflow. Without `workflow`, follow the worker and report when it is done. |
+| `handover terminal=N workflow=W` | The user started worker N from Kelpie's form and handed it to you. It already runs its starting prompt. | Load the `workflows:W` skill, record the step the worker is in, and take it through the workflow. Without `workflow`, follow the worker and tell the user when its task is done. |
 | `clone decision=granted project=P url=U` | The user cloned the repository as project P. | Start the worker that needed it in project P. |
 | `clone decision=refused url=U` | The user does not want the repository cloned. | Ask the user how to go on with the task that needed it. |
 | `ended terminal=N` | The worker's Claude Code ended on its own, or the user closed its terminal, removed its project or deleted its worktree. | Tell the user. It is no longer yours. |
