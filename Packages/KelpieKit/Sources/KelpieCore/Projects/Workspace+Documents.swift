@@ -17,6 +17,12 @@ public extension Workspace {
         }
     }
 
+    /// The space's review of the scope, while a pane shows it.
+    func shownReview(_ scope: DiffScope, in space: Space) -> TabID? {
+        guard let root = reviewRoot(of: space), let id = tab(.diff, at: DiffTarget(root: root, scope: scope).location) else { return nil }
+        return layout(of: space).panes.contains { $0.selected == id } ? id : nil
+    }
+
     func preview(of kind: TabKind, in space: Space) -> TabID? {
         layout(of: space).terminals.first { document($0)?.kind == kind && document($0)?.isPreview == true }
     }

@@ -8,19 +8,23 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
     static let inspectorSections = NSToolbarItem.Identifier("dev.kelpie.inspector.sections")
     static let claudeUsage = NSToolbarItem.Identifier("dev.kelpie.claude.usage")
     static let waiting = NSToolbarItem.Identifier("dev.kelpie.waiting")
+    static let branchReview = NSToolbarItem.Identifier("dev.kelpie.branch.review")
 
     var toggleSidebar: () -> Void = {}
     var toggleInspector: () -> Void = {}
     var selectInspectorSection: (InspectorSection) -> Void = { _ in }
     var takeStep: (HistoryStep) -> Void = { _ in }
+    var reviewBranch: () -> Void = {}
     /// Kept here because the first sync shows the history before AppKit asks for the group.
     let back = WindowToolbar.item(for: .back)
     let forward = WindowToolbar.item(for: .forward)
     let sections = WindowToolbar.sectionGroup()
     let usage = WindowToolbar.usageItem()
     let waitingBadge = WindowToolbar.waitingItem()
+    let branchReviewButton = WindowToolbar.branchReviewItem()
     private var canGoBack = false
     private var canGoForward = false
+    private var canReviewBranch = false
     private var shownSection: InspectorSection?
 
     override init() {
@@ -29,6 +33,8 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
             item.target = self
             item.action = #selector(historyClicked)
         }
+        branchReviewButton.target = self
+        branchReviewButton.action = #selector(branchReviewClicked)
         sections.target = self
         sections.action = #selector(sectionClicked)
         showInspector(nil)
@@ -42,19 +48,31 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
         }
     }
 
+    /// Validation makes AppKit lay out the whole toolbar, so an unchanged answer is not sent again.
     func showHistory(canGoBack: Bool, canGoForward: Bool) {
+        guard canGoBack != self.canGoBack || canGoForward != self.canGoForward else { return }
         self.canGoBack = canGoBack
         self.canGoForward = canGoForward
         back.validate()
         forward.validate()
     }
-    /// Validation makes AppKit lay out the whole toolbar, so an unchanged answer is not sent again.
 
-        guard canGoBack != self.canGoBack || canGoForward != self.canGoForward else { return }
+    func showBranchReview(isEnabled: Bool, isShown: Bool) {
+        let style: NSToolbarItem.Style = isShown ? .prominent : .plain
+        if branchReviewButton.style != style {
+            branchReviewButton.style = style
+            branchReviewButton.toolTip = isShown ? "Close the review of the branch" : "Review every change of the branch since it left main"
+        }
+        guard isEnabled != canReviewBranch else { return }
+        canReviewBranch = isEnabled
+        branchReviewButton.validate()
+    }
+
+    /// AppKit keeps one item after the inspector separator while the inspector is hidden, so Review Branch sits before it.
     func toolbarDefaultItemIdentifiers(_: NSToolbar) -> [NSToolbarItem.Identifier] {
         [
             Self.sidebarToggle, .sidebarTrackingSeparator, Self.history, .flexibleSpace, Self.waiting, Self.claudeUsage,
-            .inspectorTrackingSeparator, .flexibleSpace, Self.inspectorSections,
+            .space, Self.branchReview, .inspectorTrackingSeparator, .flexibleSpace, Self.inspectorSections,
         ]
     }
 
@@ -69,6 +87,7 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
         case Self.inspectorSections: sections
         case Self.claudeUsage: usage
         case Self.waiting: waitingBadge
+        case Self.branchReview: branchReviewButton
         default: nil
         }
     }
@@ -132,6 +151,15 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
         waitingBadge.isHidden = count == 0 || waitingBadge.view == nil
     }
 
+    private static func branchReviewItem() -> NSToolbarItem {
+        let item = NSToolbarItem(itemIdentifier: branchReview)
+        item.label = "Review Branch"
+        item.toolTip = "Review every change of the branch since it left main"
+        item.image = NSImage(systemSymbolName: "plus.forwardslash.minus", accessibilityDescription: "Review Branch")
+        item.isBordered = true
+        return item
+    }
+
     private func historyGroup() -> NSToolbarItemGroup {
         let group = NSToolbarItemGroup(itemIdentifier: Self.history)
         group.subitems = [back, forward]
@@ -166,6 +194,10 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
         }
     }
 
+    @objc private func branchReviewClicked() {
+        reviewBranch()
+    }
+
     @objc private func historyClicked(_ sender: NSToolbarItem) {
         takeStep(sender === back ? .back : .forward)
     }
@@ -177,6 +209,7 @@ extension WindowToolbar: NSToolbarItemValidation {
         switch item {
         case back: canGoBack
         case forward: canGoForward
+        case branchReviewButton: canReviewBranch
         default: true
         }
     }

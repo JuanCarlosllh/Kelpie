@@ -78,6 +78,26 @@ struct WorkspaceReviewTests {
         #expect(layout.focusedTerminal == terminal)
     }
 
+    /// The Review Branch button closes the review only while the user sees it, and otherwise brings it up.
+    @Test func theBranchReviewCountsAsShownOnlyWhileItsPaneSelectsIt() throws {
+        var workspace = Workspace()
+        let space = Space.worktree("/w")
+        let branch = workspace.newDocument(.diff, at: DiffTarget(root: "/w", scope: .branch).location)
+        let uncommitted = workspace.newDocument(.diff, at: DiffTarget(root: "/w", scope: .uncommitted).location)
+        #expect(workspace.shownReview(.branch, in: space) == nil)
+
+        try workspace.openForReview(branch, in: space)
+        #expect(workspace.shownReview(.branch, in: space) == branch)
+
+        try workspace.openForReview(uncommitted, in: space)
+        #expect(workspace.shownReview(.branch, in: space) == nil)
+        #expect(workspace.shownReview(.uncommitted, in: space) == uncommitted)
+
+        try workspace.reveal(branch)
+        #expect(workspace.shownReview(.branch, in: space) == branch)
+        #expect(workspace.shownReview(.branch, in: .scratchpad) == nil)
+    }
+
     @Test func aPreviewSurvivesTheLayoutFileAndAnOldEntryStillLoads() throws {
         let preview = SavedDocument(id: TabID(rawValue: 4), kind: .diff, location: "diff:/w?file=a", isPreview: true)
         let data = try JSONEncoder().encode(preview)

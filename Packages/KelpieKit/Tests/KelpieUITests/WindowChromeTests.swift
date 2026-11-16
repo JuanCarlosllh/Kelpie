@@ -66,7 +66,7 @@ struct WindowChromeTests {
         #expect(try #require(window.toolbar).items.map(\.itemIdentifier) == [
             WindowToolbar.sidebarToggle, .sidebarTrackingSeparator, WindowToolbar.history,
             .flexibleSpace, WindowToolbar.waiting, WindowToolbar.claudeUsage,
-            .inspectorTrackingSeparator, .flexibleSpace, WindowToolbar.inspectorSections,
+            .space, WindowToolbar.branchReview, .inspectorTrackingSeparator, .flexibleSpace, WindowToolbar.inspectorSections,
         ])
     }
 
@@ -99,6 +99,14 @@ struct WindowChromeTests {
 
         #expect(group.controlRepresentation == .expanded)
         #expect(group.visibilityPriority == .high)
+    }
+
+    /// With the inspector hidden, a second item there folded the sections into a menu or made AppKit lay out the toolbar on every frame.
+    @Test func onlyTheSectionsSitAfterTheInspectorSeparator() throws {
+        let identifiers = WindowToolbar().toolbarDefaultItemIdentifiers(NSToolbar())
+        let separator = try #require(identifiers.firstIndex(of: .inspectorTrackingSeparator))
+
+        #expect(identifiers[(separator + 1)...].filter { $0 != .flexibleSpace } == [WindowToolbar.inspectorSections])
     }
 
     /// As in Keynote, a section button opens its section, and the shown section's button closes the inspector.
@@ -172,6 +180,38 @@ struct WindowChromeTests {
         }
 
         #expect(steps == [.back, .forward])
+    }
+
+    /// Like a section button, Review Branch looks pressed while its review shows, and a click then closes it.
+    @Test func theBranchReviewButtonStandsOutWhileTheReviewShows() {
+        let toolbar = WindowToolbar()
+        let item = toolbar.branchReviewButton
+
+        toolbar.showBranchReview(isEnabled: true, isShown: true)
+        #expect(item.style == .prominent)
+
+        toolbar.showBranchReview(isEnabled: true, isShown: false)
+        #expect(item.style == .plain)
+    }
+
+    /// The scratchpad and the orchestrator have no branch, and AppKit would turn on any item whose target takes its action.
+    @Test func theBranchReviewButtonIsDimmedWithoutABranchAndOpensTheReviewWithOne() throws {
+        var reviews = 0
+        let toolbar = WindowToolbar()
+        toolbar.reviewBranch = { reviews += 1 }
+        _ = WindowChrome.window(hosting: Titled(title: "Scratchpad"), toolbar: toolbar)
+        let item = toolbar.branchReviewButton
+
+        toolbar.showBranchReview(isEnabled: false, isShown: false)
+        item.validate()
+        #expect(!item.isEnabled)
+
+        toolbar.showBranchReview(isEnabled: true, isShown: false)
+        item.validate()
+        try NSApp.sendAction(#require(item.action), to: item.target, from: item)
+
+        #expect(item.isEnabled)
+        #expect(reviews == 1)
     }
 
     @Test func theSidebarToggleRunsTheToggleAction() throws {

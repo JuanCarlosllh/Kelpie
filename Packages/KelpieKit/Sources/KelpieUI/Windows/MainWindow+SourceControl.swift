@@ -13,6 +13,10 @@ extension MainWindow {
             }
         }
         sourceControlTasks.follow(followed)
+        toolbar.showBranchReview(
+            isEnabled: workspace.reviewRoot(of: space) != nil && !workspace.isDeleting(space),
+            isShown: workspace.shownReview(.branch, in: space) != nil,
+        )
         let panel = SourceControlPanel.resolve(space, refresh: sourceControlTasks.refresh)
         if model.sourceControlPanel != panel { model.sourceControlPanel = panel }
     }
@@ -37,6 +41,15 @@ extension MainWindow {
         var arguments = ["path": root, "scope": scope.name, "preview": String(preview)]
         if case let .commit(hash) = scope { arguments["commit"] = hash }
         run(.openDiff, arguments)
+    }
+
+    /// A review hidden behind another tab comes forward instead of closing.
+    func toggleBranchReview() {
+        if let shown = workspace.shownReview(.branch, in: workspace.selected) {
+            run(.closeTerminal, ["terminal": String(shown.rawValue)])
+        } else {
+            openReview(.branch)
+        }
     }
 
     func openChangedFile(_ file: SourceControlContent.File) {
