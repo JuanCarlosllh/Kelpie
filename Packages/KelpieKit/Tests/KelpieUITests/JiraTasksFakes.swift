@@ -41,6 +41,18 @@ actor RecordingJira: JiraIssueFinding {
         return known.filter { keys.contains($0.key) }
     }
 
+    private(set) var searchCalls: [(text: String, credentials: JiraCredentials)] = []
+
+    /// Matches a key or summary word in any letter case, as Jira's picker does.
+    func search(_ text: String, with credentials: JiraCredentials) async throws(JiraError) -> [JiraIssue] {
+        searchCalls.append((text, credentials))
+        if isHolding { await withCheckedContinuation { held.append($0) } }
+        if let failure { throw failure }
+        return known.values
+            .filter { $0.key.rawValue.localizedCaseInsensitiveContains(text) || $0.summary.localizedCaseInsensitiveContains(text) }
+            .sorted { $0.key < $1.key }
+    }
+
     func failDetails(with error: JiraError?) { detailFailure = error }
 
     func fieldIDs(with _: JiraCredentials) async throws(JiraError) -> JiraFieldIDs {

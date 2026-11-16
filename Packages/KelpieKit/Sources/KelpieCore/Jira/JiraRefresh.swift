@@ -16,8 +16,12 @@ public struct JiraRefresh: Sendable {
         error
     }
 
+    public func isWaiting(at now: ContinuousClock.Instant) -> Bool {
+        [backingOffUntil, rateLimitedUntil].contains { $0.map { now < $0 } ?? false }
+    }
+
     public func due(_ keys: Set<JiraIssueKey>, now: ContinuousClock.Instant) -> [JiraIssueKey] {
-        if [backingOffUntil, rateLimitedUntil].contains(where: { $0.map { now < $0 } ?? false }) { return [] }
+        if isWaiting(at: now) { return [] }
         return keys.filter { key in
             guard let read = readAt[key] else { return true }
             return now - read >= Self.maximumAge
