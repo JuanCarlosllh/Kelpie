@@ -4,6 +4,8 @@ public struct WorktreeRequest: Equatable, Sendable {
     public enum Source: Equatable, Sendable {
         case name(WorktreeName)
         case issue(String)
+        /// A local branch or `origin/NAME`, opened instead of created.
+        case existing(String)
     }
 
     public let project: ProjectID?
@@ -29,17 +31,27 @@ public struct WorktreeRequest: Equatable, Sendable {
         let project = try rest.takeID("project").map(ProjectID.init)
         let typed = rest.removeValue(forKey: "name")
         let issue = rest.removeValue(forKey: "issue")
+        let existing = rest.removeValue(forKey: "existing")
         let base = try rest.removeValue(forKey: "base").map(Self.base)
         let branch = try rest.removeValue(forKey: "branch").map(Self.branch)
         try rest.rejectUnknown()
-        switch (typed, issue) {
-        case (nil, nil): throw .invalidArguments("name or issue is required")
-        case (.some, .some): throw .invalidArguments("give name or issue, not both")
-        case let (typed?, nil): try self.init(project: project, source: .name(WorktreeName(typed)), base: base, branch: branch)
-        case let (nil, issue?):
+        switch [typed, issue, existing].compactMap(\.self).count {
+        case 0: throw .invalidArguments("name, issue or existing is required")
+        case 1: break
+        default: throw .invalidArguments("give only one of name, issue and existing")
+        }
+        if let typed {
+            try self.init(project: project, source: .name(WorktreeName(typed)), base: base, branch: branch)
+        } else if let issue {
             let text = issue.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !text.isEmpty else { throw .invalidArguments("the issue is empty") }
             self.init(project: project, source: .issue(text), base: base, branch: branch)
+        } else {
+            let name = existing?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            guard !name.isEmpty else { throw .invalidArguments("the existing branch is empty") }
+            guard base == nil else { throw .invalidArguments("base does not apply to an existing branch, which keeps its commits") }
+            guard branch == nil else { throw .invalidArguments("branch does not apply to an existing branch, which keeps its name") }
+            self.init(project: project, source: .existing(name))
         }
     }
 

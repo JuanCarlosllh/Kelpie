@@ -138,9 +138,29 @@ struct WorktreeTests {
         #expect(WorktreeError.conflict(creating: new, among: existing) == .branchConflict(existing: blocking, new: new))
     }
 
+    // Catches: an existing branch taken for a new name, so git creates a branch instead of opening it
+    @Test func aCreateRequestCanOpenAnExistingBranch() throws {
+        #expect(try WorktreeRequest(arguments: ["existing": " origin/jc/Fix-Login ", "project": "2"])
+            == WorktreeRequest(project: ProjectID(rawValue: 2), source: .existing("origin/jc/Fix-Login")))
+    }
+
+    // Catches: a folder named after origin/, or a folder rule other than the one Name uses
+    @Test(arguments: [("origin/jc/Fix-Login", "jc-fix-login", "jc/Fix-Login"), ("ACME-1/x", "acme-1-x", "ACME-1/x")])
+    func anExistingBranchNamesTheFolderLikeNameDoes(existing: String, folder: String, branch: String) throws {
+        let name = try WorktreeName(existing: existing)
+
+        #expect(name.folder == folder)
+        #expect(name.branch == branch)
+    }
+
     @Test(arguments: [
-        ([:], "name or issue is required"),
-        (["name": "x", "issue": "ACME-1"], "give name or issue, not both"),
+        ([:], "name, issue or existing is required"),
+        (["name": "x", "issue": "ACME-1"], "give only one of name, issue and existing"),
+        (["name": "x", "existing": "main"], "give only one of name, issue and existing"),
+        (["issue": "ACME-1", "existing": "main"], "give only one of name, issue and existing"),
+        (["existing": " "], "the existing branch is empty"),
+        (["existing": "main", "base": "origin/main"], "base does not apply to an existing branch, which keeps its commits"),
+        (["existing": "main", "branch": "x"], "branch does not apply to an existing branch, which keeps its name"),
         (["issue": "  "], "the issue is empty"),
         (["name": "x", "base": " "], "the base is empty"),
         (["name": "x", "branch": " \n "], "the branch is empty"),

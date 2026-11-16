@@ -40,6 +40,7 @@ extension MainWindow: JiraConfiguring {
     func worktreeName(of source: WorktreeRequest.Source) async throws(CommandError) -> WorktreeName {
         switch source {
         case let .name(name): return name
+        case let .existing(branch): return try WorktreeName(existing: branch)
         case let .issue(text):
             let found = try await jiraTasks.branchName(for: text)
             if let note = found.note { Log.jira.info("worktree named by its key: \(note, privacy: .public)") }

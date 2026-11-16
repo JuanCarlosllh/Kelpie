@@ -45,7 +45,12 @@ extension MainWindow {
         let name = try await worktreeName(of: request.source)
         let path = "\(workspacesRoot)/\(project.name)/\(name.folder)"
         let branch = request.branch ?? name.branch
-        let added = try await worktreeTasks.add(at: path, start: .newBranch(branch, base: request.base), in: project)
+        let start: WorktreeStart = if case let .existing(existing) = request.source {
+            .existing(existing)
+        } else {
+            .newBranch(branch, base: request.base)
+        }
+        let added = try await worktreeTasks.add(at: path, start: start, in: project)
         await refreshWorktrees(of: [project.id])
         model.collapsed.remove(project.id)
         return CreatedWorktree(path: Folder.realPath(path) ?? path, branch: branch, note: added.note)

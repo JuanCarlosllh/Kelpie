@@ -13,6 +13,11 @@ public struct WorktreeName: Sendable, Equatable {
         branch = Self.branch(typed)
     }
 
+    /// A branch of origin opens as the local branch of the same name.
+    public init(existing branch: String) throws(CommandError) {
+        try self.init(branch.hasPrefix("origin/") ? String(branch.dropFirst("origin/".count)) : branch)
+    }
+
     public static func branch(_ typed: String) -> String {
         typed.trimmingCharacters(in: .whitespacesAndNewlines).replacing(/\s+/, with: "-")
     }

@@ -29,6 +29,8 @@ public enum WorktreeError: Error, Equatable, CustomStringConvertible {
     case branchExists
     case branchConflict(existing: String, new: String)
     case unknownBase(String)
+    case unknownBranch(String)
+    case checkedOut(branch: String, worktree: String)
 
     public var description: String {
         switch self {
@@ -46,6 +48,8 @@ public enum WorktreeError: Error, Equatable, CustomStringConvertible {
         case .branchExists: "a branch with this name already exists"
         case let .branchConflict(existing, new): "the branch \(existing) already exists, so git cannot create \(new)"
         case let .unknownBase(base): "there is no branch \(base) to start from, give a local branch or origin/NAME"
+        case let .unknownBranch(branch): "there is no branch \(branch), give a local branch or origin/NAME"
+        case let .checkedOut(branch, worktree): "the branch \(branch) is checked out in \(worktree)"
         }
     }
 
