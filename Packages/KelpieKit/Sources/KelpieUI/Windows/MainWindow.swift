@@ -99,11 +99,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         terminals.onFocus = { [weak self] id in self?.surfaceFocused(id) }
         terminals.onActivity = { [weak self] id in self?.noteActivity(id) }
         terminals.onOpenURL = { [weak self] id, url in self?.run(.openBrowser, ["url": url.absoluteString, "beside": String(id.rawValue)]) }
-        toolbar.toggleSidebar = { [weak self] in self?.run(.toggleSidebar) }
-        toolbar.toggleInspector = { [weak self] in self?.run(.toggleInspector) }
-        toolbar.selectInspectorSection = { [weak self] in self?.run(.selectInspectorSection, ["section": $0.rawValue]) }
-        toolbar.takeStep = { [weak self] in self?.run($0.command) }
-        toolbar.reviewBranch = { [weak self] in self?.toggleBranchReview() }
+        wireToolbar()
         watchSideButtons()
         worktreeTasks.onChange = { [weak self] in self?.sync() }
         pullRequestTasks.onChange = { [weak self] in self?.sync() }
