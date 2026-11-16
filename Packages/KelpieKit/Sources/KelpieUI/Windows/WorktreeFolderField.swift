@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// The sparse folders, a native token field whose completions are the form's folder suggestions.
-struct WorktreeFolderField: NSViewRepresentable {
+struct WorktreeFolderField: NSViewRepresentable, WorktreeSheetField {
     let folders: [String]
     /// True while the folder the user types into is still read from git.
     let isListing: Bool
@@ -76,12 +76,7 @@ struct WorktreeFolderField: NSViewRepresentable {
 
         /// Return turns typed text into a token first, and creates only once nothing is left to turn.
         func control(_: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
-            switch selector {
-            case #selector(NSResponder.insertNewline(_:)) where Self.typing(in: textView).isEmpty: parent.onSubmit()
-            case #selector(NSResponder.cancelOperation(_:)): parent.onCancel()
-            default: return false
-            }
-            return true
+            parent.handleKey(selector, submits: Self.typing(in: textView).isEmpty)
         }
     }
 }

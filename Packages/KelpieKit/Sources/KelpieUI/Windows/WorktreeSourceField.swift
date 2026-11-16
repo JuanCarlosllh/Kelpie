@@ -3,7 +3,7 @@ import KelpieCore
 import SwiftUI
 
 /// An AppKit field, because a SwiftUI one moves the caret to the end whenever the filter drops a character.
-struct WorktreeSourceField: NSViewRepresentable {
+struct WorktreeSourceField: NSViewRepresentable, WorktreeSheetField {
     let text: String
     let prompt: String
     let label: String
@@ -69,16 +69,12 @@ struct WorktreeSourceField: NSViewRepresentable {
             parent.onEdit(field.stringValue)
         }
 
-        /// The field editor would otherwise take Return and Escape before the sheet's buttons see them.
         func control(_: NSControl, textView _: NSTextView, doCommandBy selector: Selector) -> Bool {
             switch selector {
-            case #selector(NSResponder.moveUp(_:)): return (parent.issueList?.onMove ?? parent.branchList?.onMove)?(-1) ?? false
-            case #selector(NSResponder.moveDown(_:)): return (parent.issueList?.onMove ?? parent.branchList?.onMove)?(1) ?? false
-            case #selector(NSResponder.insertNewline(_:)): parent.onSubmit()
-            case #selector(NSResponder.cancelOperation(_:)): parent.onCancel()
-            default: return false
+            case #selector(NSResponder.moveUp(_:)): (parent.issueList?.onMove ?? parent.branchList?.onMove)?(-1) ?? false
+            case #selector(NSResponder.moveDown(_:)): (parent.issueList?.onMove ?? parent.branchList?.onMove)?(1) ?? false
+            default: parent.handleKey(selector)
             }
-            return true
         }
     }
 }

@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// Start from, a native combo box whose list is the form's ranked branch suggestions.
-struct WorktreeBaseField: NSViewRepresentable {
+struct WorktreeBaseField: NSViewRepresentable, WorktreeSheetField {
     let text: String
     let suggestions: [String]
     let onEdit: (String) -> Void
@@ -54,12 +54,7 @@ struct WorktreeBaseField: NSViewRepresentable {
 
         /// The open list takes Return and Escape itself, so these reach the sheet only while it is closed.
         func control(_: NSControl, textView _: NSTextView, doCommandBy selector: Selector) -> Bool {
-            switch selector {
-            case #selector(NSResponder.insertNewline(_:)): parent.onSubmit()
-            case #selector(NSResponder.cancelOperation(_:)): parent.onCancel()
-            default: return false
-            }
-            return true
+            parent.handleKey(selector)
         }
     }
 }
