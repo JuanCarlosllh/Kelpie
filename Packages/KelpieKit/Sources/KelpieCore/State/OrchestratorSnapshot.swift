@@ -12,6 +12,8 @@ public struct OrchestratorSnapshot: Codable, Sendable, Equatable {
     public var previewTab: String?
     /// True while the preview shows the orchestrator's own activity, missing otherwise.
     public var previewsOrchestrator: Bool?
+    /// conversation or terminal, what the middle of the space shows.
+    public var view: String?
 
     public init(
         isSelected: Bool, folder: String, socket: String, terminals: [TerminalID], workers: [WorkerSnapshot] = [], pendingApprovals: Int = 0,

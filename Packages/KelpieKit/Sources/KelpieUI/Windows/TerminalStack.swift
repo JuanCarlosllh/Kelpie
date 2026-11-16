@@ -16,6 +16,16 @@ final class TerminalStack: NSView {
     private let overlay = DropOverlay()
     private weak var selected: NSView?
     private var guest: Guest?
+    /// The orchestrator's conversation covers its panes, whose surfaces then hide and take no keys.
+    private var covers = false
+    private lazy var coverHost: NSHostingView<ConversationView> = {
+        let host = CoverHostingView(rootView: ConversationView(model: model))
+        host.sizingOptions = []
+        host.safeAreaRegions = []
+        addSubview(host)
+        return host
+    }()
+
     private lazy var guestHost: NSHostingView<WorkerPreviewView> = {
         let host = PreviewHostingView(rootView: WorkerPreviewView(model: model))
         host.sizingOptions = []
@@ -60,10 +70,11 @@ final class TerminalStack: NSView {
         addSubview(view, positioned: .below, relativeTo: nil)
     }
 
-    func show(_ layout: PaneLayout, views: [TabID: NSView], takesFocus: Bool, guest: Guest? = nil) {
+    func show(_ layout: PaneLayout, views: [TabID: NSView], takesFocus: Bool, guest: Guest? = nil, covers: Bool = false) {
         panes = layout
         self.views = views
         self.guest = guest
+        self.covers = covers
         arrange(takesFocus: takesFocus)
     }
 
@@ -89,20 +100,9 @@ final class TerminalStack: NSView {
     private func arrange(takesFocus: Bool) {
         let regions = regions
         let frames = panes.frames(in: regions.panes)
-        var shown: [NSView] = []
-        if let guest, let rect = regions.guest {
-            let parts = rect.divided(atDistance: min(Guest.headerHeight, rect.height), from: .minYEdge)
-            if let surface = guest.surface {
-                surface.frame = backingAlignedRect(parts.remainder.insetBy(dx: 1, dy: 0).offsetBy(dx: 0.5, dy: 0), options: .alignAllEdgesNearest)
-                surface.isHidden = false
-                shown.append(surface)
-            }
-            guestHost.frame = backingAlignedRect(guest.surface == nil ? rect : parts.slice, options: .alignAllEdgesNearest)
-            guestHost.isHidden = false
-        } else if guestHost.superview != nil {
-            guestHost.isHidden = true
-        }
-        for pane in panes.panes {
+        var shown = arrangeGuest(in: regions.guest)
+        arrangeCover(in: regions.panes)
+        for pane in panes.panes where !covers {
             guard let rect = frames.panes[pane.id] else { continue }
             let (top, rest) = split(rect)
             strip(for: pane.id).frame = backingAlignedRect(top, options: .alignAllEdgesNearest)
@@ -111,18 +111,42 @@ final class TerminalStack: NSView {
             view.isHidden = false
             shown.append(view)
         }
-        for (id, strip) in strips where frames.panes[id] == nil {
+        for (id, strip) in strips where covers || frames.panes[id] == nil {
             strip.removeFromSuperview()
             strips[id] = nil
         }
-        arrange(frames.dividers)
-        let focused = panes.focusedTerminal.flatMap { views[$0] }
+        arrange(covers ? [] : frames.dividers)
+        let focused = covers ? nil : panes.focusedTerminal.flatMap { views[$0] }
         if focused !== selected {
             selected = focused
             if let focused, takesFocus { window?.makeFirstResponder(focused) }
         }
         for surface in surfaces.allObjects where !shown.contains(where: { $0 === surface }) {
             surface.isHidden = true
+        }
+    }
+
+    /// Returns the guest's surface when it shows, so the stack does not hide it.
+    private func arrangeGuest(in rect: CGRect?) -> [NSView] {
+        guard let guest, let rect else {
+            if guestHost.superview != nil { guestHost.isHidden = true }
+            return []
+        }
+        let parts = rect.divided(atDistance: min(Guest.headerHeight, rect.height), from: .minYEdge)
+        guestHost.frame = backingAlignedRect(guest.surface == nil ? rect : parts.slice, options: .alignAllEdgesNearest)
+        guestHost.isHidden = false
+        guard let surface = guest.surface else { return [] }
+        surface.frame = backingAlignedRect(parts.remainder.insetBy(dx: 1, dy: 0).offsetBy(dx: 0.5, dy: 0), options: .alignAllEdgesNearest)
+        surface.isHidden = false
+        return [surface]
+    }
+
+    private func arrangeCover(in rect: CGRect) {
+        if covers {
+            coverHost.frame = backingAlignedRect(rect, options: .alignAllEdgesNearest)
+            coverHost.isHidden = false
+        } else if coverHost.superview != nil {
+            coverHost.isHidden = true
         }
     }
 
@@ -287,6 +311,12 @@ struct TerminalStackPane: NSViewRepresentable {
 }
 
 private final class PreviewHostingView: NSHostingView<WorkerPreviewView> {
+    override var mouseDownCanMoveWindow: Bool {
+        false
+    }
+}
+
+private final class CoverHostingView: NSHostingView<ConversationView> {
     override var mouseDownCanMoveWindow: Bool {
         false
     }

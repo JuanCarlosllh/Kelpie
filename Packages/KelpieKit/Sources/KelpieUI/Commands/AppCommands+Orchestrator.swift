@@ -52,6 +52,13 @@ extension AppCommands {
     }
 
     private static func registerActivity(in registry: CommandRegistry, window: MainWindow) {
+        registry.register(.showOrchestratorView) { arguments in
+            try arguments.rejectUnknown(allowing: "view")
+            guard let view = arguments["view"].flatMap(OrchestratorView.init(rawValue:)) else {
+                throw CommandError.invalidArguments("view must be conversation or terminal")
+            }
+            window.showOrchestratorView(view)
+        }
         registry.register(.previewWorker) { arguments in
             try window.preview(PreviewRequest(arguments: arguments))
         }

@@ -73,6 +73,8 @@ public final class WorkspaceModel {
     var previewedWorker: SessionID?
     var previewsOrchestrator = false
     var previewTab = PreviewRequest.Tab.activity
+    var orchestratorView = OrchestratorView.conversation
+    var conversation = ConversationState.notStarted
     var preview: ShownPreview?
     @ObservationIgnored var orchestratorActivitySeen: Date?
     var unseenOrchestratorActivity = 0
@@ -320,7 +322,7 @@ struct MainView: View {
                 TerminalStackPane(stack: stack)
                     .overlay(alignment: .top) { Divider().allowsHitTesting(false) }
                     .overlay {
-                        if model.panes.isEmpty {
+                        if model.panes.isEmpty, model.selected != .orchestrator || model.orchestratorView == .terminal {
                             ContentUnavailableView(
                                 "No Terminals",
                                 systemImage: "pawprint",

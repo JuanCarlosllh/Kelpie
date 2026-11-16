@@ -22,8 +22,15 @@ struct OrchestratorHeaderView: View {
                 .frame(width: 26, height: 26)
                 .background(Color.orchestrator, in: .rect(cornerRadius: 7, style: .continuous))
                 .accessibilityHidden(true)
-            Text("Orchestrator").font(.headline)
+            Text("Orchestrator").font(.headline).fixedSize()
             state(header)
+            Picker("Show", selection: Binding(get: { model.orchestratorView }, set: { model.showOrchestrator($0) })) {
+                ForEach(OrchestratorView.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            .help("Switch between the conversation and the orchestrator's real terminal")
             Divider().frame(height: 18)
             capacity(header)
             if header.needsYou > 0 {
@@ -36,11 +43,10 @@ struct OrchestratorHeaderView: View {
             }
             Spacer(minLength: 8)
             placementMenu
-            Button("Workflows") { model.run(.showWorkflows) }
-                .help("Show the workflows folder in Finder")
-            Button("New Session") { model.window?.confirmNewOrchestratorSession() }
-                .help("End the orchestrator's conversation and start a fresh one. The workers stay.")
-            newWorkerButton
+            ViewThatFits(in: .horizontal) {
+                actions(labelled: true)
+                actions(labelled: false)
+            }
         }
         .controlSize(.small)
         .padding(.horizontal, 14)
@@ -72,9 +78,22 @@ struct OrchestratorHeaderView: View {
                 }
             }
             .accessibilityHidden(true)
-            Text(header.workersText).font(.callout)
+            Text(header.workersText).font(.callout).fixedSize()
         }
         .help("Change the maximum in Settings > Orchestrator")
+    }
+
+    /// A narrow window keeps the symbols and drops the words, so nothing wraps.
+    private func actions(labelled: Bool) -> some View {
+        HStack(spacing: 8) {
+            Button { model.run(.showWorkflows) } label: { Label("Workflows", systemImage: "folder") }
+                .help("Show the workflows folder in Finder")
+            Button { model.window?.confirmNewOrchestratorSession() } label: { Label("New Session", systemImage: "arrow.counterclockwise") }
+                .help("End the orchestrator's conversation and start a fresh one. The workers stay.")
+            newWorkerButton
+        }
+        .labelStyle(LabelVisibility(showsTitle: labelled))
+        .fixedSize()
     }
 
     private var newWorkerButton: some View {
@@ -104,6 +123,21 @@ struct OrchestratorHeaderView: View {
         .help("Move the worker list below or beside the terminals")
         .accessibilityLabel("Worker list position")
         .accessibilityValue(model.workerPlacement.title)
+    }
+}
+
+private struct LabelVisibility: LabelStyle {
+    let showsTitle: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        if showsTitle {
+            HStack(spacing: 4) {
+                configuration.icon
+                configuration.title
+            }
+        } else {
+            configuration.icon
+        }
     }
 }
 

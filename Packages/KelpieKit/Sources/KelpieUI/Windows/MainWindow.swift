@@ -41,6 +41,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
     var restoredTerminals: [TerminalID: SavedTerminal]
     var lastSavedLayout: SavedLayout?
     var layoutSaveTask: Task<Void, Never>?
+    var conversationTask: Task<Void, Never>?
     private(set) var sidebarSplit: SidebarSplit?
     private var keyObserver: NSObjectProtocol?
 
@@ -254,7 +255,11 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         followHistory()
         let layout = workspace.layout(of: workspace.selected)
         let keepsSidebarFocus = model.sidebarHasFocus && workspace.selected != model.selected
-        stack.show(layout, views: tabs.views(of: layout.terminals), takesFocus: !keepsSidebarFocus && !controlPanel.isShown, guest: previewGuest())
+        stack.show(
+            layout, views: tabs.views(of: layout.terminals), takesFocus: !keepsSidebarFocus && !controlPanel.isShown, guest: previewGuest(),
+            covers: coversOrchestrator,
+        )
+        followConversation()
         if !controlPanel.isShown { window.show(WindowTitle(of: workspace.selected, in: workspace)) }
         model.set(\.projects, to: workspace.projects)
         model.set(\.selected, to: workspace.selected)

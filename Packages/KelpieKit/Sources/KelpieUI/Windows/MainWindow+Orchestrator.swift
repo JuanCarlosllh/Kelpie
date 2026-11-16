@@ -79,6 +79,7 @@ extension MainWindow {
             snapshot.preview = model.preview?.terminal
             snapshot.previewTab = model.preview?.terminal == nil ? nil : model.previewTab.rawValue
             snapshot.previewsOrchestrator = model.previewsOrchestrator ? true : nil
+            snapshot.view = model.orchestratorView.rawValue
             return snapshot
         }
     }
