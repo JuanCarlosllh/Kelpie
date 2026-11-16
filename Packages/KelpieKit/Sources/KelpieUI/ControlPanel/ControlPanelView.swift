@@ -5,6 +5,12 @@ import SwiftUI
 struct ControlPanelView: View {
     static let columnWidth = 230.0
     static let gap = 10.0
+    static let boardWidth = columnWidth * 4 + gap * 3
+
+    /// A board as wide as the view overflows by the vertical scroll bar when a mouse makes the bars take room.
+    static func scrollsSideways(in width: Double) -> Bool {
+        width - NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy) < boardWidth
+    }
 
     let model: WorkspaceModel
     @State private var selection: TerminalID?
@@ -19,9 +25,9 @@ struct ControlPanelView: View {
             ControlPanelHeader(model: model, counts: AgentBoard.counts(of: lanes))
             ControlPanelToolbar(model: model, board: board)
             GeometryReader { proxy in
-                ScrollView([.horizontal, .vertical]) {
+                ScrollView(Self.scrollsSideways(in: proxy.size.width) ? [.horizontal, .vertical] : .vertical) {
                     grid(lanes, grouped: board.lanes == .project)
-                        .frame(width: max(proxy.size.width, Self.columnWidth * 4 + Self.gap * 3), alignment: .topLeading)
+                        .frame(minWidth: Self.boardWidth, alignment: .topLeading)
                 }
                 .defaultScrollAnchor(.topLeading)
             }
