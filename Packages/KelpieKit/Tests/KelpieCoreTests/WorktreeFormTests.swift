@@ -229,6 +229,11 @@ struct WorktreeFormTests {
 
     @Test func theLastSegmentOfTheSessionWinsOverTheDefault() {
         #expect(WorktreeForm(project: project, hasTracker: true, lastSegment: .name).segment == .name)
-        #expect(WorktreeForm(project: project, hasTracker: false, lastSegment: .smart).segment == .smart)
+        #expect(WorktreeForm(project: project, hasTracker: false, lastSegment: .branch).segment == .branch)
+    }
+
+    // Catches: the sheet opening in a Smart that cannot work after the tracker was removed
+    @Test func aRememberedSmartOpensInNameWithoutATracker() {
+        #expect(WorktreeForm(project: project, hasTracker: false, lastSegment: .smart).segment == .name)
     }
 }

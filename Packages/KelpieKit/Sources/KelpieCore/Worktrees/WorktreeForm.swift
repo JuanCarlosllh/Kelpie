@@ -39,7 +39,8 @@ public struct WorktreeForm: Equatable, Sendable {
 
     public init(project: ProjectID, hasTracker: Bool, lastSegment: Segment? = nil) {
         self.project = project
-        segment = lastSegment ?? (hasTracker ? .smart : .name)
+        let remembered = lastSegment == .smart && !hasTracker ? nil : lastSegment
+        segment = remembered ?? (hasTracker ? .smart : .name)
     }
 
     public var text: String {

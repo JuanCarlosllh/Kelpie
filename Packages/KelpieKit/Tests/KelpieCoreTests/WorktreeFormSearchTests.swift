@@ -140,8 +140,9 @@ struct WorktreeFormSearchTests {
 
     // Catches: Smart without credentials giving no hint, or the hint leaking into Name
     @Test func smartWithoutATrackerSaysSoWithTheSettingsToOpen() {
-        var form = WorktreeForm(project: ProjectID(rawValue: 3), hasTracker: false, lastSegment: .smart)
+        var form = WorktreeForm(project: ProjectID(rawValue: 3), hasTracker: false)
         form.trackerIsNotSetUp(Self.setup)
+        form.select(.smart)
 
         #expect(form.note == Self.setup.description)
         #expect(form.settingsSection == "jira")
