@@ -9,6 +9,7 @@ public struct WorktreeSnapshot: Codable, Sendable, Equatable {
     public let isDeleting: Bool
     public let pullRequest: PullRequestSnapshot?
     public let jiraIssue: JiraIssueSnapshot?
+    public let sparseFolders: [String]?
 
     public init(
         project: ProjectID,
@@ -29,5 +30,6 @@ public struct WorktreeSnapshot: Codable, Sendable, Equatable {
         self.isDeleting = isDeleting
         self.pullRequest = pullRequest.map(PullRequestSnapshot.init)
         self.jiraIssue = jiraIssue
+        sparseFolders = worktree.sparseFolders
     }
 }

@@ -1,11 +1,5 @@
 import KelpieCore
 
-struct JiraIssueBranch: Equatable {
-    let branch: String
-    let summary: String?
-    let note: String?
-}
-
 extension JiraTasks {
     static let setupNeeded = "add the site, email and token in Settings > Jira"
     static let notSetUp = "Jira is not set up, so the key is used as the name"

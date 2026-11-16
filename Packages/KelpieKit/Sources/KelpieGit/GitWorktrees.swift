@@ -5,11 +5,11 @@ import Synchronization
 public final class GitWorktrees: WorktreeManaging {
     public static let environmentKey = "KELPIE_WORKSPACES"
 
-    private static let readTimeout: Duration = .seconds(5)
+    static let readTimeout: Duration = .seconds(5)
     private static let previewTimeout: Duration = .seconds(30)
-    private static let fetchTimeout: Duration = .seconds(30)
+    static let fetchTimeout: Duration = .seconds(30)
     static let redirects = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"]
-    private static let notRepository: Int32 = 128
+    static let notRepository: Int32 = 128
     private static let landingTries = 10
 
     private let environment: @Sendable () async -> [String: String]
@@ -29,7 +29,7 @@ public final class GitWorktrees: WorktreeManaging {
         let result = try await git(["-C", folder, "worktree", "list", "--porcelain", "-z"], timeout: Self.readTimeout)
         guard result.status != Self.notRepository else { throw .notRepository }
         guard result.status == 0 else { throw .gitFailed }
-        return WorktreeList.parse(result.output).map { worktree in
+        return try await withSparseFolders(WorktreeList.parse(result.output).map { worktree in
             let path = Folder.realPath(worktree.path) ?? worktree.path
             return Worktree(
                 path: path,
@@ -39,22 +39,26 @@ public final class GitWorktrees: WorktreeManaging {
                 isPrunable: worktree.isPrunable,
                 isLocked: worktree.isLocked,
             )
-        }
+        }, in: folder)
     }
 
     /// A killed checkout leaves a locked half worktree behind, so the add has no timeout.
-    public func add(at path: String, branch: String, in folder: String) async throws(WorktreeError) {
+    /// The branch starts at a commit, not a ref of origin, so git gives it no upstream.
+    @discardableResult
+    public func add(at path: String, start: WorktreeStart, checkout: WorktreeCheckout, in folder: String) async throws(WorktreeError) -> WorktreeAddition {
         guard !FileManager.default.fileExists(atPath: path) else { throw .folderExists }
-        let base = try await mainBranch(in: folder).commit
-        try await checkNewBranch(branch, in: folder)
-        do {
-            try FileManager.default.createDirectory(atPath: (path as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
-        } catch {
-            Log.git.error("worktree parent not created: \(String(describing: error), privacy: .private)")
-            throw .folderNotCreated
+        let branch: String, chosen: String?
+        switch start {
+        case let .newBranch(new, base): (branch, chosen) = (new, base)
+        case let .existing(existing): return try await addExisting(existing, checkout: checkout, at: path, in: folder)
         }
-        let result = try await git(["-C", folder, "worktree", "add", "-b", branch, "--", path, base], timeout: nil)
-        guard result.status == 0 else { throw .gitFailed }
+        let base = if let chosen { chosen } else { try await defaultBase(in: folder) }
+        try await checkNewBranch(branch, in: folder)
+        var fetched: Bool?
+        if let name = try await baseOnOrigin(base, in: folder) { fetched = await fetch(name, in: folder) }
+        guard let commit = try await commit(of: Self.ref(of: base), in: folder) else { throw .unknownBase(base) }
+        try await addWorktree(at: path, start: commit, options: ["-b", branch], foldersOf: commit, checkout: checkout, in: folder)
+        return WorktreeAddition(unfetched: fetched == false ? base : nil)
     }
 
     public func deletion(of path: String, in folder: String) async throws(WorktreeError) -> WorktreeDeletion {
@@ -133,12 +137,10 @@ public final class GitWorktrees: WorktreeManaging {
 
     public func fetchMain(in folder: String) async -> Bool {
         guard let main = try? await mainBranch(in: folder).name else { return false }
-        let refspec = "+refs/heads/\(main):refs/remotes/origin/\(main)"
-        let fetched = try? await git(["-C", folder, "fetch", "--quiet", "--no-tags", "origin", refspec], timeout: Self.fetchTimeout)
-        return fetched?.status == 0
+        return await fetch(main, in: folder)
     }
 
-    private func mainBranch(in folder: String) async throws(WorktreeError) -> (name: String, commit: String) {
+    func mainBranch(in folder: String) async throws(WorktreeError) -> (name: String, commit: String) {
         for branch in ["main", "master"] {
             let result = try await git(["-C", folder, "rev-parse", "--verify", "--quiet", "refs/heads/\(branch)^{commit}"], timeout: Self.readTimeout)
             switch result.status {
@@ -150,17 +152,14 @@ public final class GitWorktrees: WorktreeManaging {
         throw .noMainBranch
     }
 
-    /// git branch also refuses a leading dash and HEAD, which check-ref-format accepts.
-    private func checkNewBranch(_ branch: String, in folder: String) async throws(WorktreeError) {
-        guard !branch.hasPrefix("-"), branch != "HEAD" else { throw .invalidBranch }
-        let format = try await git(["-C", folder, "check-ref-format", "refs/heads/\(branch)"], timeout: Self.readTimeout)
-        guard format.status == 0 else { throw .invalidBranch }
+    func checkNewBranch(_ branch: String, in folder: String) async throws(WorktreeError) {
+        guard try await isBranchName(branch, in: folder) else { throw .invalidBranch }
         let existing = try await git(["-C", folder, "rev-parse", "--verify", "--quiet", "refs/heads/\(branch)"], timeout: Self.readTimeout)
         guard existing.status != 0 else { throw .branchExists }
         if let conflict = try await WorktreeError.conflict(creating: branch, among: localBranches(in: folder).map(\.name)) { throw conflict }
     }
 
-    private func localBranches(in folder: String) async throws(WorktreeError) -> [(name: String, checkout: String?)] {
+    func localBranches(in folder: String) async throws(WorktreeError) -> [(name: String, checkout: String?)] {
         let output = try await read(["-C", folder, "for-each-ref", "--format=%(refname)%00%(worktreepath)", "refs/heads"])
         return output.split(separator: "\n").map { line in
             let fields = line.split(separator: "\0", maxSplits: 1, omittingEmptySubsequences: false)
@@ -246,13 +245,13 @@ public final class GitWorktrees: WorktreeManaging {
         return try await !isMerged(head, into: bases, in: folder)
     }
 
-    private func read(_ arguments: [String]) async throws(WorktreeError) -> String {
+    func read(_ arguments: [String]) async throws(WorktreeError) -> String {
         let result = try await git(arguments, timeout: Self.previewTimeout)
         guard result.status == 0 else { throw .gitFailed }
         return result.output.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private func git(_ arguments: [String], timeout: Duration?) async throws(WorktreeError) -> GitResult {
+    func git(_ arguments: [String], timeout: Duration?) async throws(WorktreeError) -> GitResult {
         var variables = await environment()
         for name in Self.redirects {
             variables[name] = nil

@@ -75,3 +75,10 @@ struct GitFixture {
 struct RepositorySetupFailure: Error, Equatable {
     let status: Int32
 }
+
+extension GitWorktrees {
+    @discardableResult
+    func add(at path: String, start: WorktreeStart, in folder: String) async throws(WorktreeError) -> WorktreeAddition {
+        try await add(at: path, start: start, checkout: .full, in: folder)
+    }
+}

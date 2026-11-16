@@ -56,12 +56,24 @@ public enum JiraRequest {
         )
     }
 
+    public static let searchLimit = 20
+
+    /// Jira's picker matches keys and summary words, and ranks the issues the user viewed first.
+    public static func picker(_ text: String, with credentials: JiraCredentials) throws(JiraError) -> URLRequest {
+        let query = [("query", text), ("showSubTasks", "true"), ("showSubTaskParent", "true")]
+        return try get("issue/picker", query: query.map { URLQueryItem(name: $0.0, value: $0.1) }, with: credentials)
+    }
+
+    private static let unreserved = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~")
+
     private static func get(_ path: String, query: [URLQueryItem], with credentials: JiraCredentials) throws(JiraError) -> URLRequest {
         var components = URLComponents()
         components.scheme = "https"
         components.host = credentials.site
         components.path = "/rest/api/3/\(path)"
-        components.queryItems = query.isEmpty ? nil : query
+        components.percentEncodedQueryItems = query.isEmpty ? nil : query.map {
+            URLQueryItem(name: $0.name, value: $0.value?.addingPercentEncoding(withAllowedCharacters: unreserved))
+        }
         guard JiraSite.isBareHost(credentials.site), let url = components.url else { throw .invalidSite }
         var request = URLRequest(url: url, timeoutInterval: timeout)
         request.setValue("application/json", forHTTPHeaderField: "Accept")

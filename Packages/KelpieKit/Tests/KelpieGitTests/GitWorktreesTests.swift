@@ -65,7 +65,7 @@ struct GitWorktreesTests {
         let repo = try repository()
         let path = "\(folder)/workspaces/app/acme-1-try-it"
 
-        try await git.add(at: path, branch: "ACME-1/Try-It", in: repo)
+        try await git.add(at: path, start: .newBranch("ACME-1/Try-It"), in: repo)
 
         #expect(try run("rev-parse", "HEAD", in: path) == run("rev-parse", "main", in: repo))
         #expect(try run("symbolic-ref", "HEAD", in: path) == "refs/heads/ACME-1/Try-It")
@@ -80,7 +80,7 @@ struct GitWorktreesTests {
         let repo = try repository()
         let path = "\(folder)/workspaces/app/x"
 
-        await #expect(throws: WorktreeError.invalidBranch) { try await git.add(at: path, branch: branch, in: repo) }
+        await #expect(throws: WorktreeError.invalidBranch) { try await git.add(at: path, start: .newBranch(branch), in: repo) }
         #expect(!FileManager.default.fileExists(atPath: path))
         #expect(try branches(in: repo) == ["main"])
     }
@@ -90,7 +90,7 @@ struct GitWorktreesTests {
         let path = "\(folder)/workspaces/app/x"
         try run("branch", "taken", in: repo)
 
-        await #expect(throws: WorktreeError.branchExists) { try await git.add(at: path, branch: "taken", in: repo) }
+        await #expect(throws: WorktreeError.branchExists) { try await git.add(at: path, start: .newBranch("taken"), in: repo) }
         #expect(!FileManager.default.fileExists(atPath: path))
         #expect(try await git.list(in: repo).count == 1)
     }
@@ -98,7 +98,7 @@ struct GitWorktreesTests {
     @Test func aRepositoryWithoutMainUsesTheOlderDefaultBranch() async throws {
         let repo = try repository(branch: "master")
 
-        try await git.add(at: "\(folder)/workspaces/app/x", branch: "x", in: repo)
+        try await git.add(at: "\(folder)/workspaces/app/x", start: .newBranch("x"), in: repo)
 
         #expect(try await git.list(in: repo).count == 2)
     }
@@ -107,7 +107,7 @@ struct GitWorktreesTests {
         let repo = try repository(branch: "trunk")
         let path = "\(folder)/workspaces/app/x"
 
-        await #expect(throws: WorktreeError.noMainBranch) { try await git.add(at: path, branch: "x", in: repo) }
+        await #expect(throws: WorktreeError.noMainBranch) { try await git.add(at: path, start: .newBranch("x"), in: repo) }
         #expect(!FileManager.default.fileExists(atPath: path))
     }
 
@@ -117,7 +117,7 @@ struct GitWorktreesTests {
 
         await #expect(throws: WorktreeError.notRepository) { try await git.list(in: plain) }
         await #expect(throws: WorktreeError.notRepository) { try await git.list(in: "\(folder)/missing") }
-        await #expect(throws: WorktreeError.notRepository) { try await git.add(at: "\(folder)/workspaces/plain/x", branch: "x", in: plain) }
+        await #expect(throws: WorktreeError.notRepository) { try await git.add(at: "\(folder)/workspaces/plain/x", start: .newBranch("x"), in: plain) }
     }
 
     @Test func anExistingFolderIsNeverReusedAsAWorktree() async throws {
@@ -125,7 +125,7 @@ struct GitWorktreesTests {
         let path = "\(folder)/workspaces/app/taken"
         try FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true)
 
-        await #expect(throws: WorktreeError.folderExists) { try await git.add(at: path, branch: "taken", in: repo) }
+        await #expect(throws: WorktreeError.folderExists) { try await git.add(at: path, start: .newBranch("taken"), in: repo) }
         #expect(try await git.list(in: repo).count == 1)
     }
 
@@ -382,7 +382,7 @@ extension GitWorktreesTests {
         try run("branch", "ACME-12", in: repo)
 
         let conflict = WorktreeError.branchConflict(existing: "ACME-12", new: "ACME-12/fix")
-        await #expect(throws: conflict) { try await git.add(at: "\(folder)/workspaces/app/acme-12-fix", branch: "ACME-12/fix", in: repo) }
+        await #expect(throws: conflict) { try await git.add(at: "\(folder)/workspaces/app/acme-12-fix", start: .newBranch("ACME-12/fix"), in: repo) }
         #expect(!FileManager.default.fileExists(atPath: "\(folder)/workspaces"))
     }
 
@@ -391,7 +391,7 @@ extension GitWorktreesTests {
         let repo = try repository()
         try run("branch", "acme-12", in: repo)
         let conflict = WorktreeError.branchConflict(existing: "acme-12", new: "ACME-12/fix")
-        await #expect(throws: conflict) { try await git.add(at: "\(folder)/workspaces/app/acme-12-fix", branch: "ACME-12/fix", in: repo) }
+        await #expect(throws: conflict) { try await git.add(at: "\(folder)/workspaces/app/acme-12-fix", start: .newBranch("ACME-12/fix"), in: repo) }
     }
 }
 
