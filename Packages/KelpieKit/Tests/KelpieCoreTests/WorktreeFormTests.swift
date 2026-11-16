@@ -113,7 +113,6 @@ struct WorktreeFormTests {
 
         #expect(form.text == "my-name")
         #expect(form.note == nil)
-        #expect(form.canCreate)
     }
 
     @Test func aPastedKeyIsLookedUpButATypedOneIsNot() {
@@ -130,15 +129,25 @@ struct WorktreeFormTests {
         #expect(typed.note == nil)
     }
 
-    // Catches: deleting a link down to plain text leaving Create disabled or the lookup message on screen
-    @Test func deletingALinkDownToAPlainNameEnablesCreateAndClearsTheNote() {
+    // Catches: deleting a link down to plain text leaving the lookup message on screen
+    @Test func deletingALinkDownToPlainTextClearsTheNote() {
         var form = form(in: .smart)
         form.edit(Self.browse)
         form.edit("https:/")
 
         #expect(form.lookup == nil)
         #expect(form.note == nil)
+    }
+
+    // Catches: Jira being down blocking a key the user typed by hand
+    @Test func aKeyTypedInSmartCanBeCreatedWithoutAnAnswer() {
+        var form = form(in: .smart)
+        for count in 1 ... 7 {
+            form.edit(String("ACME-12".prefix(count)))
+        }
+
         #expect(form.canCreate)
+        #expect(form.arguments == ["project": "3", "issue": "ACME-12"])
     }
 
     // Catches: an answer that arrives while Name is shown leaving Smart stuck on Looking up
@@ -155,9 +164,8 @@ struct WorktreeFormTests {
         #expect(form.lookup == nil)
     }
 
-    @Test(arguments: [WorktreeForm.Segment.smart, .name])
-    func createWaitsForText(segment: WorktreeForm.Segment) {
-        var form = form(in: segment)
+    @Test func createWaitsForAName() {
+        var form = form(in: .name)
         #expect(!form.canCreate)
         form.edit(" \n ")
         #expect(!form.canCreate)
@@ -169,7 +177,6 @@ struct WorktreeFormTests {
         (WorktreeForm.Segment.name, "  fix login  ", "name", "fix login"),
         (.name, "ACME-12", "name", "ACME-12"),
         (.smart, "ACME-12", "issue", "ACME-12"),
-        (.smart, " fix login ", "name", "fix login"),
     ])
     func theSheetSendsTheCreateArguments(segment: WorktreeForm.Segment, typed: String, key: String, value: String) {
         var form = form(in: segment)

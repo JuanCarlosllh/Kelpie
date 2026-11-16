@@ -96,6 +96,17 @@ struct WorktreeFormSearchTests {
         #expect(form.arguments == ["project": "3", "name": "ACME-14/rotate-login-keys"])
     }
 
+    // Catches: a worktree named after search words that never matched an issue
+    @Test func freeTextKeepsCreateDisabledUntilAnIssueIsPicked() {
+        var form = found([Self.login])
+        #expect(!form.canCreate)
+
+        form.pick(Self.login)
+        #expect(form.canCreate)
+        form.edit("ACME-12/fix-login-2")
+        #expect(!form.canCreate)
+    }
+
     @Test func returnWithoutAListIsLeftToCreate() {
         var form = typed("login")
 

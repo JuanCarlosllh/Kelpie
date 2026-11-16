@@ -52,9 +52,12 @@ public struct WorktreeForm: Equatable, Sendable {
     }
 
     public var canCreate: Bool {
-        guard hasCheckoutToCreate else { return false }
-        guard segment != .branch else { return !isCreating && createdNote == nil && existingBranch != nil }
-        return !isCreating && createdNote == nil && !trimmedText.isEmpty && !JiraIssueInput.classify(text).isLink
+        guard !isCreating, createdNote == nil, hasCheckoutToCreate else { return false }
+        return switch segment {
+        case .branch: existingBranch != nil
+        case .smart: hasIssue
+        case .name: !trimmedText.isEmpty
+        }
     }
 
     public var arguments: [String: String] {
@@ -80,6 +83,7 @@ public struct WorktreeForm: Equatable, Sendable {
         return switch JiraIssueInput.classify(trimmedText) {
         case let .key(key) where segment == .smart: "\(key)/…"
         case .link: "From the issue"
+        case .name where segment == .smart && !hasIssue: "From the issue"
         case .key, .name: (try? WorktreeName(trimmedText))?.branch ?? (segment == .smart ? "From the issue" : "Same as the name")
         }
     }
@@ -163,6 +167,12 @@ public struct WorktreeForm: Equatable, Sendable {
     public mutating func fail(_ reason: String) {
         isCreating = false
         failure = reason
+    }
+
+    /// A bare key goes to the command, which names the worktree after it as typed when Jira cannot answer.
+    private var hasIssue: Bool {
+        if case .key = JiraIssueInput.classify(text) { return true }
+        return !trimmedText.isEmpty && trimmedText == smartSearch.picked
     }
 
     private var trimmedText: String {

@@ -40,7 +40,7 @@ struct WorktreeFormBranchNameTests {
         (.name, "Fix  Login ", "Fix-Login"),
         (.name, "///", "Same as the name"),
         (.smart, "", "From the issue"),
-        (.smart, "fix login", "fix-login"),
+        (.smart, "fix login", "From the issue"),
         (.smart, "ACME-12", "ACME-12/…"),
     ])
     func theBranchNamePlaceholderShowsTheBranchTheSourceGives(segment: WorktreeForm.Segment, typed: String, placeholder: String) {
