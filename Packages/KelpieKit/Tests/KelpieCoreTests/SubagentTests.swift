@@ -104,4 +104,14 @@ struct SubagentTests {
 
         #expect(read == sent)
     }
+
+    /// The user still waits on an agent whose background subagents work, so the board never files it as finished.
+    @Test(arguments: [AgentState.done, .idle])
+    func anAgentBetweenTurnsWithARunningSubagentIsWorkingOnTheBoard(state: AgentState) {
+        let background = Subagent(id: "t2", agent: "a9")
+
+        #expect(status(state, [exploreDone, background]).boardState == .running)
+        #expect(status(state, [exploreDone]).boardState == state)
+        #expect(status(.waiting, [background]).boardState == .waiting)
+    }
 }
