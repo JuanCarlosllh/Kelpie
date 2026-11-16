@@ -13,6 +13,7 @@ public struct WorktreeForm: Equatable, Sendable {
             base = ""
             defaultBase = nil
             branches = []
+            sparse.listed = [:]
         }
     }
 

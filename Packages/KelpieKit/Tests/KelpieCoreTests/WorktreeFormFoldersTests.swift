@@ -89,6 +89,19 @@ struct WorktreeFormFoldersTests {
         #expect(form.folderSuggestions(for: "docs/") == [])
     }
 
+    // Catches: the folders of another project's origin/main offered, because both projects name their base alike
+    @Test func anotherProjectReadsItsOwnFoldersAndKeepsTheChosenOnes() {
+        var form = sparse()
+        form.load(folders: ["docs"], for: WorktreeForm.FolderListing(base: "origin/main", parent: ""))
+        form.editFolders(["docs"])
+
+        form.project = ProjectID(rawValue: 4)
+        form.load(Self.branches, defaultBase: "origin/main", for: ProjectID(rawValue: 4))
+
+        #expect(form.folderListing == WorktreeForm.FolderListing(base: "origin/main", parent: ""))
+        #expect(form.folders == ["docs"])
+    }
+
     // Catches: folders of the previous Start from offered after the user picked another branch
     @Test func foldersOfAnotherBaseAreDropped() {
         var form = sparse()

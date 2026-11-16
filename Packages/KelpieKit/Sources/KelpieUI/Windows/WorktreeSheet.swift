@@ -16,6 +16,7 @@ struct WorktreeSheetActions {
     var search: @MainActor (String) async -> Result<[IssueSuggestion], IssueError>? = { _ in nil }
     var icon: @MainActor (URL) -> NSImage? = { _ in nil }
     var openSettings: @MainActor (String) -> Void = { _ in }
+    var folders: @MainActor (ProjectID, WorktreeForm.FolderListing) async -> [String] = { _, _ in [] }
 }
 
 /// Renders a `WorktreeForm` and feeds it the user's edits; the form decides everything else.
@@ -53,6 +54,7 @@ struct WorktreeSheet: View {
         .task(id: form.lookup) { await lookUp() }
         .task(id: form.project) { await loadBranches() }
         .task(id: form.searchQuery) { await search() }
+        .task(id: form.folderListing) { await loadFolders() }
     }
 
     private var source: some View {
@@ -96,6 +98,24 @@ struct WorktreeSheet: View {
                 )
                 .frame(minWidth: 300)
                 .disabled(!form.isBranchNameEnabled)
+            }
+            Picker("Checkout:", selection: Binding(get: { form.checkout }, set: { form.selectCheckout($0) })) {
+                ForEach(WorktreeForm.Checkout.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            .fixedSize()
+            if form.checkout == .selectedFolders {
+                LabeledContent("Folders:") {
+                    WorktreeFolderField(
+                        folders: form.folders,
+                        isListing: form.folderListing != nil,
+                        suggest: { form.folderSuggestions(for: $0) },
+                        onType: { form.typeFolder($0) },
+                        onEdit: { form.editFolders($0) },
+                        onSubmit: create,
+                        onCancel: close,
+                    )
+                    .frame(minWidth: 300)
+                }
             }
         }
     }
@@ -210,9 +230,26 @@ struct WorktreeSheet: View {
         form.load(listing.branches, defaultBase: listing.defaultBase, for: project)
     }
 
+    private func loadFolders() async {
+        guard let listing = form.folderListing else { return }
+        let project = form.project
+        let folders = await actions.folders(project, listing)
+        guard project == form.project else { return }
+        form.load(folders: folders, for: listing)
+    }
+
     private func close() {
         guard !form.isCreating else { return }
         actions.close(form.segment)
+    }
+}
+
+private extension WorktreeForm.Checkout {
+    var title: String {
+        switch self {
+        case .full: "Full Checkout"
+        case .selectedFolders: "Only Selected Folders"
+        }
     }
 }
 

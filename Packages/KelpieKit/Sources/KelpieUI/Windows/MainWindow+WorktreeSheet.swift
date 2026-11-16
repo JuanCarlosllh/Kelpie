@@ -28,6 +28,7 @@ public extension MainWindow {
             search: { await search.search($0) },
             icon: { [weak self] in self?.jiraTasks.icon(at: $0) },
             openSettings: { [weak self] in self?.run(.openSettings, ["section": $0]) },
+            folders: { [weak self] id, listing in await self?.worktreeFolders(of: id, listing) ?? [] },
         ), form: form)
         window.beginSheet(sheet)
     }
@@ -47,6 +48,11 @@ extension MainWindow {
             Log.commands.commandFailed(descriptor, from: "the New Worktree sheet", error)
             return .failed(FailureText.of(error, from: descriptor)?.details ?? String(describing: error))
         }
+    }
+
+    private func worktreeFolders(of id: ProjectID, _ listing: WorktreeForm.FolderListing) async -> [String] {
+        guard let project = workspace.project(id) else { return [] }
+        return await (try? worktreeTasks.folders(of: listing.base, under: listing.parent, in: project)) ?? []
     }
 
     /// Suggestions come from local refs only, so a failure leaves the list empty instead of blocking the sheet.
