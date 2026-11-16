@@ -31,6 +31,14 @@ struct ProjectFileTests {
         #expect(ProjectFile(url: url).load() == saved)
     }
 
+    @Test func aProjectColorSurvivesARelaunch() throws {
+        var colored = saved
+        colored.projects = [Project(id: ProjectID(rawValue: 2), name: "kelpie", folder: "/work/kelpie", color: .teal)]
+        try ProjectFile(url: url).save(colored)
+
+        #expect(ProjectFile(url: url).load() == colored)
+    }
+
     @Test func aFirstLaunchHasNoProjects() {
         #expect(ProjectFile(url: url).load() == SavedWorkspace())
     }

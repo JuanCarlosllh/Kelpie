@@ -14,6 +14,13 @@ extension MainWindow {
         sync()
     }
 
+    func setProjectColor(_ request: ProjectColorRequest) throws {
+        var next = workspace
+        try next.setColor(request.color, of: request.project)
+        try store.commit(next, to: &workspace)
+        sync()
+    }
+
     func sortProjects(_ order: ProjectOrder) {
         model.projectOrder = order
         sync()

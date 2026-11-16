@@ -1,7 +1,7 @@
 import CoreGraphics
 
 public struct Workspace: Sendable, Equatable {
-    public private(set) var saved: SavedWorkspace
+    public internal(set) var saved: SavedWorkspace
     private var layouts: [Space: PaneLayout] = [:]
     private var lists: [ProjectID: [Worktree]] = [:]
     private var lastPaneID = 0
