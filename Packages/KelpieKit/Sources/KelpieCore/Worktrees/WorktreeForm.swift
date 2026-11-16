@@ -20,7 +20,7 @@ public struct WorktreeForm: Equatable, Sendable {
     public private(set) var base = ""
     /// Why the created worktree may not start where the user expects. The sheet stays open to show it.
     public private(set) var createdNote: String?
-    private var defaultBase: String?
+    var defaultBase: String?
     var branches: [ListedBranch] = []
     public private(set) var segment: Segment
     /// The Smart text that waits for the tracker's answer.
@@ -57,14 +57,19 @@ public struct WorktreeForm: Equatable, Sendable {
     }
 
     public var arguments: [String: String] {
-        if segment == .branch { return ["project": String(project.rawValue), "existing": trimmedText] }
-        let source = segment == .smart && JiraIssueInput.classify(trimmedText) != .name ? "issue" : "name"
-        var arguments = ["project": String(project.rawValue), source: trimmedText]
+        var arguments = ["project": String(project.rawValue)]
+        if let sparseArgument { arguments["sparse"] = sparseArgument }
+        let source = switch segment {
+        case .branch: "existing"
+        case .smart where JiraIssueInput.classify(trimmedText) != .name: "issue"
+        case .smart, .name: "name"
+        }
+        arguments[source] = trimmedText
+        guard segment != .branch else { return arguments }
         let base = base.trimmingCharacters(in: .whitespacesAndNewlines)
         if !base.isEmpty, base != defaultBase { arguments["base"] = base }
         let branch = branchName.trimmingCharacters(in: .whitespacesAndNewlines)
         if !branch.isEmpty { arguments["branch"] = branch }
-        if let sparseArgument { arguments["sparse"] = sparseArgument }
         return arguments
     }
 
