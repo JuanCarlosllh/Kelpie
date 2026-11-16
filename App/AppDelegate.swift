@@ -62,6 +62,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             changes: changes, watcher: watcher, widths: markdownWidths, extensions: extensions,
         ),
         folders: GitFolders { [terminals] in await terminals.shellEnvironment() },
+        disk: DiskFiles(),
         changes: changes,
         watcher: watcher,
         model: model,

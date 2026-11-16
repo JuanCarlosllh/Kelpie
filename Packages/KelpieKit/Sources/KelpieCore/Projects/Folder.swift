@@ -31,6 +31,17 @@ public enum Folder {
         return expanded
     }
 
+    /// Reads only up to the first other name, so a large folder costs no more than an empty one.
+    public static func holdsNothing(_ path: String, besides skipped: Set<String>) -> Bool {
+        guard let folder = opendir(path) else { return false }
+        defer { closedir(folder) }
+        while let entry = readdir(folder) {
+            let name = withUnsafeBytes(of: entry.pointee.d_name) { String(bytes: $0.prefix(Int(entry.pointee.d_namlen)), encoding: .utf8) }
+            guard let name, [".", ".."].contains(name) || skipped.contains(name) else { return false }
+        }
+        return true
+    }
+
     public static func exists(_ path: String) -> Bool {
         var isFolder: ObjCBool = false
         return FileManager.default.fileExists(atPath: path, isDirectory: &isFolder) && isFolder.boolValue

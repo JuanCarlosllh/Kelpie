@@ -100,12 +100,12 @@ public enum AppCommands {
             try window.refreshFiles()
         }
         registry.register(.showFilesInFinder) { arguments in
-            try arguments.rejectUnknown()
-            try window.showFilesInFinder()
+            try window.showFilesInFinder(FilesShowInFinderRequest(arguments: arguments, root: window.filesRoot()))
         }
         registry.register(.openFilesWith) { arguments in
-            try await window.openFiles(with: FilesOpenWithRequest(arguments: arguments))
+            try await window.openFiles(with: FilesOpenWithRequest(arguments: arguments, root: window.filesRoot()))
         }
+        registerFileActions(in: registry, window: window)
     }
 
     private static func registerPanes(in registry: CommandRegistry, window: MainWindow) {

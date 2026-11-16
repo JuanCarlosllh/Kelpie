@@ -150,6 +150,13 @@ struct FileTreeTests {
     }
 
     /// Filter results show every match under its folders, all open, as Xcode's navigator filter does.
+    /// `state` reports the selection in the form of the rows, so a test can compare the two.
+    @Test func chosenEntriesAreNamedAsTheRowsNameThem() {
+        let tree = project()
+
+        #expect(tree.rows(of: [entry("/r/src", folder: true), entry("/r/src/views/main.swift")]) == ["src/", "src/views/main.swift"])
+    }
+
     @Test func resultsHoldEveryMatchUnderItsOpenFolders() {
         let tree = FileTree(root: "/r", matches: [
             ListedFile(path: "src/core/a.tsx", isIgnored: false), ListedFile(path: "src/b.tsx", isIgnored: false), ListedFile(

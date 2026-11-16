@@ -6,6 +6,9 @@ import Testing
 /// The outline must show exactly what the tree model holds, in its order, or a click opens a different file than the one under the pointer.
 @MainActor
 struct FileOutlineTests {
+    /// AppKit's autofill check runs after the test on the window it focused, so the window must outlive the test.
+    private static var windows: [NSWindow] = []
+
     private func entry(_ path: String, folder: Bool = false) -> FolderEntry {
         FolderEntry(name: String(path.split(separator: "/").last ?? ""), path: path, isFolder: folder)
     }
@@ -41,6 +44,20 @@ struct FileOutlineTests {
 
         #expect(coordinator.outlineView(outline, isItemExpandable: "/r/docs"))
         #expect(!coordinator.outlineView(outline, isItemExpandable: "/r/README.md"))
+    }
+
+    @Test func anEmptyFolderShowsNoArrowUntilRowsAppearInIt() {
+        var listed = tree()
+        listed.load([entry("/r/src", folder: true), FolderEntry(name: "empty", path: "/r/empty", isFolder: true, isEmpty: true)], in: "/r")
+        let (coordinator, outline) = outline(showing: listed)
+        #expect(!coordinator.outlineView(outline, isItemExpandable: "/r/empty"))
+
+        _ = listed.expand("/r/empty")
+        listed.load([entry("/r/empty/new.md")], in: "/r/empty")
+        coordinator.update(listed, in: outline)
+
+        #expect(coordinator.outlineView(outline, isItemExpandable: "/r/empty"))
+        #expect(paths(in: outline).contains("/r/empty/new.md"))
     }
 
     @Test func activatingAFileOpensItAndAFolderTogglesIt() {
@@ -135,6 +152,8 @@ struct FileOutlineTests {
         let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 280, height: 400))
         scroll.documentView = outline
         let window = NSWindow(contentRect: scroll.frame, styleMask: [], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        Self.windows.append(window)
         window.contentView = scroll
         window.layoutIfNeeded()
         return try #require(outline as? FileOutlineView)
@@ -182,6 +201,50 @@ struct FileOutlineTests {
 
         #expect(outline.activatedRow(clickAt: outline.convert(NSPoint(x: arrow.midX, y: arrow.midY), to: nil), clickCount: 1) == nil)
         #expect(outline.activatedRow(clickAt: center(ofRow: 1, in: outline), clickCount: 1) == 1)
+    }
+
+    @Test func aClickBelowTheRowsClearsTheSelection() throws {
+        let outline = try shownOutline()
+        outline.selectRowIndexes([2, 4], byExtendingSelection: false)
+        let last = outline.rect(ofRow: outline.numberOfRows - 1)
+        let point = outline.convert(NSPoint(x: last.midX, y: last.maxY + 40), to: nil)
+        let target = try #require(outline.window?.contentView?.hitTest(point))
+
+        try target.mouseDown(with: #require(NSEvent.mouseEvent(
+            with: .leftMouseDown, location: point, modifierFlags: [], timestamp: 0,
+            windowNumber: outline.window?.windowNumber ?? 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 0,
+        )))
+
+        #expect(outline.selectedRowIndexes.isEmpty)
+    }
+
+    @Test func aFolderOpensOnlyOnceItsRowsAreRead() {
+        let (coordinator, outline) = outline(showing: tree())
+
+        outline.expandItem(outline.item(atRow: 0))
+        #expect(!outline.isItemExpanded(outline.item(atRow: 0)))
+
+        var read = tree()
+        _ = read.expand("/r/docs")
+        read.load([entry("/r/docs/guide.md")], in: "/r/docs")
+        coordinator.update(read, in: outline)
+
+        #expect(outline.isItemExpanded(outline.item(atRow: 0)))
+        #expect(paths(in: outline) == ["/r/docs", "/r/docs/guide.md", "/r/src", "/r/src/a.swift", "/r/src/b.swift", "/r/README.md"])
+    }
+
+    /// A reload would cut the close animation short and redraw every row.
+    @Test func anUpdateThatChangesNoShownRowKeepsTheRows() {
+        let (coordinator, outline) = outline(showing: tree())
+        outline.collapseItem(outline.item(atRow: 1))
+        let cell = outline.view(atColumn: 0, row: 0, makeIfNecessary: true)
+
+        var closed = tree()
+        closed.collapse("/r/src")
+        coordinator.update(closed, in: outline)
+
+        #expect(paths(in: outline) == ["/r/docs", "/r/src", "/r/README.md"])
+        #expect(outline.view(atColumn: 0, row: 0, makeIfNecessary: false) === cell)
     }
 
     /// Empty space below the last file opens nothing, so it keeps the arrow and shows no fill.

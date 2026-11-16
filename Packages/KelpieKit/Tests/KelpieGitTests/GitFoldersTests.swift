@@ -97,6 +97,19 @@ struct GitFoldersTests {
         #expect(await ignoredNames(in: plain).isEmpty)
     }
 
+    /// An empty folder shows no disclosure arrow, and the Finder file that macOS drops in it does not count.
+    @Test func aFolderThatHoldsNothingListedIsFlaggedEmpty() async throws {
+        let plain = "\(folder)/plain"
+        try make("\(plain)/full/notes.txt")
+        try make("\(plain)/bare", folder: true)
+        try make("\(plain)/finder/.DS_Store")
+        try make("\(plain)/notes.txt")
+
+        let empty = await reader.entries(of: plain).filter(\.isEmpty).map(\.name).sorted()
+
+        #expect(empty == ["bare", "finder"])
+    }
+
     @Test func anUnreadableFolderIsEmpty() async throws {
         let locked = "\(folder)/locked"
         try make("\(locked)/secret.txt")

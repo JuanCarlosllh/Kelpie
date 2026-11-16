@@ -35,6 +35,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
     let agentIntegrations: [any AgentIntegration]
     let documentKinds: [any DocumentKind]
     let fileTasks: FileFilterTasks
+    let disk: any FileChanging
     let tabs = TabContents()
     var history = TabHistory()
     var restoredTerminals: [TerminalID: SavedTerminal]
@@ -59,6 +60,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         agentIntegrations: [any AgentIntegration],
         documentKinds: [any DocumentKind],
         folders: any FolderReading,
+        disk: any FileChanging,
         changes: any ChangeReading,
         watcher: any FolderWatching,
         model: WorkspaceModel,
@@ -78,6 +80,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         self.agentIntegrations = agentIntegrations
         self.documentKinds = documentKinds
         fileTasks = FileFilterTasks(model: model, folders: folders)
+        self.disk = disk
         self.model = model
         let saved = store.load()
         let restore = Self.restoring(layoutStore.load(), sessions: sessions, projects: saved.projects, home: home, kinds: documentKinds)
@@ -124,13 +127,18 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
     }
 
     public func run(_ descriptor: CommandDescriptor, _ arguments: [String: String] = [:]) {
-        Task {
-            do {
-                try await registry.run(descriptor.id, arguments: arguments)
-            } catch {
-                Log.commands.error("\(descriptor.id.rawValue, privacy: .public) failed from the window: \(String(describing: error), privacy: .public)")
-                present(error, from: descriptor)
-            }
+        Task { await answer(descriptor, arguments) }
+    }
+
+    /// Nil when the command failed, which the window has then logged and shown.
+    @discardableResult
+    func answer(_ descriptor: CommandDescriptor, _ arguments: [String: String]) async -> CommandOutput? {
+        do {
+            return try await registry.run(descriptor.id, arguments: arguments)
+        } catch {
+            Log.commands.commandFailed(descriptor, from: "the window", error)
+            present(error, from: descriptor)
+            return nil
         }
     }
 

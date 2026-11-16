@@ -17,10 +17,14 @@ public struct GitFolders: FolderReading {
     public func entries(of folder: String) async -> [FolderEntry] {
         guard let names = try? FileManager.default.contentsOfDirectory(atPath: folder) else { return [] }
         let entries = names.filter { !Self.hidden.contains($0) }.map { name in
-            FolderEntry(name: name, path: "\(folder)/\(name)", isFolder: Folder.exists("\(folder)/\(name)"))
+            let path = "\(folder)/\(name)"
+            let isFolder = Folder.exists(path)
+            return FolderEntry(name: name, path: path, isFolder: isFolder, isEmpty: isFolder && Folder.holdsNothing(path, besides: Self.hidden))
         }
         let ignored = await ignored(entries, in: folder)
-        return entries.map { FolderEntry(name: $0.name, path: $0.path, isFolder: $0.isFolder, isIgnored: ignored.contains($0.path)) }
+        return entries.map {
+            FolderEntry(name: $0.name, path: $0.path, isFolder: $0.isFolder, isIgnored: ignored.contains($0.path), isEmpty: $0.isEmpty)
+        }
     }
 
     public func files(under root: String, includingIgnored: Bool) async -> FileListing {

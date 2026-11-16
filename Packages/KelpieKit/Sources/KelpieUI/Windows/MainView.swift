@@ -64,12 +64,17 @@ public final class WorkspaceModel {
     /// The bundled and imported themes that every editor style reads.
     @ObservationIgnored public var themes: any ThemeLoading = ThemeLibrary.bundled
     var fileFilter = FileFilterState()
+    @ObservationIgnored var selectedFiles: [FolderEntry] = []
     var editors = InstalledEditors.current()
     @ObservationIgnored var sidebarWidth: Double?
     var workerColumnWidth: Double?
     @ObservationIgnored var sidebarHasFocus = false
     @ObservationIgnored weak var window: MainWindow?
     @ObservationIgnored lazy var commands: (CommandDescriptor, [String: String]) -> Void = { [weak self] in self?.window?.run($0, $1) }
+    @ObservationIgnored lazy var entryCreation: (CommandDescriptor, [String: String]) async -> String? = { [weak self] in
+        await self?.window?.createEntry($0, $1)
+    }
+
     @ObservationIgnored private(set) lazy var pullRequestCard = PullRequestCard(model: self)
 
     public init() {}
@@ -99,6 +104,13 @@ public final class WorkspaceModel {
 
     func run(_ descriptor: CommandDescriptor, _ arguments: [String: String] = [:]) {
         commands(descriptor, arguments)
+    }
+
+    /// The menu names the entry in the tree, where filter results would hide it.
+    func createEntry(_ descriptor: CommandDescriptor, _ arguments: [String: String]) async -> String? {
+        guard let path = await entryCreation(descriptor, arguments) else { return nil }
+        if !fileFilter.query.isEmpty { run(.filterFiles, ["query": ""]) }
+        return path
     }
 
     func placeWorkers(_ placement: WorkerPlacement) {
@@ -145,8 +157,13 @@ public final class WorkspaceModel {
         window?.collapseFolder(path)
     }
 
+    /// Only a click sends a binary to its default app. Over the socket, file.open refuses it.
     func openFile(_ path: String) {
-        window?.openFromTree(path)
+        guard !TextFile.isBinary(path) else {
+            NSWorkspace.shared.open(URL(filePath: path))
+            return
+        }
+        run(MarkdownLink.isMarkdown(path) ? .openMarkdown : .openFile, ["path": path])
     }
 
     func openDiff(_ file: SourceControlContent.File, preview: Bool) {

@@ -4,7 +4,14 @@ import AppKit
 @MainActor
 protocol OutlineKeys: AnyObject {
     func activate(row: Int, in outline: NSOutlineView)
+    func activateSelection(in outline: NSOutlineView)
     func leave()
+}
+
+extension OutlineKeys {
+    func activateSelection(in outline: NSOutlineView) {
+        activate(row: outline.selectedRow, in: outline)
+    }
 }
 
 /// Return activates the selected row and Escape gives the keys back to the focused tab.
@@ -79,7 +86,7 @@ class InspectorOutlineView: NSOutlineView {
 
     override func keyDown(with event: NSEvent) {
         switch event.keyCode {
-        case Self.returnKey, Self.enterKey: keys?.activate(row: selectedRow, in: self)
+        case Self.returnKey, Self.enterKey: keys?.activateSelection(in: self)
         case Self.escapeKey: keys?.leave()
         default: super.keyDown(with: event)
         }
