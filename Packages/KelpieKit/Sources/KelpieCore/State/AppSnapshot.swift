@@ -51,6 +51,8 @@ public struct WindowSnapshot: Codable, Sendable, Equatable {
     public let groupBy: SidebarGrouping
     /// What the sidebar lists, in its order: projects in Project grouping, the groups of spaces otherwise.
     public let sidebarGroups: [SidebarGroupSnapshot]
+    /// The text of the sidebar's search field, set while it filters.
+    public let sidebarSearch: String?
     public let isInspectorVisible: Bool
     public let inspectorSection: InspectorSection
     public let canGoBack: Bool
@@ -77,6 +79,7 @@ public struct WindowSnapshot: Codable, Sendable, Equatable {
         projectOrder: ProjectOrder = .manual,
         groupBy: SidebarGrouping = .project,
         sidebarGroups: [SidebarGroupSnapshot] = [],
+        sidebarSearch: String? = nil,
         isInspectorVisible: Bool = false,
         inspectorSection: InspectorSection = .files,
         canGoBack: Bool = false,
@@ -98,6 +101,7 @@ public struct WindowSnapshot: Codable, Sendable, Equatable {
         self.projectOrder = projectOrder
         self.groupBy = groupBy
         self.sidebarGroups = sidebarGroups
+        self.sidebarSearch = sidebarSearch
         self.isInspectorVisible = isInspectorVisible
         self.inspectorSection = inspectorSection
         self.canGoBack = canGoBack

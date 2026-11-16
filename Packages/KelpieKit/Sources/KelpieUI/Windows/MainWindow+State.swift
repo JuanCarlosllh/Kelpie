@@ -27,6 +27,7 @@ extension MainWindow {
                 projectOrder: model.projectOrder,
                 groupBy: model.groupBy,
                 sidebarGroups: model.sidebarGroups,
+                sidebarSearch: model.activeSidebarSearch?.query,
                 isInspectorVisible: model.isInspectorPresented,
                 inspectorSection: model.inspectorSection,
                 canGoBack: history.canGoBack,

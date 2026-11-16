@@ -19,6 +19,10 @@ public extension SettingDescriptor {
         note: "Shows a macOS notification when an agent or an approval starts waiting on you while Kelpie is in the background.",
         fallback: .bool(true),
     )
+    static let showSidebarSearch = SettingDescriptor(
+        key: "general.sidebar-search", title: "Show search field", keywords: ["filter", "find", "projects", "worktrees"], section: .general,
+        group: "Sidebar", kind: .toggle, note: "When off, View > Search Sidebar shows the field until Escape hides it again.", fallback: .bool(true),
+    )
     static let fontFamily = SettingDescriptor(
         key: "terminal.font-family", title: "Font family", keywords: ["typeface"], section: .terminal, group: "Font", kind: .fontFamily,
     )
@@ -98,7 +102,7 @@ public extension SettingDescriptor {
 
 public enum BuiltInSettings {
     public static let all: [SettingDescriptor] = [
-        .appIcon, .showClaudeUsage, .notifyWaiting,
+        .appIcon, .showClaudeUsage, .notifyWaiting, .showSidebarSearch,
         .fontFamily, .fontSize, .fontThicken,
         .themeLight, .themeDark,
         .cursorStyle, .cursorBlink,

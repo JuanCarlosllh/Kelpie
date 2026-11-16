@@ -149,6 +149,9 @@ public enum AppCommands {
         registry.register(.groupSidebar) { arguments in
             try window.groupProjects(SidebarGrouping.target(in: arguments))
         }
+        registry.register(.searchSidebar) { arguments in
+            try window.searchSidebar(SidebarSearchRequest(arguments: arguments))
+        }
     }
 
     private static func registerProjects(in registry: CommandRegistry, window: MainWindow) {

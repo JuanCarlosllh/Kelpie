@@ -29,8 +29,15 @@ enum SidebarRow: Identifiable, Equatable {
         }
     }
 
+    /// A search opens every project and Detached row, so a match never hides behind a fold.
     @MainActor
     static func rows(for model: WorkspaceModel, collapsed: Set<ProjectID>, openDetached: Set<ProjectID> = []) -> [SidebarRow] {
+        guard let search = model.activeSidebarSearch else { return listed(for: model, collapsed: collapsed, openDetached: openDetached) }
+        return searched(listed(for: model, collapsed: [], openDetached: Set(model.projects.map(\.id))), by: search, in: model)
+    }
+
+    @MainActor
+    private static func listed(for model: WorkspaceModel, collapsed: Set<ProjectID>, openDetached: Set<ProjectID>) -> [SidebarRow] {
         guard model.groupBy == .project else { return groupedRows(for: model) }
         return model.shownProjects.flatMap { shown -> [SidebarRow] in
             let project = shown.project
@@ -88,11 +95,12 @@ enum SidebarStop: Equatable {
     static func moving(_ offset: Int, from stop: SidebarStop, in rows: [SidebarRow], model: WorkspaceModel) -> SidebarStop? {
         switch stop {
         case .controlPanel:
-            return offset > 0 ? SidebarRow.stops(in: rows).first.map { .space($0.space) } : nil
+            return offset > 0 ? SidebarRow.stops(in: rows, fixed: model.fixedStops).first.map { .space($0.space) } : nil
         case let .space(selected):
             if let space = SidebarRow.moving(offset, from: selected, in: rows, model: model) { return .space(space) }
-            let isFirst = SidebarRow.highlighted(selected, in: rows, model: model) == SidebarRow.orchestratorID
-            return offset < 0 && isFirst ? .controlPanel : nil
+            let first = SidebarRow.stops(in: rows, fixed: model.fixedStops).first?.id
+            let isFirst = first != nil && SidebarRow.highlighted(selected, in: rows, model: model) == first
+            return offset < 0 && isFirst && model.showsFixedRow(SidebarRow.controlPanelID) ? .controlPanel : nil
         }
     }
 }
@@ -101,6 +109,7 @@ extension SidebarRow {
     static let scratchpadID = "scratchpad"
     static let orchestratorID = "orchestrator"
     static let controlPanelID = "control-panel"
+    static let fixedStops: [(id: String, space: Space)] = [(orchestratorID, .orchestrator), (scratchpadID, .scratchpad)]
 
     var space: Space? {
         switch self {
@@ -136,8 +145,8 @@ extension SidebarRow {
     }
 
     /// A collapsed header or Detached row stands for its hidden rows, so a keyboard user can reach and open it.
-    static func stops(in rows: [SidebarRow]) -> [(id: String, space: Space)] {
-        [(orchestratorID, .orchestrator), (scratchpadID, .scratchpad)] + rows.filter { !$0.isDeleting }.compactMap { row in
+    static func stops(in rows: [SidebarRow], fixed: [(id: String, space: Space)] = fixedStops) -> [(id: String, space: Space)] {
+        fixed + rows.filter { !$0.isDeleting }.compactMap { row in
             if case let .header(project, false, _) = row { return (row.id, .project(project.id)) }
             if case let .detached(_, paths, false) = row, let first = paths.first { return (row.id, .worktree(first)) }
             return row.space.map { (row.id, $0) }
@@ -146,14 +155,14 @@ extension SidebarRow {
 
     @MainActor
     static func highlighted(_ selected: Space, in rows: [SidebarRow], model: WorkspaceModel) -> String? {
-        if let stop = stops(in: rows).first(where: { $0.space == selected }) { return stop.id }
+        if let stop = stops(in: rows, fixed: model.fixedStops).first(where: { $0.space == selected }) { return stop.id }
         if let row = rows.first(where: { $0.hides(selected) }) { return row.id }
         return header(of: selected, in: rows, model: model).flatMap { $0.expansion?.isExpanded == false ? $0.id : nil }
     }
 
     @MainActor
     static func moving(_ offset: Int, from selected: Space, in rows: [SidebarRow], model: WorkspaceModel) -> Space? {
-        let stops = stops(in: rows)
+        let stops = stops(in: rows, fixed: model.fixedStops)
         guard let id = highlighted(selected, in: rows, model: model), let index = stops.firstIndex(where: { $0.id == id }) else { return nil }
         let target = stops[min(max(index + offset, 0), stops.count - 1)].space
         return target == selected ? nil : target
