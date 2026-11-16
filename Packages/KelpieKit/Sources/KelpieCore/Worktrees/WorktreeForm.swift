@@ -126,7 +126,7 @@ public struct WorktreeForm: Equatable, Sendable {
         if segment == .name, isIssue { segment = .smart }
         texts[segment] = kept
         failure = nil
-        branchList = BranchList()
+        branchList = BranchList(isOpen: segment == .branch)
         guard segment == .smart else { return }
         smartSearch.isDismissed = false
         lookup = isIssue ? kept : nil

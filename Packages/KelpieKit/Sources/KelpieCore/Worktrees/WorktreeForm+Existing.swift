@@ -1,7 +1,7 @@
 /// What Branch holds of its suggestion list. The branches themselves are the ones Start from suggests.
 struct BranchList: Equatable, Sendable {
     var highlighted = 0
-    var isDismissed = false
+    var isOpen = false
 }
 
 public extension WorktreeForm {
@@ -13,9 +13,9 @@ public extension WorktreeForm {
         segment != .branch
     }
 
-    /// Every branch newest first while the field is empty, and none once a branch is picked.
+    /// Every branch newest first while the field is empty, and none while the list is closed.
     var branchSuggestions: [ListedBranch] {
-        guard segment == .branch, !branchList.isDismissed else { return [] }
+        guard segment == .branch, branchList.isOpen else { return [] }
         return branches.mergedWithOrigin().ranked(matching: text.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
@@ -35,10 +35,16 @@ public extension WorktreeForm {
     mutating func pick(_ branch: ListedBranch) {
         guard segment == .branch, branch.worktreePath == nil else { return }
         edit(branch.name)
-        branchList.isDismissed = true
+        branchList.isOpen = false
     }
 
+    /// Down opens a closed list, as in a combo box.
     internal mutating func moveBranchHighlight(by step: Int) -> Bool {
+        if !branchList.isOpen {
+            guard step > 0, !branches.isEmpty else { return false }
+            branchList = BranchList(isOpen: true)
+            return true
+        }
         guard let highlighted = highlightedBranch else { return false }
         branchList.highlighted = min(max(highlighted + step, 0), branchSuggestions.count - 1)
         return true
@@ -53,7 +59,7 @@ public extension WorktreeForm {
 
     internal mutating func dismissBranchSuggestions() -> Bool {
         guard !branchSuggestions.isEmpty else { return false }
-        branchList.isDismissed = true
+        branchList.isOpen = false
         return true
     }
 }

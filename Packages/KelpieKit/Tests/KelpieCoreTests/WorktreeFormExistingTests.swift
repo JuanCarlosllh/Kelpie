@@ -38,7 +38,9 @@ struct WorktreeFormExistingTests {
 
     // Catches: a branch on both sides listed twice, or a pick that cannot tell a tracking branch will be made
     @Test func anEmptyBranchFieldSuggestsEveryBranchNewestFirstMarkedByWhereItIs() {
-        let suggestions = loaded().branchSuggestions
+        var form = loaded()
+        _ = form.moveHighlight(by: 1)
+        let suggestions = form.branchSuggestions
 
         #expect(suggestions.map(\.name) == ["fix-review", "review", "main", "origin/colleague", "busy"])
         #expect(suggestions.map(\.location) == [.local, .both, .both, .origin, .local])
@@ -55,7 +57,9 @@ struct WorktreeFormExistingTests {
 
     // Catches: a branch git would refuse offered as a pick, without saying where it is checked out
     @Test func aBranchCheckedOutElsewhereIsUnavailableWithItsWorktreesName() {
-        let suggestions = loaded().branchSuggestions
+        var form = loaded()
+        _ = form.moveHighlight(by: 1)
+        let suggestions = form.branchSuggestions
 
         #expect(suggestions.first { $0.name == "busy" }?.worktreeFolderName == "busy-work")
         #expect(suggestions.first { $0.name == "main" }?.worktreeFolderName == "app")
@@ -64,6 +68,7 @@ struct WorktreeFormExistingTests {
 
     @Test func anUnavailableBranchCannotBePicked() throws {
         var form = loaded()
+        _ = form.moveHighlight(by: 1)
         try form.pick(#require(form.branchSuggestions.first { $0.name == "busy" }))
 
         #expect(form.text == "")
@@ -125,6 +130,7 @@ struct WorktreeFormExistingTests {
 
     @Test func escapeClosesTheBranchListBeforeTheSheet() {
         var form = loaded()
+        _ = form.moveHighlight(by: 1)
 
         let dismissed = form.dismissSuggestions()
         #expect(dismissed)

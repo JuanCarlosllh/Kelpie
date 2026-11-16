@@ -84,6 +84,11 @@ public extension WorktreeForm {
         return true
     }
 
+    mutating func closeSuggestions() {
+        branchList.isOpen = false
+        smartSearch.isDismissed = true
+    }
+
     mutating func trackerIsNotSetUp(_ reason: IssueError) {
         smartSearch.problem = reason
     }

@@ -10,6 +10,7 @@ struct WorktreeSourceField: NSViewRepresentable, WorktreeSheetField {
     let onEdit: (String) -> Void
     let onSubmit: () -> Void
     let onCancel: () -> Void
+    var onEndEditing: () -> Void = {}
     var accepting: (String) -> String = WorktreeForm.accepted
     var takesFocus = true
     var issueList: IssueSuggestionList?
@@ -18,6 +19,7 @@ struct WorktreeSourceField: NSViewRepresentable, WorktreeSheetField {
     static func makeField(accepting: @escaping (String) -> String = WorktreeForm.accepted, takesFocus: Bool = true) -> NSTextField {
         let field = takesFocus ? FocusedTextField() : NSTextField()
         field.formatter = WorktreeNameFormatter(accepting: accepting)
+        field.isAutomaticTextCompletionEnabled = false
         return field
     }
 
@@ -69,8 +71,13 @@ struct WorktreeSourceField: NSViewRepresentable, WorktreeSheetField {
             parent.onEdit(field.stringValue)
         }
 
+        func controlTextDidEndEditing(_: Notification) {
+            parent.onEndEditing()
+        }
+
         func control(_: NSControl, textView _: NSTextView, doCommandBy selector: Selector) -> Bool {
             switch selector {
+            case #selector(NSTextView.complete(_:)): true
             case #selector(NSResponder.moveUp(_:)): (parent.issueList?.onMove ?? parent.branchList?.onMove)?(-1) ?? false
             case #selector(NSResponder.moveDown(_:)): (parent.issueList?.onMove ?? parent.branchList?.onMove)?(1) ?? false
             default: parent.handleKey(selector)

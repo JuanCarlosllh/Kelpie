@@ -62,32 +62,48 @@ struct WorktreeSheet: View {
     }
 
     private var source: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Picker("Source", selection: Binding(get: { form.segment }, set: { form.select($0) })) {
-                ForEach(WorktreeForm.Segment.allCases, id: \.self) { Text($0.title).tag($0) }
+        VStack(alignment: .leading, spacing: 10) {
+            WorktreeSourcePicker(selection: form.segment) { form.select($0) }
+                .fixedSize()
+            VStack(alignment: .leading, spacing: 6) {
+                WorktreeSourceField(
+                    text: form.text,
+                    prompt: form.segment.prompt,
+                    label: form.segment.title,
+                    onEdit: { form.edit($0) },
+                    onSubmit: submit,
+                    onCancel: cancel,
+                    onEndEditing: { form.closeSuggestions() },
+                    issueList: issueList,
+                    branchList: branchList,
+                )
+                .frame(minWidth: 300)
+                message
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .fixedSize()
-            .help("Smart ⌘1, Branch ⌘2, Name ⌘3")
-            WorktreeSourceField(
-                text: form.text,
-                prompt: form.segment.prompt,
-                label: form.segment.title,
-                onEdit: { form.edit($0) },
-                onSubmit: submit,
-                onCancel: cancel,
-                issueList: issueList,
-                branchList: branchList,
-            )
-            .frame(minWidth: 300)
-            message
         }
     }
 
-    /// The rows sit outside the group, because a columns form moves an open group's title to the label column.
+    /// A disclosure group only toggles on its chevron, so the whole row is the button.
+    private var advancedToggle: some View {
+        Button {
+            withTransaction(Transaction(animation: nil)) { showsAdvanced.toggle() }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .rotationEffect(.degrees(showsAdvanced ? 90 : 0))
+                Text("Advanced")
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Advanced")
+        .accessibilityValue(showsAdvanced ? "Expanded" : "Collapsed")
+    }
+
     @ViewBuilder private var advanced: some View {
-        DisclosureGroup("Advanced", isExpanded: $showsAdvanced) {}
+        advancedToggle
         if showsAdvanced {
             LabeledContent("Branch name:") {
                 WorktreeSourceField(
@@ -258,14 +274,6 @@ private extension WorktreeForm.Checkout {
 }
 
 private extension WorktreeForm.Segment {
-    var title: String {
-        switch self {
-        case .smart: "Smart"
-        case .branch: "Branch"
-        case .name: "Name"
-        }
-    }
-
     var prompt: String {
         switch self {
         case .smart: "ACME-12, words or a Jira link"
