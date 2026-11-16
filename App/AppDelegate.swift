@@ -75,7 +75,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             program: Self.claude, resources: Bundle.main.resourcePath ?? "", workflows: OrchestratorFolder.workflowsPlugin(in: Self.orchestratorFolder),
         ),
         tools: Bundle.main.bundlePath + "/Contents/Helpers",
-        worker: { ClaudeCode.workerCommand(program: Self.claude, agent: $0) },
+        worker: { [settings] in
+            ClaudeCode.workerCommand(program: Self.claude, agent: $0, skipsPermissions: WorkerPermissions.skipped(settings.model.values))
+        },
     )
     private let workerEvents = WorkerEvents()
     private var server: ControlServer?
