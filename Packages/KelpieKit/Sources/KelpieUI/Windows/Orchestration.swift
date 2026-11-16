@@ -10,6 +10,8 @@ final class Orchestration {
     let repositories: any RepositoryCloning
     private let store: any WorkerStoring
     private(set) var roster: WorkerRoster
+    /// The activity that belongs to no worker, such as clones and workers that left.
+    private(set) var activity: [ActivityEntry]
     /// Kept only while the app runs. After a relaunch the orchestrator sees `restarted` and asks again.
     private(set) var cloneRequests: [CloneRequest] = []
     /// Runs after each saved change, so the dashboard follows steps and finished turns.
@@ -29,6 +31,7 @@ final class Orchestration {
         self.transcripts = transcripts
         self.events = events
         roster = WorkerRoster(store.load())
+        activity = store.loadActivity()
     }
 
     func reserve(cap: Int) throws(WorkerError) {
@@ -45,15 +48,34 @@ final class Orchestration {
     }
 
     func remove(_ session: SessionID, of terminal: TerminalID, as kind: WorkerEvent.Kind) {
-        guard roster.remove(session) else { return }
+        guard let worker = roster.worker(session), roster.remove(session) else { return }
+        let reported = removing.contains(session) ? WorkerEvent.Kind.removed : kind
         saved()
-        events.raise(WorkerEvent(removing.contains(session) ? .removed : kind, terminal: terminal))
+        noteOrchestrator(.left(reported, branch: worker.branch, at: Date()))
+        events.raise(WorkerEvent(reported, terminal: terminal))
     }
 
     func finish(_ session: SessionID, of terminal: TerminalID, message: String?, at date: Date) {
         guard roster.finish(session, message: message, at: date) else { return }
         saved()
-        events.raise(WorkerEvent(.turnFinished, terminal: terminal))
+        raise(WorkerEvent(.turnFinished, terminal: terminal), for: session)
+    }
+
+    /// Records the event in the worker's activity, then wakes the orchestrator. A session that is no worker records nothing.
+    func raise(_ event: WorkerEvent, for session: SessionID) {
+        let message = roster.worker(session)?.lastMessage
+        if let entry = ActivityEntry.event(event, lastMessage: message, at: Date()) { note(session, entry) }
+        events.raise(event)
+    }
+
+    func note(_ session: SessionID, _ entry: ActivityEntry) {
+        if roster.note(session, entry) { saved() }
+    }
+
+    func noteOrchestrator(_ entry: ActivityEntry) {
+        activity.append(entry, keepingAtMost: ActivityEntry.limit)
+        store.saveActivity(activity)
+        onChange?()
     }
 
     func step(_ session: SessionID, to name: String) {
@@ -63,7 +85,7 @@ final class Orchestration {
     func noteQuestion(_ session: SessionID, of terminal: TerminalID, _ current: AgentStatus?, after previous: AgentStatus?) {
         guard roster.workers.contains(where: { $0.session == session }),
               let event = WorkerQuestion.asked(current, after: previous, of: terminal) else { return }
-        events.raise(event)
+        raise(event, for: session)
     }
 
     /// A lost host keeps its agent for a resume, and a relaunch starts with no agent, so neither ends a worker.
@@ -74,19 +96,20 @@ final class Orchestration {
 
     func ask(_ session: SessionID, of terminal: TerminalID, summary: String) throws(CommandError) {
         try roster.ask(session, of: terminal, summary: summary, at: Date())
+        _ = roster.note(session, .askedApproval(summary, at: Date()))
         saved()
     }
 
     func decide(_ session: SessionID, _ decision: ApprovalDecision) throws(CommandError) {
         _ = try roster.decide(session, of: decision.terminal)
         saved()
-        events.raise(decision.event)
+        raise(decision.event, for: session)
     }
 
     func askClone(_ request: CloneRequest) {
         cloneRequests.removeAll { CloneRequest.sameRepository($0.url, request.url) }
         cloneRequests.append(request)
-        onChange?()
+        noteOrchestrator(.cloneRequested(request.url, reason: request.reason, at: Date()))
     }
 
     func cloneRequest(for url: String) -> CloneRequest? {
@@ -97,8 +120,9 @@ final class Orchestration {
     func settleClone(_ url: String, details: [String: String]) {
         guard let request = cloneRequest(for: url) else { return }
         cloneRequests.removeAll { $0 == request }
-        onChange?()
-        events.raise(WorkerEvent(.clone, terminal: nil, details: details.merging(["url": request.url]) { $1 }))
+        let event = WorkerEvent(.clone, terminal: nil, details: details.merging(["url": request.url]) { $1 })
+        if let entry = ActivityEntry.event(event, lastMessage: nil, at: Date()) { noteOrchestrator(entry) }
+        events.raise(event)
     }
 
     func keep(sessions: Set<SessionID>) {

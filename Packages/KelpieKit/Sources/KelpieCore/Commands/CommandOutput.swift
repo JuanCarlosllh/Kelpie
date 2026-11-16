@@ -3,6 +3,7 @@ public enum CommandOutput: Codable, Sendable, Equatable {
     case workers([WorkerSnapshot])
     case workerDetails(WorkerDetails)
     case workerQuestions([WorkerQuestion])
+    case activity([ActivityEntry])
     case workflows([Workflow])
     case agents([AgentListing])
     case projects([ProjectListing])

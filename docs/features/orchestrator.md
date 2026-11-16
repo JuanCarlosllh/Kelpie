@@ -125,6 +125,14 @@ bin/kelpie invoke project.refuseClone url=URL
 
 Issues: the skill tells the orchestrator to keep the issue of each task current in its tracker. It assigns the issue to the user and moves it to in progress once the start succeeded, moves it to review or testing when the worker's pull request is open, and to done when the whole task is merged. It sets story points only on an issue without them. Kelpie has no command for any of this, and `JiraCloud` only reads, so the orchestrator uses the tracker tool of its own session, and tells the user when it has none. An MCP server runs outside the sandbox under Claude Code's permission rules. A command-line tool runs in the orchestrator's sandboxed shell, so Claude Code asks before each call and before each new host, until the user allows them in `settings.local.json`.
 
+Activity: Kelpie records what happens to each worker, and to the orchestrator as a whole, from what passes through its sockets, as `GLOSSARY.md` defines activity:
+
+```
+bin/kelpie invoke activity.show [terminal=N]
+```
+
+Each `ActivityEntry` in KelpieCore has `time` as ISO 8601 text, `actor` as `you`, `orchestrator`, `worker` or `kelpie`, a `line` and an optional `detail`. A worker's activity gets an entry when the orchestrator starts it, records a step, sends it a message, interrupts it, asks for an approval or answers its question, when its turn finishes with the first line of the last message, when it asks a question, when the user decides an approval or hands it over from the start form, and when its pull request opens or merges. `Orchestration.raise(_:for:)` records an event in the worker's activity and then wakes the orchestrator, so every event raised for a worker goes through it. A sent message keeps only its slash command, and a question only its count of options, so the record holds no prompt or question text beyond what `worker.questions` already gives. The orchestrator's own activity holds clone requests and decisions, each launch of Kelpie, which is when `kelpie wait` prints `restarted`, and workers that left by an end, a stop or a removal, named by their branch, because a worker's activity leaves with it. A worker's activity lives in its record of the workers file as `activity`, and the orchestrator's in `<workers file without .json>.activity.json` next to it, from `WorkerFile.activityURL`. Each keeps its newest 200 entries. `activity.show` answers the orchestrator's activity, or a worker's with `terminal`, and fails for any other terminal as `worker.show` does. It is not an orchestration command, so the orchestrator's socket refuses it.
+
 Read and steer: these commands act only on owned workers, named by terminal, and fail for any other terminal with "terminal N is not a worker of the orchestrator":
 
 ```

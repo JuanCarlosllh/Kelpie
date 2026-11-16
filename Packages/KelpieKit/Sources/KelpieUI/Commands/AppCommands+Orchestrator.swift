@@ -42,11 +42,22 @@ extension AppCommands {
         registerApprovalsAndWorkflows(in: registry, window: window)
         registerProjects(in: registry, window: window, settings: settings)
         registerStartForm(in: registry, window: window)
+        registerActivity(in: registry, window: window)
         registry.register(.newOrchestratorSession) { arguments in
             var rest = arguments
             let force = try rest.takeFlag("force")
             try rest.rejectUnknown()
             try await window.newOrchestratorSession(force: force)
+        }
+    }
+
+    private static func registerActivity(in registry: CommandRegistry, window: MainWindow) {
+        registry.register(answering: .showActivity) { arguments in
+            guard arguments["terminal"] != nil else {
+                try arguments.rejectUnknown()
+                return .activity(window.orchestration?.activity ?? [])
+            }
+            return try .activity(window.ownedWorker(WorkerTarget(arguments: arguments).terminal).0.activity ?? [])
         }
     }
 

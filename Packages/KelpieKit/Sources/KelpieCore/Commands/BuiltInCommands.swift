@@ -106,6 +106,8 @@ public extension CommandDescriptor {
     static let grantApproval = CommandDescriptor(id: "approval.grant", title: "Grant Approval")
     static let refuseApproval = CommandDescriptor(id: "approval.refuse", title: "Refuse Approval")
     static let newOrchestratorSession = CommandDescriptor(id: "orchestrator.new", title: "New Orchestrator Session")
+    /// The record is the user's view of what happened, so the orchestrator's socket refuses it.
+    static let showActivity = CommandDescriptor(id: "activity.show", title: "Show Activity")
     /// The only commands that the orchestrator's socket runs.
     static let orchestration: [CommandDescriptor] = [
         .startWorker, .listWorkers, .showWorker, .sendToWorker, .interruptWorker, .stopWorker, .removeWorker, .stepWorker,

@@ -3,4 +3,7 @@
 public protocol WorkerStoring: AnyObject {
     func load() -> [OwnedWorker]
     func save(_ workers: [OwnedWorker])
+    /// The activity that belongs to no worker.
+    func loadActivity() -> [ActivityEntry]
+    func saveActivity(_ entries: [ActivityEntry])
 }

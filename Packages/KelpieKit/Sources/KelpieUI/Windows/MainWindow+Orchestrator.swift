@@ -10,6 +10,7 @@ public extension MainWindow {
         let orchestration = Orchestration(folder: orchestrator, store: workers, transcripts: transcripts, events: events, repositories: repositories)
         orchestration.onChange = { [weak self] in self?.syncWorkerRows() }
         self.orchestration = orchestration
+        orchestration.noteOrchestrator(.launched(at: Date()))
         workspace.orchestratorFolder = orchestrator.folder
         // A resumed orchestrator loads the workflows plugin from its saved flags, without a new prepare.
         _ = try? orchestrator.prepareWorkflows()
