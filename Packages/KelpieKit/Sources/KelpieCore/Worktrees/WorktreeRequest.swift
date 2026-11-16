@@ -37,11 +37,7 @@ public struct WorktreeRequest: Equatable, Sendable {
         let branch = try rest.removeValue(forKey: "branch").map(Self.branch)
         let checkout = try rest.removeValue(forKey: "sparse").map(WorktreeCheckout.init(sparse:)) ?? .full
         try rest.rejectUnknown()
-        switch [typed, issue, existing].compactMap(\.self).count {
-        case 0: throw .invalidArguments("name, issue or existing is required")
-        case 1: break
-        default: throw .invalidArguments("give only one of name, issue and existing")
-        }
+        try Self.requireOne(of: ["name", "issue", "existing"], in: arguments)
         if let typed {
             try self.init(project: project, source: .name(WorktreeName(typed)), base: base, branch: branch)
         } else if let issue {
@@ -56,6 +52,16 @@ public struct WorktreeRequest: Equatable, Sendable {
             self.init(project: project, source: .existing(name))
         }
         self.checkout = checkout
+    }
+
+    /// `worker.start` takes fewer sources than `worktree.create`, so the caller names the ones it takes.
+    public static func requireOne(of keys: [String], in arguments: [String: String]) throws(CommandError) {
+        let listed = keys.dropLast().joined(separator: ", ")
+        switch keys.count(where: { arguments[$0] != nil }) {
+        case 0: throw .invalidArguments("\(listed) or \(keys.last ?? "") is required")
+        case 1: return
+        default: throw .invalidArguments("give only one of \(listed) and \(keys.last ?? "")")
+        }
     }
 
     private static func base(_ text: String) throws(CommandError) -> String {

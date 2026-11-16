@@ -34,13 +34,14 @@ struct WorkerStartRequestTests {
         (["name": "x", "prompt": "p"], "project is required"),
         (["project": " ", "name": "x", "prompt": "p"], "project is required"),
         (["project": "kelpie", "prompt": "p"], "name or issue is required"),
-        (["project": "kelpie", "name": "x", "issue": "ACME-1", "prompt": "p"], "give name or issue, not both"),
+        (["project": "kelpie", "name": "x", "issue": "ACME-1", "prompt": "p"], "give only one of name and issue"),
         (["project": "kelpie", "name": "x"], "prompt is required"),
         (["project": "kelpie", "name": "x", "prompt": " \n"], "prompt is required"),
         (["project": "kelpie", "name": "x", "prompt": "p", "model": "--dangerously-skip-permissions"], "model must be a model name such as opus or sonnet"),
         (["project": "kelpie", "name": "x", "prompt": "p", "model": "opus sonnet"], "model must be a model name such as opus or sonnet"),
         (["project": "kelpie", "name": "x", "prompt": "p", "mode": "yolo"], "mode must be one of acceptEdits, auto, dontAsk, manual or plan"),
         (["project": "kelpie", "name": "x", "prompt": "p", "terminal": "3"], "unknown argument terminal"),
+        (["project": "kelpie", "existing": "review", "prompt": "p"], "unknown argument existing"),
     ])
     func badArgumentsAreRefused(arguments: [String: String], reason: String) {
         #expect(throws: CommandError.invalidArguments(reason)) { try WorkerStartRequest(arguments: arguments) }
