@@ -45,6 +45,7 @@ public final class WorkspaceModel {
     var isOrchestratorRunning = false
     var isWorkerFormShown = false
     var workerForm = WorkerStartForm()
+    @ObservationIgnored var lastWorktreeSegment: WorktreeForm.Segment?
     var waitingBadge = 0
     var controlPanelFocusRequested = false
     var panes: [PaneID: PaneStrip] = [:]

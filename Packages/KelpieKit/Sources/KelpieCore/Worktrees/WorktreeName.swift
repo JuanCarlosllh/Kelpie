@@ -10,7 +10,16 @@ public struct WorktreeName: Sendable, Equatable {
         guard folder.contains(/[a-z0-9]/) else { throw .invalidArguments("the name needs a letter or a digit") }
         guard folder.utf8.count <= Self.maximumLength else { throw .invalidArguments("the name is too long") }
         self.folder = folder
-        branch = typed.trimmingCharacters(in: .whitespacesAndNewlines).replacing(/\s+/, with: "-")
+        branch = Self.branch(typed)
+    }
+
+    /// A branch of origin opens as the local branch of the same name.
+    public init(existing branch: String) throws(CommandError) {
+        try self.init(branch.hasPrefix("origin/") ? String(branch.dropFirst("origin/".count)) : branch)
+    }
+
+    public static func branch(_ typed: String) -> String {
+        typed.trimmingCharacters(in: .whitespacesAndNewlines).replacing(/\s+/, with: "-")
     }
 
     /// Spaces stay because the branch turns them into dashes.

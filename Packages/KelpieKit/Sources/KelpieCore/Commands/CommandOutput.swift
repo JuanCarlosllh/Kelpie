@@ -8,4 +8,5 @@ public enum CommandOutput: Codable, Sendable, Equatable {
     case projects([ProjectListing])
     case path(String)
     case paths([String])
+    case createdWorktree(CreatedWorktree)
 }

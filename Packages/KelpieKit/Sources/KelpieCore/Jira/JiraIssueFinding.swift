@@ -7,6 +7,8 @@ public protocol JiraIssueFinding: Sendable {
     /// The site's own IDs of the fields that vary between sites.
     func fieldIDs(with credentials: JiraCredentials) async throws(JiraError) -> JiraFieldIDs
     func details(of key: JiraIssueKey, fields: JiraFieldIDs, with credentials: JiraCredentials) async throws(JiraError) -> IssueDetails
+    /// Issues whose key or summary matches the text, best match first.
+    func search(_ text: String, with credentials: JiraCredentials) async throws(JiraError) -> [JiraIssue]
 }
 
 public struct JiraFieldIDs: Equatable, Sendable {

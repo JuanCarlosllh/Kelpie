@@ -1,0 +1,62 @@
+{
+  "sections": [
+    {
+      "id": "hs",
+      "label": "History Search",
+      "sub": "Showing 2 of 2 matching issues",
+      "issues": [
+        {
+          "id": 10002,
+          "img": "/rest/api/2/universal_avatar/view/type/issuetype/avatar/10303?size=medium",
+          "key": "EX-2",
+          "keyHtml": "EX-2",
+          "summary": "Fix the <b>login</b> page",
+          "summaryText": "Fix the login page"
+        },
+        {
+          "id": 10000,
+          "img": "/images/icons/issuetypes/story.png",
+          "key": "EX-1",
+          "keyHtml": "EX-1",
+          "summary": "My <b>Example</b> Issue",
+          "summaryText": "My Example Issue"
+        }
+      ]
+    },
+    {
+      "id": "cs",
+      "label": "Current Search",
+      "sub": "Showing 3 of 3 matching issues",
+      "issues": [
+        {
+          "id": 10000,
+          "img": "/images/icons/issuetypes/story.png",
+          "key": "EX-1",
+          "keyHtml": "EX-1",
+          "summary": "My <b>Example</b> Issue",
+          "summaryText": "My Example Issue"
+        },
+        {
+          "id": 10007,
+          "img": "/images/icons/issuetypes/bug.png",
+          "key": "not a key",
+          "keyHtml": "not a key",
+          "summary": "Broken",
+          "summaryText": "Broken"
+        },
+        {
+          "id": 10009,
+          "img": "/images/icons/issuetypes/task.png",
+          "key": "OPS-9",
+          "keyHtml": "OPS-9",
+          "summary": "Rotate the <b>login</b> keys",
+          "summaryText": "Rotate the login keys"
+        }
+      ]
+    },
+    {
+      "id": "empty",
+      "label": "Nothing"
+    }
+  ]
+}
