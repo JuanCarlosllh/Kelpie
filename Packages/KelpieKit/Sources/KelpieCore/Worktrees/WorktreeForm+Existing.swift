@@ -25,9 +25,11 @@ public extension WorktreeForm {
     }
 
     /// The listed branch the text names, unless another worktree has it checked out.
+    /// `origin/NAME` names a local `NAME`, because the command opens the local branch.
     var existingBranch: ListedBranch? {
         let name = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        return branches.mergedWithOrigin().first { $0.name == name && $0.checkout == nil }
+        let local = name.hasPrefix("origin/") ? String(name.dropFirst("origin/".count)) : nil
+        return branches.mergedWithOrigin().first { ($0.name == name || ($0.location != .origin && $0.name == local)) && $0.checkout == nil }
     }
 
     mutating func pick(_ branch: ListedBranch) {

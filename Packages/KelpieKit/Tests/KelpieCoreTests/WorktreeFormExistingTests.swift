@@ -76,6 +76,15 @@ struct WorktreeFormExistingTests {
         #expect(typed(text).canCreate == enabled)
     }
 
+    // Catches: origin/NAME refused because its local namesake is listed under NAME, though the command opens it
+    @Test(arguments: [("origin/review", true), ("origin/fix-review", true), ("origin/main", false), ("origin/busy", false)])
+    func originAndALocalNameNamesTheListedLocalBranch(text: String, enabled: Bool) {
+        let form = typed(text)
+
+        #expect(form.canCreate == enabled)
+        #expect(form.existingBranch.map { _ in form.arguments } == (enabled ? ["project": "3", "existing": text] : nil))
+    }
+
     @Test func startFromAndBranchNameAreDisabledOnlyInBranch() {
         var form = loaded()
         #expect(!form.isStartFromEnabled)
