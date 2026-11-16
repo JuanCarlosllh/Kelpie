@@ -9,4 +9,16 @@ public extension SettingDescriptor {
         section: .orchestrator, group: "Workers", kind: .choice(WorkerPlacement.allCases.map { SettingChoice($0.rawValue, $0.title) }),
         note: "Where the orchestrator shows its workers: below its terminals, or as a column beside them.", fallback: .string(WorkerPlacement.bottom.rawValue),
     )
+    static let skipWorkerPermissions = SettingDescriptor(
+        key: "orchestrator.skip-worker-permissions", title: "Skip worker permissions", keywords: ["yolo", "dangerously", "bypass", "prompts", "approval"],
+        section: .orchestrator, group: "Workers", kind: .toggle,
+        note: "Starts new workers with --dangerously-skip-permissions, so they run every tool without asking. Only you can turn this on.",
+        fallback: .bool(false),
+    )
+}
+
+public enum WorkerPermissions {
+    public static func skipped(_ values: SettingValues) -> Bool {
+        values.resolved(.skipWorkerPermissions) == .bool(true)
+    }
 }

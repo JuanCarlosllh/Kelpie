@@ -95,7 +95,7 @@ Kelpie makes a new worktree and branch from the project's main branch, and start
 
 - **Write the prompt as a complete brief.** The worker knows nothing of your conversation. A one-line prompt can go as `--prompt "<text>"`.
 - **Give `--issue <KEY or Jira link>` in place of `--name`** when the task has a Jira issue. The branch then comes from the issue's key and summary.
-- **`--model`** takes a Claude model such as `opus` or `sonnet`. **`--mode`** takes `acceptEdits`, `auto`, `dontAsk`, `manual` or `plan`. Leave both out for the user's defaults. Kelpie refuses every mode and flag that skips permissions.
+- **`--model`** takes a Claude model such as `opus` or `sonnet`. **`--mode`** takes `acceptEdits`, `auto`, `dontAsk`, `manual` or `plan`. Leave both out for the user's defaults. Kelpie refuses every mode and flag that skips permissions. Only the user can let workers skip them, in Kelpie's settings.
 - **`--workflow`** names the workflow you follow for this worker, and the user's dashboard shows it.
 - **The worker cap** is the user's setting, 4 by default. A start past it fails with an error that names the cap. Tell the user, and start the worker once another is removed or stopped.
 
