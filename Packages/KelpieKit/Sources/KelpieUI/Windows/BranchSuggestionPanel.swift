@@ -15,16 +15,11 @@ final class BranchSuggestionPanel {
     private let panel = SuggestionPanel<BranchSuggestionRows>(label: "Branch suggestions")
 
     func show(_ list: BranchSuggestionList, below field: NSView) {
-        panel.show(BranchSuggestionRows(list: list), count: list.branches.count, announcement: Self.announcement(of: list), below: field)
+        panel.show(BranchSuggestionRows(list: list), items: list.branches, highlighted: list.highlighted, spoken: \.spoken, below: field)
     }
 
     func hide() {
         panel.hide()
-    }
-
-    private static func announcement(of list: BranchSuggestionList) -> String? {
-        guard let index = list.highlighted, list.branches.indices.contains(index) else { return nil }
-        return "\(list.branches[index].spoken), \(index + 1) of \(list.branches.count)"
     }
 }
 
@@ -39,7 +34,7 @@ private struct BranchSuggestionRows: View {
 
     private func row(_ branch: ListedBranch, isHighlighted: Bool) -> some View {
         let secondary: Color = isHighlighted ? .white : .secondary
-        return Button { list.onPick(branch) } label: {
+        return SuggestionRow(isHighlighted: isHighlighted, spoken: branch.spoken) { list.onPick(branch) } label: {
             HStack(spacing: 6) {
                 Image(systemName: "arrow.triangle.branch").foregroundStyle(secondary).frame(width: 16).accessibilityHidden(true)
                 Text(verbatim: branch.name).lineLimit(1).truncationMode(.middle)
@@ -49,18 +44,9 @@ private struct BranchSuggestionRows: View {
                 }
                 Text(branch.location.title).font(.callout).foregroundStyle(secondary).lineLimit(1)
             }
-            .foregroundStyle(isHighlighted ? .white : .primary)
             .opacity(branch.checkout == nil ? 1 : 0.5)
-            .padding(.horizontal, 6)
-            .frame(height: SuggestionMetrics.rowHeight)
-            .contentShape(Rectangle())
-            .background(isHighlighted ? Color(nsColor: .selectedContentBackgroundColor) : .clear, in: RoundedRectangle(cornerRadius: 4))
         }
-        .buttonStyle(.plain)
         .disabled(branch.checkout != nil)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: branch.spoken))
-        .accessibilityAddTraits(isHighlighted ? .isSelected : [])
     }
 }
 

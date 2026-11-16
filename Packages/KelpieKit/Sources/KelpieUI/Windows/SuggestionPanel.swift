@@ -18,8 +18,9 @@ final class SuggestionPanel<Rows: View> {
         self.label = label
     }
 
-    /// The panel sits outside VoiceOver's focus, so the announcement reads the highlighted row as the arrows move.
-    func show(_ rows: Rows, count: Int, announcement: String?, below field: NSView) {
+    /// The panel sits outside VoiceOver's focus, so an announcement reads the highlighted row as the arrows move.
+    func show<Item>(_ rows: Rows, items: [Item], highlighted: Int?, spoken: (Item) -> String, below field: NSView) {
+        let count = items.count
         guard let parent = field.window, count > 0 else { return hide() }
         let hosting = hosting ?? SuggestionHostingView(rootView: rows)
         hosting.rootView = rows
@@ -31,6 +32,7 @@ final class SuggestionPanel<Rows: View> {
             panel.parent?.removeChildWindow(panel)
             parent.addChildWindow(panel, ordered: .above)
         }
+        let announcement = highlighted.flatMap { items.indices.contains($0) ? "\(spoken(items[$0])), \($0 + 1) of \(count)" : nil }
         if let announcement, announcement != announced {
             announced = announcement
             AccessibilityNotification.Announcement(announcement).post()
@@ -94,5 +96,28 @@ struct SuggestionListBox<ID: Hashable, Row: View>: View {
         .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.separator))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(label)
+    }
+}
+
+/// One row of a suggestion list, highlighted like a selected menu item and read out as one element.
+struct SuggestionRow<Label: View>: View {
+    let isHighlighted: Bool
+    let spoken: String
+    let onPick: () -> Void
+    @ViewBuilder let label: Label
+
+    var body: some View {
+        Button(action: onPick) {
+            label
+                .foregroundStyle(isHighlighted ? .white : .primary)
+                .padding(.horizontal, 6)
+                .frame(height: SuggestionMetrics.rowHeight)
+                .contentShape(Rectangle())
+                .background(isHighlighted ? Color(nsColor: .selectedContentBackgroundColor) : .clear, in: RoundedRectangle(cornerRadius: 4))
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: spoken))
+        .accessibilityAddTraits(isHighlighted ? .isSelected : [])
     }
 }
