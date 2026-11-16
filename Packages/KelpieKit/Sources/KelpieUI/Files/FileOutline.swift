@@ -88,13 +88,16 @@ struct FileOutline: NSViewRepresentable {
                 entries = [:]
                 items = [:]
             }
+            isUpdating = true
+            if animates, !tree.isFixed, !self.tree.isFixed {
+                closeFolders(in: outline, shutIn: tree)
+            }
             let expanded = Set((0 ..< outline.numberOfRows).map(outline.item(atRow:)).filter(outline.isItemExpanded).compactMap { $0 as? String })
             let filled = animates ? expanded.filter { self.tree.children(of: $0) == nil && tree.children(of: $0) != nil } : []
             let open = expanded.subtracting(filled)
             let shown = (0 ..< outline.numberOfRows).compactMap { entry(atRow: $0, in: outline) }
             let selected = outline.selectedRowIndexes.compactMap { outline.item(atRow: $0) }
             self.tree = tree
-            isUpdating = true
             // A drag's hover opens a folder before its rows are read, so it closes and slides open again with them.
             for path in filled {
                 outline.collapseItem(items[path])
@@ -113,6 +116,16 @@ struct FileOutline: NSViewRepresentable {
             }
             isUpdating = false
             showAwaitedRow()
+        }
+
+        /// Folders the tree closed slide shut, deepest first, so Collapse All and a lost folder close as a click does.
+        private func closeFolders(in outline: NSOutlineView, shutIn tree: FileTree) {
+            let shut = (0 ..< outline.numberOfRows).map(outline.item(atRow:)).filter { item in
+                outline.isItemExpanded(item) && (item as? String).map { !tree.isExpanded($0) } == true
+            }
+            for item in shut.reversed() {
+                outline.animator().collapseItem(item)
+            }
         }
 
         /// Folders the outline already showed open come back at once after a reload, and the rest slide open.
