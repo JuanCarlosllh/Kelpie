@@ -37,6 +37,9 @@ struct WorkerDashboardView: View {
     private var content: some View {
         let groups = WorkerDashboard.groups(of: model.workerRows)
         return VStack(alignment: .leading, spacing: 0) {
+            OrchestratorActivityRow(model: model)
+                .padding(.horizontal, 12)
+                .padding(.top, 10)
             if groups.isEmpty, model.cloneRequests.isEmpty {
                 Text("No workers yet. Start one with New Worker, or ask the orchestrator.")
                     .font(.callout)

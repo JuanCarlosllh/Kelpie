@@ -244,6 +244,6 @@ final class OrchestrationEventsTests {
             repositories: NoRepositories(),
         )
 
-        #expect(lines(relaunched.activity) == ["kelpie: Kelpie started (The orchestrator waits again after kelpie wait prints restarted)"])
+        #expect(lines(relaunched.activity) == ["kelpie: Kelpie started"])
     }
 }

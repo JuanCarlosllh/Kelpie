@@ -111,7 +111,7 @@ public struct ActivityEntry: Codable, Equatable, Sendable {
     }
 
     public static func launched(at time: Date) -> Self {
-        Self(actor: .kelpie, line: "Kelpie started", detail: "The orchestrator waits again after kelpie wait prints restarted", at: time)
+        Self(actor: .kelpie, line: "Kelpie started", at: time)
     }
 
     private static func firstLine(_ text: String) -> String? {

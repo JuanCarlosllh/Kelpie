@@ -77,6 +77,8 @@ extension MainWindow {
         }.map { snapshot in
             var snapshot = snapshot
             snapshot.preview = model.preview?.terminal
+            snapshot.previewTab = model.preview?.terminal == nil ? nil : model.previewTab.rawValue
+            snapshot.previewsOrchestrator = model.previewsOrchestrator ? true : nil
             return snapshot
         }
     }

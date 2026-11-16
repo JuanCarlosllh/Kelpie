@@ -71,7 +71,11 @@ public final class WorkspaceModel {
     @ObservationIgnored var sidebarWidth: Double?
     var workerColumnWidth: Double?
     var previewedWorker: SessionID?
-    var preview: WorkerPreview?
+    var previewsOrchestrator = false
+    var previewTab = PreviewRequest.Tab.activity
+    var preview: ShownPreview?
+    @ObservationIgnored var orchestratorActivitySeen: Date?
+    var unseenOrchestratorActivity = 0
     @ObservationIgnored var sidebarHasFocus = false
     @ObservationIgnored weak var window: MainWindow?
     @ObservationIgnored lazy var commands: (CommandDescriptor, [String: String]) -> Void = { [weak self] in self?.window?.run($0, $1) }

@@ -8,6 +8,10 @@ public struct OrchestratorSnapshot: Codable, Sendable, Equatable {
     public let pendingApprovals: Int
     /// The worker terminal that the preview shows, missing while it shows none.
     public var preview: TerminalID?
+    /// activity or terminal while a worker shows.
+    public var previewTab: String?
+    /// True while the preview shows the orchestrator's own activity, missing otherwise.
+    public var previewsOrchestrator: Bool?
 
     public init(
         isSelected: Bool, folder: String, socket: String, terminals: [TerminalID], workers: [WorkerSnapshot] = [], pendingApprovals: Int = 0,

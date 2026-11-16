@@ -26,7 +26,7 @@ final class TerminalStack: NSView {
 
     /// A terminal of another space shown at the right edge, such as a worker's in the orchestrator's space. It stays this stack's subview.
     struct Guest {
-        static let headerHeight = 70.0
+        static let headerHeight = 98.0
         static let preferredWidth = 440.0
 
         /// Nil while the preview shows something other than the terminal.
