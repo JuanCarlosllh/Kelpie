@@ -52,6 +52,14 @@ extension AppCommands {
     }
 
     private static func registerActivity(in registry: CommandRegistry, window: MainWindow) {
+        registry.register(.sendToOrchestrator) { arguments in
+            try arguments.rejectUnknown(allowing: "text")
+            try window.sendToOrchestrator(arguments["text"] ?? "")
+        }
+        registry.register(.interruptOrchestrator) { arguments in
+            try arguments.rejectUnknown()
+            try window.interruptOrchestrator()
+        }
         registry.register(.showOrchestratorView) { arguments in
             try arguments.rejectUnknown(allowing: "view")
             guard let view = arguments["view"].flatMap(OrchestratorView.init(rawValue:)) else {

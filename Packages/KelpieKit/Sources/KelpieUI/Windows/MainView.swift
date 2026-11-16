@@ -75,6 +75,8 @@ public final class WorkspaceModel {
     var previewTab = PreviewRequest.Tab.activity
     var orchestratorView = OrchestratorView.conversation
     var conversation = ConversationState.notStarted
+    var conversationDraft = ""
+    var conversationFailure: String?
     var preview: ShownPreview?
     @ObservationIgnored var orchestratorActivitySeen: Date?
     var unseenOrchestratorActivity = 0

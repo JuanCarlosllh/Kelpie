@@ -27,6 +27,7 @@ struct ConversationView: View {
     var body: some View {
         VStack(spacing: 0) {
             content.frame(maxWidth: .infinity, maxHeight: .infinity)
+            ConversationInput(model: model)
         }
         .background(Color(nsColor: .textBackgroundColor).opacity(0.5))
         .accessibilityElement(children: .contain)

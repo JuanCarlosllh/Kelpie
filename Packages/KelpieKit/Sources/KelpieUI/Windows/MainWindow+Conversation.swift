@@ -49,3 +49,25 @@ extension MainWindow {
         }
     }
 }
+
+extension MainWindow {
+    /// The host pastes the text and presses Return a moment later, as for a worker, also while a turn runs, where Claude Code queues it.
+    func sendToOrchestrator(_ text: String) throws {
+        let (terminal, session) = try orchestratorAgent()
+        try sessions.steer(session, AgentSteer.type(text, to: agents.live[terminal]))
+        Log.orchestrator.info("sent the user's message to the orchestrator")
+    }
+
+    func interruptOrchestrator() throws {
+        let (terminal, session) = try orchestratorAgent()
+        guard let steer = AgentSteer.interrupt(agents.live[terminal]) else { return }
+        sessions.steer(session, steer)
+    }
+
+    private func orchestratorAgent() throws(CommandError) -> (TerminalID, SessionID) {
+        guard let terminal = orchestratorTerminals().first(where: { agents.live[$0] != nil }), let session = workspace.session(of: terminal) else {
+            throw .invalidArguments("the orchestrator has not started")
+        }
+        return (terminal, session)
+    }
+}

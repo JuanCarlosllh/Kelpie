@@ -111,6 +111,9 @@ public extension CommandDescriptor {
     /// What the user looks at, so the orchestrator's socket refuses it.
     static let previewWorker = CommandDescriptor(id: "orchestrator.preview", title: "Preview Worker")
     static let showOrchestratorView = CommandDescriptor(id: "orchestrator.view", title: "Show Conversation or Terminal")
+    /// The user's own messages, so the orchestrator's socket refuses them.
+    static let sendToOrchestrator = CommandDescriptor(id: "orchestrator.send", title: "Send to Orchestrator")
+    static let interruptOrchestrator = CommandDescriptor(id: "orchestrator.interrupt", title: "Interrupt Orchestrator")
     /// The only commands that the orchestrator's socket runs.
     static let orchestration: [CommandDescriptor] = [
         .startWorker, .listWorkers, .showWorker, .sendToWorker, .interruptWorker, .stopWorker, .removeWorker, .stepWorker,

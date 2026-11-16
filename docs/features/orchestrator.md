@@ -199,6 +199,15 @@ bin/kelpie invoke orchestrator.view view=conversation|terminal
 
 `ConversationView` covers the panes of the space in a hosting view of `TerminalStack`, which then hides their strips, dividers and surfaces and gives none of them the keys, so nothing typed reaches the hidden terminal. `Conversation` in KelpieCore turns the lines of the orchestrator's transcript into items: the user's messages, the orchestrator's text replies, and the tool calls that run between two replies, collapsed into one line such as "Used 3 tools · Atlassian, Bash" that expands to one line per call. A `kelpie` call is left out, because the activity records what it did, and so are the wake-ups of `kelpie wait`, caveats, reminders, meta lines, tool results and the lines of subagents. A slash command the user typed shows as theirs, such as "/review KEL-1". `ClaudeTranscripts.conversation(of:after:)` finds the file of the orchestrator agent's session as `lastMessage` does and reads its last 8 MiB, without the line the cut leaves. While the view shows, `followConversation` in `MainWindow+Conversation` asks every second and parses only when the file grew, and it follows the new session after New Session. A reply that names a worker by its issue key or branch gets a chip for that worker, orange while it needs the user, which shows it in the preview. Before the orchestrator starts the view says so, and when Kelpie cannot read the transcript it says so and offers Show Terminal. `state` reports `view` on `orchestrator`, `conversation` or `terminal`.
 
+Conversation input: the user types to the orchestrator in `ConversationInput` under the conversation, never into its hidden terminal, which is why Kelpie may type there, as `docs/adr/0006` explains:
+
+```
+bin/kelpie invoke orchestrator.send text=TEXT
+bin/kelpie invoke orchestrator.interrupt
+```
+
+Return sends and Shift-Return adds a line. `orchestrator.send` steers the orchestrator's session host with `AgentSteer.type`, which pastes the text and presses Return 150 ms later as `worker.send` does, but in any state but waiting, so a message sent while a turn runs queues in Claude Code as typed text does. A waiting orchestrator refuses it, because the text could answer its prompt, and the field says to answer the prompt first. A slash command passes through as typed. Text the user left unsent in the terminal's own input box goes with the next message. The draft lives in the window's model, so it survives the switch to Terminal and back, and it clears only once the host took the text. Interrupt sends Escape through `AgentSteer.interrupt` and is disabled while no turn runs. Neither command is an orchestration command, so the orchestrator's socket refuses both.
+
 Preview: the orchestrator's space shows one worker's real terminal at its right edge, while the terminal stays in its worktree's space, as `docs/adr/0005` decides:
 
 ```

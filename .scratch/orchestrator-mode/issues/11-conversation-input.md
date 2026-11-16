@@ -4,12 +4,12 @@
 
 **Blocked by:** 10
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Return sends, and Shift-Return adds a line.
-- [ ] A message sent while the orchestrator runs queues, as Claude Code queues typed text.
-- [ ] A slash command passes through as typed.
-- [ ] Interrupt sends Escape and is disabled while the orchestrator is idle.
-- [ ] Text the user typed into the terminal and did not submit is not lost.
-- [ ] The draft survives switching to Terminal and back.
-- [ ] `orchestrator.md` describes the input and when it types into the terminal.
+- [x] Return sends, and Shift-Return adds a line.
+- [x] A message sent while the orchestrator runs queues, as Claude Code queues typed text.
+- [x] A slash command passes through as typed.
+- [x] Interrupt sends Escape and is disabled while the orchestrator is idle.
+- [x] Text the user typed into the terminal and did not submit is not lost.
+- [x] The draft survives switching to Terminal and back.
+- [x] `orchestrator.md` describes the input and when it types into the terminal.
