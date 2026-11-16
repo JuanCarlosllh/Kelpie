@@ -10,15 +10,17 @@ struct WorktreeSourceField: NSViewRepresentable {
     let onEdit: (String) -> Void
     let onSubmit: () -> Void
     let onCancel: () -> Void
+    var accepting: (String) -> String = WorktreeForm.accepted
+    var takesFocus = true
 
-    static func makeField() -> NSTextField {
-        let field = FocusedTextField()
-        field.formatter = WorktreeNameFormatter()
+    static func makeField(accepting: @escaping (String) -> String = WorktreeForm.accepted, takesFocus: Bool = true) -> NSTextField {
+        let field = takesFocus ? FocusedTextField() : NSTextField()
+        field.formatter = WorktreeNameFormatter(accepting: accepting)
         return field
     }
 
     func makeNSView(context: Context) -> NSTextField {
-        let field = Self.makeField()
+        let field = Self.makeField(accepting: accepting, takesFocus: takesFocus)
         field.delegate = context.coordinator
         return field
     }
@@ -71,6 +73,18 @@ private final class FocusedTextField: NSTextField {
 }
 
 final class WorktreeNameFormatter: Formatter {
+    private let accepting: (String) -> String
+
+    init(accepting: @escaping (String) -> String) {
+        self.accepting = accepting
+        super.init()
+    }
+
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) {
+        fatalError("not decoded from a nib")
+    }
+
     override func string(for obj: Any?) -> String? {
         obj as? String
     }
@@ -92,7 +106,7 @@ final class WorktreeNameFormatter: Formatter {
         errorDescription _: AutoreleasingUnsafeMutablePointer<NSString?>?,
     ) -> Bool {
         let partial = partialStringPtr.pointee
-        let kept = WorktreeForm.accepted(partial as String)
+        let kept = accepting(partial as String)
         guard kept.utf16.count != partial.length else { return true }
         let caret = proposedSelRangePtr.map { WorktreeName.typeable(partial.substring(to: $0.pointee.location)).utf16.count }
         partialStringPtr.pointee = kept as NSString
