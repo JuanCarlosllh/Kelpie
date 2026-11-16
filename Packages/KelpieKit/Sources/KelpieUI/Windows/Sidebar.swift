@@ -24,9 +24,9 @@ struct Sidebar: View {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 0) {
                     controlPanelItem(isSelected: shown == SidebarRow.controlPanelID)
-                    SidebarItem(isSelected: shown == SidebarRow.orchestratorID, isEmphasized: isEmphasized) {
+                    SidebarItem(isSelected: shown == SidebarRow.orchestratorID, isEmphasized: isEmphasized, tint: .orchestrator) {
                         SpaceAgents(model: model, space: .orchestrator, indent: 0) {
-                            Label("Orchestrator", systemImage: "point.3.connected.trianglepath.dotted")
+                            OrchestratorSidebarRow(header: OrchestratorHeader(agent: model.orchestratorAgent, rows: model.workerRows, cap: model.workerCap))
                         }
                     }
                     .onTapGesture { leave(to: .orchestrator) }

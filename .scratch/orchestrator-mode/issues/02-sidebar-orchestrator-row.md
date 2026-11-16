@@ -4,10 +4,10 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The row shows the orchestrator's agent state icon in indigo.
-- [ ] It shows the number of owned workers, hidden at zero.
-- [ ] It shows an orange count of workers that need the user, hidden at zero.
-- [ ] The selected row uses the indigo accent.
-- [ ] `sidebar.md` describes the row.
+- [x] The row shows the orchestrator's agent state icon in indigo.
+- [x] It shows the number of owned workers, hidden at zero.
+- [x] It shows an orange count of workers that need the user, hidden at zero.
+- [x] The selected row uses the indigo accent.
+- [x] `sidebar.md` describes the row.
