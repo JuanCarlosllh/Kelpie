@@ -26,12 +26,13 @@ public struct WorktreeForm: Equatable, Sendable {
     public private(set) var lookup: String?
     public private(set) var isCreating = false
     /// Why the last creation failed.
-    public private(set) var failure: String?
+    public internal(set) var failure: String?
     /// Overrides the branch the source gives, and stays empty to keep it.
     public private(set) var branchName = ""
     private var texts: [Segment: String] = [:]
     var smartNote: String?
     var smartSearch = SmartSearch()
+    var sparse = SparseChoice()
 
     public init(project: ProjectID, hasTracker: Bool, lastSegment: Segment? = nil) {
         self.project = project
@@ -48,7 +49,7 @@ public struct WorktreeForm: Equatable, Sendable {
     }
 
     public var canCreate: Bool {
-        !isCreating && createdNote == nil && !trimmedText.isEmpty && !JiraIssueInput.classify(text).isLink
+        !isCreating && createdNote == nil && !trimmedText.isEmpty && !JiraIssueInput.classify(text).isLink && hasCheckoutToCreate
     }
 
     public var arguments: [String: String] {
@@ -58,6 +59,7 @@ public struct WorktreeForm: Equatable, Sendable {
         if !base.isEmpty, base != defaultBase { arguments["base"] = base }
         let branch = branchName.trimmingCharacters(in: .whitespacesAndNewlines)
         if !branch.isEmpty { arguments["branch"] = branch }
+        if let sparseArgument { arguments["sparse"] = sparseArgument }
         return arguments
     }
 
