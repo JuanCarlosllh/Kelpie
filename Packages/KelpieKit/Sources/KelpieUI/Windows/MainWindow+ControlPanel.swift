@@ -42,9 +42,8 @@ extension MainWindow {
         controlPanel.cards = controlPanel.isShown ? controlPanelCards() : []
         if model.controlPanel != controlPanel { model.controlPanel = controlPanel }
         guard controlPanel.isShown else { return }
-        window.title = CommandDescriptor.showControlPanel.title
         let waiting = agents.live.values.count { $0.state == .waiting }
-        window.subtitle = waiting > 0 ? "\(waiting) waiting" : ""
+        window.show(WindowTitle(title: CommandDescriptor.showControlPanel.title, subtitle: waiting > 0 ? "\(waiting) waiting" : ""))
     }
 
     func noteAgent(_ current: AgentStatus?, after previous: AgentStatus?, of id: TerminalID) {

@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import KelpieCore
 
 struct WindowTitle: Equatable {
@@ -20,5 +20,20 @@ extension WindowTitle {
             let worktree = project.flatMap { workspace.worktrees(of: $0.id).first { $0.path == path } }
             self.init(title: "\(project?.name ?? "")/\(URL(fileURLWithPath: path).lastPathComponent)", subtitle: worktree?.checkout ?? "")
         }
+    }
+}
+
+extension NSWindow {
+    /// Setting an equal title still makes AppKit lay out the toolbar.
+    func show(_ shown: WindowTitle) {
+        if title != shown.title { title = shown.title }
+        if subtitle != shown.subtitle { subtitle = shown.subtitle }
+    }
+}
+
+extension WorkspaceModel {
+    /// An observed property tells its views of every assignment, also of an equal value.
+    func set<Value: Equatable>(_ path: ReferenceWritableKeyPath<WorkspaceModel, Value>, to value: Value) {
+        if self[keyPath: path] != value { self[keyPath: path] = value }
     }
 }

@@ -2,12 +2,15 @@ import Foundation
 
 public struct JiraIssueKey: Hashable, Comparable, Sendable, Codable, CustomStringConvertible {
     public let rawValue: String
+    /// A regex literal in a function is parsed again on each call, and the sidebar asks for every branch on each refresh.
+    private nonisolated(unsafe) static let whole = /[A-Z][A-Z0-9_]+-[1-9][0-9]*/
+    private nonisolated(unsafe) static let inBranch = /(?:^|[^A-Za-z0-9])([A-Z][A-Z0-9_]+-[1-9][0-9]*)(?![0-9])/
 
     public var description: String { rawValue }
 
     public init?(_ text: String) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let match = trimmed.wholeMatch(of: /[A-Z][A-Z0-9_]+-[1-9][0-9]*/) else { return nil }
+        guard let match = trimmed.wholeMatch(of: Self.whole) else { return nil }
         rawValue = String(match.output)
     }
 
@@ -30,7 +33,7 @@ public struct JiraIssueKey: Hashable, Comparable, Sendable, Codable, CustomStrin
 
     public static func candidates(in branch: String) -> [JiraIssueKey] {
         var seen = Set<JiraIssueKey>()
-        return branch.matches(of: /(?:^|[^A-Za-z0-9])([A-Z][A-Z0-9_]+-[1-9][0-9]*)(?![0-9])/).compactMap { match in
+        return branch.matches(of: inBranch).compactMap { match in
             guard let key = JiraIssueKey(String(match.output.1)), seen.insert(key).inserted else { return nil }
             return key
         }

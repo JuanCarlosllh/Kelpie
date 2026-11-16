@@ -48,7 +48,9 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
         back.validate()
         forward.validate()
     }
+    /// Validation makes AppKit lay out the whole toolbar, so an unchanged answer is not sent again.
 
+        guard canGoBack != self.canGoBack || canGoForward != self.canGoForward else { return }
     func toolbarDefaultItemIdentifiers(_: NSToolbar) -> [NSToolbarItem.Identifier] {
         [
             Self.sidebarToggle, .sidebarTrackingSeparator, Self.history, .flexibleSpace, Self.waiting, Self.claudeUsage,

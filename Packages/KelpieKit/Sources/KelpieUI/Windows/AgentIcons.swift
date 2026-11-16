@@ -98,18 +98,82 @@ struct ProgramIcon: View {
     }
 }
 
-private struct RunningArc: View {
+private struct RunningArc: NSViewRepresentable {
     let size: Double
     let color: Color
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    var body: some View {
-        TimelineView(.animation(paused: reduceMotion)) { context in
-            Circle()
-                .trim(from: 0, to: 0.7)
-                .stroke(color, style: StrokeStyle(lineWidth: size / 5.5, lineCap: .round))
-                .rotationEffect(.degrees(reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1) * 360))
-                .padding(size / 11)
-        }
+    func makeNSView(context _: Context) -> ArcView {
+        ArcView()
+    }
+
+    func updateNSView(_ view: ArcView, context _: Context) {
+        view.show(size: size, color: NSColor(color), spins: !reduceMotion)
+    }
+}
+
+/// Core Animation turns the arc in the render server. A SwiftUI timeline made the window lay out its views on every frame.
+private final class ArcView: NSView {
+    private let arc = CAShapeLayer()
+    private var color = NSColor.secondaryLabelColor
+    private var inset = 0.0
+    private var spins = false
+
+    override var isFlipped: Bool { true }
+    override var wantsUpdateLayer: Bool { true }
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        arc.fillColor = nil
+        arc.lineCap = .round
+        arc.strokeEnd = 0.7
+        layer?.addSublayer(arc)
+    }
+
+    required init?(coder _: NSCoder) {
+        nil
+    }
+
+    func show(size: Double, color: NSColor, spins: Bool) {
+        self.color = color
+        self.spins = spins
+        inset = size / 11
+        arc.lineWidth = size / 5.5
+        needsLayout = true
+        needsDisplay = true
+    }
+
+    override func layout() {
+        super.layout()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        arc.frame = bounds
+        arc.path = CGPath(ellipseIn: bounds.insetBy(dx: inset, dy: inset), transform: nil)
+        CATransaction.commit()
+        spin()
+    }
+
+    override func updateLayer() {
+        arc.strokeColor = color.cgColor
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        spin()
+    }
+
+    private func spin() {
+        guard spins, window != nil else { return arc.removeAnimation(forKey: "spin") }
+        guard arc.animation(forKey: "spin") == nil else { return }
+        let turn = CABasicAnimation(keyPath: "transform.rotation.z")
+        turn.fromValue = 0
+        turn.toValue = 2 * Double.pi
+        turn.duration = 1
+        turn.repeatCount = .infinity
+        turn.isRemovedOnCompletion = false
+        // Every arc reads its angle from the same clock, so two of them turn together.
+        turn.timeOffset = CACurrentMediaTime().truncatingRemainder(dividingBy: 1)
+        arc.add(turn, forKey: "spin")
     }
 }

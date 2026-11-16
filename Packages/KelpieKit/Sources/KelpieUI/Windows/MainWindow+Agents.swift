@@ -21,7 +21,7 @@ extension MainWindow {
     }
 
     func syncAgents() {
-        model.agents = agentLines()
+        model.set(\.agents, to: agentLines())
         syncWorkerRows()
     }
 

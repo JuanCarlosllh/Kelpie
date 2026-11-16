@@ -38,8 +38,10 @@ struct AgentLine: Identifiable, Equatable {
 
     /// Agents put a status glyph such as ✳ before their title, and the line already shows the agent mark.
     static func withoutGlyph(_ title: String) -> String {
-        title.replacing(/^[^\p{L}\p{N}~\/.(\[]+\s+/, with: "")
+        title.replacing(glyph, with: "")
     }
+
+    private nonisolated(unsafe) static let glyph = /^[^\p{L}\p{N}~\/.(\[]+\s+/
 
     static func lines(of terminals: [TerminalID], titles: [TerminalID: String], agents: [TerminalID: AgentStatus]) -> [AgentLine] {
         terminals.compactMap { id in agents[id].map { AgentLine(terminal: id, title: titles[id] ?? "Terminal", status: $0) } }

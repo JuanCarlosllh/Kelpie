@@ -250,24 +250,22 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         let layout = workspace.layout(of: workspace.selected)
         let keepsSidebarFocus = model.sidebarHasFocus && workspace.selected != model.selected
         stack.show(layout, views: tabs.views(of: layout.terminals), takesFocus: !keepsSidebarFocus && !controlPanel.isShown)
-        let title = WindowTitle(of: workspace.selected, in: workspace)
-        window.title = title.title
-        window.subtitle = title.subtitle
-        model.projects = workspace.projects
-        model.selected = workspace.selected
-        model.missing = Set(workspace.projects.filter { !Folder.exists($0.folder) }.map(\.id))
-        model.repositories = repositoryRows()
+        if !controlPanel.isShown { window.show(WindowTitle(of: workspace.selected, in: workspace)) }
+        model.set(\.projects, to: workspace.projects)
+        model.set(\.selected, to: workspace.selected)
+        model.set(\.missing, to: Set(workspace.projects.filter { !Folder.exists($0.folder) }.map(\.id)))
+        model.set(\.repositories, to: repositoryRows())
         updatePullRequestPanel()
         updateSourceControlPanel()
         updateIssuePanel()
         syncExtensions()
-        model.busy = worktreeTasks.busy
+        model.set(\.busy, to: worktreeTasks.busy)
         syncAgents()
         syncControlPanel()
         showFiles()
-        model.panes = layout.panes.reduce(into: [:]) { strips, pane in
+        model.set(\.panes, to: layout.panes.reduce(into: [:]) { strips, pane in
             strips[pane.id] = PaneStrip(tabs: pane.tabs.map(tab), selected: pane.selected, isFocused: pane.id == layout.focused)
-        }
+        })
         saveLayout()
     }
 }
