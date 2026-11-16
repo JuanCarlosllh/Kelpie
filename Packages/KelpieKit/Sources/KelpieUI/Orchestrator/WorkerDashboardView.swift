@@ -106,16 +106,18 @@ struct WorkerDashboardView: View {
 }
 
 struct WorkerRowView: View {
-    private static let dot = 7.0
+    private static let indent = 23.0
 
     let row: WorkerRow
     let model: WorkspaceModel
     @State private var isHovered = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             opener
-            if let approval = row.approval { ApprovalBox(terminal: row.id, approval: approval, model: model).padding(.leading, 23).id(approval.raised) }
+            WorkerChips(space: space, model: model).padding(.leading, Self.indent)
+            if let approval = row
+                .approval { ApprovalBox(terminal: row.id, approval: approval, model: model).padding(.leading, Self.indent).id(approval.raised) }
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
@@ -124,35 +126,49 @@ struct WorkerRowView: View {
         .onHover { isHovered = $0 }
     }
 
+    private var space: Space {
+        .worktree(row.worker.worktree)
+    }
+
+    private var title: WorkerTitle {
+        let issue = model.jiraIssue(of: space).map { WorkerTitle.Issue(key: $0.issue.key.rawValue, summary: $0.issue.summary) }
+        return WorkerTitle(branch: row.worker.branch, issue: issue)
+    }
+
+    private var isBeside: Bool {
+        model.workerPlacement.isBeside
+    }
+
     private var opener: some View {
         let worker = row.worker
+        let title = title
         return Button { model.selectAgent(row.id) } label: {
             HStack(alignment: .top, spacing: 10) {
                 stateIcon.padding(.top, 2)
                 VStack(alignment: .leading, spacing: 3) {
-                    HStack(spacing: 6) {
-                        Circle().fill(colour).frame(width: Self.dot, height: Self.dot)
-                        Text(worker.project)
-                            .font(.callout.weight(.semibold))
-                            .lineLimit(1)
-                        Spacer(minLength: 4)
-                        pullRequest
-                        age
-                    }
-                    HStack(spacing: 6) {
-                        Text(worker.branch)
-                            .font(.callout.monospaced())
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(title.lead)
+                            .font(.callout.monospaced().weight(.bold))
                             .lineLimit(1)
                             .truncationMode(.middle)
-                        if let progress, !model.workerPlacement.isBeside { tag(progress) }
+                        if let summary = title.summary, !isBeside { Text(summary).font(.callout.weight(.semibold)).lineLimit(1) }
+                        Spacer(minLength: 4)
+                        age
                     }
-                    .padding(.leading, Self.dot + 6)
-                    if let progress, model.workerPlacement.isBeside { tag(progress).padding(.leading, Self.dot + 6) }
+                    if let summary = title.summary, isBeside { Text(summary).font(.callout.weight(.semibold)).lineLimit(1) }
+                    HStack(spacing: 6) {
+                        Circle().fill(colour).frame(width: 7, height: 7)
+                        Text(worker.project).lineLimit(1)
+                        if let branch = title.branch { Text(branch).monospaced().lineLimit(1).truncationMode(.middle) }
+                        if let progress, !isBeside { tag(progress) }
+                    }
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    if let progress, isBeside { tag(progress) }
                     Text(worker.lastMessageLine ?? "No finished turn yet")
                         .font(.callout)
                         .foregroundStyle(worker.lastMessageLine == nil ? .tertiary : .secondary)
-                        .lineLimit(model.workerPlacement.isBeside ? 2 : 1)
-                        .padding(.leading, Self.dot + 6)
+                        .lineLimit(isBeside ? 2 : 1)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -160,8 +176,8 @@ struct WorkerRowView: View {
         }
         .buttonStyle(.plain)
         .clickable()
-        .help("Open the terminal of the worker on \(worker.branch)")
-        .accessibilityLabel(spokenLabel)
+        .help("Open the terminal of \(title.lead)")
+        .accessibilityLabel(spokenLabel(title))
         .accessibilityHint("Opens its space and terminal")
         .contextMenu { menu }
         .accessibilityActions { menu }
@@ -195,23 +211,14 @@ struct WorkerRowView: View {
         }
     }
 
-    @ViewBuilder private var pullRequest: some View {
-        let space = Space.worktree(row.worker.worktree)
-        if let pullRequest = model.pullRequest(of: space) {
-            Chip {
-                PullRequestBadge(pullRequest: pullRequest, space: space, model: model)
-                Text("#\(pullRequest.number)")
-            }
-        }
-    }
-
     private func tag(_ text: String) -> some View {
         Text(text)
             .font(.caption.weight(.medium))
             .lineLimit(1)
             .padding(.horizontal, 6)
             .padding(.vertical, 1)
-            .background(Color.accentColor.opacity(0.14), in: .rect(cornerRadius: 5, style: .continuous))
+            .foregroundStyle(Color.orchestrator)
+            .background(Color.orchestrator.opacity(0.14), in: .rect(cornerRadius: 5, style: .continuous))
     }
 
     /// Such as "kit › review", or only the step when the worker started without a workflow.
@@ -229,9 +236,9 @@ struct WorkerRowView: View {
         return isHovered ? Color.primary.opacity(0.07) : Color(nsColor: .controlBackgroundColor)
     }
 
-    private var spokenLabel: String {
+    private func spokenLabel(_ title: WorkerTitle) -> String {
         let worker = row.worker
-        let parts = [worker.project, worker.branch, worker.agent?.spokenName ?? "no agent", progress, worker.lastMessageLine]
+        let parts = [title.spoken, worker.project, worker.agent?.spokenName ?? "no agent", progress, worker.lastMessageLine]
         return parts.compactMap(\.self).joined(separator: ", ")
     }
 }
