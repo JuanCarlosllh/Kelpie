@@ -110,6 +110,7 @@ private final class ScriptedTracker: IssueTracking {
 
     func branchIssue(_: String) -> BranchIssue { .none }
     func icon(at _: URL) -> NSImage? { nil }
+    func search(_: String) async throws(IssueError) -> [IssueSuggestion] { [] }
 
     func release(_ key: String) {
         gates.removeValue(forKey: key)?.resume()
@@ -226,6 +227,7 @@ private final class CatalogJira: JiraIssueFinding, @unchecked Sendable {
     }
 
     func icon(at _: URL, with _: JiraCredentials) async throws(JiraError) -> Data { Data() }
+    func search(_: String, with _: JiraCredentials) async throws(JiraError) -> [JiraIssue] { [] }
 
     func fieldIDs(with _: JiraCredentials) async throws(JiraError) -> JiraFieldIDs {
         let fails = lock.withLock { () -> Bool in

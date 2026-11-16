@@ -27,8 +27,11 @@ public struct WorktreeForm: Equatable, Sendable {
     public private(set) var isCreating = false
     /// Why the last creation failed.
     public private(set) var failure: String?
+    /// Overrides the branch the source gives, and stays empty to keep it.
+    public private(set) var branchName = ""
     private var texts: [Segment: String] = [:]
-    private var smartNote: String?
+    var smartNote: String?
+    var smartSearch = SmartSearch()
 
     public init(project: ProjectID, hasTracker: Bool, lastSegment: Segment? = nil) {
         self.project = project
@@ -41,7 +44,7 @@ public struct WorktreeForm: Equatable, Sendable {
 
     /// The issue summary, why the issue could not be found, or a lookup in progress.
     public var note: String? {
-        segment == .smart ? smartNote : nil
+        segment == .smart ? smartNote ?? smartSearch.problem?.description : nil
     }
 
     public var canCreate: Bool {
@@ -53,7 +56,18 @@ public struct WorktreeForm: Equatable, Sendable {
         var arguments = ["project": String(project.rawValue), source: trimmedText]
         let base = base.trimmingCharacters(in: .whitespacesAndNewlines)
         if !base.isEmpty, base != defaultBase { arguments["base"] = base }
+        let branch = branchName.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !branch.isEmpty { arguments["branch"] = branch }
         return arguments
+    }
+
+    /// A key sent as an issue gets its slug from the tracker only on creation.
+    public var branchNamePlaceholder: String {
+        switch JiraIssueInput.classify(trimmedText) {
+        case let .key(key) where segment == .smart: "\(key)/…"
+        case .link: "From the issue"
+        case .key, .name: (try? WorktreeName(trimmedText))?.branch ?? (segment == .smart ? "From the issue" : "Same as the name")
+        }
     }
 
     /// A base that names a listed branch was picked, so the whole list stays on offer.
@@ -95,6 +109,7 @@ public struct WorktreeForm: Equatable, Sendable {
         texts[segment] = kept
         failure = nil
         guard segment == .smart else { return }
+        smartSearch.isDismissed = false
         lookup = isIssue ? kept : nil
         smartNote = isIssue ? "Looking up the issue…" : nil
     }
@@ -107,11 +122,17 @@ public struct WorktreeForm: Equatable, Sendable {
         case let .success(found):
             texts[.smart] = found.branch
             smartNote = found.summary ?? found.note
+            smartSearch.picked = found.branch
         case let .failure(.invalidArguments(reason)):
             smartNote = reason
         case .failure(.unknown):
             smartNote = "the issue could not be looked up"
         }
+    }
+
+    public mutating func editBranchName(_ text: String) {
+        branchName = WorktreeName.typeable(text)
+        failure = nil
     }
 
     public mutating func startCreating() {

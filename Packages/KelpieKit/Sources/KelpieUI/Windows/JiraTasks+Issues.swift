@@ -22,6 +22,12 @@ extension JiraTasks: IssueTracking {
         return try await readDetails(of: key)
     }
 
+    func search(_ text: String) async throws(IssueError) -> [IssueSuggestion] {
+        try await searchIssues(text).map { issue in
+            IssueSuggestion(issue: summary(of: issue), branch: JiraBranchName.make(key: issue.key, summary: issue.summary))
+        }
+    }
+
     private func summary(of issue: JiraIssue) -> IssueSummary {
         IssueSummary(
             key: issue.key.rawValue,

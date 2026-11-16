@@ -10,15 +10,18 @@ struct WorktreeSourceField: NSViewRepresentable {
     let onEdit: (String) -> Void
     let onSubmit: () -> Void
     let onCancel: () -> Void
+    var accepting: (String) -> String = WorktreeForm.accepted
+    var takesFocus = true
+    var issueList: IssueSuggestionList?
 
-    static func makeField() -> NSTextField {
-        let field = FocusedTextField()
-        field.formatter = WorktreeNameFormatter()
+    static func makeField(accepting: @escaping (String) -> String = WorktreeForm.accepted, takesFocus: Bool = true) -> NSTextField {
+        let field = takesFocus ? FocusedTextField() : NSTextField()
+        field.formatter = WorktreeNameFormatter(accepting: accepting)
         return field
     }
 
     func makeNSView(context: Context) -> NSTextField {
-        let field = Self.makeField()
+        let field = Self.makeField(accepting: accepting, takesFocus: takesFocus)
         field.delegate = context.coordinator
         return field
     }
@@ -28,6 +31,15 @@ struct WorktreeSourceField: NSViewRepresentable {
         if field.stringValue != text { field.stringValue = text }
         field.placeholderString = prompt
         field.setAccessibilityLabel(label)
+        if let issueList, !issueList.suggestions.isEmpty {
+            context.coordinator.suggestions.show(issueList, below: field)
+        } else {
+            context.coordinator.suggestions.hide()
+        }
+    }
+
+    static func dismantleNSView(_: NSTextField, coordinator: Coordinator) {
+        coordinator.suggestions.hide()
     }
 
     func makeCoordinator() -> Coordinator {
@@ -37,6 +49,7 @@ struct WorktreeSourceField: NSViewRepresentable {
     @MainActor
     final class Coordinator: NSObject, NSTextFieldDelegate {
         var parent: WorktreeSourceField
+        let suggestions = IssueSuggestionPanel()
 
         init(parent: WorktreeSourceField) {
             self.parent = parent
@@ -50,6 +63,8 @@ struct WorktreeSourceField: NSViewRepresentable {
         /// The field editor would otherwise take Return and Escape before the sheet's buttons see them.
         func control(_: NSControl, textView _: NSTextView, doCommandBy selector: Selector) -> Bool {
             switch selector {
+            case #selector(NSResponder.moveUp(_:)): return parent.issueList?.onMove(-1) ?? false
+            case #selector(NSResponder.moveDown(_:)): return parent.issueList?.onMove(1) ?? false
             case #selector(NSResponder.insertNewline(_:)): parent.onSubmit()
             case #selector(NSResponder.cancelOperation(_:)): parent.onCancel()
             default: return false
@@ -71,6 +86,18 @@ private final class FocusedTextField: NSTextField {
 }
 
 final class WorktreeNameFormatter: Formatter {
+    private let accepting: (String) -> String
+
+    init(accepting: @escaping (String) -> String) {
+        self.accepting = accepting
+        super.init()
+    }
+
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) {
+        fatalError("not decoded from a nib")
+    }
+
     override func string(for obj: Any?) -> String? {
         obj as? String
     }
@@ -92,7 +119,7 @@ final class WorktreeNameFormatter: Formatter {
         errorDescription _: AutoreleasingUnsafeMutablePointer<NSString?>?,
     ) -> Bool {
         let partial = partialStringPtr.pointee
-        let kept = WorktreeForm.accepted(partial as String)
+        let kept = accepting(partial as String)
         guard kept.utf16.count != partial.length else { return true }
         let caret = proposedSelRangePtr.map { WorktreeName.typeable(partial.substring(to: $0.pointee.location)).utf16.count }
         partialStringPtr.pointee = kept as NSString

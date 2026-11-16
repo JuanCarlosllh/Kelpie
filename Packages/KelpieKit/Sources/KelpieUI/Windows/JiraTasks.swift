@@ -59,7 +59,43 @@ final class JiraTasks {
         guard !due.isEmpty || !missingIcons.isEmpty, let credentials = await credentials(), started == generation else { return }
         if !due.isEmpty { await ask(due, with: credentials, generation: started) }
         guard started == generation else { return }
-        await fetchIcons(with: credentials, generation: started)
+        await fetchIcons(missingIcons, with: credentials, generation: started)
+    }
+
+    /// Shares the refresh's backoff and `Retry-After`, since both ask the same site.
+    func searchIssues(_ text: String) async throws(IssueError) -> [JiraIssue] {
+        let started = generation
+        guard let credentials = await credentials(), started == generation else {
+            if account?.keychainAccount == nil || lacksToken { throw IssueError(Self.searchSetup, settings: "jira") }
+            throw IssueError(problem ?? Self.accountChanged)
+        }
+        if refresh.isWaiting(at: .now), let error = refresh.lastError { throw Self.issueError(error) }
+        let finder = finder
+        let outcome = await Task { () -> Result<[JiraIssue], JiraError> in
+            do throws(JiraError) { return try await .success(finder.search(text, with: credentials)) } catch { return .failure(error) }
+        }.value
+        guard started == generation else { throw IssueError(Self.accountChanged) }
+        switch outcome {
+        case let .success(issues):
+            refresh.apply([:], asked: [], at: .now)
+            problem = nil
+            await fetchIcons(Set(issues.compactMap(\.typeIcon)), with: credentials, generation: started)
+            return issues
+        case let .failure(error):
+            if refresh.fail(error, at: .now) {
+                Log.jira.error("Jira search failed: \(error.description, privacy: .public)")
+            }
+            problem = error.description
+            throw Self.issueError(error)
+        }
+    }
+
+    static let searchSetup = "Add the site, email and API token in Settings > Jira to search issues."
+    private static let accountChanged = "the Jira account changed"
+
+    private static func issueError(_ error: JiraError) -> IssueError {
+        let wait: Duration? = if case let .rateLimited(retryAfter) = error { retryAfter } else { nil }
+        return IssueError(error.description, retryAfter: wait)
     }
 
     func issue(forBranch branch: String) -> JiraIssue? {
@@ -188,8 +224,8 @@ final class JiraTasks {
         Set(refresh.issues.values.compactMap(\.typeIcon)).subtracting(iconsAsked)
     }
 
-    private func fetchIcons(with credentials: JiraCredentials, generation started: Int) async {
-        let urls = missingIcons
+    private func fetchIcons(_ wanted: Set<URL>, with credentials: JiraCredentials, generation started: Int) async {
+        let urls = wanted.subtracting(iconsAsked)
         guard !urls.isEmpty else { return }
         iconsAsked.formUnion(urls)
         let finder = finder
