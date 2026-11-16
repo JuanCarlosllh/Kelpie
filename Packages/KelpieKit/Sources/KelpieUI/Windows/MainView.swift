@@ -76,6 +76,7 @@ public final class WorkspaceModel {
     var orchestratorView = OrchestratorView.conversation
     var conversation = ConversationState.notStarted
     var conversationDraft = ""
+    var orchestratorPrompt: OrchestratorPrompt?
     var conversationFailure: String?
     var preview: ShownPreview?
     @ObservationIgnored var orchestratorActivitySeen: Date?

@@ -85,6 +85,8 @@ extension MainWindow {
         if model.isOrchestratorRunning != running { model.isOrchestratorRunning = running }
         let state = orchestratorTerminals().lazy.compactMap { self.agents.live[$0]?.state }.first
         if model.orchestratorAgent != state { model.orchestratorAgent = state }
+        let waiting = orchestratorTerminals().lazy.compactMap { id in self.agents.live[id].map { (id, $0) } }.first { $0.1.state == .waiting }
+        model.set(\.orchestratorPrompt, to: waiting.map { OrchestratorPrompt(terminal: $0.0, detail: $0.1.detail) })
         syncWaiting()
     }
 

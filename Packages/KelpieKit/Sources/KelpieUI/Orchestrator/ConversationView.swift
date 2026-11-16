@@ -51,7 +51,7 @@ struct ConversationView: View {
             } actions: {
                 Button("Show Terminal") { model.showOrchestrator(.terminal) }
             }
-        case let .items(items) where items.isEmpty:
+        case let .items(items) where items.isEmpty && model.orchestratorPrompt == nil:
             ContentUnavailableView(
                 "Ask the Orchestrator",
                 systemImage: "text.bubble",
@@ -64,6 +64,7 @@ struct ConversationView: View {
                         ForEach(Array(items.enumerated()), id: \.offset) { index, item in
                             ConversationRow(item: item, model: model).id(index)
                         }
+                        if let prompt = model.orchestratorPrompt { OrchestratorPromptCard(prompt: prompt, model: model) }
                     }
                     .padding(.horizontal, 20)
                     .padding(.vertical, 16)
@@ -71,6 +72,7 @@ struct ConversationView: View {
                 }
                 .onAppear { proxy.scrollTo("end", anchor: .bottom) }
                 .onChange(of: items.count) { proxy.scrollTo("end", anchor: .bottom) }
+                .onChange(of: model.orchestratorPrompt) { proxy.scrollTo("end", anchor: .bottom) }
             }
         }
     }
