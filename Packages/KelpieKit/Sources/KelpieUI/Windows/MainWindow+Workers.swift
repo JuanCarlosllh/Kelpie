@@ -77,6 +77,7 @@ extension MainWindow {
         }
         noteWorkerChanges(from: model.workerRows.map(\.worker), to: rows.map(\.worker))
         if model.workerRows != rows { model.workerRows = rows }
+        forgetGonePreview()
         let clones = orchestration?.cloneRequests ?? []
         if model.cloneRequests != clones { model.cloneRequests = clones }
         let running = hasOrchestratorAgent()

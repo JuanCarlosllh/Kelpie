@@ -52,6 +52,13 @@ extension AppCommands {
     }
 
     private static func registerActivity(in registry: CommandRegistry, window: MainWindow) {
+        registry.register(.previewWorker) { arguments in
+            guard arguments["terminal"] != nil else {
+                try arguments.rejectUnknown()
+                return try window.previewWorker(nil)
+            }
+            try window.previewWorker(WorkerTarget(arguments: arguments).terminal)
+        }
         registry.register(answering: .showActivity) { arguments in
             guard arguments["terminal"] != nil else {
                 try arguments.rejectUnknown()

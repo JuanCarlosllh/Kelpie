@@ -6,6 +6,8 @@ public struct OrchestratorSnapshot: Codable, Sendable, Equatable {
     /// What `worker.list` answers, for scripts on the main socket.
     public let workers: [WorkerSnapshot]
     public let pendingApprovals: Int
+    /// The worker terminal that the preview shows, missing while it shows none.
+    public var preview: TerminalID?
 
     public init(
         isSelected: Bool, folder: String, socket: String, terminals: [TerminalID], workers: [WorkerSnapshot] = [], pendingApprovals: Int = 0,

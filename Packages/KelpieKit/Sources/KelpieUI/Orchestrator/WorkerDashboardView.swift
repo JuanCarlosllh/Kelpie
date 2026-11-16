@@ -1,3 +1,4 @@
+import AppKit
 import KelpieCore
 import SwiftUI
 
@@ -123,6 +124,11 @@ struct WorkerRowView: View {
         .padding(.vertical, 7)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(background, in: .rect(cornerRadius: 8, style: .continuous))
+        .overlay {
+            if model.preview?.terminal == row.id {
+                RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.orchestrator, lineWidth: 1.5)
+            }
+        }
         .onHover { isHovered = $0 }
     }
 
@@ -142,7 +148,9 @@ struct WorkerRowView: View {
     private var opener: some View {
         let worker = row.worker
         let title = title
-        return Button { model.selectAgent(row.id) } label: {
+        return Button {
+            if NSEvent.modifierFlags.contains(.command) { model.selectAgent(row.id) } else { model.previewWorker(row.id) }
+        } label: {
             HStack(alignment: .top, spacing: 10) {
                 stateIcon.padding(.top, 2)
                 VStack(alignment: .leading, spacing: 3) {
@@ -176,9 +184,9 @@ struct WorkerRowView: View {
         }
         .buttonStyle(.plain)
         .clickable()
-        .help("Open the terminal of \(title.lead)")
+        .help("Show the terminal of \(title.lead) beside the orchestrator. Command-click goes to its worktree.")
         .accessibilityLabel(spokenLabel(title))
-        .accessibilityHint("Opens its space and terminal")
+        .accessibilityHint("Shows its terminal in the preview")
         .contextMenu { menu }
         .accessibilityActions { menu }
     }

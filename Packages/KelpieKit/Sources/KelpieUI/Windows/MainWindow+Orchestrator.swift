@@ -74,6 +74,10 @@ extension MainWindow {
                 workers: workerSnapshots(),
                 pendingApprovals: pendingApprovals,
             )
+        }.map { snapshot in
+            var snapshot = snapshot
+            snapshot.preview = model.preview?.terminal
+            return snapshot
         }
     }
 }

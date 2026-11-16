@@ -70,6 +70,8 @@ public final class WorkspaceModel {
     var editors = InstalledEditors.current()
     @ObservationIgnored var sidebarWidth: Double?
     var workerColumnWidth: Double?
+    var previewedWorker: SessionID?
+    var preview: WorkerPreview?
     @ObservationIgnored var sidebarHasFocus = false
     @ObservationIgnored weak var window: MainWindow?
     @ObservationIgnored lazy var commands: (CommandDescriptor, [String: String]) -> Void = { [weak self] in self?.window?.run($0, $1) }
@@ -100,6 +102,7 @@ public final class WorkspaceModel {
     func restoreSidebar(from layout: SavedLayout?) {
         sidebarWidth = layout?.sidebarWidth
         workerColumnWidth = layout?.workerColumnWidth
+        previewedWorker = layout?.previewedWorker
         projectOrder = layout?.projectOrder ?? .manual
         groupBy = layout?.groupBy ?? .project
     }
