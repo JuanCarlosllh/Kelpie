@@ -90,7 +90,7 @@ final class JiraTasks {
         }
     }
 
-    private static let searchSetup = "Add the site, email and API token in Settings > Jira to search issues."
+    static let searchSetup = "Add the site, email and API token in Settings > Jira to search issues."
     private static let accountChanged = "the Jira account changed"
 
     private static func issueError(_ error: JiraError) -> IssueError {

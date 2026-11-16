@@ -13,7 +13,8 @@ public struct WorktreeForm: Equatable, Sendable {
     /// Why the last creation failed.
     public private(set) var failure: String?
     private var texts: [Segment: String] = [:]
-    private var smartNote: String?
+    var smartNote: String?
+    var smartSearch = SmartSearch()
 
     public init(project: ProjectID, hasTracker: Bool, lastSegment: Segment? = nil) {
         self.project = project
@@ -26,7 +27,7 @@ public struct WorktreeForm: Equatable, Sendable {
 
     /// The issue summary, why the issue could not be found, or a lookup in progress.
     public var note: String? {
-        segment == .smart ? smartNote : nil
+        segment == .smart ? smartNote ?? smartSearch.problem?.description : nil
     }
 
     public var canCreate: Bool {
@@ -57,6 +58,7 @@ public struct WorktreeForm: Equatable, Sendable {
         texts[segment] = kept
         failure = nil
         guard segment == .smart else { return }
+        smartSearch.isDismissed = false
         lookup = isIssue ? kept : nil
         smartNote = isIssue ? "Looking up the issue…" : nil
     }
@@ -69,6 +71,7 @@ public struct WorktreeForm: Equatable, Sendable {
         case let .success(found):
             texts[.smart] = found.branch
             smartNote = found.summary ?? found.note
+            smartSearch.picked = found.branch
         case let .failure(.invalidArguments(reason)):
             smartNote = reason
         case .failure(.unknown):

@@ -7,6 +7,10 @@ struct WorktreeSheetActions {
     /// Returns why the creation failed, or nil once the worktree exists.
     let create: @MainActor ([String: String]) async -> String?
     let close: @MainActor (WorktreeForm.Segment) -> Void
+    /// Nil when a newer search replaced this one.
+    var search: @MainActor (String) async -> Result<[IssueSuggestion], IssueError>? = { _ in nil }
+    var icon: @MainActor (URL) -> NSImage? = { _ in nil }
+    var openSettings: @MainActor (String) -> Void = { _ in }
 }
 
 /// Renders a `WorktreeForm` and feeds it the user's edits; the form decides everything else.
@@ -33,6 +37,7 @@ struct WorktreeSheet: View {
         .frame(width: 460)
         .background { segmentShortcuts }
         .task(id: form.lookup) { await lookUp() }
+        .task(id: form.searchQuery) { await search() }
     }
 
     private var source: some View {
@@ -49,8 +54,9 @@ struct WorktreeSheet: View {
                 prompt: form.segment.prompt,
                 label: form.segment.title,
                 onEdit: { form.edit($0) },
-                onSubmit: create,
-                onCancel: close,
+                onSubmit: submit,
+                onCancel: cancel,
+                issueList: issueList,
             )
             .frame(minWidth: 300)
             message
@@ -62,8 +68,27 @@ struct WorktreeSheet: View {
         if let failure = form.failure {
             Text(failure).font(small).foregroundStyle(.red).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
         } else {
-            Text(form.note ?? form.segment.help).font(small).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                if form.isSearching {
+                    ProgressView().controlSize(.mini).accessibilityLabel("Searching issues")
+                }
+                Text(form.note ?? form.segment.help).font(small).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                if let section = form.settingsSection {
+                    Button("Open Settings…") { actions.openSettings(section) }.controlSize(.small)
+                }
+            }
         }
+    }
+
+    private var issueList: IssueSuggestionList? {
+        guard form.segment == .smart, !form.isCreating else { return nil }
+        return IssueSuggestionList(
+            suggestions: form.suggestions,
+            highlighted: form.highlighted,
+            icon: actions.icon,
+            onMove: { form.moveHighlight(by: $0) },
+            onPick: { form.pick($0) },
+        )
     }
 
     private var footer: some View {
@@ -98,6 +123,20 @@ struct WorktreeSheet: View {
         form.resolve(text, with: result)
     }
 
+    private func search() async {
+        guard let query = form.searchQuery, let result = await actions.search(query) else { return }
+        form.showSearch(result, for: query)
+    }
+
+    /// Return and Escape in the field act on an open suggestion list first.
+    private func submit() {
+        if !form.pickHighlighted() { create() }
+    }
+
+    private func cancel() {
+        if !form.dismissSuggestions() { close() }
+    }
+
     private func create() {
         guard form.canCreate else { return }
         let arguments = form.arguments
@@ -127,14 +166,14 @@ private extension WorktreeForm.Segment {
 
     var prompt: String {
         switch self {
-        case .smart: "ACME-12 or a Jira link"
+        case .smart: "ACME-12, words or a Jira link"
         case .name: "fix-login"
         }
     }
 
     var help: String {
         switch self {
-        case .smart: "Paste a Jira link or key to name the worktree and its branch after the issue."
+        case .smart: "Type a key or words of a summary, or paste a Jira link, to name the worktree and its branch after the issue."
         case .name: "The branch is the name. The folder is the name in lowercase."
         }
     }
