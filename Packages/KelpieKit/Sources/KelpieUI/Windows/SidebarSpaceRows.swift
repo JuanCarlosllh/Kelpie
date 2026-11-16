@@ -9,6 +9,35 @@ struct WorktreeRowView: View {
     let project: String?
 
     var body: some View {
+        if isOneLine {
+            oneLine
+        } else {
+            twoLines
+        }
+    }
+
+    /// In the tree a worktree named after its branch would show the name twice, so the badges join the name.
+    private var isOneLine: Bool {
+        project == nil && row.name == row.detail && !row.isDeleting && !isChecking
+    }
+
+    private var oneLine: some View {
+        Label {
+            HStack(spacing: 6) {
+                Text(row.name)
+                    .foregroundStyle(isDimmed ? .secondary : .primary)
+                Spacer(minLength: 0)
+                if let jira = row.jiraIssue { JiraIssueBadge(jira: jira, space: .worktree(row.path), model: model) }
+                if let pullRequest = row.pullRequest { PullRequestBadge(pullRequest: pullRequest, space: .worktree(row.path), model: model) }
+            }
+        } icon: {
+            Image(systemName: row.isMissing ? "exclamationmark.triangle" : "arrow.triangle.branch")
+                .foregroundStyle(isDimmed ? .secondary : .primary)
+        }
+        .help(help)
+    }
+
+    private var twoLines: some View {
         Label {
             VStack(alignment: .leading, spacing: 4) {
                 Text(row.name)

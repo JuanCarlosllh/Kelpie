@@ -3,7 +3,7 @@ import SwiftUI
 
 struct Sidebar: View {
     private static let childIndent = 8.0
-    private static let projectGap = 12.0
+    private static let projectGap = 10.0
     private static let coordinates = "sidebar"
 
     let model: WorkspaceModel
@@ -18,6 +18,7 @@ struct Sidebar: View {
         let marked = model.sidebarSelection.marked(in: rows)
         let shown = marked.isEmpty ? highlighted : nil
         let spaced = SidebarRow.spaced(in: rows, byProject: model.groupBy == .project)
+        let rails = model.groupBy == .project ? SidebarRow.rails(in: rows) : [:]
         let groups = ProjectDrag.groups(of: rows, frames: frames)
         ScrollViewReader { proxy in
             VStack(alignment: .leading, spacing: 0) {
@@ -66,6 +67,7 @@ struct Sidebar: View {
                                             .padding(.leading, indent(of: row))
                                     }
                                 }
+                                .modifier(ProjectRailSlot(rail: rails[row.id]))
                                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.coordinates)) } action: { frames[row.id] = $0 }
                                 .modifier(ProjectDragSource(project: movable(row)?.id))
                                 .padding(.top, spaced.contains(row.id) ? Self.projectGap : 0)
@@ -176,7 +178,7 @@ struct Sidebar: View {
     private func content(of row: SidebarRow) -> some View {
         switch row {
         case let .project(project, isMissing):
-            ProjectRow(project: project, isMissing: isMissing, isBold: model.groupBy == .project)
+            SidebarProjectRow(project: project, isMissing: isMissing, isBold: model.groupBy == .project, model: model)
         case let .header(project, isExpanded, isBusy):
             ProjectHeader(project: project, isExpanded: isExpanded, isBusy: isBusy, model: model) { toggle(project.id) }
         case let .base(project, label, pullRequest, jiraIssue) where model.groupBy == .project:
@@ -213,6 +215,7 @@ struct Sidebar: View {
                 MoveProjectButtons(project: project.id, model: model, showsEnds: true)
                 Divider()
             }
+            ProjectColorMenu(project: project, model: model)
             RemoveProjectButton(project: project, model: model)
         case let .base(project, _, _, _):
             OpenJiraIssueButton(row: row, model: model)
@@ -255,10 +258,10 @@ struct Sidebar: View {
         model.canReorder ? row.movable : nil
     }
 
-    /// The tree indents by depth, and a grouped list indents every row under its header.
+    /// The rail already sets a project's rows apart, so the tree indents only the worktrees of an open Detached row.
     private func indent(of row: SidebarRow) -> Double {
         switch model.groupBy {
-        case .project: Double(row.treeDepth) * Self.childIndent
+        case .project: Double(max(row.treeDepth - 1, 0)) * Self.childIndent
         case .none: 0
         case .status, .pullRequest: Self.childIndent
         }
@@ -329,69 +332,5 @@ private extension Sidebar {
         }
         model.sidebarHasFocus = false
         model.run(.selectSpace, ["space": space.argument])
-    }
-}
-
-private struct ProjectRow: View {
-    let project: Project
-    let isMissing: Bool
-    let isBold: Bool
-
-    var body: some View {
-        Label(project.name, systemImage: isMissing ? "exclamationmark.triangle" : "folder")
-            .bold(isBold)
-            .foregroundStyle(isMissing ? .secondary : .primary)
-            .help(isMissing ? "The folder of this project is missing." : project.folder)
-    }
-}
-
-private struct ProjectHeader: View {
-    let project: Project
-    let isExpanded: Bool
-    let isBusy: Bool
-    let model: WorkspaceModel
-    let toggle: () -> Void
-    @State private var isHovered = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        HStack(spacing: 6) {
-            Label(project.name, systemImage: "folder")
-                .bold()
-                .help(project.folder)
-            if isHovered || isBusy {
-                Spacer()
-                HStack(spacing: 12) {
-                    if isHovered {
-                        Button(action: toggle) {
-                            Image(systemName: "chevron.right")
-                                .rotationEffect(.degrees(isExpanded ? 90 : 0))
-                                .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: isExpanded)
-                        }
-                        .buttonStyle(.borderless)
-                        .hoverHighlight()
-                        .help(isExpanded ? "Hide Worktrees" : "Show Worktrees")
-                        .accessibilityHidden(true)
-                    }
-                    if isBusy {
-                        ProgressView()
-                            .controlSize(.small)
-                    } else {
-                        Button(CommandDescriptor.createWorktree.title, systemImage: "plus.circle") {
-                            model.createWorktree(in: project.id)
-                        }
-                        .labelStyle(.iconOnly)
-                        .buttonStyle(.borderless)
-                        .hoverHighlight()
-                        .help(CommandDescriptor.createWorktree.title)
-                        .accessibilityHidden(true)
-                    }
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.1), value: isHovered)
-        .contentShape(.rect)
-        .onHover { isHovered = $0 }
     }
 }
