@@ -79,6 +79,13 @@ struct WorktreeTests {
             == WorktreeRequest(project: ProjectID(rawValue: 2), source: .issue("https://acme.atlassian.net/browse/ACME-1")))
     }
 
+    // Catches: a base dropped on the way to git, so the branch silently starts at the default
+    @Test func aCreateRequestCanStartFromABase() throws {
+        #expect(try WorktreeRequest(arguments: ["name": "x", "base": " origin/release-1 "])
+            == WorktreeRequest(project: nil, source: .name(WorktreeName("x")), base: "origin/release-1"))
+        #expect(try WorktreeRequest(arguments: ["name": "x"]).base == nil)
+    }
+
     // Catches: a key branch and a KEY/slug branch both reaching git, which fails late with a vague error
     @Test(arguments: [
         ("ACME-12/fix-login", ["main", "ACME-12"], "ACME-12"),
@@ -116,6 +123,7 @@ struct WorktreeTests {
         ([:], "name or issue is required"),
         (["name": "x", "issue": "ACME-1"], "give name or issue, not both"),
         (["issue": "  "], "the issue is empty"),
+        (["name": "x", "base": " "], "the base is empty"),
         (["name": "x", "branch": "main"], "unknown argument branch"),
         (["name": "x", "project": "two"], "project must be a project ID from kelpie state"),
         (["name": "///"], "the name needs a letter or a digit"),

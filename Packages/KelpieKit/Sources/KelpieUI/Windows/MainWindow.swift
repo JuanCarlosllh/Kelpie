@@ -276,10 +276,12 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
 }
 
 public extension MainWindow {
-    func createWorktree(_ request: WorktreeRequest) async throws {
+    @discardableResult
+    func createWorktree(_ request: WorktreeRequest) async throws -> CreatedWorktree {
         let added = try await addWorktree(request)
         try choose(.worktree(added.path))
         _ = try await open(TerminalLaunch(command: nil, workingDirectory: added.path, environment: [:]))
+        return added
     }
 
     func refreshWorktrees(of ids: [ProjectID]? = nil) async {

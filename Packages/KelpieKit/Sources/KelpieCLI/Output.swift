@@ -33,6 +33,7 @@ extension CommandOutput {
         case let .projects(projects): projects
         case let .path(path): ["path": path]
         case let .paths(paths): ["paths": paths]
+        case let .createdWorktree(created): created
         }
     }
 }

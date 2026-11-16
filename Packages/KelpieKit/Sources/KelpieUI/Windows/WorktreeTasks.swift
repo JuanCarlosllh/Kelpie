@@ -33,8 +33,17 @@ final class WorktreeTasks {
         return try await whileBusy(project, work)
     }
 
-    func add(at path: String, branch: String, in project: Project) async throws {
-        try await whileBusy(project.id) { try await worktrees.add(at: path, branch: branch, in: project.folder) }
+    /// The fetch of the base runs inside the busy lock, so it never races other git work on the project.
+    func add(at path: String, start: WorktreeStart, in project: Project) async throws -> WorktreeAddition {
+        try await whileBusy(project.id) { try await worktrees.add(at: path, start: start, in: project.folder) }
+    }
+
+    func defaultBase(of project: Project) async throws(WorktreeError) -> String {
+        try await worktrees.defaultBase(in: project.folder)
+    }
+
+    func branches(of project: Project) async throws(WorktreeError) -> [ListedBranch] {
+        try await worktrees.branches(in: project.folder)
     }
 
     func deletion(of path: String, in project: Project) async throws(WorktreeError) -> WorktreeDeletion {
