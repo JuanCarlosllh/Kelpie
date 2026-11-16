@@ -9,7 +9,7 @@ extension JiraTasks: IssueTracking {
         let keys = JiraIssueKey.candidates(in: branch)
         guard let first = keys.first else { return .none }
         if let issue = issue(forBranch: branch) { return .found(tracker: id, summary(of: issue)) }
-        if account?.keychainAccount == nil || lacksToken {
+        if !isConfigured {
             return .notConfigured(message: "Add the site, email and API token in Settings > Jira to see \(first).", settings: "jira")
         }
         if keys.allSatisfy(hasAsked) { return .none }

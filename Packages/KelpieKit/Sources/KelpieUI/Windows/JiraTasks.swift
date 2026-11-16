@@ -27,6 +27,11 @@ final class JiraTasks {
         didSet { if problem != oldValue { onProblem?(problem) } }
     }
 
+    /// A site and an email are set and no Keychain read has found the token missing.
+    var isConfigured: Bool {
+        account?.keychainAccount != nil && !lacksToken
+    }
+
     init(finder: any JiraIssueFinding, secrets: any SecretStoring) {
         self.finder = finder
         self.secrets = secrets
@@ -66,7 +71,7 @@ final class JiraTasks {
     func searchIssues(_ text: String) async throws(IssueError) -> [JiraIssue] {
         let started = generation
         guard let credentials = await credentials(), started == generation else {
-            if account?.keychainAccount == nil || lacksToken { throw IssueError(Self.searchSetup, settings: "jira") }
+            if !isConfigured { throw IssueError(Self.searchSetup, settings: "jira") }
             throw IssueError(problem ?? Self.accountChanged)
         }
         if refresh.isWaiting(at: .now), let error = refresh.lastError { throw Self.issueError(error) }

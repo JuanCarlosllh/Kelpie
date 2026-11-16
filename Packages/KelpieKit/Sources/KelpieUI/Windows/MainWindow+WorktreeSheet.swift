@@ -6,6 +6,7 @@ public extension MainWindow {
     func chooseWorktree(in id: ProjectID) {
         guard workspace.project(id) != nil, window.attachedSheet == nil else { return }
         show()
+        let hasIssueTracker = jiraTasks.isConfigured
         var form = WorktreeForm(project: id, hasTracker: hasIssueTracker, lastSegment: model.lastWorktreeSegment)
         if !hasIssueTracker { form.trackerIsNotSetUp(IssueError(JiraTasks.searchSetup, settings: "jira")) }
         let search = IssueSearch(tracker: jiraTasks)
@@ -35,10 +36,6 @@ public extension MainWindow {
 }
 
 extension MainWindow {
-    private var hasIssueTracker: Bool {
-        jiraTasks.account?.keychainAccount != nil && !jiraTasks.lacksToken
-    }
-
     private func createWorktreeFromSheet(_ arguments: [String: String]) async -> WorktreeCreation {
         let descriptor = CommandDescriptor.createWorktree
         do {
