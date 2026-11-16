@@ -11,6 +11,7 @@ public extension MainWindow {
         orchestration.onChange = { [weak self] in self?.syncWorkerRows() }
         self.orchestration = orchestration
         orchestration.noteOrchestrator(.launched(at: Date()))
+        model.orchestratorActivitySeen = Date()
         workspace.orchestratorFolder = orchestrator.folder
         // A resumed orchestrator loads the workflows plugin from its saved flags, without a new prepare.
         _ = try? orchestrator.prepareWorkflows()

@@ -1,3 +1,4 @@
+import Foundation
 import KelpieCore
 import SwiftUI
 
@@ -18,6 +19,12 @@ enum ConversationState: Equatable {
     case loading
     case items([ConversationItem])
     case unreadable
+
+    /// Only a list of items closes with the prompt card, so the other states show it under their message.
+    var showsItems: Bool {
+        guard case let .items(items) = self else { return false }
+        return !items.isEmpty
+    }
 }
 
 /// The orchestrator's conversation, drawn from its transcript, as `docs/adr/0006` decides. Activity lives in the preview instead.
@@ -27,6 +34,9 @@ struct ConversationView: View {
     var body: some View {
         VStack(spacing: 0) {
             content.frame(maxWidth: .infinity, maxHeight: .infinity)
+            if let prompt = model.orchestratorPrompt, !model.conversation.showsItems {
+                OrchestratorPromptCard(prompt: prompt, model: model).padding(.horizontal, 20)
+            }
             ConversationInput(model: model)
         }
         .background(Color(nsColor: .textBackgroundColor).opacity(0.5))
@@ -51,7 +61,7 @@ struct ConversationView: View {
             } actions: {
                 Button("Show Terminal") { model.showOrchestrator(.terminal) }
             }
-        case let .items(items) where items.isEmpty && model.orchestratorPrompt == nil:
+        case let .items(items) where items.isEmpty:
             ContentUnavailableView(
                 "Ask the Orchestrator",
                 systemImage: "text.bubble",
@@ -194,11 +204,16 @@ extension WorkspaceModel {
         jiraIssue(of: .worktree(worker.worktree))?.issue.key.rawValue ?? worker.branch
     }
 
-    /// Workers whose issue key or branch the text names, in the order of the list.
+    /// Workers whose issue key, branch or terminal the text names as a whole word, so KEL-1 never matches KEL-12.
     func workers(mentionedIn text: String) -> [WorkerSnapshot] {
         workerRows.map(\.worker).filter { worker in
             let key = jiraIssue(of: .worktree(worker.worktree))?.issue.key.rawValue
-            return [key, worker.branch].compactMap(\.self).contains { text.localizedStandardContains($0) }
+            return [key, worker.branch, "terminal \(worker.terminal.rawValue)"].compactMap(\.self).contains { Self.names($0, in: text) }
         }
+    }
+
+    private static func names(_ token: String, in text: String) -> Bool {
+        let pattern = "(?<![A-Za-z0-9_-])" + NSRegularExpression.escapedPattern(for: token) + "(?![A-Za-z0-9_-])"
+        return text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
     }
 }

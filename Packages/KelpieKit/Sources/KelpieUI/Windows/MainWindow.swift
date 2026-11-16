@@ -240,8 +240,9 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
     }
 
     /// A click in a terminal is a user action, so the focus change runs as a command.
+    /// A click into the previewed worker types there, so it must not take the user to the worker's space.
     private func surfaceFocused(_ id: TerminalID) {
-        guard workspace.focusedTerminal != id else { return }
+        guard workspace.focusedTerminal != id, model.preview?.terminal != id else { return }
         run(.selectTerminal, ["terminal": String(id.rawValue)])
     }
 

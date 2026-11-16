@@ -76,13 +76,16 @@ struct ConversationInput: View {
 }
 
 extension WorkspaceModel {
-    /// The draft clears only once the host took the text, so a refusal keeps what the user wrote.
+    /// The draft clears only once the host took the text, so a refusal keeps what the user wrote under the field.
     func sendToOrchestrator(_ text: String) {
-        do {
-            try window?.sendToOrchestrator(text)
-            conversationDraft = ""
-        } catch {
-            conversationFailure = (error as? CommandError)?.reason ?? error.localizedDescription
+        guard let registry = window?.registry else { return }
+        Task {
+            do {
+                _ = try await registry.run(CommandDescriptor.sendToOrchestrator.id, arguments: ["text": text])
+                conversationDraft = ""
+            } catch {
+                conversationFailure = (error as? CommandError)?.reason ?? error.localizedDescription
+            }
         }
     }
 }
