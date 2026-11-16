@@ -6,7 +6,6 @@ public protocol WorktreeManaging: Sendable {
     func delete(at path: String, in folder: String, branches: [String]) async throws(WorktreeError)
     /// Brings origin's main up to date, so a pull request merged on the remote counts as merged. Returns false when it could not.
     func fetchMain(in folder: String) async -> Bool
-    /// Brings `origin/<branch>` up to date. Returns false when it could not.
     func fetch(_ branch: String, in folder: String) async -> Bool
     /// `origin/NAME` for origin's default branch, or the local main or master without origin.
     func defaultBase(in folder: String) async throws(WorktreeError) -> String

@@ -27,7 +27,6 @@ public struct WorktreeForm: Equatable, Sendable {
     /// The Smart text that waits for the tracker's answer.
     public private(set) var lookup: String?
     public private(set) var isCreating = false
-    /// Why the last creation failed.
     public internal(set) var failure: String?
     /// Overrides the branch the source gives, and stays empty to keep it.
     public private(set) var branchName = ""
