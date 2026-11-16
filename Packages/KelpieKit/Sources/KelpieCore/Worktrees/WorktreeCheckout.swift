@@ -25,10 +25,3 @@ public enum WorktreeCheckout: Equatable, Sendable {
         typed.trimmingCharacters(in: .whitespaces).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
     }
 }
-
-public extension WorktreeManaging {
-    @discardableResult
-    func add(at path: String, start: WorktreeStart, in folder: String) async throws(WorktreeError) -> WorktreeAddition {
-        try await add(at: path, start: start, checkout: .full, in: folder)
-    }
-}

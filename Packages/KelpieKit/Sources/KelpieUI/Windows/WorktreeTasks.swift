@@ -34,7 +34,7 @@ final class WorktreeTasks {
     }
 
     /// The fetch of the base runs inside the busy lock, so it never races other git work on the project.
-    func add(at path: String, start: WorktreeStart, checkout: WorktreeCheckout = .full, in project: Project) async throws -> WorktreeAddition {
+    func add(at path: String, start: WorktreeStart, checkout: WorktreeCheckout, in project: Project) async throws -> WorktreeAddition {
         try await whileBusy(project.id) { try await worktrees.add(at: path, start: start, checkout: checkout, in: project.folder) }
     }
 
