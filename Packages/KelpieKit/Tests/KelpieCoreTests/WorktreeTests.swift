@@ -79,6 +79,25 @@ struct WorktreeTests {
             == WorktreeRequest(project: ProjectID(rawValue: 2), source: .issue("https://acme.atlassian.net/browse/ACME-1")))
     }
 
+    // Catches: the override renaming the folder too, or its whitespace reaching git
+    @Test func aBranchArgumentOverridesTheBranchWhileTheFolderFollowsTheName() throws {
+        let request = try WorktreeRequest(arguments: ["name": "Fix Login", "branch": " jc/fix  login "])
+
+        #expect(try request.source == .name(WorktreeName("Fix Login")))
+        #expect(request.branch == "jc/fix-login")
+    }
+
+    @Test func aBranchArgumentOverridesTheBranchOfAnIssue() throws {
+        let request = try WorktreeRequest(arguments: ["issue": "ACME-1", "branch": "jc/acme-1"])
+
+        #expect(request.source == .issue("ACME-1"))
+        #expect(request.branch == "jc/acme-1")
+    }
+
+    @Test func withoutABranchArgumentTheSourceGivesTheBranch() throws {
+        #expect(try WorktreeRequest(arguments: ["name": "x"]).branch == nil)
+    }
+
     // Catches: a key branch and a KEY/slug branch both reaching git, which fails late with a vague error
     @Test(arguments: [
         ("ACME-12/fix-login", ["main", "ACME-12"], "ACME-12"),
@@ -116,7 +135,7 @@ struct WorktreeTests {
         ([:], "name or issue is required"),
         (["name": "x", "issue": "ACME-1"], "give name or issue, not both"),
         (["issue": "  "], "the issue is empty"),
-        (["name": "x", "branch": "main"], "unknown argument branch"),
+        (["name": "x", "branch": " \n "], "the branch is empty"),
         (["name": "x", "project": "two"], "project must be a project ID from kelpie state"),
         (["name": "///"], "the name needs a letter or a digit"),
     ])
