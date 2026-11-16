@@ -2,6 +2,7 @@
 public struct WorktreeForm: Equatable, Sendable {
     public enum Segment: String, CaseIterable, Sendable {
         case smart
+        case branch
         case name
     }
 
@@ -20,7 +21,7 @@ public struct WorktreeForm: Equatable, Sendable {
     /// Why the created worktree may not start where the user expects. The sheet stays open to show it.
     public private(set) var createdNote: String?
     private var defaultBase: String?
-    private var branches: [ListedBranch] = []
+    var branches: [ListedBranch] = []
     public private(set) var segment: Segment
     /// The Smart text that waits for the tracker's answer.
     public private(set) var lookup: String?
@@ -32,6 +33,7 @@ public struct WorktreeForm: Equatable, Sendable {
     private var texts: [Segment: String] = [:]
     var smartNote: String?
     var smartSearch = SmartSearch()
+    var branchList = BranchList()
 
     public init(project: ProjectID, hasTracker: Bool, lastSegment: Segment? = nil) {
         self.project = project
@@ -48,10 +50,12 @@ public struct WorktreeForm: Equatable, Sendable {
     }
 
     public var canCreate: Bool {
-        !isCreating && createdNote == nil && !trimmedText.isEmpty && !JiraIssueInput.classify(text).isLink
+        guard segment != .branch else { return !isCreating && createdNote == nil && existingBranch != nil }
+        return !isCreating && createdNote == nil && !trimmedText.isEmpty && !JiraIssueInput.classify(text).isLink
     }
 
     public var arguments: [String: String] {
+        if segment == .branch { return ["project": String(project.rawValue), "existing": trimmedText] }
         let source = segment == .smart && JiraIssueInput.classify(trimmedText) != .name ? "issue" : "name"
         var arguments = ["project": String(project.rawValue), source: trimmedText]
         let base = base.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -63,7 +67,8 @@ public struct WorktreeForm: Equatable, Sendable {
 
     /// A key sent as an issue gets its slug from the tracker only on creation.
     public var branchNamePlaceholder: String {
-        switch JiraIssueInput.classify(trimmedText) {
+        guard segment != .branch else { return "The chosen branch" }
+        return switch JiraIssueInput.classify(trimmedText) {
         case let .key(key) where segment == .smart: "\(key)/…"
         case .link: "From the issue"
         case .key, .name: (try? WorktreeName(trimmedText))?.branch ?? (segment == .smart ? "From the issue" : "Same as the name")
@@ -108,6 +113,7 @@ public struct WorktreeForm: Equatable, Sendable {
         if segment == .name, isIssue { segment = .smart }
         texts[segment] = kept
         failure = nil
+        branchList = BranchList()
         guard segment == .smart else { return }
         smartSearch.isDismissed = false
         lookup = isIssue ? kept : nil

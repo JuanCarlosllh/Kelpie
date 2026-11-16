@@ -155,7 +155,7 @@ struct WorktreeFormTests {
         #expect(form.lookup == nil)
     }
 
-    @Test(arguments: WorktreeForm.Segment.allCases)
+    @Test(arguments: [WorktreeForm.Segment.smart, .name])
     func createWaitsForText(segment: WorktreeForm.Segment) {
         var form = form(in: segment)
         #expect(!form.canCreate)

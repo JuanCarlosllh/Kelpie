@@ -38,6 +38,7 @@ struct WorktreeSheet: View {
                         text: form.base, suggestions: form.baseSuggestions, onEdit: { form.editBase($0) }, onSubmit: create, onCancel: close,
                     )
                     .frame(minWidth: 300)
+                    .disabled(!form.isStartFromEnabled)
                 }
                 LabeledContent("Source:") { source }
                 advanced
@@ -62,7 +63,7 @@ struct WorktreeSheet: View {
             .pickerStyle(.segmented)
             .labelsHidden()
             .fixedSize()
-            .help("Smart ⌘1, Name ⌘2")
+            .help("Smart ⌘1, Branch ⌘2, Name ⌘3")
             WorktreeSourceField(
                 text: form.text,
                 prompt: form.segment.prompt,
@@ -71,6 +72,7 @@ struct WorktreeSheet: View {
                 onSubmit: submit,
                 onCancel: cancel,
                 issueList: issueList,
+                branchList: branchList,
             )
             .frame(minWidth: 300)
             message
@@ -93,6 +95,7 @@ struct WorktreeSheet: View {
                     takesFocus: false,
                 )
                 .frame(minWidth: 300)
+                .disabled(!form.isBranchNameEnabled)
             }
         }
     }
@@ -122,6 +125,16 @@ struct WorktreeSheet: View {
             suggestions: form.suggestions,
             highlighted: form.highlighted,
             icon: actions.icon,
+            onMove: { form.moveHighlight(by: $0) },
+            onPick: { form.pick($0) },
+        )
+    }
+
+    private var branchList: BranchSuggestionList? {
+        guard form.segment == .branch, !form.isCreating else { return nil }
+        return BranchSuggestionList(
+            branches: form.branchSuggestions,
+            highlighted: form.highlightedBranch,
             onMove: { form.moveHighlight(by: $0) },
             onPick: { form.pick($0) },
         )
@@ -207,6 +220,7 @@ private extension WorktreeForm.Segment {
     var title: String {
         switch self {
         case .smart: "Smart"
+        case .branch: "Branch"
         case .name: "Name"
         }
     }
@@ -214,6 +228,7 @@ private extension WorktreeForm.Segment {
     var prompt: String {
         switch self {
         case .smart: "ACME-12, words or a Jira link"
+        case .branch: "feature/sign-in or origin/feature/sign-in"
         case .name: "fix-login"
         }
     }
@@ -221,6 +236,7 @@ private extension WorktreeForm.Segment {
     var help: String {
         switch self {
         case .smart: "Type a key or words of a summary, or paste a Jira link, to name the worktree and its branch after the issue."
+        case .branch: "Opens a worktree on a branch that exists. A branch only on origin gets a local branch that tracks it."
         case .name: "The branch is the name. The folder is the name in lowercase."
         }
     }

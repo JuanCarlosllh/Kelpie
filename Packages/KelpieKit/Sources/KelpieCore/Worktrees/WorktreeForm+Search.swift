@@ -54,6 +54,7 @@ public extension WorktreeForm {
 
     /// False when no list shows, so the arrow moves the caret instead.
     mutating func moveHighlight(by step: Int) -> Bool {
+        if segment == .branch { return moveBranchHighlight(by: step) }
         guard !suggestions.isEmpty else { return false }
         smartSearch.highlighted = min(max((highlighted ?? -1) + step, 0), suggestions.count - 1)
         return true
@@ -61,6 +62,7 @@ public extension WorktreeForm {
 
     /// False when no list shows, so Return creates instead.
     mutating func pickHighlighted() -> Bool {
+        if segment == .branch { return pickHighlightedBranch() }
         guard let index = highlighted else { return false }
         pick(suggestions[index])
         return true
@@ -76,6 +78,7 @@ public extension WorktreeForm {
 
     /// False when no list shows, so Escape cancels the sheet instead.
     mutating func dismissSuggestions() -> Bool {
+        if segment == .branch { return dismissBranchSuggestions() }
         guard !suggestions.isEmpty else { return false }
         smartSearch.isDismissed = true
         return true

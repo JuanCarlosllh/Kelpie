@@ -5,6 +5,8 @@ public struct ListedBranch: Equatable, Sendable {
     public enum Location: Equatable, Sendable {
         case local
         case origin
+        /// A local branch with a branch of origin of the same name, listed once under the local name.
+        case both
     }
 
     /// `NAME` for a local branch, `origin/NAME` for a branch of origin.
@@ -24,6 +26,11 @@ public struct ListedBranch: Equatable, Sendable {
         self.checkout = checkout
     }
 
+    /// The folder of the worktree that has the branch checked out.
+    public var worktreeName: String? {
+        checkout.map { ($0 as NSString).lastPathComponent }
+    }
+
     /// A branch of origin also starts with the text when its name without `origin/` does.
     func starts(with prefix: String) -> Bool {
         let name = name.lowercased()
@@ -39,5 +46,18 @@ public extension [ListedBranch] {
         guard !query.isEmpty else { return newest }
         let matching = newest.filter { $0.name.lowercased().contains(query) }
         return matching.filter { $0.starts(with: query) } + matching.filter { !$0.starts(with: query) }
+    }
+
+    /// A local branch and its namesake on origin as one `both` branch, dated by the newer of the two.
+    func mergedWithOrigin() -> [ListedBranch] {
+        let local = Set(filter { $0.location == .local }.map(\.name))
+        let origin = Dictionary(filter { $0.location == .origin }.map { ($0.name, $0.committed) }) { first, _ in first }
+        return compactMap { branch in
+            if branch.location == .origin { return local.contains(String(branch.name.dropFirst("origin/".count))) ? nil : branch }
+            guard let committed = origin["origin/\(branch.name)"] else { return branch }
+            return ListedBranch(
+                name: branch.name, location: .both, committed: Swift.max(branch.committed, committed), upstream: branch.upstream, checkout: branch.checkout,
+            )
+        }
     }
 }

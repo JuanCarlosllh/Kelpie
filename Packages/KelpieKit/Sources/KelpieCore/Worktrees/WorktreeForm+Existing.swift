@@ -1,0 +1,57 @@
+/// What Branch holds of its suggestion list. The branches themselves are the ones Start from suggests.
+struct BranchList: Equatable, Sendable {
+    var highlighted = 0
+    var isDismissed = false
+}
+
+public extension WorktreeForm {
+    var isStartFromEnabled: Bool {
+        segment != .branch
+    }
+
+    var isBranchNameEnabled: Bool {
+        segment != .branch
+    }
+
+    /// Every branch newest first while the field is empty, and none once a branch is picked.
+    var branchSuggestions: [ListedBranch] {
+        guard segment == .branch, !branchList.isDismissed else { return [] }
+        return branches.mergedWithOrigin().ranked(matching: text.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    var highlightedBranch: Int? {
+        let count = branchSuggestions.count
+        return count == 0 ? nil : min(branchList.highlighted, count - 1)
+    }
+
+    /// The listed branch the text names, unless another worktree has it checked out.
+    var existingBranch: ListedBranch? {
+        let name = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return branches.mergedWithOrigin().first { $0.name == name && $0.checkout == nil }
+    }
+
+    mutating func pick(_ branch: ListedBranch) {
+        guard segment == .branch, branch.checkout == nil else { return }
+        edit(branch.name)
+        branchList.isDismissed = true
+    }
+
+    internal mutating func moveBranchHighlight(by step: Int) -> Bool {
+        guard let highlighted = highlightedBranch else { return false }
+        branchList.highlighted = min(max(highlighted + step, 0), branchSuggestions.count - 1)
+        return true
+    }
+
+    /// An unavailable row still takes Return, so Return never creates past the open list.
+    internal mutating func pickHighlightedBranch() -> Bool {
+        guard let index = highlightedBranch else { return false }
+        pick(branchSuggestions[index])
+        return true
+    }
+
+    internal mutating func dismissBranchSuggestions() -> Bool {
+        guard !branchSuggestions.isEmpty else { return false }
+        branchList.isDismissed = true
+        return true
+    }
+}
