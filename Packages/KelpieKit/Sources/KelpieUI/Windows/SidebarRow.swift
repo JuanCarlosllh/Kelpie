@@ -6,6 +6,10 @@ enum SidebarFold: Equatable {
     case detached(ProjectID)
 }
 
+struct ProjectRail: Equatable {
+    let color: ProjectColor?
+}
+
 /// One flat list with stable IDs, so row transitions, scrolling and keyboard stops all find the same row.
 enum SidebarRow: Identifiable, Equatable {
     case project(Project, isMissing: Bool)
@@ -170,12 +174,19 @@ extension SidebarRow {
         return nil
     }
 
-    /// A project tree leaves a gap after each project's rows, and a grouped list only before each later group.
+    /// A project tree leaves a gap before each later project, and a grouped list only before each later group.
     static func spaced(in rows: [SidebarRow], byProject: Bool = true) -> Set<String> {
-        guard byProject else { return Set(rows.dropFirst().filter(\.isGroup).map(\.id)) }
-        return Set(zip(rows, rows.dropFirst()).compactMap { above, row in
-            above.isChild && !row.isChild ? row.id : nil
-        })
+        Set(rows.dropFirst().filter { byProject ? !$0.isChild : $0.isGroup }.map(\.id))
+    }
+
+    /// In the tree a project's rows hang off a rail in its colour, so they read as one group under the header.
+    static func rails(in rows: [SidebarRow]) -> [String: ProjectRail] {
+        var rails: [String: ProjectRail] = [:]
+        var color: ProjectColor?
+        for row in rows {
+            if let project = row.movable { color = project.color } else if row.isChild { rails[row.id] = ProjectRail(color: color) }
+        }
+        return rails
     }
 
     /// The project that a drag, Move Up or Move Down of this row moves.

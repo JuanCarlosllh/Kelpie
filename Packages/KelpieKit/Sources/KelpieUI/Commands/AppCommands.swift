@@ -163,6 +163,9 @@ public enum AppCommands {
         registry.register(.moveProject) { arguments in
             try window.moveProject(ProjectMoveRequest(arguments: arguments))
         }
+        registry.register(.setProjectColor) { arguments in
+            try window.setProjectColor(ProjectColorRequest(arguments: arguments))
+        }
         registry.register(.selectSpace) { arguments in
             try await window.open(Space.target(in: arguments))
         }

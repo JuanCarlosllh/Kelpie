@@ -2,11 +2,13 @@ public struct Project: Codable, Sendable, Equatable, Identifiable {
     public let id: ProjectID
     public let name: String
     public let folder: String
+    public var color: ProjectColor?
 
-    public init(id: ProjectID, name: String, folder: String) {
+    public init(id: ProjectID, name: String, folder: String, color: ProjectColor? = nil) {
         self.id = id
         self.name = name
         self.folder = folder
+        self.color = color
     }
 }
 

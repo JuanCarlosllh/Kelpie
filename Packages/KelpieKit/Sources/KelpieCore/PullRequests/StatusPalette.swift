@@ -27,6 +27,7 @@ public enum StatusPalette {
         case .blue: .hex(0x0A4FB5)
         case .red: .hex(0xB3000F)
         case .orange: .hex(0x8A4A00)
+        case .purple: .hex(0x6639BA)
         case .gray: .hex(0x565659)
         }
     }
@@ -38,6 +39,7 @@ public enum StatusPalette {
         case .blue: .hex(0x003480)
         case .red: .hex(0x7A000A)
         case .orange: .hex(0x5E3100)
+        case .purple: .hex(0x4C2889)
         case .gray: .hex(0x3A3A3C)
         }
     }
@@ -49,6 +51,7 @@ public enum StatusPalette {
         case .blue: .hex(0x8FC8FF)
         case .red: .hex(0xFFAFA8)
         case .orange: .hex(0xFFB84D)
+        case .purple: .hex(0xD2A8FF)
         case .gray: .hex(0xC7C7CC)
         }
     }
@@ -60,6 +63,7 @@ public enum StatusPalette {
         case .blue: .hex(0xB8DBFF)
         case .red: .hex(0xFFC9C4)
         case .orange: .hex(0xFFD394)
+        case .purple: .hex(0xE2C5FF)
         case .gray: .hex(0xD6D6DB)
         }
     }

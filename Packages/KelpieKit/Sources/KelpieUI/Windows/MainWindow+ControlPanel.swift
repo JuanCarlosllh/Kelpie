@@ -65,7 +65,7 @@ extension MainWindow {
                     title: TabTitle.short(AgentLine.withoutGlyph(terminals.status(of: id)?.title ?? "Terminal")),
                     branch: model.branch(of: space),
                     issue: model.jiraIssue(of: space)?.issue.key.rawValue,
-                    state: status.state,
+                    state: status.boardState,
                     since: status.since,
                     detail: status.detail,
                     model: usage.map { ModelName.display($0.model) },
