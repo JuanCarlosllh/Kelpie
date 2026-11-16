@@ -233,4 +233,3 @@ restarted                    kelpie wait lost Kelpie, and Kelpie answers again
 - The sidebar selects a space on Up and Down, so arrowing onto the Orchestrator row starts the orchestrator.
 - Claude Code collapses a long paste into a placeholder in its input box, and the text still reaches the agent whole.
 - A worker the user types into is still a worker. Text the user typed but did not submit stays in the input box, and `worker.send` adds to it.
-- With swimlanes by project the board groups cards by project, so the orchestrator's card shares the lane without a project with the Scratchpad's agents, under the name of the first card.

@@ -4,12 +4,12 @@
 
 **Blocked by:** 05
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The Orchestrator lane comes first and holds only the orchestrator's card.
-- [ ] Workers stay in their project lanes.
-- [ ] Without swimlanes the orchestrator's card is tinted indigo.
-- [ ] A worker card with a pending approval shows "Plan approval waits for you" and Open Orchestrator, which selects the orchestrator's space.
-- [ ] The card does not grant or refuse.
-- [ ] `state` reports the lane on the board.
-- [ ] `control-panel.md` drops the gotcha about the shared lane.
+- [x] The Orchestrator lane comes first and holds only the orchestrator's card.
+- [x] Workers stay in their project lanes.
+- [x] Without swimlanes the orchestrator's card is tinted indigo.
+- [x] A worker card with a pending approval shows "Plan approval waits for you" and Open Orchestrator, which selects the orchestrator's space.
+- [x] The card does not grant or refuse.
+- [x] `state` reports the lane on the board.
+- [x] `control-panel.md` drops the gotcha about the shared lane.

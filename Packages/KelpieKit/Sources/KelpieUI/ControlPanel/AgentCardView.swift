@@ -28,13 +28,19 @@ struct AgentCardView: View {
                     }
                 }
                 stateLines
+                if model.worker(holding: card.id)?.approval != nil { approvalLink }
                 if !card.detail.subagents.isEmpty { SubagentList(subagents: card.detail.subagents) }
                 footer
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(nsColor: .controlBackgroundColor), in: .rect(cornerRadius: 10, style: .continuous))
+            .background {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(Color(nsColor: .controlBackgroundColor))
+                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(card.space == .orchestrator ? Color.orchestrator.opacity(0.16) : .clear))
+            }
             .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(border, lineWidth: isSelected ? 2 : 1))
             .shadow(color: .black.opacity(0.08), radius: 4, y: 2)
             .opacity(card.state == .idle && !isSelected ? 0.75 : 1)
@@ -56,6 +62,26 @@ struct AgentCardView: View {
         .accessibilityActions {
             if card.isBetweenTurns { Button(CommandDescriptor.closeTerminal.title) { model.closeTab(card.id) } }
         }
+    }
+
+    /// The worker's agent may sit idle while its approval waits, so the card says what it waits for and where to decide.
+    private var approvalLink: some View {
+        Button { model.run(.selectSpace, ["space": Space.orchestrator.argument]) } label: {
+            HStack(spacing: 6) {
+                Text("Approval waits for you").foregroundStyle(.orange)
+                Spacer(minLength: 4)
+                Text("Open Orchestrator").fontWeight(.semibold).foregroundStyle(.orange)
+            }
+            .font(.caption)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .background(Color.orange.opacity(0.12), in: .rect(cornerRadius: 6, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Color.orange.opacity(0.4)))
+        }
+        .buttonStyle(.plain)
+        .clickable()
+        .help("Grant or refuse it in the orchestrator's space")
+        .accessibilityLabel("Approval waits for you, open the orchestrator")
     }
 
     private var titleRow: some View {

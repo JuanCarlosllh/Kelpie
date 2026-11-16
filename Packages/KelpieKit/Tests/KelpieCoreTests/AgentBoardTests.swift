@@ -97,6 +97,32 @@ struct AgentBoardTests {
         #expect(lanes.map(\.id) == ["scratchpad", "project-2"])
     }
 
+    private func orchestratorCard(_ id: Int, at seconds: Double) -> BoardCard {
+        BoardCard(
+            terminal: TerminalID(rawValue: id), space: .orchestrator, project: nil, projectName: "Orchestrator", title: "claude",
+            state: .running, since: Date(timeIntervalSince1970: seconds),
+        )
+    }
+
+    /// The orchestrator is no Scratchpad agent, so it gets a lane of its own, first, as its row sits above the Scratchpad.
+    @Test func theOrchestratorGetsTheFirstLaneOfItsOwn() {
+        let cards = [card(1, .idle, at: 1, project: nil), card(2, .done, at: 2, project: api), orchestratorCard(3, at: 3)]
+
+        let lanes = AgentBoard.lanes(of: cards, filter: BoardFilter(), by: .project)
+
+        #expect(lanes.map(\.id) == ["orchestrator", "scratchpad", "project-2"])
+        #expect(lanes.map(\.name) == ["Orchestrator", "Scratchpad", "Asset API"])
+        #expect(lanes.map(\.isOrchestrator) == [true, false, false])
+        #expect(lanes[0].count == 1)
+    }
+
+    @Test func withoutSwimlanesTheOrchestratorSharesTheSingleLane() {
+        let lanes = AgentBoard.lanes(of: [card(1, .running, at: 1), orchestratorCard(3, at: 3)], filter: BoardFilter(), by: .none)
+
+        #expect(lanes.map(\.id) == ["all"])
+        #expect(lanes[0].count == 2)
+    }
+
     @Test func onlyDoneAndIdleAgentsAreBetweenTurns() {
         #expect(AgentState.allCases.filter { card(1, $0, at: 1).isBetweenTurns } == [.idle, .done])
     }

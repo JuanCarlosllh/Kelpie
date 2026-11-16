@@ -217,8 +217,16 @@ private struct LaneTitle: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Circle().fill(colour).frame(width: 9, height: 9)
-            Text(lane.name).font(.callout.weight(.semibold))
+            if lane.isOrchestrator {
+                Image(systemName: "point.3.connected.trianglepath.dotted")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Color.orchestrator)
+            } else {
+                Circle().fill(colour).frame(width: 9, height: 9)
+            }
+            Text(lane.name)
+                .font(.callout.weight(.semibold))
+                .foregroundStyle(lane.isOrchestrator ? AnyShapeStyle(Color.orchestrator) : AnyShapeStyle(.primary))
             Text(lane.count == 1 ? "1 agent" : "\(lane.count) agents")
                 .font(.caption)
                 .foregroundStyle(.secondary)
