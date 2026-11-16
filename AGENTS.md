@@ -60,7 +60,7 @@ Each file in `docs/features/` describes one feature: its commands and arguments,
 | `terminals.md` | Terminals, running programs, close alerts and panes | `TerminalStack`, `PaneTabs`, `PaneLayout`, `CloseAlert`, KelpieTerminal |
 | `sessions-and-agents.md` | Session hosts, the relay, agent status, resume and quit | KelpieSession, KelpieSessionHost, KelpieSessionCLI, KelpiePTY, KelpieAgents, `MainWindow+Sessions`, `MainWindow+Agents` |
 | `settings.md` | The settings window, terminal and editor settings, themes and the app icon | `Settings*`, `BuiltInSettings`, KelpieThemes, `ThemeCatalog`, `scripts/editor-themes.sh`, `DockIcon`, `App/AppIcon.icon`, `scripts/app-icons.sh` |
-| `worktrees.md` | Creating and deleting worktrees | `GitWorktrees`, `WorktreeTasks`, `WorktreePrompt`, `WorktreeDeletionAlert`, `MainWindow+Deletion` |
+| `worktrees.md` | Creating and deleting worktrees | `GitWorktrees`, `WorktreeTasks`, `WorktreeForm`, `WorktreeSheet`, `WorktreeSourceField`, `MainWindow+WorktreeSheet`, `WorktreeDeletionAlert`, `MainWindow+Deletion` |
 | `files-and-markdown.md` | The Files section and the markdown reader | `KelpieUI/Files`, `Markdown*` |
 | `browser.md` | Browser tabs and the Web Inspector | `Browser*`, `WebInspector`, `InspectorDock` |
 | `extensions.md` | Chrome extensions in browser tabs: install, the Web Store, buttons and popups, updates and the Extensions settings | KelpieCore/WebExtensions, KelpieUI/WebExtensions, `ExtensionFile`, `ExtensionsPage`, `MainWindow+Extensions` |

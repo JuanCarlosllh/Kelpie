@@ -276,16 +276,6 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
 }
 
 public extension MainWindow {
-    func chooseWorktree(in id: ProjectID) {
-        guard let project = workspace.project(id) else { return }
-        show()
-        Task {
-            guard let text = await WorktreePrompt.ask(in: window, project: project.name, lookUp: lookUpWorktreeIssue) else { return }
-            let argument = JiraIssueInput.classify(text) == .name ? "name" : "issue"
-            run(.createWorktree, ["project": String(id.rawValue), argument: text])
-        }
-    }
-
     func createWorktree(_ request: WorktreeRequest) async throws {
         let added = try await addWorktree(request)
         try choose(.worktree(added.path))
