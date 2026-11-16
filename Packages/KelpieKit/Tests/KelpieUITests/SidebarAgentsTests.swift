@@ -70,6 +70,19 @@ struct SidebarAgentsTests {
         #expect(model.urgentState(of: [.worktree("/w/none")]) == nil)
     }
 
+    /// A finished turn whose background subagent works must not read as done, or the user leaves work that still runs.
+    @Test func aDoneAgentWithARunningSubagentShowsAsRunning() {
+        let model = WorkspaceModel()
+        let working = AgentStatus(
+            kind: claude, state: .done, since: Date(timeIntervalSince1970: 1000), processID: 10, agentSession: "s",
+            detail: AgentDetail(subagents: [Subagent(id: "t1", agent: "a9")]),
+        )
+        model.agents = [.scratchpad: [AgentLine(terminal: one, title: "work", status: working), line(.idle, two)]]
+
+        #expect(model.agents[.scratchpad]?.first?.state == .running)
+        #expect(model.urgentState(of: [.scratchpad]) == .running)
+    }
+
     /// A collapsed project hides its rows, so its header must stand for the agents in all of them.
     @Test func aProjectHeaderCoversItsBaseAndItsWorktrees() {
         let model = WorkspaceModel()

@@ -9,7 +9,7 @@ extension MainWindow {
             title: look.title,
             exitCode: look.exitCode,
             hasActivity: activity.terminals.contains(id),
-            agent: agents.live[id]?.state,
+            agent: agents.live[id]?.shownState,
             isEdited: look.isEdited,
             isPreview: workspace.document(id)?.isPreview == true,
             foreground: foregrounds.names[id],
