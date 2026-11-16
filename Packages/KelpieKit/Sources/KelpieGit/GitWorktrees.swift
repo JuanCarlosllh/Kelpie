@@ -57,11 +57,7 @@ public final class GitWorktrees: WorktreeManaging {
         var fetched: Bool?
         if let name = try await baseOnOrigin(base, in: folder) { fetched = await fetch(name, in: folder) }
         guard let commit = try await commit(of: Self.ref(of: base), in: folder) else { throw .unknownBase(base) }
-        try await checkFolders(of: checkout, at: commit, in: folder)
-        try Self.createParent(of: path)
-        let result = try await git(["-C", folder, "worktree", "add"] + Self.addOptions(for: checkout) + ["-b", branch, "--", path, commit], timeout: nil)
-        guard result.status == 0 else { throw .gitFailed }
-        try await checkOut(checkout, at: path)
+        try await addWorktree(at: path, start: commit, options: ["-b", branch], foldersOf: commit, checkout: checkout, in: folder)
         return WorktreeAddition(unfetched: fetched == false ? base : nil)
     }
 
@@ -156,11 +152,8 @@ public final class GitWorktrees: WorktreeManaging {
         throw .noMainBranch
     }
 
-    /// git branch also refuses a leading dash and HEAD, which check-ref-format accepts.
     func checkNewBranch(_ branch: String, in folder: String) async throws(WorktreeError) {
-        guard !branch.hasPrefix("-"), branch != "HEAD" else { throw .invalidBranch }
-        let format = try await git(["-C", folder, "check-ref-format", "refs/heads/\(branch)"], timeout: Self.readTimeout)
-        guard format.status == 0 else { throw .invalidBranch }
+        guard try await isBranchName(branch, in: folder) else { throw .invalidBranch }
         let existing = try await git(["-C", folder, "rev-parse", "--verify", "--quiet", "refs/heads/\(branch)"], timeout: Self.readTimeout)
         guard existing.status != 0 else { throw .branchExists }
         if let conflict = try await WorktreeError.conflict(creating: branch, among: localBranches(in: folder).map(\.name)) { throw conflict }

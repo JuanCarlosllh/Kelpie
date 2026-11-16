@@ -13,10 +13,6 @@ extension GitWorktrees {
         return result.output.split(separator: "\0").map(String.init)
     }
 
-    static func addOptions(for checkout: WorktreeCheckout) -> [String] {
-        checkout == .full ? [] : ["--no-checkout"]
-    }
-
     /// Only core.sparseCheckout makes a checkout sparse, so a repository that never set it costs one read.
     func withSparseFolders(_ worktrees: [Worktree], in folder: String) async throws(WorktreeError) -> [Worktree] {
         let pattern = #"^(extensions\.worktreeconfig|core\.sparsecheckout)$"#

@@ -38,8 +38,7 @@ extension GitWorktrees {
     func baseOnOrigin(_ base: String, in folder: String) async throws(WorktreeError) -> String? {
         guard base.hasPrefix("origin/") else { return nil }
         let name = String(base.dropFirst("origin/".count))
-        let format = try await git(["-C", folder, "check-ref-format", "refs/heads/\(name)"], timeout: Self.readTimeout)
-        guard format.status == 0, !name.hasPrefix("-") else { throw .unknownBase(base) }
+        guard try await isBranchName(name, in: folder) else { throw .unknownBase(base) }
         return name
     }
 
