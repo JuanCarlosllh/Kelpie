@@ -17,6 +17,7 @@ struct WorktreeSheetActions {
     var icon: @MainActor (URL) -> NSImage? = { _ in nil }
     var openSettings: @MainActor (String) -> Void = { _ in }
     var folders: @MainActor (ProjectID, WorktreeForm.FolderListing) async -> [String] = { _, _ in [] }
+    var resize: @MainActor (CGSize) -> Void = { _ in }
 }
 
 /// Renders a `WorktreeForm` and feeds it the user's edits; the form decides everything else.
@@ -50,6 +51,9 @@ struct WorktreeSheet: View {
         }
         .padding(20)
         .frame(width: 460)
+        .fixedSize(horizontal: false, vertical: true)
+        .onGeometryChange(for: CGSize.self, of: \.size) { actions.resize($0) }
+        .frame(maxHeight: .infinity, alignment: .top)
         .background { segmentShortcuts }
         .task(id: form.lookup) { await lookUp() }
         .task(id: form.project) { await loadBranches() }

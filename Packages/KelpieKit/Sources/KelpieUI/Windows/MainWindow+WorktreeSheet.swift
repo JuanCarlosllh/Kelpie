@@ -11,19 +11,15 @@ public extension MainWindow {
         if !hasIssueTracker { form.trackerIsNotSetUp(IssueError(JiraTasks.searchSetup, settings: "jira")) }
         let search = IssueSearch(tracker: jiraTasks)
         let projects = workspace.projects.filter { workspace.base(of: $0.id) != nil || $0.id == id }
-        let host = NSHostingController<WorktreeSheet?>(rootView: nil)
-        host.sizingOptions = .preferredContentSize
-        let sheet = NSWindow(contentViewController: host)
-        sheet.title = CommandDescriptor.createWorktree.title
-        host.rootView = WorktreeSheet(projects: projects, actions: WorktreeSheetActions(
+        let sheet = Self.worktreeSheetWindow(projects: projects, actions: WorktreeSheetActions(
             lookUp: { [weak self] text in
                 await self?.lookUpWorktreeIssue(text) ?? .failure(.unknown(CommandDescriptor.createWorktree.id))
             },
             create: { [weak self] arguments in await self?.createWorktreeFromSheet(arguments) ?? .created(note: nil) },
-            close: { [weak self, weak sheet] segment in
+            close: { [weak self] segment in
                 self?.model.lastWorktreeSegment = segment
-                guard let sheet else { return }
-                sheet.sheetParent?.endSheet(sheet)
+                guard let window = self?.window, let sheet = window.attachedSheet else { return }
+                window.endSheet(sheet)
             },
             branches: { [weak self] id in await self?.worktreeBranches(of: id) ?? ([], nil) },
             search: { await search.search($0) },
@@ -36,6 +32,19 @@ public extension MainWindow {
 }
 
 extension MainWindow {
+    static func worktreeSheetWindow(projects: [Project], actions: WorktreeSheetActions, form: WorktreeForm) -> NSWindow {
+        let host = NSHostingController<WorktreeSheet?>(rootView: nil)
+        // Size constraints from SwiftUI fight the sheet's opening animation until AppKit throws.
+        host.sizingOptions = []
+        let sheet = NSWindow(contentViewController: host)
+        sheet.title = CommandDescriptor.createWorktree.title
+        var actions = actions
+        actions.resize = { [weak sheet] in sheet?.fit(contentSize: $0) }
+        host.rootView = WorktreeSheet(projects: projects, actions: actions, form: form)
+        sheet.setContentSize(host.view.fittingSize)
+        return sheet
+    }
+
     private func createWorktreeFromSheet(_ arguments: [String: String]) async -> WorktreeCreation {
         let descriptor = CommandDescriptor.createWorktree
         do {
@@ -58,5 +67,18 @@ extension MainWindow {
         let branches = try? await worktreeTasks.branches(of: project)
         let base = try? await worktreeTasks.defaultBase(of: project)
         return (branches ?? [], base)
+    }
+}
+
+private extension NSWindow {
+    func fit(contentSize size: CGSize) {
+        let target = NSSize(width: size.width.rounded(.up), height: size.height.rounded(.up))
+        guard contentRect(forFrameRect: frame).size != target else { return }
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            var next = frameRect(forContentRect: NSRect(origin: .zero, size: target))
+            next.origin = NSPoint(x: frame.minX, y: frame.maxY - next.height)
+            setFrame(next, display: true, animate: isVisible)
+        }
     }
 }
