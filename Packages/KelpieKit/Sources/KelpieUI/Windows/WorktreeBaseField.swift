@@ -21,6 +21,7 @@ struct WorktreeBaseField: NSViewRepresentable {
 
     func updateNSView(_ box: NSComboBox, context: Context) {
         context.coordinator.parent = self
+        box.isEnabled = context.environment.isEnabled
         if box.stringValue != text { box.stringValue = text }
         if box.objectValues as? [String] != suggestions {
             box.removeAllItems()

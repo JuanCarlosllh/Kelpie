@@ -13,6 +13,7 @@ struct WorktreeSourceField: NSViewRepresentable {
     var accepting: (String) -> String = WorktreeForm.accepted
     var takesFocus = true
     var issueList: IssueSuggestionList?
+    var branchList: BranchSuggestionList?
 
     static func makeField(accepting: @escaping (String) -> String = WorktreeForm.accepted, takesFocus: Bool = true) -> NSTextField {
         let field = takesFocus ? FocusedTextField() : NSTextField()
@@ -31,15 +32,22 @@ struct WorktreeSourceField: NSViewRepresentable {
         if field.stringValue != text { field.stringValue = text }
         field.placeholderString = prompt
         field.setAccessibilityLabel(label)
+        field.isEnabled = context.environment.isEnabled
         if let issueList, !issueList.suggestions.isEmpty {
             context.coordinator.suggestions.show(issueList, below: field)
         } else {
             context.coordinator.suggestions.hide()
         }
+        if let branchList, !branchList.branches.isEmpty {
+            context.coordinator.branches.show(branchList, below: field)
+        } else {
+            context.coordinator.branches.hide()
+        }
     }
 
     static func dismantleNSView(_: NSTextField, coordinator: Coordinator) {
         coordinator.suggestions.hide()
+        coordinator.branches.hide()
     }
 
     func makeCoordinator() -> Coordinator {
@@ -50,6 +58,7 @@ struct WorktreeSourceField: NSViewRepresentable {
     final class Coordinator: NSObject, NSTextFieldDelegate {
         var parent: WorktreeSourceField
         let suggestions = IssueSuggestionPanel()
+        let branches = BranchSuggestionPanel()
 
         init(parent: WorktreeSourceField) {
             self.parent = parent
@@ -63,8 +72,8 @@ struct WorktreeSourceField: NSViewRepresentable {
         /// The field editor would otherwise take Return and Escape before the sheet's buttons see them.
         func control(_: NSControl, textView _: NSTextView, doCommandBy selector: Selector) -> Bool {
             switch selector {
-            case #selector(NSResponder.moveUp(_:)): return parent.issueList?.onMove(-1) ?? false
-            case #selector(NSResponder.moveDown(_:)): return parent.issueList?.onMove(1) ?? false
+            case #selector(NSResponder.moveUp(_:)): return (parent.issueList?.onMove ?? parent.branchList?.onMove)?(-1) ?? false
+            case #selector(NSResponder.moveDown(_:)): return (parent.issueList?.onMove ?? parent.branchList?.onMove)?(1) ?? false
             case #selector(NSResponder.insertNewline(_:)): parent.onSubmit()
             case #selector(NSResponder.cancelOperation(_:)): parent.onCancel()
             default: return false

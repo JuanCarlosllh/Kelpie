@@ -35,6 +35,38 @@ struct GitWorktreeSparseTests {
         #expect(try fixture.run("status", "--porcelain", in: repo).isEmpty)
     }
 
+    @Test func anExistingLocalBranchCanBeSparse() async throws {
+        try fixture.run("branch", "topic", "feature", in: repo)
+
+        try await git.add(at: path, start: .existing("topic"), checkout: .sparse(["docs"]), in: repo)
+
+        #expect(try files(in: path) == ["a.txt", "docs/d.txt"])
+        #expect(try fixture.run("symbolic-ref", "HEAD", in: path) == "refs/heads/topic")
+    }
+
+    @Test func anOriginBranchCanBeSparse() async throws {
+        let origin = "\(fixture.folder)/origin.git"
+        try fixture.run("init", "-q", "--bare", origin, in: fixture.folder)
+        try fixture.run("remote", "add", "origin", origin, in: repo)
+        try fixture.run("push", "-q", "origin", "feature:shared", in: repo)
+
+        try await git.add(at: path, start: .existing("origin/shared"), checkout: .sparse(["src/lib"]), in: repo)
+
+        #expect(try files(in: path) == ["a.txt", "src/e.txt", "src/lib/c.txt"])
+        #expect(try fixture.run("rev-parse", "--abbrev-ref", "shared@{upstream}", in: repo) == "origin/shared")
+    }
+
+    // Catches: the folders checked against the default base instead of the branch that is opened
+    @Test func aFolderMissingFromAnExistingBranchFailsBeforeAnyFolderIsMade() async throws {
+        try fixture.run("branch", "topic", "main", in: repo)
+
+        await #expect(throws: WorktreeError.unknownFolder("docs")) {
+            try await git.add(at: path, start: .existing("topic"), checkout: .sparse(["docs"]), in: repo)
+        }
+
+        #expect(!FileManager.default.fileExists(atPath: path))
+    }
+
     // Catches: sparse settings written to the shared config, so the next worktree is sparse too
     @Test func aWorktreeAddedAfterASparseOneIsFull() async throws {
         try await git.add(at: path, start: .newBranch("x", base: "feature"), checkout: .sparse(["docs"]), in: repo)

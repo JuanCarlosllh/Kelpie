@@ -47,8 +47,10 @@ public final class GitWorktrees: WorktreeManaging {
     @discardableResult
     public func add(at path: String, start: WorktreeStart, checkout: WorktreeCheckout, in folder: String) async throws(WorktreeError) -> WorktreeAddition {
         guard !FileManager.default.fileExists(atPath: path) else { throw .folderExists }
-        let (branch, chosen) = switch start {
-        case let .newBranch(branch, base): (branch, base)
+        let branch: String, chosen: String?
+        switch start {
+        case let .newBranch(new, base): (branch, chosen) = (new, base)
+        case let .existing(existing): return try await addExisting(existing, checkout: checkout, at: path, in: folder)
         }
         let base = if let chosen { chosen } else { try await defaultBase(in: folder) }
         try await checkNewBranch(branch, in: folder)
@@ -56,12 +58,7 @@ public final class GitWorktrees: WorktreeManaging {
         if let name = try await baseOnOrigin(base, in: folder) { fetched = await fetch(name, in: folder) }
         guard let commit = try await commit(of: Self.ref(of: base), in: folder) else { throw .unknownBase(base) }
         try await checkFolders(of: checkout, at: commit, in: folder)
-        do {
-            try FileManager.default.createDirectory(atPath: (path as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
-        } catch {
-            Log.git.error("worktree parent not created: \(String(describing: error), privacy: .private)")
-            throw .folderNotCreated
-        }
+        try Self.createParent(of: path)
         let result = try await git(["-C", folder, "worktree", "add"] + Self.addOptions(for: checkout) + ["-b", branch, "--", path, commit], timeout: nil)
         guard result.status == 0 else { throw .gitFailed }
         try await checkOut(checkout, at: path)
@@ -160,7 +157,7 @@ public final class GitWorktrees: WorktreeManaging {
     }
 
     /// git branch also refuses a leading dash and HEAD, which check-ref-format accepts.
-    private func checkNewBranch(_ branch: String, in folder: String) async throws(WorktreeError) {
+    func checkNewBranch(_ branch: String, in folder: String) async throws(WorktreeError) {
         guard !branch.hasPrefix("-"), branch != "HEAD" else { throw .invalidBranch }
         let format = try await git(["-C", folder, "check-ref-format", "refs/heads/\(branch)"], timeout: Self.readTimeout)
         guard format.status == 0 else { throw .invalidBranch }
@@ -169,7 +166,7 @@ public final class GitWorktrees: WorktreeManaging {
         if let conflict = try await WorktreeError.conflict(creating: branch, among: localBranches(in: folder).map(\.name)) { throw conflict }
     }
 
-    private func localBranches(in folder: String) async throws(WorktreeError) -> [(name: String, checkout: String?)] {
+    func localBranches(in folder: String) async throws(WorktreeError) -> [(name: String, checkout: String?)] {
         let output = try await read(["-C", folder, "for-each-ref", "--format=%(refname)%00%(worktreepath)", "refs/heads"])
         return output.split(separator: "\n").map { line in
             let fields = line.split(separator: "\0", maxSplits: 1, omittingEmptySubsequences: false)

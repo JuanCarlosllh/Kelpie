@@ -13,6 +13,13 @@ struct WorktreeSparseRequestTests {
         #expect(request.checkout == .sparse(["src/my app", "docs"]))
     }
 
+    @Test func anExistingBranchCanBeSparse() throws {
+        let request = try WorktreeRequest(arguments: ["existing": "origin/topic", "sparse": "docs"])
+
+        #expect(request.source == .existing("origin/topic"))
+        #expect(request.checkout == .sparse(["docs"]))
+    }
+
     @Test(arguments: [
         (" \n\n", "the sparse folder list is empty"),
         ("src\n../secrets", "the sparse folder ../secrets is not a folder of the repository"),
