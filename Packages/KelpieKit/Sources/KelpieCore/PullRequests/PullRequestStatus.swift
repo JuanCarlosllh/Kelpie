@@ -42,7 +42,7 @@ public enum PullRequestStatus: String, Codable, Sendable, CaseIterable {
 }
 
 public enum StatusTint: Sendable, Equatable, CaseIterable {
-    case green, yellow, blue, red, orange, gray
+    case green, yellow, blue, red, orange, purple, gray
 }
 
 public enum StatusGlyph: String, Sendable, CaseIterable {
@@ -68,7 +68,8 @@ public extension PullRequestStatus {
 
     var tint: StatusTint {
         switch self {
-        case .merged, .ready: .green
+        case .merged: .purple
+        case .ready: .green
         case .closed, .draft: .gray
         case .conflicted, .botComments, .unresolvedComments: .orange
         case .checksFailing: .red

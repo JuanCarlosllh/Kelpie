@@ -140,7 +140,7 @@ struct PullRequestStatusTests {
 
     @Test func theTintsMatchTheReadinessColours() {
         #expect(PullRequestStatus.ready.tint == .green)
-        #expect(PullRequestStatus.merged.tint == .green)
+        #expect(PullRequestStatus.merged.tint == .purple)
         #expect(PullRequestStatus.checksFailing.tint == .red)
         #expect(PullRequestStatus.blocked.tint == .blue)
         #expect(PullRequestStatus.closed.tint == .gray)
