@@ -19,7 +19,6 @@ struct SidebarItem<Content: View>: View {
             .environment(\.backgroundProminence, isSelected && isEmphasized ? .increased : .standard)
             .contentShape(.rect)
             .onHover { isHovered = $0 }
-            .clickable()
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }

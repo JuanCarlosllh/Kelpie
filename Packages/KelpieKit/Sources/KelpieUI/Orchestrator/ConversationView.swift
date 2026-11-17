@@ -197,7 +197,6 @@ private struct ConversationRow: View {
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                .clickable()
                 .accessibilityValue(isExpanded ? "expanded" : "collapsed")
                 if isExpanded {
                     VStack(alignment: .leading, spacing: 3) {

@@ -16,7 +16,7 @@ struct JiraIssueBadge: View {
                 .frame(width: 14, height: 14)
         }
         .buttonStyle(.borderless)
-        .clickable()
+        .linkPointer()
         .help(jira.issue.help)
         .accessibilityHidden(true)
     }

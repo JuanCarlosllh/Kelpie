@@ -196,6 +196,7 @@ private struct IssueDetailView: View {
         }
         .buttonStyle(.plain)
         .hoverHighlight(spread: 4)
+        .linkPointer()
         .help("\(issue.title) — \(issue.status.name)")
         .contextMenu { Button("Open in \(service)") { open(["issue": issue.key]) } }
     }

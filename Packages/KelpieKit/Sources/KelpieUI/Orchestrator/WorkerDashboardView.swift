@@ -195,7 +195,6 @@ struct WorkerRowView: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .clickable()
         .help("Show the terminal of \(title.lead) beside the orchestrator. Command-click goes to its worktree.")
         .accessibilityLabel(spokenLabel(title))
         .accessibilityHint("Shows its terminal in the preview")

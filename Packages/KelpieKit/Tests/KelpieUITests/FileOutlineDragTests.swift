@@ -57,14 +57,6 @@ final class FileOutlineDragTests {
         return board
     }
 
-    @Test func aDragTurnsOffTheRowsPointingHandUntilItEnds() {
-        coordinator.dragBegan(in: outline)
-        #expect(!window.areCursorRectsEnabled)
-
-        coordinator.dragEnded(in: outline)
-        #expect(window.areCursorRectsEnabled)
-    }
-
     /// The hover asks before its delay runs out, so the answer must not read the folder, which would open it early.
     @Test func aFolderHoveredDuringADragIsOnlyAskedAndOpensWhenAppKitOpensIt() {
         coordinator.dragBegan(in: outline)

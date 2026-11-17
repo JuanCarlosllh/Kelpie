@@ -225,7 +225,6 @@ private struct AgentBadge: View {
         .background(Color.primary.opacity(isHovered ? 0.16 : 0.08), in: .rect(cornerRadius: 6, style: .continuous))
         .contentShape(.rect)
         .onHover { isHovered = $0 }
-        .clickable()
         .onTapGesture(perform: select)
         .help(line.label)
     }

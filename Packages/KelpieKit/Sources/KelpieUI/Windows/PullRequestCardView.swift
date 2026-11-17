@@ -69,7 +69,7 @@ struct PullRequestCardView: View {
                 .multilineTextAlignment(.leading)
         }
         .buttonStyle(.plain)
-        .clickable()
+        .linkPointer()
         .help(pullRequest.openTitle)
     }
 

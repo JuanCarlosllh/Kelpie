@@ -48,7 +48,6 @@ struct AgentCardView: View {
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
-        .clickable()
         .help("Open the terminal of \(card.title)")
         .accessibilityLabel(spokenLabel)
         .accessibilityHint("Opens its terminal")
@@ -79,7 +78,6 @@ struct AgentCardView: View {
             .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Color.orange.opacity(0.4)))
         }
         .buttonStyle(.plain)
-        .clickable()
         .help("Grant or refuse it in the orchestrator's space")
         .accessibilityLabel("Approval waits for you, open the orchestrator")
     }

@@ -204,7 +204,6 @@ private struct ProjectToggle: View {
             .opacity(isOn ? 1 : 0.7)
         }
         .buttonStyle(.plain)
-        .clickable()
         .accessibilityLabel(name)
         .accessibilityValue(isOn ? "Shown" : "Hidden")
         .help(isOn ? "Hide the agents of \(name)" : "Show the agents of \(name)")

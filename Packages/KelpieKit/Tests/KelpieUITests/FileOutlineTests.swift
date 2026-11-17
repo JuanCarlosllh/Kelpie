@@ -247,14 +247,13 @@ struct FileOutlineTests {
         #expect(outline.view(atColumn: 0, row: 0, makeIfNecessary: false) === cell)
     }
 
-    /// Empty space below the last file opens nothing, so it keeps the arrow and shows no fill.
-    @Test func theHandAndTheHoverStopAtTheLastRow() throws {
+    /// Empty space below the last file opens nothing, so it shows no fill.
+    @Test func theHoverStopsAtTheLastRow() throws {
         let outline = try shownOutline()
         let last = outline.rect(ofRow: outline.numberOfRows - 1)
 
         outline.hover(at: outline.convert(NSPoint(x: last.midX, y: last.maxY + 40), to: nil))
 
         #expect(outline.hoveredRow == -1)
-        #expect(outline.clickableRect == outline.rect(ofRow: 0).union(last))
     }
 }

@@ -139,7 +139,6 @@ struct WorkerPreviewView: View {
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .clickable()
         .accessibilityAddTraits(isSelected ? [.isSelected, .isButton] : .isButton)
     }
 }

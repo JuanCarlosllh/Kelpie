@@ -41,7 +41,6 @@ struct OrchestratorActivityRow: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .clickable()
         .onHover { isHovered = $0 }
         .help("Show the orchestrator's own activity: clones, launches and workers that left")
         .accessibilityLabel(unseen > 0 ? "Orchestrator activity, \(unseen) new" : "Orchestrator activity")

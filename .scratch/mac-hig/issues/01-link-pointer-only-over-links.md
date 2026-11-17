@@ -4,10 +4,10 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The shared clickable and hover-highlight modifiers no longer set the link pointer
-- [ ] The hover-underline modifier for web links keeps the pointing hand
-- [ ] Sidebar rows, terminal tabs, the tab close and new-tab buttons, worker rows, agent cards, Files and Source Control outline rows, the comments picker, inspector section headers and the settings Reset button show the arrow
-- [ ] Jira and pull request chips that open the browser still show the hand
-- [ ] Disabled controls show the arrow, as today
+- [x] The shared clickable and hover-highlight modifiers no longer set the link pointer
+- [x] The hover-underline modifier for web links keeps the pointing hand
+- [x] Sidebar rows, terminal tabs, the tab close and new-tab buttons, worker rows, agent cards, Files and Source Control outline rows, the comments picker, inspector section headers and the settings Reset button show the arrow
+- [x] Jira and pull request chips that open the browser still show the hand
+- [x] Disabled controls show the arrow, as today

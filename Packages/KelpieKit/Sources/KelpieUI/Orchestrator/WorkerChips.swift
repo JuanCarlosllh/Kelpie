@@ -26,7 +26,7 @@ struct WorkerChips: View {
             .chip(tint: jira.issue.category.tint)
         }
         .buttonStyle(.plain)
-        .clickable()
+        .linkPointer()
         .help(jira.issue.openTitle)
         .accessibilityLabel("\(jira.issue.key.rawValue), \(jira.issue.status)")
         .accessibilityHint("Opens the issue in Jira")
@@ -52,7 +52,7 @@ private struct PullRequestChip: View {
             .chip(tint: tint)
         }
         .buttonStyle(.plain)
-        .clickable()
+        .linkPointer()
         .help("Open pull request #\(pullRequest.number)")
         .accessibilityLabel("Pull request \(pullRequest.number), \(status.label)")
         .accessibilityHint("Opens the pull request")
