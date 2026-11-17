@@ -181,31 +181,15 @@ private struct ConversationRow: View {
         case let .reply(text, _):
             ReplyView(text: text, model: model).contextMenu { copy(text) }
         case let .tools(calls):
-            VStack(alignment: .leading, spacing: 4) {
-                Button { isExpanded.toggle() } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 9, weight: .bold))
-                            .rotationEffect(.degrees(isExpanded ? 90 : 0))
-                        Text(Self.summary(of: calls))
+            DisclosureGroup(isExpanded: $isExpanded) {
+                VStack(alignment: .leading, spacing: 3) {
+                    ForEach(Array(calls.enumerated()), id: \.offset) { _, call in
+                        Text(call.label).font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                     }
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Color.primary.opacity(0.15)))
-                    .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
-                .accessibilityValue(isExpanded ? "expanded" : "collapsed")
-                if isExpanded {
-                    VStack(alignment: .leading, spacing: 3) {
-                        ForEach(Array(calls.enumerated()), id: \.offset) { _, call in
-                            Text(call.label).font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                        }
-                    }
-                    .padding(.leading, 14)
-                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } label: {
+                Text(Self.summary(of: calls)).font(.caption).foregroundStyle(.secondary)
             }
         }
     }

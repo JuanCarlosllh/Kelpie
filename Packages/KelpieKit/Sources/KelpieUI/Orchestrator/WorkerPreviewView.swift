@@ -79,10 +79,14 @@ struct WorkerPreviewView: View {
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .truncationMode(.middle)
-            HStack(spacing: 2) {
-                tabButton("Activity", tab: .activity, selected: tab, terminal: preview.terminal)
-                tabButton("Terminal", tab: .terminal, selected: tab, terminal: preview.terminal)
+            Picker("View", selection: Binding(get: { tab }, set: { model.previewWorker(preview.terminal, tab: $0) })) {
+                Text("Activity").tag(PreviewRequest.Tab.activity)
+                Text("Terminal").tag(PreviewRequest.Tab.terminal)
             }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            .controlSize(.small)
             .padding(.top, 4)
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Preview")
@@ -125,21 +129,6 @@ struct WorkerPreviewView: View {
         .buttonStyle(.borderless)
         .help("Close the preview")
         .accessibilityLabel("Close the preview")
-    }
-
-    private func tabButton(_ title: String, tab: PreviewRequest.Tab, selected: PreviewRequest.Tab, terminal: TerminalID) -> some View {
-        let isSelected = tab == selected
-        return Button { model.previewWorker(terminal, tab: tab) } label: {
-            Text(title)
-                .font(.callout.weight(isSelected ? .semibold : .regular))
-                .foregroundStyle(isSelected ? .primary : .secondary)
-                .padding(.horizontal, 8)
-                .padding(.bottom, 5)
-                .overlay(alignment: .bottom) { if isSelected { Color.orchestrator.frame(height: 2) } }
-                .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(isSelected ? [.isSelected, .isButton] : .isButton)
     }
 }
 

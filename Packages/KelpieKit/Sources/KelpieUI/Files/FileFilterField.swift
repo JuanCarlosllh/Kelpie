@@ -4,6 +4,9 @@ import SwiftUI
 /// The system search field, as Xcode's navigator filter uses. Down or Return moves to the list, and Escape clears it, then leaves.
 struct FileFilterField: NSViewRepresentable {
     let text: String
+    var placeholder = "Filter"
+    /// A change takes the keys into the field, as ⌘F does for the Control Panel's filter.
+    var focusRequest = 0
     let onChange: (String) -> Void
     let onDown: () -> Void
     let onLeave: () -> Void
@@ -14,7 +17,7 @@ struct FileFilterField: NSViewRepresentable {
 
     func makeNSView(context: Context) -> NSSearchField {
         let field = NSSearchField()
-        field.placeholderString = "Filter"
+        field.placeholderString = placeholder
         field.sendsSearchStringImmediately = true
         field.delegate = context.coordinator
         field.setContentHuggingPriority(.defaultLow, for: .horizontal)
@@ -25,14 +28,20 @@ struct FileFilterField: NSViewRepresentable {
     func updateNSView(_ field: NSSearchField, context: Context) {
         context.coordinator.field = self
         if field.stringValue != text { field.stringValue = text }
+        if context.coordinator.focusRequest != focusRequest {
+            context.coordinator.focusRequest = focusRequest
+            field.window?.makeFirstResponder(field)
+        }
     }
 
     @MainActor
     final class Coordinator: NSObject, NSSearchFieldDelegate {
         var field: FileFilterField
+        var focusRequest: Int
 
         init(_ field: FileFilterField) {
             self.field = field
+            focusRequest = field.focusRequest
         }
 
         func controlTextDidChange(_ notification: Notification) {
