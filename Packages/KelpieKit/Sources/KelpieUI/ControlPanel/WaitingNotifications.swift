@@ -6,10 +6,13 @@ import UserNotifications
 @MainActor
 public final class WaitingNotifications: NSObject, WaitingNotifying {
     private let open: (WaitingItem.Kind) -> Void
+    private let act: (TerminalID, WaitingAction) -> Void
     private let center = UNUserNotificationCenter.current()
+    private var categories: [String: UNNotificationCategory] = [:]
 
-    public init(open: @escaping (WaitingItem.Kind) -> Void) {
+    public init(open: @escaping (WaitingItem.Kind) -> Void, act: @escaping (TerminalID, WaitingAction) -> Void) {
         self.open = open
+        self.act = act
         super.init()
         center.delegate = self
     }
@@ -26,10 +29,22 @@ public final class WaitingNotifications: NSObject, WaitingNotifying {
         }
         content.sound = .default
         content.threadIdentifier = item.kind.rawValue
-        content.userInfo = ["kind": item.kind.rawValue]
+        content.userInfo = ["kind": item.kind.rawValue, "terminal": item.terminal.rawValue]
+        content.categoryIdentifier = category(for: item)
         let id = "\(item.kind.rawValue)-\(item.terminal.rawValue)-\(Int(item.since.timeIntervalSince1970 * 1000))"
         let request = UNNotificationRequest(identifier: id, content: content, trigger: nil)
         Task { await post(request) }
+    }
+
+    /// One category per set of buttons, since the system keys a notification's buttons to its category.
+    private func category(for item: WaitingItem) -> String {
+        let offered = WaitingAction.offered(for: item)
+        let id = ([item.kind.rawValue] + offered.map(\.title)).joined(separator: "|")
+        guard categories[id] == nil else { return id }
+        let actions = offered.map { UNNotificationAction(identifier: $0.action.identifier, title: $0.title) }
+        categories[id] = UNNotificationCategory(identifier: id, actions: actions, intentIdentifiers: [])
+        center.setNotificationCategories(Set(categories.values))
+        return id
     }
 
     private func post(_ request: UNNotificationRequest) async {
@@ -63,8 +78,13 @@ public final class WaitingNotifications: NSObject, WaitingNotifying {
 
 extension WaitingNotifications: UNUserNotificationCenterDelegate {
     public nonisolated func userNotificationCenter(_: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        let info = response.notification.request.content.userInfo
+        if let action = WaitingAction(identifier: response.actionIdentifier), let terminal = (info["terminal"] as? Int).map({ TerminalID(rawValue: $0) }) {
+            await MainActor.run { act(terminal, action) }
+            return
+        }
         guard response.actionIdentifier == UNNotificationDefaultActionIdentifier,
-              let kind = (response.notification.request.content.userInfo["kind"] as? String).flatMap(WaitingItem.Kind.init(rawValue:))
+              let kind = (info["kind"] as? String).flatMap(WaitingItem.Kind.init(rawValue:))
         else { return }
         await MainActor.run { open(kind) }
     }

@@ -117,7 +117,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.onJiraProblem = { [weak settings] in settings?.model.showJiraProblem($0) }
         window.apply(JiraAccount(values: savedSettings))
         startClaudeUsage()
-        window.notifyWaiting(through: WaitingNotifications { [window] in window.openWaiting($0) }) { [settings] in
+        let notifications = WaitingNotifications(open: { [window] in window.openWaiting($0) }, act: { [window] in window.act(on: $0, $1) })
+        window.notifyWaiting(through: notifications) { [settings] in
             WaitingNotices.isOn(settings.model.values)
         }
         window.show()

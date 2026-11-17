@@ -4,10 +4,10 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The Dock icon shows a badge with the number of waiting agents and approvals, and clears it at zero
-- [ ] An approval notification offers Grant and Refuse actions
-- [ ] A permission notification offers its options, when there are few enough to fit
-- [ ] Acting on a notification has the same effect as the matching button in the Control Panel
-- [ ] docs/features/control-panel.md describes the badge and the actions
+- [x] The Dock icon shows a badge with the number of waiting agents and approvals, and clears it at zero
+- [x] An approval notification offers Grant and Refuse actions
+- [x] A permission notification offers its options, when there are few enough to fit
+- [x] Acting on a notification has the same effect as the matching button in the Control Panel
+- [x] docs/features/control-panel.md describes the badge and the actions
