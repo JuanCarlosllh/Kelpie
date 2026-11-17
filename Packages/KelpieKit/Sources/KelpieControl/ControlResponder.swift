@@ -46,7 +46,7 @@ public final class ControlResponder: ControlResponding {
             return await screenshot(window)
         case let .terminalText(terminal, lines):
             return terminalText(terminal, lines: lines)
-        case .wait:
+        case .wait, .listening:
             return .failure(reason: .commandFailed(reason: "only the orchestrator's socket answers wait"))
         }
     }

@@ -61,7 +61,13 @@ Folder: `KELPIE_ORCHESTRATOR`, which `scripts/run.sh` sets to `<socket without .
 ```json
 {
   "permissions": { "allow": ["Bash(kelpie)", "Bash(kelpie *)"], "deny": ["Bash(kelpie *--socket*)"] },
-  "hooks": { "SessionStart": [{ "matcher": "compact", "hooks": [{ "type": "command", "command": "printf … ; kelpie worker list || …" }] }] },
+  "hooks": {
+    "SessionStart": [
+      { "matcher": "compact", "hooks": [{ "type": "command", "command": "printf … ; kelpie worker list || …" }] },
+      { "matcher": "startup|resume", "hooks": [{ "type": "command", "command": "printf …" }] }
+    ],
+    "Stop": [{ "hooks": [{ "type": "command", "command": "kelpie hook stop 2>/dev/null || true" }] }]
+  },
   "sandbox": {
     "enabled": true,
     "failIfUnavailable": true,
@@ -75,6 +81,8 @@ Folder: `KELPIE_ORCHESTRATOR`, which `scripts/run.sh` sets to `<socket without .
 The user's own settings for the orchestrator go in `settings.local.json` next to it.
 
 Compaction: the `SessionStart` hook with the matcher `compact` runs each time Claude Code compacts the orchestrator's conversation, and Claude Code adds what it prints to the context. It prints the reminder lines of `OrchestratorFolder.afterCompaction`, then the output of `kelpie worker list`, or a line asking the orchestrator to run it when Kelpie does not answer. The reminder asks it to load the `kelpie` skill and each worker's workflow skill again, to keep one `kelpie wait` running and start one when unsure, and to ask the user about anything the summary dropped. Claude Code gives loaded skills back after a compaction from the newest within 25,000 tokens, so the `kelpie` skill, loaded first, is the first to be dropped. The system prompt says the same, and asks the orchestrator to keep its context lean. Hooks run outside Claude Code's sandbox, but the command is Kelpie's own, and `kelpie` reaches only `KELPIE_SOCKET`, the orchestrator's socket.
+
+Listening: only a running `kelpie wait` wakes the orchestrator, and in its debug runs it ended turns without one, so worker events sat in the queue for minutes or hours. The `SessionStart` hook with the matcher `startup|resume` prints `OrchestratorFolder.atStart`, which asks it to load the `kelpie` skill and start a wait. The `Stop` hook runs `kelpie hook stop` at the end of every turn. It sends the `listening` request, which only the orchestrator's socket answers, with whether a wait runs and how many events are queued. `WorkerEvents` counts a wait that answered within the last 5 s as listening, since its exit is about to wake the orchestrator. While none listens, the hook asks again every 100 ms for 1.5 s, because a wait started just before the turn ended may still be connecting. Then it prints Claude Code's `{"decision":"block","reason":…}`, which keeps the turn going and tells the orchestrator to start a wait with `run_in_background`, and how many events the wait will print at once. The events stay in the queue, so the wait remains their one path. The hook lets the turn end when Claude Code sets `stop_hook_active`, because an earlier stop of the same turn was already held, and when Kelpie does not answer. `StopCheck` in KelpieCLI decides it. `kelpie hook` is left out of `kelpie --help`.
 
 The sandbox is what keeps the orchestrator to its own socket. `kelpie` takes `--socket` and `KELPIE_SOCKET`, so without it the orchestrator could reach the main socket with no prompt, grant its own approvals or start workers past the cap. Claude Code's sandbox runs each Bash command under macOS Seatbelt, which refuses a connection to any Unix socket other than the listed one with "Operation not permitted", so `kelpie` exits 2. `allowUnsandboxedCommands: false` makes Claude Code ignore `dangerouslyDisableSandbox`, which the `kelpie` allow rules would otherwise approve with no prompt. `failIfUnavailable` stops Claude Code at start rather than running commands unsandboxed, and `autoAllowBashIfSandboxed: false` keeps the prompts for every command but `kelpie`. The deny rule only saves a wasted call: it misses a full path to the tool and a `KELPIE_SOCKET` assignment, which the sandbox still stops. Claude Code 2.1.322 with haiku confirmed each of these in a folder with this file and two sockets side by side. Commands that the user lists in `sandbox.excludedCommands`, and commands the user types after `!`, run outside the sandbox.
 

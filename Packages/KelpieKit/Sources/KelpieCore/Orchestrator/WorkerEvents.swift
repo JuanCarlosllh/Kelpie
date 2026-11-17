@@ -8,10 +8,22 @@ public final class WorkerEvents {
         let continuation: CheckedContinuation<[WorkerEvent], Never>
     }
 
+    /// How long a wait that answered counts as listening, while its exit wakes the orchestrator.
+    public static let answerGrace: Duration = .seconds(5)
+
     private var pending: [WorkerEvent] = []
     private var waiters: [Waiter] = []
+    private var answered: ContinuousClock.Instant?
 
     public init() {}
+
+    public var queued: Int {
+        pending.count
+    }
+
+    public func isListening(at now: ContinuousClock.Instant) -> Bool {
+        !waiters.isEmpty || answered.map { $0.duration(to: now) < Self.answerGrace } == true
+    }
 
     public func raise(_ event: WorkerEvent) {
         pending.append(event)
@@ -27,6 +39,7 @@ public final class WorkerEvents {
     /// Every queued event at once, else the next one. A cancelled wait takes nothing and answers an empty list.
     public func next() async -> [WorkerEvent] {
         if !pending.isEmpty {
+            answered = .now
             defer { pending = [] }
             return pending
         }
@@ -44,6 +57,7 @@ public final class WorkerEvents {
     private func deliver() {
         guard !pending.isEmpty, !waiters.isEmpty else { return }
         let waiter = waiters.removeFirst()
+        answered = .now
         defer { pending = [] }
         waiter.continuation.resume(returning: pending)
     }

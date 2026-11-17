@@ -9,6 +9,8 @@ public enum ControlRequest: Codable, Sendable, Equatable {
     case terminalText(terminal: TerminalID?, lines: Int?)
     /// Stays open until the orchestrator has an event or the caller leaves, far past the deadline of other requests.
     case wait
+    /// Whether a wait runs or just answered, so the orchestrator's stop hook can tell it to start one.
+    case listening
 }
 
 public extension ControlRequest {

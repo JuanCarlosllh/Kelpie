@@ -9,5 +9,5 @@
 - [x] `ClaudeCode` reads `last_assistant_message` from a Stop hook and carries it with the done change.
 - [x] The status of a done agent holds that message until its next turn starts.
 - [x] `noteWorkerTurn` saves it, and reads the transcript only without one.
-- [ ] Branched from `main` on its own, then brought into this branch.
+- [x] Branched from `main` on its own, then brought into this branch.
 - [x] `orchestrator.md` describes where the message comes from.

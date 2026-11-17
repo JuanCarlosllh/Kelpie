@@ -4,10 +4,10 @@
 
 **Blocked by:** none
 
-**Status:** open
+**Status:** done
 
-- [ ] Kelpie can answer whether a wait runs, allowing a moment for one that is starting.
-- [ ] The Stop hook blocks with a reason that tells the orchestrator to start a wait in the background, and lets the turn end when `stop_hook_active` is true.
-- [ ] The reason counts queued events when there are any, and leaves them in the queue.
-- [ ] The session-start hook fires on startup, resume and compaction.
-- [ ] `orchestrator.md` describes both hooks.
+- [x] Kelpie can answer whether a wait runs, allowing a moment for one that is starting.
+- [x] The Stop hook blocks with a reason that tells the orchestrator to start a wait in the background, and lets the turn end when `stop_hook_active` is true.
+- [x] The reason counts queued events when there are any, and leaves them in the queue.
+- [x] The session-start hook fires on startup, resume and compaction.
+- [x] `orchestrator.md` describes both hooks.
