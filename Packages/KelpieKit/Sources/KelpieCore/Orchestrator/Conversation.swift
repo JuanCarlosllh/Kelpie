@@ -49,6 +49,7 @@ public enum Conversation {
             switch line.type {
             case "user": builder.add(user: line)
             case "assistant": builder.add(assistant: line)
+            case "attachment": builder.add(queued: line)
             default: continue
             }
         }
@@ -82,6 +83,13 @@ private struct ConversationBuilder {
         if let text = Conversation.userText(content.text) { items.append(.user(text, line.date)) }
     }
 
+    /// Claude Code hands a message typed during a turn to the agent mid-turn, and records it as an attachment, not a user line.
+    mutating func add(queued line: TranscriptEntry) {
+        guard line.attachment?.type == "queued_command", let text = Conversation.userText(line.attachment?.prompt?.string) else { return }
+        flushTools()
+        items.append(.user(text, line.date))
+    }
+
     mutating func add(assistant line: TranscriptEntry) {
         for block in line.message?.content?.blocks ?? [] {
             if block.type == "text", let text = block.text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty {
@@ -111,10 +119,16 @@ private struct TranscriptEntry: Decodable {
     let isMeta: Bool?
     let timestamp: String?
     let message: TranscriptMessage?
+    let attachment: TranscriptAttachment?
 
     var date: Date? {
         timestamp.flatMap { try? Date($0, strategy: .iso8601) }
     }
+}
+
+private struct TranscriptAttachment: Decodable {
+    let type: String?
+    let prompt: LooseString?
 }
 
 private struct TranscriptMessage: Decodable {

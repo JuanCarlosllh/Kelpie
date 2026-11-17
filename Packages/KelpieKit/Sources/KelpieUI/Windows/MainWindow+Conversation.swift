@@ -39,6 +39,9 @@ extension MainWindow {
         let size = known?.session == session ? known?.size : nil
         switch await orchestration.transcripts.conversation(of: session, after: size) {
         case let .read(items, size):
+            var outbox = model.outbox
+            outbox.confirm(by: items, in: session)
+            model.set(\.outbox, to: outbox)
             model.set(\.conversation, to: .items(items))
             return (session, size)
         case .unchanged:
@@ -54,7 +57,9 @@ extension MainWindow {
     /// The host pastes the text and presses Return a moment later, as for a worker, also while a turn runs, where Claude Code queues it.
     func sendToOrchestrator(_ text: String) throws {
         let (terminal, session) = try orchestratorAgent()
-        try sessions.steer(session, AgentSteer.type(text, to: agents.live[terminal]))
+        let status = agents.live[terminal]
+        try sessions.steer(session, AgentSteer.type(text, to: status))
+        model.outbox.send(text, queued: status?.state == .running, session: status?.agentSession ?? "")
         Log.orchestrator.info("sent the user's message to the orchestrator")
     }
 

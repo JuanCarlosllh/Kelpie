@@ -29,6 +29,28 @@ struct ConversationTests {
         }
     }
 
+    private func queued(_ prompt: String) -> String {
+        let content = (try? String(data: JSONEncoder().encode(prompt), encoding: .utf8)) ?? "\"\""
+        return #"{"type":"attachment","timestamp":"2026-11-16T10:00:03Z","attachment":{"type":"queued_command","prompt":\#(content)}}"#
+    }
+
+    @Test func aMessageQueuedDuringATurnIsTheUsersButAWakeUpIsNot() {
+        let lines = [
+            user("Take KEL-142 through review"),
+            tool("m1", "Bash", #"{"command":"gh pr view 412"}"#),
+            queued("Also check KEL-151"),
+            queued("<task-notification>\n<task-id>b1</task-id>\n</task-notification>"),
+            text("m2", "Both are on it."),
+        ]
+
+        #expect(items(lines) == [
+            "you: Take KEL-142 through review",
+            "tools: Bash · gh pr view 412",
+            "you: Also check KEL-151",
+            "orchestrator: Both are on it.",
+        ])
+    }
+
     @Test func toolsBetweenTwoRepliesCollapseInPlace() {
         let lines = [
             user("Take KEL-142 through review"),

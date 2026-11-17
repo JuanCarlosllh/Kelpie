@@ -44,6 +44,7 @@ public final class WorkspaceModel {
     var cloneRequests: [CloneRequest] = []
     var isOrchestratorRunning = false
     var orchestratorAgent: AgentState?
+    var orchestratorSince: Date?
     var workerCap = 4
     var isWorkerFormShown = false
     var workerForm = WorkerStartForm()
@@ -76,6 +77,7 @@ public final class WorkspaceModel {
     var orchestratorView = OrchestratorView.conversation
     var conversation = ConversationState.notStarted
     var conversationDraft = ""
+    var outbox = Outbox()
     var orchestratorPrompt: AgentPrompt?
     var conversationFailure: String?
     var preview: ShownPreview?
