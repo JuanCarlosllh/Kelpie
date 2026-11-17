@@ -4,8 +4,8 @@
 
 **Blocked by:** none
 
-**Status:** open
+**Status:** done
 
-- [ ] `worker.start` and `worker.handover` add the prompt file. A resume keeps it.
-- [ ] The prompt names no Kelpie command.
-- [ ] `orchestrator.md` describes it.
+- [x] `worker.start` and `worker.handover` add the prompt file. A resume keeps it.
+- [x] The prompt names no Kelpie command.
+- [x] `orchestrator.md` describes it.

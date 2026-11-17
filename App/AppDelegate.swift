@@ -76,7 +76,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ),
         tools: Bundle.main.bundlePath + "/Contents/Helpers",
         worker: { [settings] in
-            ClaudeCode.workerCommand(program: Self.claude, agent: $0, skipsPermissions: WorkerPermissions.skipped(settings.model.values))
+            ClaudeCode.workerCommand(
+                program: Self.claude, agent: $0, resources: Bundle.main.resourcePath, skipsPermissions: WorkerPermissions.skipped(settings.model.values),
+            )
         },
     )
     private let workerEvents = WorkerEvents()

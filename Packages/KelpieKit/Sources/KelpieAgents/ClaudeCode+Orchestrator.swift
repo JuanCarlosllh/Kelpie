@@ -3,6 +3,7 @@ import KelpieCore
 public extension ClaudeCode {
     static let orchestratorPluginFolder = "kelpie-orchestrator-plugin"
     static let orchestratorPromptFile = "system-prompt.md"
+    static let workerPromptFile = "worker-prompt.md"
     /// Stands in for `claude` in the orchestrator, so `make smoke` needs no Claude login.
     static let orchestratorProgramKey = "KELPIE_ORCHESTRATOR_CLAUDE"
     /// The system prompt also forbids editing through the shell, which no tool list can stop.
@@ -22,9 +23,10 @@ public extension ClaudeCode {
     }
 
     /// `--` ends the flags, so a prompt that starts with a dash stays the prompt, and resume drops what follows it.
-    static func workerCommand(program: String, agent: WorkerAgent, skipsPermissions: Bool = false) -> String {
+    static func workerCommand(program: String, agent: WorkerAgent, resources: String? = nil, skipsPermissions: Bool = false) -> String {
         var words = [program]
         if skipsPermissions { words.append("--dangerously-skip-permissions") }
+        if let resources { words += ["--append-system-prompt-file", "\(resources)/\(orchestratorPluginFolder)/\(workerPromptFile)"] }
         if let model = agent.model { words += ["--model", model] }
         if let mode = agent.mode { words += ["--permission-mode", mode] }
         return (words + ["--", agent.prompt]).map(ShellWords.quoted).joined(separator: " ")
