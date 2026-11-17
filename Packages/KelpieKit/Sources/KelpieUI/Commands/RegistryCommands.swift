@@ -32,6 +32,10 @@ public struct RegistryCommands: Commands {
                 .keyboardShortcut("o")
             Button(CommandDescriptor.installExtension.title) { window().chooseExtension() }
         }
+        CommandGroup(replacing: .printItem) {
+            Button(CommandDescriptor.printBrowser.title) { window().browserFromMenu(.printBrowser) }
+                .keyboardShortcut("p")
+        }
         CommandGroup(replacing: .saveItem) {
             Button(CommandDescriptor.saveFile.title) { window().saveFromMenu() }
                 .keyboardShortcut("s")
@@ -60,6 +64,13 @@ public struct RegistryCommands: Commands {
                 .keyboardShortcut("r")
             Button(CommandDescriptor.inspectBrowser.title) { window().browserFromMenu(.inspectBrowser) }
                 .keyboardShortcut("i", modifiers: [.command, .option])
+            Divider()
+            Button(CommandDescriptor.zoomInBrowser.title) { window().browserFromMenu(.zoomInBrowser) }
+                .keyboardShortcut("+")
+            Button(CommandDescriptor.zoomOutBrowser.title) { window().browserFromMenu(.zoomOutBrowser) }
+                .keyboardShortcut("-")
+            Button(CommandDescriptor.actualSizeBrowser.title) { window().browserFromMenu(.actualSizeBrowser) }
+                .keyboardShortcut("0")
         }
         // SwiftUI refreshes a disabled state only when the menu opens, so a disabled item would keep its key off.
         CommandMenu("Go") {

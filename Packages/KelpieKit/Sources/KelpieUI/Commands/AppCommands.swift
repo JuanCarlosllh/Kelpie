@@ -202,6 +202,8 @@ public enum AppCommands {
         let actions: [(CommandDescriptor, (BrowserContent) -> Void)] = [
             (.browserBack, { $0.back() }), (.browserForward, { $0.forward() }), (.reloadBrowser, { $0.reload() }),
             (.stopBrowser, { $0.stop() }), (.focusBrowserURL, { $0.focusURL() }),
+            (.zoomInBrowser, { $0.zoom(by: 1) }), (.zoomOutBrowser, { $0.zoom(by: -1) }), (.actualSizeBrowser, { $0.zoom(by: 0) }),
+            (.printBrowser, { $0.printPage() }),
         ]
         for (descriptor, action) in actions {
             registry.register(descriptor) { arguments in try action(window.browser(TerminalID.target(in: arguments))) }
