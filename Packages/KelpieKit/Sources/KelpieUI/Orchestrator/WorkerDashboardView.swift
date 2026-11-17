@@ -120,6 +120,10 @@ struct WorkerRowView: View {
         VStack(alignment: .leading, spacing: 6) {
             opener
             WorkerChips(space: space, model: model).padding(.leading, Self.indent)
+            if let waitingOn = row.waitingOn {
+                AgentPromptCard(prompt: AgentPrompt(terminal: row.id, detail: waitingOn, asker: .worker), model: model, showsTitle: false)
+                    .padding(.leading, Self.indent)
+            }
             if let approval = row
                 .approval { ApprovalBox(terminal: row.id, approval: approval, model: model).padding(.leading, Self.indent).id(approval.raised) }
         }
@@ -176,10 +180,12 @@ struct WorkerRowView: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     if let progress, isBeside { tag(progress) }
-                    Text(worker.lastMessageLine ?? "No finished turn yet")
-                        .font(.callout)
-                        .foregroundStyle(worker.lastMessageLine == nil ? .tertiary : .secondary)
-                        .lineLimit(isBeside ? 2 : 1)
+                    if row.waitingOn == nil {
+                        Text(worker.lastMessageLine ?? "No finished turn yet")
+                            .font(.callout)
+                            .foregroundStyle(worker.lastMessageLine == nil ? .tertiary : .secondary)
+                            .lineLimit(isBeside ? 2 : 1)
+                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

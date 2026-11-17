@@ -6,6 +6,11 @@ struct WorkerPreview: Equatable {
     let terminal: TerminalID
     let worker: WorkerSnapshot
     let activity: [ActivityEntry]
+    let waitingOn: AgentDetail?
+
+    var prompt: AgentPrompt? {
+        waitingOn.map { AgentPrompt(terminal: terminal, detail: $0, asker: .worker) }
+    }
 }
 
 enum ShownPreview: Equatable {
@@ -30,7 +35,10 @@ struct WorkerPreviewView: View {
                 switch preview {
                 case let .worker(worker, tab):
                     workerHeader(worker, tab: tab)
-                    if tab == .activity { ActivityTimeline(entries: worker.activity) }
+                    if tab == .activity {
+                        PreviewPromptSlot(prompt: worker.prompt, model: model)
+                        ActivityTimeline(entries: worker.activity)
+                    }
                 case let .orchestrator(entries):
                     orchestratorHeader
                     ActivityTimeline(entries: entries)
@@ -142,6 +150,22 @@ private extension View {
             .padding(.top, 10)
             .frame(maxWidth: .infinity, minHeight: WorkerPreviewView.headerHeight, maxHeight: WorkerPreviewView.headerHeight, alignment: .topLeading)
             .background(Color.orchestrator.opacity(0.12))
+    }
+}
+
+/// On the Terminal tab `TerminalStack` places this above the surface, and the Activity tab draws it above the timeline.
+struct PreviewPromptSlot: View {
+    let prompt: AgentPrompt?
+    let model: WorkspaceModel
+
+    var body: some View {
+        if let prompt {
+            AgentPromptCard(prompt: prompt, model: model)
+                .padding(10)
+                .frame(maxWidth: .infinity)
+                .background(Color(nsColor: .windowBackgroundColor))
+                .overlay(alignment: .leading) { Color.orchestrator.opacity(0.6).frame(width: 1) }
+        }
     }
 }
 

@@ -19,7 +19,7 @@ final class TerminalStack: NSView {
     /// The orchestrator's conversation covers its panes, whose surfaces then hide and take no keys.
     private var covers = false
     private lazy var coverHost: NSHostingView<ConversationView> = {
-        let host = CoverHostingView(rootView: ConversationView(model: model))
+        let host = StillHostingView(rootView: ConversationView(model: model))
         host.sizingOptions = []
         host.safeAreaRegions = []
         addSubview(host)
@@ -27,12 +27,23 @@ final class TerminalStack: NSView {
     }()
 
     private lazy var guestHost: NSHostingView<WorkerPreviewView> = {
-        let host = PreviewHostingView(rootView: WorkerPreviewView(model: model))
+        let host = StillHostingView(rootView: WorkerPreviewView(model: model))
         host.sizingOptions = []
         host.safeAreaRegions = []
         addSubview(host)
         return host
     }()
+
+    /// The question a previewed worker waits on, between the preview's header and its terminal.
+    private lazy var promptHost: NSHostingView<PreviewPromptSlot> = {
+        let host = StillHostingView(rootView: PreviewPromptSlot(prompt: nil, model: model))
+        host.sizingOptions = []
+        host.safeAreaRegions = []
+        addSubview(host)
+        return host
+    }()
+
+    private lazy var promptSizer = NSHostingController(rootView: PreviewPromptSlot(prompt: nil, model: model))
 
     /// A terminal of another space shown at the right edge, such as a worker's in the orchestrator's space. It stays this stack's subview.
     struct Guest {
@@ -41,6 +52,7 @@ final class TerminalStack: NSView {
 
         /// Nil while the preview shows something other than the terminal.
         let surface: NSView?
+        var prompt: AgentPrompt?
     }
 
     private struct DividerKey: Hashable {
@@ -130,15 +142,37 @@ final class TerminalStack: NSView {
     private func arrangeGuest(in rect: CGRect?) -> [NSView] {
         guard let guest, let rect else {
             if guestHost.superview != nil { guestHost.isHidden = true }
+            arrangePrompt(nil, in: .zero)
             return []
         }
         let parts = rect.divided(atDistance: min(Guest.headerHeight, rect.height), from: .minYEdge)
         guestHost.frame = backingAlignedRect(guest.surface == nil ? rect : parts.slice, options: .alignAllEdgesNearest)
         guestHost.isHidden = false
-        guard let surface = guest.surface else { return [] }
-        surface.frame = backingAlignedRect(parts.remainder.insetBy(dx: 1, dy: 0).offsetBy(dx: 0.5, dy: 0), options: .alignAllEdgesNearest)
+        guard let surface = guest.surface else {
+            arrangePrompt(nil, in: .zero)
+            return []
+        }
+        let below = arrangePrompt(guest.prompt, in: parts.remainder)
+        surface.frame = backingAlignedRect(below.insetBy(dx: 1, dy: 0).offsetBy(dx: 0.5, dy: 0), options: .alignAllEdgesNearest)
         surface.isHidden = false
         return [surface]
+    }
+
+    /// Returns what the card leaves of `rect`. It takes at most half, so the terminal stays usable.
+    @discardableResult
+    private func arrangePrompt(_ prompt: AgentPrompt?, in rect: CGRect) -> CGRect {
+        guard let prompt else {
+            if promptHost.superview != nil { promptHost.isHidden = true }
+            return rect
+        }
+        let slot = PreviewPromptSlot(prompt: prompt, model: model)
+        promptSizer.rootView = slot
+        let height = min(promptSizer.sizeThatFits(in: CGSize(width: rect.width, height: .greatestFiniteMagnitude)).height, rect.height / 2)
+        let parts = rect.divided(atDistance: height, from: .minYEdge)
+        promptHost.rootView = slot
+        promptHost.frame = backingAlignedRect(parts.slice, options: .alignAllEdgesNearest)
+        promptHost.isHidden = false
+        return parts.remainder
     }
 
     private func arrangeCover(in rect: CGRect) {
@@ -310,13 +344,7 @@ struct TerminalStackPane: NSViewRepresentable {
     func updateNSView(_: TerminalStack, context _: Context) {}
 }
 
-private final class PreviewHostingView: NSHostingView<WorkerPreviewView> {
-    override var mouseDownCanMoveWindow: Bool {
-        false
-    }
-}
-
-private final class CoverHostingView: NSHostingView<ConversationView> {
+private final class StillHostingView<Content: View>: NSHostingView<Content> {
     override var mouseDownCanMoveWindow: Bool {
         false
     }

@@ -73,7 +73,10 @@ extension MainWindow {
     /// The dashboard reads the same snapshots as `worker.list`, with the time each agent entered its state.
     func syncWorkerRows() {
         let rows = (orchestration?.roster.workers ?? []).compactMap { worker in
-            snapshot(of: worker).map { WorkerRow(worker: $0, since: agents.live[$0.terminal]?.since, approval: worker.approval) }
+            snapshot(of: worker).map { snapshot in
+                let status = agents.live[snapshot.terminal]
+                return WorkerRow(worker: snapshot, since: status?.since, approval: worker.approval, waitingOn: status?.waitingOn)
+            }
         }
         noteWorkerChanges(from: model.workerRows.map(\.worker), to: rows.map(\.worker))
         if model.workerRows != rows { model.workerRows = rows }
@@ -85,8 +88,8 @@ extension MainWindow {
         if model.isOrchestratorRunning != running { model.isOrchestratorRunning = running }
         let state = orchestratorTerminals().lazy.compactMap { self.agents.live[$0]?.state }.first
         if model.orchestratorAgent != state { model.orchestratorAgent = state }
-        let waiting = orchestratorTerminals().lazy.compactMap { id in self.agents.live[id].map { (id, $0) } }.first { $0.1.state == .waiting }
-        model.set(\.orchestratorPrompt, to: waiting.map { OrchestratorPrompt(terminal: $0.0, detail: $0.1.detail) })
+        let waiting = orchestratorTerminals().lazy.compactMap { id in self.agents.live[id]?.waitingOn.map { (id, $0) } }.first
+        model.set(\.orchestratorPrompt, to: waiting.map { AgentPrompt(terminal: $0.0, detail: $0.1, asker: .orchestrator) })
         syncWaiting()
     }
 

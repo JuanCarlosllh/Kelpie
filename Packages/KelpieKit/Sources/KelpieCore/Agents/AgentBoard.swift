@@ -178,7 +178,12 @@ public extension AgentStatus {
     func differsOnlyInDetail(from other: AgentStatus) -> Bool {
         self != other && kind == other.kind && state == other.state && since == other.since && processID == other.processID
             && agentSession == other.agentSession && folder == other.folder && options == other.options
-            && detail.subagents == other.detail.subagents
+            && detail.subagents == other.detail.subagents && waitingOn?.asks(as: other.waitingOn) != false
+    }
+
+    /// What the agent asks the user, which only a waiting agent does.
+    var waitingOn: AgentDetail? {
+        state == .waiting ? detail : nil
     }
 }
 
@@ -192,5 +197,11 @@ public extension AgentBoard {
         case ..<86400: "\(seconds / 3600)h \(seconds % 3600 / 60)m"
         default: "\(seconds / 86400)d"
         }
+    }
+}
+
+private extension AgentDetail {
+    func asks(as other: AgentDetail?) -> Bool {
+        question == other?.question && choices == other?.choices
     }
 }

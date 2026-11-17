@@ -35,7 +35,7 @@ struct ConversationView: View {
         VStack(spacing: 0) {
             content.frame(maxWidth: .infinity, maxHeight: .infinity)
             if let prompt = model.orchestratorPrompt, !model.conversation.showsItems {
-                OrchestratorPromptCard(prompt: prompt, model: model).padding(.horizontal, 20)
+                AgentPromptCard(prompt: prompt, model: model).padding(.horizontal, 20)
             }
             ConversationInput(model: model)
         }
@@ -74,7 +74,7 @@ struct ConversationView: View {
                         ForEach(Array(items.enumerated()), id: \.offset) { index, item in
                             ConversationRow(item: item, model: model).id(index)
                         }
-                        if let prompt = model.orchestratorPrompt { OrchestratorPromptCard(prompt: prompt, model: model) }
+                        if let prompt = model.orchestratorPrompt { AgentPromptCard(prompt: prompt, model: model) }
                     }
                     .padding(.horizontal, 20)
                     .padding(.vertical, 16)

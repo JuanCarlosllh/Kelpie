@@ -29,7 +29,7 @@ extension MainWindow {
         model.set(\.preview, to: shown)
         if case .orchestrator = shown { model.orchestratorActivitySeen = Date() }
         guard case let .worker(preview, .terminal) = shown else { return TerminalStack.Guest(surface: nil) }
-        return TerminalStack.Guest(surface: tabs.views(of: [preview.terminal])[preview.terminal])
+        return TerminalStack.Guest(surface: tabs.views(of: [preview.terminal])[preview.terminal], prompt: preview.prompt)
     }
 
     func forgetGonePreview() {
@@ -49,6 +49,9 @@ extension MainWindow {
         if model.previewsOrchestrator { return .orchestrator(orchestration?.activity ?? []) }
         guard let session = model.previewedWorker, let worker = orchestration?.roster.worker(session),
               let snapshot = snapshot(of: worker) else { return nil }
-        return .worker(WorkerPreview(terminal: snapshot.terminal, worker: snapshot, activity: worker.activity ?? []), model.previewTab)
+        let preview = WorkerPreview(
+            terminal: snapshot.terminal, worker: snapshot, activity: worker.activity ?? [], waitingOn: agents.live[snapshot.terminal]?.waitingOn,
+        )
+        return .worker(preview, model.previewTab)
     }
 }

@@ -1,27 +1,38 @@
 import KelpieCore
 import SwiftUI
 
-/// What the orchestrator waits on, so the user answers it in the conversation instead of its terminal.
-struct OrchestratorPrompt: Equatable {
+/// What an agent in the orchestrator's space waits on, so the user answers it there instead of in its terminal.
+struct AgentPrompt: Equatable {
+    enum Asker: Equatable {
+        case orchestrator, worker
+    }
+
     let terminal: TerminalID
     let detail: AgentDetail
+    let asker: Asker
 
     var isPermission: Bool {
         detail.choices?.kind == .permission
     }
+
+    var title: String {
+        let who = asker == .orchestrator ? "THE ORCHESTRATOR" : "THE WORKER"
+        return isPermission ? "\(who) ASKS FOR PERMISSION" : "\(who) ASKS"
+    }
 }
 
 /// Buttons answer through `agent.answer`, as the Control Panel does. A prompt that it cannot answer offers the terminal instead.
-struct OrchestratorPromptCard: View {
-    let prompt: OrchestratorPrompt
+struct AgentPromptCard: View {
+    let prompt: AgentPrompt
     let model: WorkspaceModel
+    var showsTitle = true
 
     var body: some View {
         let detail = prompt.detail
         VStack(alignment: .leading, spacing: 8) {
-            Text(prompt.isPermission ? "THE ORCHESTRATOR ASKS FOR PERMISSION" : "THE ORCHESTRATOR ASKS")
-                .font(.caption.weight(.bold))
-                .foregroundStyle(.orange)
+            if showsTitle {
+                Text(prompt.title).font(.caption.weight(.bold)).foregroundStyle(.orange)
+            }
             if let question = detail.question { Text(question).textSelection(.enabled) }
             if prompt.isPermission, let tool = detail.tool {
                 Text([tool, detail.target].compactMap(\.self).joined(separator: " · "))
@@ -29,24 +40,37 @@ struct OrchestratorPromptCard: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(3)
             }
-            HStack(spacing: 6) {
-                if let choices = detail.choices {
-                    ForEach(Array(choices.labels.enumerated()), id: \.offset) { index, label in
-                        answer(index, label, isDeny: choices.kind == .permission && index == choices.labels.count - 1)
-                    }
-                }
-                Button("Open Terminal") { model.showOrchestrator(.terminal) }
-                    .buttonStyle(detail.choices == nil ? AnyPrimitiveButtonStyle(.borderedProminent) : AnyPrimitiveButtonStyle(.link))
-                    .tint(.orange)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 6) { buttons }
+                VStack(alignment: .leading, spacing: 6) { buttons }
             }
             .controlSize(.small)
         }
-        .padding(12)
+        .padding(showsTitle ? 12 : 9)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.orange.opacity(0.12), in: .rect(cornerRadius: 10, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.orange.opacity(0.5)))
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(prompt.isPermission ? "The orchestrator asks for permission" : "The orchestrator asks")
+        .accessibilityLabel(String(prompt.title.prefix(1)) + prompt.title.dropFirst().lowercased())
+    }
+
+    @ViewBuilder private var buttons: some View {
+        let detail = prompt.detail
+        if let choices = detail.choices {
+            ForEach(Array(choices.labels.enumerated()), id: \.offset) { index, label in
+                answer(index, label, isDeny: choices.kind == .permission && index == choices.labels.count - 1)
+            }
+        }
+        Button("Open Terminal") { openTerminal() }
+            .buttonStyle(detail.choices == nil ? AnyPrimitiveButtonStyle(.borderedProminent) : AnyPrimitiveButtonStyle(.link))
+            .tint(.orange)
+    }
+
+    private func openTerminal() {
+        switch prompt.asker {
+        case .orchestrator: model.showOrchestrator(.terminal)
+        case .worker: model.previewWorker(prompt.terminal, tab: .terminal)
+        }
     }
 
     @ViewBuilder
@@ -56,7 +80,7 @@ struct OrchestratorPromptCard: View {
         } label: {
             Text(prompt.isPermission ? label : "\(index + 1)  \(label)").lineLimit(1)
         }
-        .help("Answer \(label), as key \(index + 1) does in the orchestrator's terminal")
+        .help("Answer \(label), as key \(index + 1) does in the agent's terminal")
         if index == 0 {
             button.buttonStyle(.borderedProminent).tint(.orange)
         } else {

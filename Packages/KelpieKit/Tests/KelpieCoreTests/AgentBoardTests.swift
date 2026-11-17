@@ -212,6 +212,27 @@ struct AgentBoardKeysTests {
         #expect(!base.differsOnlyInDetail(from: base))
         #expect(!done.differsOnlyInDetail(from: base))
     }
+
+    @Test func aNewQuestionWhileWaitingIsMoreThanDetail() {
+        func waiting(_ question: String?, tool: String? = nil) -> AgentStatus {
+            AgentStatus(
+                kind: AgentKind(rawValue: "claude"), state: .waiting, since: .distantPast, processID: 1, agentSession: "s",
+                detail: AgentDetail(tool: tool, question: question, choices: AgentChoices(kind: .question, labels: ["English", "Spanish"])),
+            )
+        }
+
+        #expect(!waiting("Which language?").differsOnlyInDetail(from: waiting(nil)))
+        #expect(waiting("Which language?", tool: "AskUserQuestion").differsOnlyInDetail(from: waiting("Which language?")))
+    }
+
+    @Test func onlyAWaitingAgentWaitsOnSomething() {
+        let detail = AgentDetail(question: "Which language?")
+        let waiting = AgentStatus(kind: AgentKind(rawValue: "claude"), state: .waiting, since: .distantPast, processID: 1, agentSession: "s", detail: detail)
+        let running = AgentStatus(kind: AgentKind(rawValue: "claude"), state: .running, since: .distantPast, processID: 1, agentSession: "s", detail: detail)
+
+        #expect(waiting.waitingOn == detail)
+        #expect(running.waitingOn == nil)
+    }
 }
 
 struct AgentBoardAgeTests {

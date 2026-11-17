@@ -29,11 +29,14 @@ public struct WorkerRow: Equatable, Sendable, Identifiable {
     public let worker: WorkerSnapshot
     public let since: Date?
     public let approval: PendingApproval?
+    /// The question or permission prompt the worker's agent waits on, answered from its row and its preview.
+    public let waitingOn: AgentDetail?
 
-    public init(worker: WorkerSnapshot, since: Date?, approval: PendingApproval? = nil) {
+    public init(worker: WorkerSnapshot, since: Date?, approval: PendingApproval? = nil, waitingOn: AgentDetail? = nil) {
         self.worker = worker
         self.since = since
         self.approval = approval
+        self.waitingOn = waitingOn
     }
 
     public var id: TerminalID {
