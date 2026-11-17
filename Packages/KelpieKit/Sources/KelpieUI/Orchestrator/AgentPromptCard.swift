@@ -58,7 +58,7 @@ struct AgentPromptCard: View {
         let detail = prompt.detail
         if let choices = detail.choices {
             ForEach(Array(choices.labels.enumerated()), id: \.offset) { index, label in
-                answer(index, label, isDeny: choices.kind == .permission && index == choices.labels.count - 1)
+                answer(index, label)
             }
         }
         Button("Open Terminal") { openTerminal() }
@@ -74,8 +74,8 @@ struct AgentPromptCard: View {
     }
 
     @ViewBuilder
-    private func answer(_ index: Int, _ label: String, isDeny: Bool) -> some View {
-        let button = Button(role: isDeny ? .destructive : nil) {
+    private func answer(_ index: Int, _ label: String) -> some View {
+        let button = Button {
             model.answerAgent(prompt.terminal, option: index + 1)
         } label: {
             Text(prompt.isPermission ? label : "\(index + 1)  \(label)").lineLimit(1)

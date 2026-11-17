@@ -31,6 +31,11 @@ public final class SettingsWindow {
         )
     }
 
+    func confirm(_ text: CloseText) async -> Bool {
+        guard let window else { return false }
+        return await CloseAlert.confirm(text, in: window)
+    }
+
     /// Nil when `number` is another window.
     func capture(window number: Int) async throws(CaptureError) -> Data? {
         guard let window, window.isVisible, window.windowNumber == number else { return nil }

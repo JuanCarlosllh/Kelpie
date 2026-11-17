@@ -150,7 +150,11 @@ public final class SettingsModel {
     }
 
     func removeExtension(_ id: String) {
-        run(for: id, .removeExtension, ["extension": id])
+        let name = extensions.first { $0.id == id }?.name ?? "extension"
+        Task {
+            guard await window?.confirm(.extensionRemoval(name)) == true else { return }
+            run(for: id, .removeExtension, ["extension": id])
+        }
     }
 
     func approveUpdate(of id: String) {

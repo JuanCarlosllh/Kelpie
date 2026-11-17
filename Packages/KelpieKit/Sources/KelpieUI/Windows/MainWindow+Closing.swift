@@ -34,9 +34,14 @@ extension MainWindow {
         }
     }
 
+    /// The conversation ends even when nothing runs, so this asks every time.
     func confirmNewOrchestratorSession() {
-        confirmEnding(.newOrchestratorSession, [:], ending: orchestratorTerminals()) { found in
-            CloseText.orchestratorSession(found.map { (title(of: $0.id), $0.risk) })
+        let found = risks(of: orchestratorTerminals())
+        let text = CloseText.orchestratorSession(found.map { (title(of: $0.id), $0.risk) })
+        show()
+        Task {
+            guard await CloseAlert.confirm(text, in: window) else { return }
+            run(.newOrchestratorSession, found.isEmpty ? [:] : ["force": "true"])
         }
     }
 

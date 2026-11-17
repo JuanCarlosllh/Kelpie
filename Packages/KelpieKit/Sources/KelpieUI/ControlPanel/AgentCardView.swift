@@ -213,8 +213,7 @@ private struct AnswerButtons: View {
 
     @ViewBuilder
     private func button(_ index: Int, _ label: String, numbered: Bool = false) -> some View {
-        let isDeny = choices.kind == .permission && index == choices.labels.count - 1
-        let base = Button(role: isDeny ? .destructive : nil) {
+        let base = Button {
             model.answerAgent(card.id, option: index + 1)
         } label: {
             Text(numbered ? "\(index + 1)  \(label)" : label)

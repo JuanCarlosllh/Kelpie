@@ -50,7 +50,7 @@ struct FileRowMenuTests {
     private func trashItem(_ path: String) -> FileRowMenuEntry {
         .item(FileRowMenuItem(
             title: "Move to Trash", action: .run(.trashFile, ["path": path]),
-            shortcut: MenuShortcut(key: "\u{8}", modifiers: [.command]), isDestructive: true,
+            shortcut: MenuShortcut(key: "\u{8}", modifiers: [.command]),
         ))
     }
 
@@ -97,7 +97,7 @@ struct FileRowMenuTests {
             .separator,
             .item(FileRowMenuItem(
                 title: "Move to Trash", action: .run(.trashFile, paths),
-                shortcut: MenuShortcut(key: "\u{8}", modifiers: [.command]), isDestructive: true,
+                shortcut: MenuShortcut(key: "\u{8}", modifiers: [.command]),
             )),
         ])
     }

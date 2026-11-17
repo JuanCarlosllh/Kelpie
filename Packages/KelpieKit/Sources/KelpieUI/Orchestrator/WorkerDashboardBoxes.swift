@@ -20,14 +20,13 @@ struct ApprovalBox: View {
                     .textFieldStyle(.roundedBorder)
                     .controlSize(.small)
                     .frame(maxWidth: 360)
-                    .onSubmit { decide(granted: true) }
                 HStack(spacing: 6) {
                     Button("Grant") { decide(granted: true) }
                         .buttonStyle(.borderedProminent)
                         .tint(.orange)
                         .controlSize(.small)
                         .help("Let the worker move on, and tell the orchestrator")
-                    Button("Refuse", role: .destructive) { decide(granted: false) }
+                    Button("Refuse") { decide(granted: false) }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
                         .help("Stop the worker from moving on, and tell the orchestrator")
@@ -109,7 +108,7 @@ struct CloneBox: View {
                         .controlSize(.small)
                         .disabled(isCloning)
                         .help("Clone the repository into the projects folder of Settings > Orchestrator and add it as a project")
-                    Button("Refuse", role: .destructive) { model.refuseClone(request.url) }
+                    Button("Refuse") { model.refuseClone(request.url) }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
                         .disabled(isCloning)

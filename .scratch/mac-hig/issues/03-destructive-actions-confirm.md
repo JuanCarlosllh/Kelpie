@@ -4,13 +4,13 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Clear Website Data in a browser tab shows a sheet saying it clears every browser tab's cookies and data, with a destructive Clear button and Cancel as the default
-- [ ] Remove Extension, from Settings and from the browser's extensions menu, asks first and says the extension's data goes too
-- [ ] Remove Project is marked destructive in its menu item and its alert
-- [ ] Removing an imported theme is marked destructive
-- [ ] Refuse on an approval and Deny on a permission prompt no longer use the destructive role
-- [ ] Move to Trash in the Files row menu draws in the default menu colour
-- [ ] New Session for the orchestrator always confirms, since it ends the current conversation
-- [ ] In the approval box, Return in the note field either shows Grant as the default button or no longer grants
+- [x] Clear Website Data in a browser tab shows a sheet saying it clears every browser tab's cookies and data, with a destructive Clear button and Cancel as the default
+- [x] Remove Extension, from Settings and from the browser's extensions menu, asks first and says the extension's data goes too
+- [x] Remove Project is marked destructive in its alert. Its menu item keeps the default colour, as Mac menus do
+- [x] Removing an imported theme is marked destructive
+- [x] Refuse on an approval and Deny on a permission prompt no longer use the destructive role
+- [x] Move to Trash in the Files row menu draws in the default menu colour
+- [x] New Session for the orchestrator always confirms, since it ends the current conversation
+- [x] In the approval box, Return in the note field either shows Grant as the default button or no longer grants

@@ -68,8 +68,20 @@ extension BrowserContent {
         switch descriptor {
         case .reloadBrowser, .stopBrowser: reloadOrStop(isLoading: webView.isLoading)
         case .installExtension: onInstall?(arguments["store"])
-        case .openExtensionOptions, .enableExtension, .removeExtension: run?(descriptor, arguments)
+        case .clearBrowserData: confirm(.websiteData) { $0.runOnTab(.clearBrowserData) }
+        case .removeExtension:
+            let name = headerState.extensions.first { $0.id == arguments["extension"] }?.label ?? "extension"
+            confirm(.extensionRemoval(name)) { $0.run?(descriptor, arguments) }
+        case .openExtensionOptions, .enableExtension: run?(descriptor, arguments)
         default: runOnTab(descriptor, arguments)
+        }
+    }
+
+    private func confirm(_ text: CloseText, then action: @escaping @MainActor (BrowserContent) -> Void) {
+        guard let window = page.window else { return }
+        Task { [weak self] in
+            guard await CloseAlert.confirm(text, in: window), let self else { return }
+            action(self)
         }
     }
 }

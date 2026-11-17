@@ -9,7 +9,7 @@ struct ThemeImportRows: View {
     var body: some View {
         ForEach(model.importedExtensions, id: \.extensionID) { imported in
             LabeledContent {
-                Button("Remove") { try? model.removeTheme(imported.extensionID) }
+                Button("Remove", role: .destructive) { try? model.removeTheme(imported.extensionID) }
                     .disabled(model.isImportingTheme)
             } label: {
                 Text(imported.title)
