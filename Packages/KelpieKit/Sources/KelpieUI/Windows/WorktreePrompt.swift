@@ -15,11 +15,13 @@ enum WorktreePrompt {
         note.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         note.textColor = .secondaryLabelColor
         note.preferredMaxLayoutWidth = 280
-        let stack = NSStackView(views: [field, note])
+        let label = NSTextField(labelWithString: "Name or issue")
+        field.setAccessibilityLabel(label.stringValue)
+        let stack = NSStackView(views: [label, field, note])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 6
-        stack.frame = NSRect(x: 0, y: 0, width: 280, height: 64)
+        stack.frame = NSRect(x: 0, y: 0, width: 280, height: 86)
         field.widthAnchor.constraint(equalToConstant: 280).isActive = true
         alert.accessoryView = stack
         alert.addButton(withTitle: "Create")

@@ -16,7 +16,17 @@ public struct WorkerStartForm: Equatable, Sendable {
     }
 
     public var canStart: Bool {
-        ![project, target, prompt].contains { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        missing == nil
+    }
+
+    /// Why Start is dimmed, such as "Write a prompt to start.", or nil when nothing is missing.
+    public var missing: String? {
+        let steps = [(project, "choose a project"), (target, "write a name or issue"), (prompt, "write a prompt")]
+            .filter { $0.0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            .map(\.1)
+        guard let last = steps.last else { return nil }
+        let list = steps.count == 1 ? last : steps.dropLast().joined(separator: ", ") + " and " + last
+        return list.prefix(1).uppercased() + list.dropFirst() + " to start."
     }
 
     public func arguments(orchestratorIsRunning: Bool) -> [String: String] {

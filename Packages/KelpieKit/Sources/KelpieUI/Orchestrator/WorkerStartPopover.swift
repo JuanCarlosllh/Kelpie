@@ -92,6 +92,8 @@ struct WorkerStartPopover: View {
                 Text("Starting…").foregroundStyle(.secondary)
             } else if let problem {
                 Text(problem).foregroundStyle(.red).lineLimit(4).textSelection(.enabled)
+            } else if let missing = model.workerForm.missing {
+                Text(missing).foregroundStyle(.secondary).lineLimit(2)
             }
             Spacer(minLength: 8)
             Button("Cancel") { model.isWorkerFormShown = false }
