@@ -16,8 +16,8 @@ struct AgentPrompt: Equatable {
     }
 
     var title: String {
-        let who = asker == .orchestrator ? "THE ORCHESTRATOR" : "THE WORKER"
-        return isPermission ? "\(who) ASKS FOR PERMISSION" : "\(who) ASKS"
+        let who = asker == .orchestrator ? "The Orchestrator" : "The Worker"
+        return isPermission ? "\(who) Asks for Permission" : "\(who) Asks"
     }
 }
 

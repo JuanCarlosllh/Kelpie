@@ -169,7 +169,8 @@ private struct AgentList: View {
                 Text("\(lines.count) agents").foregroundStyle(.secondary)
                 Spacer()
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 9, weight: .semibold))
+                    .font(.caption2.weight(.semibold))
+                    .imageScale(.small)
                     .foregroundStyle(.secondary)
                     .rotationEffect(.degrees(isCollapsed ? 0 : 90))
             }
@@ -235,7 +236,7 @@ private struct AgentKindIcon: View {
 
     var body: some View {
         Image(systemName: look.symbol)
-            .font(.system(size: 10, weight: .bold))
+            .font(.caption2.weight(.bold))
             .foregroundStyle(.orange)
             .frame(width: 11, height: 11)
     }

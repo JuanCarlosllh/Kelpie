@@ -86,7 +86,7 @@ struct AgentCardView: View {
         HStack(spacing: 8) {
             AgentStateIcon(state: card.state, size: 14)
             Text(card.title)
-                .font(.system(size: 13.5, weight: .semibold))
+                .font(.body.weight(.semibold))
                 .lineLimit(1)
             Spacer(minLength: 4)
             TimelineView(.periodic(from: .now, by: card.state == .waiting ? 1 : 60)) { context in

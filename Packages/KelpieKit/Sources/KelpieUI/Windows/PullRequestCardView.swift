@@ -19,7 +19,6 @@ struct PullRequestCardView: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Pull Request")
                 .font(.caption.weight(.semibold))
-                .textCase(.uppercase)
                 .foregroundStyle(.secondary)
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 StatusGlyphView(glyph: pullRequest.status.glyph)

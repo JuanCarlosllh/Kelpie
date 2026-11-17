@@ -58,7 +58,7 @@ struct WorkerPreviewView: View {
         )
         return VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 6) {
-                label("WORKER PREVIEW")
+                label("Worker Preview")
                 Spacer(minLength: 4)
                 Button { model.selectAgent(preview.terminal) } label: {
                     Image(systemName: "arrow.up.forward.square").font(.system(size: 12, weight: .semibold))
@@ -99,7 +99,7 @@ struct WorkerPreviewView: View {
     private var orchestratorHeader: some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 6) {
-                label("ORCHESTRATOR ACTIVITY")
+                label("Orchestrator Activity")
                 Spacer(minLength: 4)
                 closeButton
             }

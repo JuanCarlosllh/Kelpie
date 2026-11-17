@@ -82,7 +82,8 @@ private struct CloseTabButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: "xmark")
-                .font(.system(size: 9, weight: .semibold))
+                .font(.caption2.weight(.semibold))
+                .imageScale(.small)
                 .frame(width: 16, height: 16)
                 .background(Color.primary.opacity(isHovered ? 0.15 : 0), in: .circle)
                 .contentShape(.circle)

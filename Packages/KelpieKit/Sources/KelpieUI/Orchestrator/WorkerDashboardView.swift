@@ -100,7 +100,6 @@ struct WorkerDashboardView: View {
             Text("\(group.group.title) \(group.rows.count)")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(group.group == .needsYou ? AnyShapeStyle(.attention) : AnyShapeStyle(.secondary))
-                .textCase(.uppercase)
                 .padding(.leading, 2)
             ForEach(group.rows) { row in
                 WorkerRowView(row: row, model: model)

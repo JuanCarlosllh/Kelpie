@@ -10,9 +10,9 @@ struct WaitingBadge: View {
         Button(action: open) {
             HStack(spacing: 5) {
                 Image(systemName: "hand.raised.fill")
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.caption.weight(.semibold))
                 Text(model.waitingBadge, format: .number)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.callout.weight(.semibold))
                     .monospacedDigit()
             }
             .padding(.horizontal, 9)
