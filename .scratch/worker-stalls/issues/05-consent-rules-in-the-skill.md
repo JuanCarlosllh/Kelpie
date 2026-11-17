@@ -4,9 +4,9 @@
 
 **Blocked by:** 06
 
-**Status:** open
+**Status:** done
 
-- [ ] The start section says the brief decides when to open a draft pull request.
-- [ ] The `turn-finished` row says to answer from the brief or raise an approval.
-- [ ] The skill describes parking with a step, and the `stalled` event.
-- [ ] The example workflow in `orchestrator.md` follows the rules.
+- [x] The start section says the brief decides when to open a draft pull request.
+- [x] The `turn-finished` row says to answer from the brief or raise an approval.
+- [x] The skill describes parking with a step, and the `stalled` event.
+- [x] The example workflow in `orchestrator.md` follows the rules.

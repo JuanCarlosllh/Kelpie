@@ -26,7 +26,7 @@ Each line is the event's kind, then `terminal=<N>` for a worker's event, then de
 
 | Line | Means | Do next |
 |---|---|---|
-| `turn-finished terminal=N` | The worker finished a turn and is `done`. | `kelpie worker show N` to read its `lastMessage`, then send the next step. Tell the user only what the system prompt says deserves a message. |
+| `turn-finished terminal=N` | The worker finished a turn and is `done`. | `kelpie worker show N` to read its `lastMessage`, then send the next step. When it asks something its brief or workflow decides, answer with `send`. When it needs the user's consent, raise an approval, never a question in your reply. Tell the user only what the system prompt says deserves a message. |
 | `question terminal=N options=K wait=W` | The worker waits on a question with K options. The user sees it too. | `kelpie worker questions`, then answer with `--wait W` if the choice is clear, else leave it to the user. |
 | `approval terminal=N decision=granted` | The user granted the approval, maybe with a `note`. | Send the worker its next step, with the note. |
 | `approval terminal=N decision=refused` | The user refused it, maybe with a `note` that says why. | Tell the worker what to change, or ask the user. Ask for the approval again when it is ready. |
@@ -34,6 +34,7 @@ Each line is the event's kind, then `terminal=<N>` for a worker's event, then de
 | `handover terminal=N workflow=W` | The user started worker N from Kelpie's form and handed it to you. It already runs its starting prompt. | Load the `workflows:W` skill, record the step the worker is in, and take it through the workflow. Without `workflow`, follow the worker and tell the user when its task is done. |
 | `clone decision=granted project=P url=U` | The user cloned the repository as project P. | Start the worker that needed it in project P. |
 | `clone decision=refused url=U` | The user does not want the repository cloned. | Ask the user how to go on with the task that needed it. |
+| `stalled terminal=N` | The worker's turn ended minutes ago and you have not moved it on. | `kelpie worker show N`, then send its next step, raise an approval, or record a step such as `awaiting merge` if it should wait. |
 | `ended terminal=N` | The worker's Claude Code ended on its own, or the user closed its terminal, removed its project or deleted its worktree. | Tell the user. It is no longer yours. |
 | `stopped terminal=N`, `removed terminal=N` | Your own stop or remove went through. | Nothing. It is no longer yours. |
 | `restarted` | Kelpie relaunched. Terminal numbers may have changed, and clone requests that waited are gone. | `kelpie worker list` to learn the new numbers. Ask again for a clone you still need. |
@@ -61,6 +62,7 @@ kelpie worker show <terminal>
 - **`lastMessage`** is what the worker said at the end of its last finished turn, at `finished`. An interrupted turn leaves the message of the turn before.
 - **`pullRequest`** is the pull request of the worker's branch as Kelpie last saw it. Its `state` is `open`, `merged` or `closed`. Its `checks` are `success`, `pending`, `failure`, `error` or `expected`, and missing without CI.
 - **`approval`** is the summary of an approval that still waits for the user.
+- **`stalled`** is `true` while the worker's turn ended and nothing you did moved it on. The user sees it under Needs You.
 
 ## Find the project for a task
 
@@ -94,6 +96,7 @@ Kelpie makes a new worktree and branch from the project's main branch, and start
 ```
 
 - **Write the prompt as a complete brief.** The worker knows nothing of your conversation. A one-line prompt can go as `--prompt "<text>"`.
+- **Say in the brief when to open a draft pull request**, such as "when the tests pass, push and open a draft pull request with gh pr create". A draft needs no consent, so the worker should never stop to ask for it.
 - **Give `--issue <KEY or Jira link>` in place of `--name`** when the task has a Jira issue. The branch then comes from the issue's key and summary.
 - **`--model`** takes a Claude model such as `opus` or `sonnet`. **`--mode`** takes `acceptEdits`, `auto`, `dontAsk`, `manual` or `plan`. Leave both out for the user's defaults. Kelpie refuses every mode and flag that skips permissions. Only the user can let workers skip them, in Kelpie's settings.
 - **`--workflow`** names the workflow you follow for this worker, and the user's dashboard shows it.
@@ -150,6 +153,8 @@ SUMMARY
 - **Record each step.** Run `kelpie worker step` each time a worker moves to another step of its workflow, such as `plan`, `work` or `review`. The name is free text that the user's dashboard shows.
 - **Ask for an approval** with `kelpie worker approve` when the workflow needs the user's consent before the worker moves on, for example after a plan. The user grants or refuses it on the worker's row, and an `approval` event brings the decision.
 - **Hold the worker until the decision arrives.** Send it nothing. Only the user decides, and a worker holds one approval at a time, so a second one fails until the first is decided.
+- **Consent goes through an approval.** When a worker needs the user's go-ahead, raise one. A question in your reply shows nowhere on the worker's row, and the user's answer in the conversation does not wake the worker.
+- **Park a worker on purpose** with a step, such as `kelpie worker step N 'awaiting merge'`, when it should wait for a review or a merge. Otherwise Kelpie marks it stalled five minutes after its turn ended while you do not run, and wakes you with `stalled`.
 
 The step and a pending approval survive a relaunch of Kelpie.
 
