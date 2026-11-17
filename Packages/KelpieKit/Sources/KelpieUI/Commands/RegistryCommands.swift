@@ -70,6 +70,7 @@ public struct RegistryCommands: Commands {
             Button(CommandDescriptor.goForward.title) { window().run(.goForward) }
                 .keyboardShortcut("]")
         }
+        ProjectMenu(model: model, window: window)
         CommandMenu("Pane") {
             Button("Show Previous Tab") { window().run(.selectTerminal, ["direction": "previous"]) }
                 .keyboardShortcut("[", modifiers: [.command, .shift])

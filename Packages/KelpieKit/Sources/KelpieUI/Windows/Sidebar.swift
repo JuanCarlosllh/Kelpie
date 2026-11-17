@@ -215,8 +215,7 @@ struct Sidebar: View {
                 MoveProjectButtons(project: project.id, model: model, showsEnds: true)
                 Divider()
             }
-            ProjectColorMenu(project: project, model: model)
-            RemoveProjectButton(project: project, model: model)
+            ProjectHeaderButtons(project: project, model: model)
         case let .base(project, _, _, _):
             OpenJiraIssueButton(row: row, model: model)
             OpenPullRequestButton(row: row, model: model)

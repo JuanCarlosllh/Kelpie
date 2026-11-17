@@ -4,10 +4,10 @@
 
 **Blocked by:** 04, so new shortcuts settle against the final scheme.
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The Project menu holds New Worktree…, Delete Worktree…, Remove Project…, Open Pull Request and Review Branch
-- [ ] Each item acts on the selected space and is disabled when it does not apply, such as Delete Worktree on a project's base
-- [ ] New Worktree… has a shortcut that clashes with nothing
-- [ ] The project header's context menu gains New Worktree…
-- [ ] docs/features/sidebar.md and worktrees.md mention the menu
+- [x] The Project menu holds New Worktree…, Delete Worktree…, Remove Project, Open Pull Request and Review Branch
+- [x] Each item acts on the selected space and is disabled when it does not apply, such as Delete Worktree on a project's base
+- [x] New Worktree… has a shortcut that clashes with nothing
+- [x] The project header's context menu gains New Worktree…
+- [x] docs/features/sidebar.md and worktrees.md mention the menu
