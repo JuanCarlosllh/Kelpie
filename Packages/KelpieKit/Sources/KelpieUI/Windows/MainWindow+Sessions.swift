@@ -33,7 +33,12 @@ extension MainWindow {
         guard let session = workspace.session(of: id) else { return workspace.detach(id) }
         let saved = restoredTerminals[id]
         let folder = saved.flatMap { Folder.exists($0.folder) ? $0.folder : nil } ?? workspace.startFolder(of: space, home: home)
-        let launch = saved?.agent.flatMap { resuming($0, folder: folder) } ?? TerminalLaunch(command: nil, workingDirectory: folder, environment: [:])
+        let prompt = space == .orchestrator ? OrchestratorResume.prompt : nil
+        let launch = saved?.agent.flatMap { resuming($0, folder: folder, prompt: prompt) } ?? TerminalLaunch(
+            command: nil,
+            workingDirectory: folder,
+            environment: [:],
+        )
         let relay = sessions.relay(reachingOrchestrator(launch, in: space), session: session)
         do {
             let view = try await terminals.open(relay, id: id, title: saved?.title ?? "Terminal", frame: stack.frame(for: pane, in: layout))
@@ -47,8 +52,8 @@ extension MainWindow {
     }
 
     /// A resumed agent works in the folder it starts in, so it starts in its own project folder while that exists.
-    private func resuming(_ agent: SavedAgent, folder: String) -> TerminalLaunch? {
-        guard let command = agentIntegrations.first(where: { $0.kind == agent.kind })?.resumeCommand(agent) else { return nil }
+    private func resuming(_ agent: SavedAgent, folder: String, prompt: String?) -> TerminalLaunch? {
+        guard let command = agentIntegrations.first(where: { $0.kind == agent.kind })?.resumeCommand(agent, prompt: prompt) else { return nil }
         return TerminalLaunch.resuming(command, in: agent.folder.flatMap { Folder.exists($0) ? $0 : nil } ?? folder)
     }
 

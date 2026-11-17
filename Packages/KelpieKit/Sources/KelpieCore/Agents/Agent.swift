@@ -200,8 +200,14 @@ public protocol AgentIntegration: Sendable {
     var kind: AgentKind { get }
     func environment(resources: String, inherited: [String: String]) -> [String: String]
     func report(_ hook: AgentHook) -> AgentReport?
-    /// The shell command that resumes a saved agent, or nil when it cannot be resumed safely.
-    func resumeCommand(_ agent: SavedAgent) -> String?
+    /// The shell command that resumes a saved agent, with a first prompt when given, or nil when it cannot be resumed safely.
+    func resumeCommand(_ agent: SavedAgent, prompt: String?) -> String?
     /// The keys that pick `option` of the shown choices, or nil when the dialog cannot be answered by keys.
     func reply(to choices: AgentChoices, option: Int) -> AgentReply?
+}
+
+public extension AgentIntegration {
+    func resumeCommand(_ agent: SavedAgent) -> String? {
+        resumeCommand(agent, prompt: nil)
+    }
 }

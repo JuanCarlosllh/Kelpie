@@ -4,8 +4,8 @@
 
 **Blocked by:** 02
 
-**Status:** open
+**Status:** done
 
-- [ ] The resume of the orchestrator carries the prompt. A new session does not need it.
-- [ ] The prompt does not show in the conversation as the user's.
-- [ ] `orchestrator.md` describes it.
+- [x] The resume of the orchestrator carries the prompt. A new session does not need it.
+- [x] The prompt does not show in the conversation as the user's.
+- [x] `orchestrator.md` describes it.
