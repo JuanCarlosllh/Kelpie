@@ -36,10 +36,9 @@ struct OrchestratorHeaderView: View {
             if header.needsYou > 0 {
                 Text("\(header.needsYou) \(header.needsYou == 1 ? "needs" : "need") you")
                     .font(.callout.weight(.semibold))
-                    .foregroundStyle(.white)
                     .padding(.horizontal, 9)
                     .padding(.vertical, 2)
-                    .background(.orange, in: .capsule)
+                    .attentionBadge()
             }
             Spacer(minLength: 8)
             placementMenu

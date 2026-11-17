@@ -15,10 +15,9 @@ struct WaitingBadge: View {
                     .font(.system(size: 12, weight: .semibold))
                     .monospacedDigit()
             }
-            .foregroundStyle(.white)
             .padding(.horizontal, 9)
             .padding(.vertical, 3)
-            .background(.orange, in: .capsule)
+            .attentionBadge()
             .padding(.horizontal, 6)
             .contentShape(.rect)
         }

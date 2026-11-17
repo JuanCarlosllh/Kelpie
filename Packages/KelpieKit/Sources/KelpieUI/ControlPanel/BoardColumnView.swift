@@ -26,7 +26,7 @@ struct BoardColumnHeader: View {
             Text(state.columnTitle.uppercased())
                 .font(.caption.weight(.semibold))
                 .tracking(0.6)
-                .foregroundStyle(state == .waiting ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                .foregroundStyle(state == .waiting ? AnyShapeStyle(.attention) : AnyShapeStyle(.secondary))
             Spacer()
             Text(count, format: .number)
                 .font(.caption)

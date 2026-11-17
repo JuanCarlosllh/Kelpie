@@ -6,9 +6,12 @@ import SwiftUI
 struct ReplyView: View {
     let text: String
     let model: WorkspaceModel
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        let inline = ReplyInline(model: model)
+        let attention = StatusTint.orange.color(isDark: colorScheme == .dark, increasedContrast: contrast == .increased)
+        let inline = ReplyInline(model: model, attention: attention)
         VStack(alignment: .leading, spacing: 8) {
             ForEach(Array(MarkdownBlocks.parse(text).enumerated()), id: \.offset) { _, block in
                 ReplyBlockView(block: block, inline: inline)
@@ -134,6 +137,7 @@ struct ReplyInline {
     private nonisolated static let workerScheme = "kelpie-worker"
 
     let model: WorkspaceModel
+    var attention: Color = .orange
 
     nonisolated static func worker(in url: URL) -> TerminalID? {
         guard url.scheme == workerScheme, let number = url.host.flatMap(Int.init) else { return nil }
@@ -188,7 +192,7 @@ struct ReplyInline {
         if !labelled {
             return chip
         } else if needsYou {
-            chip += Self.suffix("needs you", colour: .orange)
+            chip += Self.suffix("needs you", colour: attention)
         } else if let jira, text.caseInsensitiveCompare(jira.issue.key.rawValue) == .orderedSame {
             chip += Self.suffix(jira.issue.status, colour: .secondary)
         }

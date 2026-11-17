@@ -141,7 +141,7 @@ private struct ControlPanelHeader: View {
         let text = AgentBoard.summary(of: counts)
         let waiting = counts[.waiting] ?? 0
         guard waiting > 0, let split = text.range(of: " · ") else { return Text(text) }
-        return Text("\(Text(text[..<split.lowerBound]).foregroundStyle(.orange).bold())\(text[split.lowerBound...])")
+        return Text("\(Text(text[..<split.lowerBound]).foregroundStyle(.attention).bold())\(text[split.lowerBound...])")
     }
 }
 

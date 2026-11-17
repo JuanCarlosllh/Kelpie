@@ -99,7 +99,7 @@ struct WorkerDashboardView: View {
         VStack(alignment: .leading, spacing: 4) {
             Text("\(group.group.title) \(group.rows.count)")
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(group.group == .needsYou ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                .foregroundStyle(group.group == .needsYou ? AnyShapeStyle(.attention) : AnyShapeStyle(.secondary))
                 .textCase(.uppercase)
                 .padding(.leading, 2)
             ForEach(group.rows) { row in
@@ -228,7 +228,7 @@ struct WorkerRowView: View {
                 Text(AgentBoard.age(from: since, to: context.date))
                     .font(.caption)
                     .fontWeight(waiting ? .semibold : .regular)
-                    .foregroundStyle(waiting ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                    .foregroundStyle(waiting ? AnyShapeStyle(.attention) : AnyShapeStyle(.secondary))
                     .monospacedDigit()
             }
         }

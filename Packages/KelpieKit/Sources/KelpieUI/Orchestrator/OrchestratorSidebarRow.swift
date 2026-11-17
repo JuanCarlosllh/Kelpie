@@ -21,19 +21,19 @@ struct OrchestratorSidebarRow: View {
             }
             Spacer(minLength: 4)
             if let agent = header.agent { AgentStateIcon(state: agent) }
-            if header.workers > 0 { count(header.workers, fill: ink, spoken: "\(header.workers) workers") }
-            if header.needsYou > 0 { count(header.needsYou, fill: .orange, spoken: "\(header.needsYou) need you") }
+            if header.workers > 0 {
+                count(header.workers, spoken: "\(header.workers) workers").foregroundStyle(.white).background(ink, in: .capsule)
+            }
+            if header.needsYou > 0 { count(header.needsYou, spoken: "\(header.needsYou) need you").attentionBadge() }
         }
     }
 
-    private func count(_ number: Int, fill: Color, spoken: String) -> some View {
+    private func count(_ number: Int, spoken: String) -> some View {
         Text(number, format: .number)
             .font(.caption.bold())
             .monospacedDigit()
-            .foregroundStyle(.white)
             .padding(.horizontal, 6)
             .padding(.vertical, 1)
-            .background(fill, in: .capsule)
             .accessibilityLabel(spoken)
     }
 }

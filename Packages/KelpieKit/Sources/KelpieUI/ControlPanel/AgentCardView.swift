@@ -67,9 +67,9 @@ struct AgentCardView: View {
     private var approvalLink: some View {
         Button { model.run(.selectSpace, ["space": Space.orchestrator.argument]) } label: {
             HStack(spacing: 6) {
-                Text("Approval waits for you").foregroundStyle(.orange)
+                Text("Approval waits for you").foregroundStyle(.attention)
                 Spacer(minLength: 4)
-                Text("Open Orchestrator").fontWeight(.semibold).foregroundStyle(.orange)
+                Text("Open Orchestrator").fontWeight(.semibold).foregroundStyle(.attention)
             }
             .font(.caption)
             .padding(.horizontal, 8)
@@ -93,7 +93,7 @@ struct AgentCardView: View {
                 Text(AgentBoard.age(from: card.since, to: context.date))
                     .font(.caption)
                     .fontWeight(card.state == .waiting ? .semibold : .regular)
-                    .foregroundStyle(card.state == .waiting ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                    .foregroundStyle(card.state == .waiting ? AnyShapeStyle(.attention) : AnyShapeStyle(.secondary))
                     .monospacedDigit()
             }
         }

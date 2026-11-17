@@ -20,6 +20,16 @@ public enum StatusPalette {
         }
     }
 
+    /// The filled orange capsule of a count that waits on the user. Its number is dark, since white on orange reads at about 2:1.
+    public static func attentionBadge(isDark: Bool, increasedContrast: Bool) -> (fill: RGB, ink: RGB) {
+        switch (isDark, increasedContrast) {
+        case (false, false): (fill: .hex(0xFF9500), ink: .hex(0x2B1700))
+        case (false, true): (fill: .hex(0xFF9500), ink: .hex(0x000000))
+        case (true, false): (fill: .hex(0xFF9F0A), ink: .hex(0x2B1700))
+        case (true, true): (fill: .hex(0xFFB340), ink: .hex(0x000000))
+        }
+    }
+
     private static func lightStandard(_ tint: StatusTint) -> RGB {
         switch tint {
         case .green: .hex(0x17692C)

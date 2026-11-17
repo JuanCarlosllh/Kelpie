@@ -31,7 +31,7 @@ struct AgentPromptCard: View {
         let detail = prompt.detail
         VStack(alignment: .leading, spacing: 8) {
             if showsTitle {
-                Text(prompt.title).font(.caption.weight(.bold)).foregroundStyle(.orange)
+                Text(prompt.title).font(.caption.weight(.bold)).foregroundStyle(.attention)
             }
             if let question = detail.question { Text(question).textSelection(.enabled) }
             if prompt.isPermission, let tool = detail.tool {
