@@ -145,19 +145,15 @@ private struct UserBubble: View {
     }
 }
 
-/// Claude Code's spinner and the time the turn has run, so the user sees that the orchestrator works between replies.
+/// A turning arc and the time the turn has run, so the user sees that the orchestrator works between replies.
+/// The arc turns in Core Animation, so only the time redraws, once a second.
 private struct ThinkingRow: View {
-    private static let frames = ["·", "✢", "✳", "✶", "✻", "✽", "✻", "✶", "✳", "✢"]
-    private static let step = 0.12
-
     let since: Date
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: reduceMotion ? 1 : Self.step)) { context in
-            let frame = Int(context.date.timeIntervalSinceReferenceDate / Self.step) % Self.frames.count
+        TimelineView(.periodic(from: .now, by: 1)) { context in
             HStack(spacing: 6) {
-                Text(reduceMotion ? "✻" : Self.frames[frame]).frame(width: 14)
+                RunningArc(size: 11, color: .orchestrator).frame(width: 14, height: 11)
                 Text("Thinking…")
                 Text(AgentBoard.age(from: since, to: context.date)).foregroundStyle(.secondary).monospacedDigit()
             }

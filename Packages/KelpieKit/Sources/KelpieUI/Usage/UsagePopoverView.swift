@@ -38,7 +38,15 @@ struct UsagePopoverView: View {
     private func content(now: Date) -> some View {
         switch tasks.tab {
         case .now:
-            if let usage = tasks.usage { UsageNowTab(usage: usage, now: now) }
+            if let usage = tasks.usage {
+                UsageNowTab(usage: usage, now: now)
+            } else {
+                ContentUnavailableView(
+                    "No Usage Yet",
+                    systemImage: "gauge.with.dots.needle.33percent",
+                    description: Text("It shows once Kelpie reads it from Claude."),
+                )
+            }
         case .history:
             UsageHistoryTab(usage: tasks.usage, history: tasks.history, now: now)
         case .activity:

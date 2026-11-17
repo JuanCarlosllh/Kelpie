@@ -44,6 +44,7 @@ struct UsageRing: View {
     let fraction: Double
     let tint: Color
     var lineWidth: CGFloat = 2.5
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
@@ -54,6 +55,6 @@ struct UsageRing: View {
                 .stroke(tint, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90))
         }
-        .animation(.smooth, value: fraction)
+        .animation(reduceMotion ? nil : .smooth, value: fraction)
     }
 }

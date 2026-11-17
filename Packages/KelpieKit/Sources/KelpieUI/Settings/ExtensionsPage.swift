@@ -8,7 +8,10 @@ struct ExtensionsPage: View {
     var body: some View {
         Form {
             if model.extensions.isEmpty {
-                Text("No extensions are installed.").foregroundStyle(.secondary)
+                ContentUnavailableView(
+                    "No Extensions", systemImage: "puzzlepiece.extension",
+                    description: Text("Install one from a folder, a file or the Chrome Web Store."),
+                )
             }
             ForEach(model.extensions, id: \.id) { item in
                 Section {
