@@ -10,6 +10,10 @@ struct ConversationInput: View {
         model.orchestratorAgent
     }
 
+    private var canInterrupt: Bool {
+        state == .running || state == .waiting
+    }
+
     private var canSend: Bool {
         state != nil && state != .waiting && !model.conversationDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
@@ -29,6 +33,11 @@ struct ConversationInput: View {
                     send()
                     return .handled
                 }
+                .onKeyPress(.escape) {
+                    guard canInterrupt else { return .ignored }
+                    model.run(.interruptOrchestrator)
+                    return .handled
+                }
                 .accessibilityLabel("Message the orchestrator")
             HStack(spacing: 8) {
                 Text(hint)
@@ -37,8 +46,8 @@ struct ConversationInput: View {
                     .lineLimit(1)
                 Spacer(minLength: 4)
                 Button { model.run(.interruptOrchestrator) } label: { Label("Interrupt", systemImage: "stop.fill") }
-                    .disabled(state != .running && state != .waiting)
-                    .help("Stop the orchestrator's turn, as Escape does in its terminal")
+                    .disabled(!canInterrupt)
+                    .help("Stop the orchestrator's turn, as Escape here and Command-period do")
                 Button("Send", action: send)
                     .buttonStyle(.borderedProminent)
                     .tint(.orchestrator)
