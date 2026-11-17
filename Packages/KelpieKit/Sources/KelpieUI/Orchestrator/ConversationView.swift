@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import KelpieCore
 import SwiftUI
 
@@ -177,9 +177,9 @@ private struct ConversationRow: View {
     var body: some View {
         switch item {
         case let .user(text, _):
-            UserBubble(text: text)
+            UserBubble(text: text).contextMenu { copy(text) }
         case let .reply(text, _):
-            ReplyView(text: text, model: model)
+            ReplyView(text: text, model: model).contextMenu { copy(text) }
         case let .tools(calls):
             VStack(alignment: .leading, spacing: 4) {
                 Button { isExpanded.toggle() } label: {
@@ -207,6 +207,14 @@ private struct ConversationRow: View {
                     .padding(.leading, 14)
                 }
             }
+        }
+    }
+
+    /// A reply copies as the markdown the orchestrator wrote, so its lists and code survive a paste.
+    private func copy(_ text: String) -> some View {
+        Button("Copy Message") {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(text, forType: .string)
         }
     }
 

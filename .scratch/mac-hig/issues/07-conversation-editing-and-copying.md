@@ -4,9 +4,9 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Shift-Return inserts a newline at the caret, or replaces the selection, instead of appending at the end of the draft
-- [ ] Return still sends, and an empty draft still does not
-- [ ] Each user message and reply has a context menu with Copy Message, which copies its text as markdown
-- [ ] A drag selection can span the paragraphs, lists and code of one reply
+- [x] Shift-Return inserts a newline at the caret, or replaces the selection, instead of appending at the end of the draft
+- [x] Return still sends, and an empty draft still does not
+- [x] Each user message and reply has a context menu with Copy Message, which copies its text as markdown
+- [ ] A drag selection can span the paragraphs, lists and code of one reply. Not done: SwiftUI selects within one Text, and a reply draws each block as its own view. It needs the reply drawn in one text view, a larger change; Copy Message covers copying a whole reply

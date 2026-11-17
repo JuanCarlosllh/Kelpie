@@ -5,6 +5,7 @@ import SwiftUI
 struct ConversationInput: View {
     let model: WorkspaceModel
     @FocusState private var isFocused: Bool
+    @State private var selection: TextSelection?
 
     private var state: AgentState? {
         model.orchestratorAgent
@@ -20,14 +21,14 @@ struct ConversationInput: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            TextField(placeholder, text: Bindable(model).conversationDraft, axis: .vertical)
+            TextField(placeholder, text: Bindable(model).conversationDraft, selection: $selection, axis: .vertical)
                 .textFieldStyle(.plain)
                 .lineLimit(1 ... 8)
                 .focused($isFocused)
                 .disabled(state == nil)
                 .onKeyPress(.return, phases: .down) { press in
                     guard !press.modifiers.contains(.shift) else {
-                        model.conversationDraft += "\n"
+                        breakLine()
                         return .handled
                     }
                     send()
@@ -76,11 +77,30 @@ struct ConversationInput: View {
         return "Return sends. Shift-Return adds a line."
     }
 
+    private func breakLine() {
+        var range: Range<String.Index>?
+        if case let .selection(selected) = selection?.indices { range = selected }
+        let typed = DraftNewline.insert(into: model.conversationDraft, replacing: range)
+        model.conversationDraft = typed.text
+        selection = TextSelection(insertionPoint: typed.caret)
+    }
+
     private func send() {
         guard canSend else { return }
         let text = model.conversationDraft
         model.conversationFailure = nil
         model.sendToOrchestrator(text)
+    }
+}
+
+enum DraftNewline {
+    /// Without a caret, as before the field is first clicked, the break goes at the end.
+    static func insert(into text: String, replacing range: Range<String.Index>?) -> (text: String, caret: String.Index) {
+        let range = range ?? text.endIndex ..< text.endIndex
+        var typed = text
+        typed.replaceSubrange(range, with: "\n")
+        let offset = text.distance(from: text.startIndex, to: range.lowerBound) + 1
+        return (typed, typed.index(typed.startIndex, offsetBy: offset))
     }
 }
 
