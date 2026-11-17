@@ -179,19 +179,7 @@ private struct ConversationRow: View {
         case let .user(text, _):
             UserBubble(text: text)
         case let .reply(text, _):
-            VStack(alignment: .leading, spacing: 8) {
-                Text(Self.markdown(text))
-                    .textSelection(.enabled)
-                    .lineSpacing(2)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                let workers = model.workers(mentionedIn: text)
-                if !workers.isEmpty {
-                    HStack(spacing: 6) {
-                        ForEach(workers, id: \.terminal) { mention in WorkerMention(mention: mention, model: model) }
-                    }
-                }
-            }
-            .accessibilityElement(children: .contain)
+            ReplyView(text: text, model: model)
         case let .tools(calls):
             VStack(alignment: .leading, spacing: 4) {
                 Button { isExpanded.toggle() } label: {
@@ -233,57 +221,10 @@ private struct ConversationRow: View {
         let count = calls.count == 1 ? "Used 1 tool" : "Used \(calls.count) tools"
         return "\(count) · \(names.prefix(3).joined(separator: ", "))"
     }
-
-    static func markdown(_ text: String) -> AttributedString {
-        (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(text)
-    }
-}
-
-/// A worker that a reply names by its issue key or branch, one click from its preview.
-private struct WorkerMention: View {
-    let mention: WorkerSnapshot
-    let model: WorkspaceModel
-
-    var body: some View {
-        let needsYou = mention.approval != nil || mention.agent == .waiting
-        let tint: Color = needsYou ? .orange : .orchestrator
-        Button { model.previewWorker(mention.terminal) } label: {
-            HStack(spacing: 5) {
-                Image(systemName: "point.3.connected.trianglepath.dotted").font(.system(size: 9, weight: .semibold))
-                Text(model.workerName(mention))
-                if needsYou { Text("· needs you") }
-            }
-            .font(.caption.weight(.medium))
-            .foregroundStyle(tint)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .background(tint.opacity(0.14), in: .rect(cornerRadius: 6, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .clickable()
-        .help("Show this worker in the preview")
-    }
 }
 
 extension WorkspaceModel {
     func showOrchestrator(_ view: OrchestratorView) {
         run(.showOrchestratorView, ["view": view.rawValue])
-    }
-
-    func workerName(_ worker: WorkerSnapshot) -> String {
-        jiraIssue(of: .worktree(worker.worktree))?.issue.key.rawValue ?? worker.branch
-    }
-
-    /// Workers whose issue key, branch or terminal the text names as a whole word, so KEL-1 never matches KEL-12.
-    func workers(mentionedIn text: String) -> [WorkerSnapshot] {
-        workerRows.map(\.worker).filter { worker in
-            let key = jiraIssue(of: .worktree(worker.worktree))?.issue.key.rawValue
-            return [key, worker.branch, "terminal \(worker.terminal.rawValue)"].compactMap(\.self).contains { Self.names($0, in: text) }
-        }
-    }
-
-    private static func names(_ token: String, in text: String) -> Bool {
-        let pattern = "(?<![A-Za-z0-9_-])" + NSRegularExpression.escapedPattern(for: token) + "(?![A-Za-z0-9_-])"
-        return text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
     }
 }
