@@ -47,4 +47,24 @@ struct SidebarStopTests {
         #expect(model.branch(of: .worktree(feature.path)) == "feature")
         #expect(model.branch(of: .scratchpad) == nil)
     }
+
+    /// Typing selects the next row whose title starts with the letters, as in a source list, and comes round from the top.
+    @Test func typingSelectsTheNextRowThatStartsWithTheLetters() {
+        let model = model()
+        let rows = SidebarRow.rows(for: model, collapsed: [])
+
+        #expect(SidebarStop.typed("f", from: .orchestrator, in: rows) == .worktree(feature.path))
+        #expect(SidebarStop.typed("S", from: .orchestrator, in: rows) == .scratchpad)
+        #expect(SidebarStop.typed("o", from: .worktree(feature.path), in: rows) == .orchestrator)
+        #expect(SidebarStop.typed("zz", from: .orchestrator, in: rows) == nil)
+    }
+
+    /// A second letter refines the match, so it may stay on the selected row.
+    @Test func moreLettersCanKeepTheSelectedRow() {
+        let model = model()
+        let rows = SidebarRow.rows(for: model, collapsed: [])
+
+        #expect(SidebarStop.typed("fe", from: .worktree(feature.path), in: rows) == .worktree(feature.path))
+        #expect(SidebarStop.typed("f", from: .worktree(feature.path), in: rows) == .worktree(feature.path))
+    }
 }

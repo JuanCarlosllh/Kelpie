@@ -10,6 +10,7 @@ struct Sidebar: View {
     @State private var frames: [String: CGRect] = [:]
     @State private var marker = DropMarker()
     @FocusState private var isFocused: Bool
+    @State private var typeSelect = TypeSelectBuffer()
     @Environment(\.appearsActive) private var appearsActive
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -130,6 +131,7 @@ struct Sidebar: View {
                 return .handled
             }
             .onKeyPress(.space) { previewPullRequest() }
+            .onKeyPress(characters: .alphanumerics, phases: .down, action: select(typing:))
             .onKeyPress(keys: [.delete], action: deleteMarked)
             .onKeyPress(keys: [.return, .tab, .escape]) { press in
                 if press.key == .escape, !model.sidebarSelection.isEmpty {
@@ -293,6 +295,13 @@ private extension Sidebar {
         let paths = model.deletionTargets(in: rows)
         guard press.modifiers.contains(.command), !paths.isEmpty else { return .ignored }
         model.deleteWorktrees(paths)
+        return .handled
+    }
+
+    func select(typing press: KeyPress) -> KeyPress.Result {
+        guard press.modifiers.isDisjoint(with: [.command, .control, .option]), !model.isControlPanelShown else { return .ignored }
+        let letters = typeSelect.add(press.characters)
+        if let space = SidebarStop.typed(letters, from: model.selected, in: rows) { model.run(.selectSpace, ["space": space.argument]) }
         return .handled
     }
 

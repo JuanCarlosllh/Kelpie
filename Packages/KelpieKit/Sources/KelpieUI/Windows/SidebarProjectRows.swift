@@ -65,64 +65,20 @@ struct ProjectRailSlot: ViewModifier {
     }
 }
 
-/// The project's folder, filled in its colour when it has one. A click opens the palette.
+/// The project's folder, filled in its colour when it has one. A click selects the row, and the row's menu sets the colour.
 struct ProjectFolderIcon: View {
     let project: Project
     let model: WorkspaceModel
-    @State private var isPicking = false
 
     var body: some View {
-        Button { isPicking.toggle() } label: {
-            Image(systemName: project.color == nil ? "folder" : "folder.fill")
-                .foregroundStyle(tint)
-                .frame(width: 18, height: 18)
-        }
-        .buttonStyle(.plain)
-        .help("Project Color")
-        .accessibilityHidden(true)
-        .popover(isPresented: $isPicking, arrowEdge: .bottom) {
-            ProjectColorPalette(selected: project.color) { color in
-                isPicking = false
-                model.setColor(color, of: project.id)
-            }
-        }
+        Image(systemName: project.color == nil ? "folder" : "folder.fill")
+            .foregroundStyle(tint)
+            .frame(width: 18, height: 18)
+            .accessibilityHidden(true)
     }
 
     private var tint: AnyShapeStyle {
         project.color.map { AnyShapeStyle(Color(nsColor: $0.nsColor)) } ?? AnyShapeStyle(.primary)
-    }
-}
-
-struct ProjectColorPalette: View {
-    let selected: ProjectColor?
-    let choose: (ProjectColor?) -> Void
-
-    var body: some View {
-        HStack(spacing: 6) {
-            swatch(nil)
-            ForEach(ProjectColor.allCases, id: \.self) { swatch($0) }
-        }
-        .padding(10)
-    }
-
-    private func swatch(_ color: ProjectColor?) -> some View {
-        Button { choose(color) } label: {
-            Circle()
-                .fill(color.map { Color(nsColor: $0.nsColor) } ?? .clear)
-                .overlay {
-                    if color == nil {
-                        Circle().strokeBorder(.secondary, lineWidth: 1)
-                        Rectangle().fill(.secondary).frame(width: 1.5).rotationEffect(.degrees(45))
-                    }
-                }
-                .frame(width: 16, height: 16)
-                .padding(2)
-                .overlay { if color == selected { Circle().strokeBorder(.secondary, lineWidth: 1.5) } }
-        }
-        .buttonStyle(.plain)
-        .help(color?.title ?? "None")
-        .accessibilityLabel(color?.title ?? "No Color")
-        .accessibilityAddTraits(color == selected ? .isSelected : [])
     }
 }
 
