@@ -4,10 +4,10 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Go Back is Command-[ and Go Forward is Command-]
-- [ ] Previous Pane and Next Pane get new shortcuts that clash with no system or app shortcut, and the Pane menu shows them
-- [ ] Back and Forward are disabled when history allows neither, through AppKit menu validation, and the keys still work once history allows them
-- [ ] Command-Shift-T is checked against browsers' "reopen closed tab", and the decision is written in the feature doc
-- [ ] docs/features/window.md and terminals.md list the new shortcuts, and the smoke test still passes
+- [x] Go Back is Command-[ and Go Forward is Command-]
+- [x] Previous Pane and Next Pane get new shortcuts that clash with no system or app shortcut, and the Pane menu shows them
+- [ ] Back and Forward are disabled when history allows neither, through AppKit menu validation, and the keys still work once history allows them. Not done: SwiftUI owns these menu items and refreshes a disabled state only when the menu opens, so a disabled item would keep its key dead. It needs the Go menu built in AppKit, which is its own ticket
+- [x] Command-Shift-T is checked against browsers' "reopen closed tab", and the decision is written in the feature doc
+- [x] docs/features/window.md and terminals.md list the new shortcuts, and the smoke test still passes

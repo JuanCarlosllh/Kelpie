@@ -66,9 +66,9 @@ public struct RegistryCommands: Commands {
         // SwiftUI refreshes a disabled state only when the menu opens, so a disabled item would keep its key off.
         CommandMenu("Go") {
             Button(CommandDescriptor.goBack.title) { window().run(.goBack) }
-                .keyboardShortcut("[", modifiers: [.command, .control])
+                .keyboardShortcut("[")
             Button(CommandDescriptor.goForward.title) { window().run(.goForward) }
-                .keyboardShortcut("]", modifiers: [.command, .control])
+                .keyboardShortcut("]")
         }
         CommandMenu("Pane") {
             Button("Show Previous Tab") { window().run(.selectTerminal, ["direction": "previous"]) }
@@ -77,9 +77,9 @@ public struct RegistryCommands: Commands {
                 .keyboardShortcut("]", modifiers: [.command, .shift])
             Divider()
             Button("Previous Pane") { window().run(.focusPane, ["direction": "previous"]) }
-                .keyboardShortcut("[")
+                .keyboardShortcut("[", modifiers: [.command, .control])
             Button("Next Pane") { window().run(.focusPane, ["direction": "next"]) }
-                .keyboardShortcut("]")
+                .keyboardShortcut("]", modifiers: [.command, .control])
             ForEach(Self.arrows, id: \.side) { arrow in
                 Button("Focus \(arrow.name)") { window().run(.focusPane, ["direction": arrow.side.rawValue]) }
                     .keyboardShortcut(arrow.key, modifiers: [.command, .option])
