@@ -50,6 +50,42 @@ struct ApprovalBox: View {
     }
 }
 
+/// A worker that nothing moved on after its turn ended. Nudge asks the orchestrator about it through the conversation.
+struct StallBox: View {
+    let terminal: TerminalID
+    let worker: String
+    let ended: Date
+    let model: WorkspaceModel
+
+    var body: some View {
+        let controls = AnyLayout.controls(for: model.workerPlacement)
+        return controls {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Image(systemName: "exclamationmark.arrow.circlepath").foregroundStyle(.orange).accessibilityHidden(true)
+                Text("Stalled").font(.callout.weight(.semibold))
+                Text("Nothing moved it on after its turn ended.").font(.callout).foregroundStyle(.secondary)
+            }
+            Button("Nudge Orchestrator") { model.nudgeOrchestrator(about: terminal, worker: worker, ended: ended) }
+                .buttonStyle(.bordered)
+                .tint(.orange)
+                .controlSize(.small)
+                .disabled(!model.isOrchestratorRunning)
+                .help(model.isOrchestratorRunning ? "Ask the orchestrator to move this worker on" : "The orchestrator has not started")
+        }
+        .padding(8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.orange.opacity(0.12), in: .rect(cornerRadius: 7, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Stalled: nothing moved it on after its turn ended")
+    }
+}
+
+extension WorkspaceModel {
+    func nudgeOrchestrator(about terminal: TerminalID, worker: String, ended: Date) {
+        run(.sendToOrchestrator, ["text": WorkerStall.nudge(worker: worker, terminal: terminal, ended: ended, now: Date())])
+    }
+}
+
 /// Only the user clones. A failure stays in the box, so the user can fix its cause and clone again.
 struct CloneBox: View {
     let request: CloneRequest

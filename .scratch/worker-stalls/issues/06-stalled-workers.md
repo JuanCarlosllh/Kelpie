@@ -4,10 +4,10 @@
 
 **Blocked by:** 01
 
-**Status:** open
+**Status:** done
 
-- [ ] A KelpieCore type decides stalls from the turn's end, the orchestrator's actions and its state, with tests.
-- [ ] `worker.list` and `worker.show` report `stalled`.
-- [ ] The stalled event goes through the wait once per turn.
-- [ ] Needs You holds stalled workers, and the row says why.
-- [ ] `orchestrator.md` and the event table describe it.
+- [x] A KelpieCore type decides stalls from the turn's end, the orchestrator's actions and its state, with tests.
+- [x] `worker.list` and `worker.show` report `stalled`.
+- [x] The stalled event goes through the wait once per turn.
+- [x] Needs You holds stalled workers, and the row says why.
+- [x] `orchestrator.md` and the event table describe it.

@@ -126,6 +126,9 @@ struct WorkerRowView: View {
             }
             if let approval = row
                 .approval { ApprovalBox(terminal: row.id, approval: approval, model: model).padding(.leading, Self.indent).id(approval.raised) }
+            if row.stalled != nil, let ended = row.since {
+                StallBox(terminal: row.id, worker: title.lead, ended: ended, model: model).padding(.leading, Self.indent)
+            }
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
@@ -205,6 +208,10 @@ struct WorkerRowView: View {
         ForEach(items.filter(\.isCopy)) { item in Button(item.title) { model.perform(item) } }
         if items.contains(where: \.isCopy), items.contains(where: { !$0.isCopy }) { Divider() }
         ForEach(items.filter { !$0.isCopy }) { item in Button(item.title) { model.perform(item) } }
+        if row.stalled != nil, let ended = row.since, model.isOrchestratorRunning {
+            Divider()
+            Button("Nudge Orchestrator") { model.nudgeOrchestrator(about: row.id, worker: title.lead, ended: ended) }
+        }
     }
 
     @ViewBuilder private var stateIcon: some View {

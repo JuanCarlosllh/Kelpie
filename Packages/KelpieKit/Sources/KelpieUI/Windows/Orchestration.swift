@@ -18,6 +18,9 @@ final class Orchestration {
     var onChange: (() -> Void)?
     /// Workers whose agent `worker.stop` is ending, so the end raises `stopped` rather than `ended`.
     var stopping: Set<SessionID> = []
+    /// The turn, by the time it ended, whose stall each worker already raised.
+    var raisedStalls: [SessionID: Date] = [:]
+    var stallTask: Task<Void, Never>?
     /// Workers whose worktree `worker.remove` is deleting, so the end of their terminal raises `removed` rather than `ended`.
     var removing: Set<SessionID> = []
 

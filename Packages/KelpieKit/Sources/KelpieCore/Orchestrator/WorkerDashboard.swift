@@ -1,11 +1,12 @@
 import Foundation
 
-/// Needs you means the agent waits on the user, or an approval does. Idle, done and a worker without an agent need nothing, so they count as done.
+/// Needs you means the agent waits on the user, an approval does, or the worker stalled.
+/// Idle, done and a worker without an agent need nothing, so they count as done.
 public enum WorkerGroup: String, CaseIterable, Sendable {
     case needsYou, running, done
 
-    public init(agent: AgentState?, approval: PendingApproval? = nil) {
-        if approval != nil {
+    public init(agent: AgentState?, approval: PendingApproval? = nil, stalled: Bool = false) {
+        if approval != nil || stalled {
             self = .needsYou
             return
         }
@@ -31,12 +32,15 @@ public struct WorkerRow: Equatable, Sendable, Identifiable {
     public let approval: PendingApproval?
     /// The question or permission prompt the worker's agent waits on, answered from its row and its preview.
     public let waitingOn: AgentDetail?
+    /// When the worker stalled, as `WorkerStall` decides.
+    public let stalled: Date?
 
-    public init(worker: WorkerSnapshot, since: Date?, approval: PendingApproval? = nil, waitingOn: AgentDetail? = nil) {
+    public init(worker: WorkerSnapshot, since: Date?, approval: PendingApproval? = nil, waitingOn: AgentDetail? = nil, stalled: Date? = nil) {
         self.worker = worker
         self.since = since
         self.approval = approval
         self.waitingOn = waitingOn
+        self.stalled = stalled
     }
 
     public var id: TerminalID {
@@ -44,14 +48,14 @@ public struct WorkerRow: Equatable, Sendable, Identifiable {
     }
 
     public var group: WorkerGroup {
-        WorkerGroup(agent: worker.agent, approval: approval)
+        WorkerGroup(agent: worker.agent, approval: approval, stalled: stalled != nil)
     }
 
-    /// A row that needs you waits since the earlier of its approval and its waiting agent.
+    /// A row that needs you waits since the earliest of its approval, its waiting agent and its stall.
     var order: Date {
         guard group == .needsYou else { return since ?? .distantPast }
         let waiting = worker.agent == .waiting ? since : nil
-        return [waiting, approval?.raised].compactMap(\.self).min() ?? .distantPast
+        return [waiting, approval?.raised, stalled].compactMap(\.self).min() ?? .distantPast
     }
 }
 

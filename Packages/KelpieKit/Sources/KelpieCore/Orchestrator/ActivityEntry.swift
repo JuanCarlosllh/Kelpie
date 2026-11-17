@@ -63,6 +63,8 @@ public struct ActivityEntry: Codable, Equatable, Sendable {
         case .clone:
             let verb = details["decision"] == "granted" ? "Allowed" : "Refused"
             return Self(actor: .you, line: "\(verb) the clone of \(details["url"] ?? "a repository")", detail: details["project"], at: time)
+        case .stalled:
+            return Self(actor: .kelpie, line: "Stalled", detail: "Nothing moved it on after its turn ended", at: time)
         case .ended, .stopped, .removed:
             return nil
         }

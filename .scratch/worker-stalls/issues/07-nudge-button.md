@@ -4,9 +4,9 @@
 
 **Blocked by:** 06
 
-**Status:** open
+**Status:** done
 
-- [ ] Nudge is a registry command that the orchestrator's socket refuses.
-- [ ] It sends through the same path as the conversation input.
-- [ ] VoiceOver offers it as an action.
-- [ ] `orchestrator.md` describes it.
+- [x] Nudge runs `orchestrator.send`, a registry command that the orchestrator's socket refuses.
+- [x] It sends through the same path as the conversation input.
+- [x] VoiceOver offers it as an action.
+- [x] `orchestrator.md` describes it.

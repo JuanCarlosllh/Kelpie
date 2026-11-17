@@ -67,6 +67,18 @@ extension MainWindow {
             lastMessageLine: worker.lastMessage?.split(whereSeparator: \.isNewline).lazy
                 .map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty },
             approval: worker.approval?.summary, pullRequest: model.pullRequest(of: .worktree(worker.worktree)).map(WorkerPullRequest.init),
+            stalled: stall(of: worker, in: terminal) != nil,
+        )
+    }
+
+    func stall(of worker: OwnedWorker, in terminal: TerminalID, now: Date = Date()) -> Date? {
+        let orchestrator = orchestratorTerminals().lazy.compactMap { self.agents.live[$0] }.first
+        return WorkerStall.since(
+            worker: agents.live[terminal],
+            activity: worker.activity ?? [],
+            approval: worker.approval,
+            orchestrator: orchestrator,
+            now: now,
         )
     }
 
@@ -75,10 +87,15 @@ extension MainWindow {
         let rows = (orchestration?.roster.workers ?? []).compactMap { worker in
             snapshot(of: worker).map { snapshot in
                 let status = agents.live[snapshot.terminal]
-                return WorkerRow(worker: snapshot, since: status?.since, approval: worker.approval, waitingOn: status?.waitingOn)
+                return WorkerRow(
+                    worker: snapshot, since: status?.since, approval: worker.approval, waitingOn: status?.waitingOn,
+                    stalled: stall(of: worker, in: snapshot.terminal),
+                )
             }
         }
         noteWorkerChanges(from: model.workerRows.map(\.worker), to: rows.map(\.worker))
+        raiseStalls(in: rows)
+        watchStalls()
         if model.workerRows != rows { model.workerRows = rows }
         forgetGonePreview()
         syncOrchestratorActivity()
@@ -105,6 +122,35 @@ extension MainWindow {
         for event in WorkerEvent.merges(from: before, to: after) {
             guard let terminal = event.terminal, let session = workspace.session(of: terminal) else { continue }
             orchestration.raise(event, for: session)
+        }
+    }
+
+    /// Each stalled turn wakes the orchestrator once, through its wait, so nothing is typed into its terminal.
+    private func raiseStalls(in rows: [WorkerRow]) {
+        guard let orchestration else { return }
+        for row in rows where row.stalled != nil {
+            guard let session = workspace.session(of: row.id), let ended = agents.live[row.id]?.since,
+                  orchestration.raisedStalls[session] != ended else { continue }
+            orchestration.raisedStalls[session] = ended
+            orchestration.raise(WorkerEvent(.stalled, terminal: row.id), for: session)
+            Log.orchestrator.info("the worker in terminal \(row.id.rawValue, privacy: .public) stalled")
+        }
+    }
+
+    /// Time alone makes a worker stalled, so the rows are checked again while any worker is done.
+    private func watchStalls() {
+        guard let orchestration else { return }
+        guard model.workerRows.contains(where: { $0.worker.agent == .done }) else {
+            orchestration.stallTask?.cancel()
+            orchestration.stallTask = nil
+            return
+        }
+        guard orchestration.stallTask == nil else { return }
+        orchestration.stallTask = Task { [weak self] in
+            while await (try? Task.sleep(for: .seconds(15))) != nil {
+                guard let self else { return }
+                syncWorkerRows()
+            }
         }
     }
 
