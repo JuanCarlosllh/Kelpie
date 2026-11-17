@@ -59,7 +59,7 @@ final class FileOutlineMenuTests {
 
         #expect(items.map { $0.isSeparatorItem ? "-" : $0.title } == [
             "New File", "New Folder", "-", "Copy", "Copy Path", "Copy Relative Path", "Duplicate", "-", "Open", "Open in Browser", "Open With",
-            "Reveal in Finder",
+            "Show in Finder",
             "-", "Rename", "Move to Trash",
         ])
         #expect(items[10].submenu?.items.map(\.title) == ["Zed"])
@@ -70,14 +70,15 @@ final class FileOutlineMenuTests {
         #expect(items[13].keyEquivalentModifierMask == [])
     }
 
-    @Test func moveToTrashShowsCommandBackspaceInRed() throws {
+    /// Mac menus draw Move to Trash in the menu's own colour.
+    @Test func moveToTrashShowsCommandBackspaceInTheMenuColour() throws {
         show(tree())
 
         let trash = try #require(coordinator.menuItems(forRow: row(of: "/r/src")).last)
 
         #expect(trash.keyEquivalent == "\u{8}")
         #expect(trash.keyEquivalentModifierMask == [.command])
-        #expect(trash.attributedTitle?.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor == .systemRed)
+        #expect(trash.attributedTitle == nil)
     }
 
     @Test func theDeleteKeyWithCommandTrashesTheSelectedRow() throws {
@@ -108,7 +109,7 @@ final class FileOutlineMenuTests {
         let items = coordinator.menuItems(forRow: row(of: "/r/src"))
 
         try coordinator.choose(#require(items.first { $0.title == "Open With" }?.submenu?.items.first))
-        try coordinator.choose(#require(items.first { $0.title == "Reveal in Finder" }))
+        try coordinator.choose(#require(items.first { $0.title == "Show in Finder" }))
 
         #expect(ran.map(\.0) == ["files.openWith", "files.showInFinder"])
         #expect(ran.map(\.1) == [["app": "dev.zed.Zed", "path": "/r/src"], ["path": "/r/src"]])
@@ -188,7 +189,7 @@ final class FileOutlineMenuTests {
         let items = coordinator.menuItems(forRow: row(of: "/r/README.md"))
 
         #expect(items.map { $0.isSeparatorItem ? "-" : $0.title } == [
-            "Copy", "Copy Path", "Copy Relative Path", "Duplicate", "-", "Reveal in Finder", "-", "Move to Trash",
+            "Copy", "Copy Path", "Copy Relative Path", "Duplicate", "-", "Show in Finder", "-", "Move to Trash",
         ])
     }
 

@@ -39,12 +39,15 @@ struct BrowserHeader: View {
         HStack(spacing: 8) {
             Button(CommandDescriptor.browserBack.title, systemImage: "chevron.left") { run(.browserBack, [:]) }
                 .disabled(!state.canGoBack)
+                .help("Show the previous page")
             Button(CommandDescriptor.browserForward.title, systemImage: "chevron.right") { run(.browserForward, [:]) }
                 .disabled(!state.canGoForward)
+                .help("Show the next page")
             Button(
                 state.isLoading ? CommandDescriptor.stopBrowser.title : CommandDescriptor.reloadBrowser.title,
                 systemImage: state.isLoading ? "xmark" : "arrow.clockwise",
             ) { run(state.isLoading ? .stopBrowser : .reloadBrowser, [:]) }
+                .help(state.isLoading ? "Stop loading this page" : "Reload this page")
             AddressField(field: field)
             if let problem = state.problem {
                 Label {
@@ -164,5 +167,6 @@ private struct ExtensionMenu: View {
         }
         .menuIndicator(.hidden)
         .fixedSize()
+        .help("Extensions")
     }
 }

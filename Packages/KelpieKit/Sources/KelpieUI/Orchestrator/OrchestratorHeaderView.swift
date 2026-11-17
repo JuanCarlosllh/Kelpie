@@ -97,7 +97,7 @@ struct OrchestratorHeaderView: View {
 
     private var newWorkerButton: some View {
         Button { model.showWorkerForm() } label: {
-            Label("New Worker", systemImage: "plus")
+            Label(CommandDescriptor.showWorkerForm.title, systemImage: "plus")
         }
         .buttonStyle(.borderedProminent)
         .tint(.orchestrator)

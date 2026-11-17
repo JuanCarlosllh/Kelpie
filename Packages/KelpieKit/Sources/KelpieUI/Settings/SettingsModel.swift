@@ -21,6 +21,8 @@ public final class SettingsModel {
     private(set) var extensionFailures: [String: String] = [:]
     private(set) var updateCheckFailure: String?
     @ObservationIgnored weak var window: SettingsWindow?
+    /// Asks before a destructive control, in a sheet on the settings window.
+    @ObservationIgnored var confirm: @MainActor (CloseText) async -> Bool = { _ in false }
     @ObservationIgnored private let store: any SettingsStoring
     @ObservationIgnored let terminal: any TerminalConfiguring
     @ObservationIgnored private let files: any FileListConfiguring
@@ -152,7 +154,7 @@ public final class SettingsModel {
     func removeExtension(_ id: String) {
         let name = extensions.first { $0.id == id }?.name ?? "extension"
         Task {
-            guard await window?.confirm(.extensionRemoval(name)) == true else { return }
+            guard await confirm(.extensionRemoval(name)) else { return }
             run(for: id, .removeExtension, ["extension": id])
         }
     }

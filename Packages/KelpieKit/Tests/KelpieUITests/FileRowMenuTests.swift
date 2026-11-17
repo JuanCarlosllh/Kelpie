@@ -40,7 +40,7 @@ struct FileRowMenuTests {
     }
 
     private func reveal(_ path: String) -> FileRowMenuEntry {
-        .item(FileRowMenuItem(title: "Reveal in Finder", action: .run(.showFilesInFinder, ["path": path])))
+        .item(FileRowMenuItem(title: "Show in Finder", action: .run(.showFilesInFinder, ["path": path])))
     }
 
     private func renameItem(_ path: String) -> FileRowMenuEntry {
@@ -93,7 +93,7 @@ struct FileRowMenuTests {
             )),
             .item(FileRowMenuItem(title: "Duplicate", action: .run(.duplicateFile, paths))),
             .separator,
-            .item(FileRowMenuItem(title: "Reveal in Finder", action: .run(.showFilesInFinder, paths))),
+            .item(FileRowMenuItem(title: "Show in Finder", action: .run(.showFilesInFinder, paths))),
             .separator,
             .item(FileRowMenuItem(
                 title: "Move to Trash", action: .run(.trashFile, paths),

@@ -97,7 +97,7 @@ final class WorktreeIssuePaste: NSObject, NSTextFieldDelegate {
         case let .failure(.invalidArguments(reason)):
             note.stringValue = reason
         case .failure(.unknown):
-            note.stringValue = "the issue could not be looked up"
+            note.stringValue = "The issue could not be looked up."
         }
     }
 }

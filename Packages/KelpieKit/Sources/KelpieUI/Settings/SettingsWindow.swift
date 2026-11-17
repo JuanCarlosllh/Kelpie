@@ -12,6 +12,7 @@ public final class SettingsWindow {
         self.model = model
         self.registry = registry
         model.window = self
+        model.confirm = { [weak self] text in await self?.confirm(text) ?? false }
     }
 
     public func show() {
