@@ -84,7 +84,8 @@ extension MainWindow {
         guard let current, current.state == .done, previous?.state != .done, let orchestration, let session = workspace.session(of: id),
               orchestration.roster.workers.contains(where: { $0.session == session }) else { return }
         Task {
-            let message = await orchestration.transcripts.lastMessage(of: current.agentSession)
+            var message = current.lastMessage
+            if message == nil { message = await orchestration.transcripts.lastMessage(of: current.agentSession) }
             orchestration.finish(session, of: id, message: message, at: current.since)
         }
     }

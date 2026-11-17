@@ -36,6 +36,8 @@ public struct AgentReport: Codable, Equatable, Sendable {
     /// The tool call that a tool event is about, as the agent numbers its tool calls.
     public let toolUse: String?
     public let subagent: SubagentChange?
+    /// The text that ended the turn, as the agent hands it to its stop hook.
+    public let lastMessage: String?
 
     public init(
         kind: AgentKind,
@@ -47,6 +49,7 @@ public struct AgentReport: Codable, Equatable, Sendable {
         detail: AgentDetail? = nil,
         toolUse: String? = nil,
         subagent: SubagentChange? = nil,
+        lastMessage: String? = nil,
     ) {
         self.kind = kind
         self.agentSession = agentSession
@@ -57,10 +60,14 @@ public struct AgentReport: Codable, Equatable, Sendable {
         self.detail = detail
         self.toolUse = toolUse
         self.subagent = subagent
+        self.lastMessage = lastMessage
     }
 }
 
 public struct AgentStatus: Codable, Equatable, Sendable {
+    /// Far below a session frame's payload, which carries the whole status.
+    public static let lastMessageLimit = 32000
+
     public let kind: AgentKind
     public let state: AgentState
     public let since: Date
@@ -70,6 +77,8 @@ public struct AgentStatus: Codable, Equatable, Sendable {
     public let options: [String]?
     public let detail: AgentDetail
     public let started: Date?
+    /// The text that ended the last turn, kept while the agent is done.
+    public let lastMessage: String?
 
     public init(
         kind: AgentKind,
@@ -81,6 +90,7 @@ public struct AgentStatus: Codable, Equatable, Sendable {
         options: [String]? = nil,
         detail: AgentDetail = AgentDetail(),
         started: Date? = nil,
+        lastMessage: String? = nil,
     ) {
         self.kind = kind
         self.state = state
@@ -91,6 +101,7 @@ public struct AgentStatus: Codable, Equatable, Sendable {
         self.options = options
         self.detail = detail
         self.started = started
+        self.lastMessage = lastMessage.map { $0.count <= Self.lastMessageLimit ? $0 : String($0.prefix(Self.lastMessageLimit)) }
     }
 
     /// A host of an older build sends no detail, so it decodes as empty.
@@ -105,6 +116,7 @@ public struct AgentStatus: Codable, Equatable, Sendable {
         options = try container.decodeIfPresent([String].self, forKey: .options)
         detail = try container.decodeIfPresent(AgentDetail.self, forKey: .detail) ?? AgentDetail()
         started = try container.decodeIfPresent(Date.self, forKey: .started)
+        lastMessage = try container.decodeIfPresent(String.self, forKey: .lastMessage)
     }
 }
 
@@ -122,7 +134,8 @@ public extension AgentStatus {
         let same = current?.agentSession == report.agentSession ? current : nil
         let known = same?.detail ?? AgentDetail()
         let detail = (report.detail?.merged(into: known, now: now) ?? known).applying(report.subagent).kept(in: state)
-        if let same, same.state == state, same.detail == detail { return same }
+        let lastMessage = state == .done ? report.lastMessage ?? same?.lastMessage : nil
+        if let same, same.state == state, same.detail == detail, same.lastMessage == lastMessage { return same }
         return AgentStatus(
             kind: report.kind,
             state: state,
@@ -133,6 +146,7 @@ public extension AgentStatus {
             options: same?.state == state ? same?.options : report.options,
             detail: detail,
             started: same == nil || report.change == .idle ? now : same?.started,
+            lastMessage: lastMessage,
         )
     }
 

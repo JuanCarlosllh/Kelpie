@@ -38,6 +38,30 @@ struct AgentStatusTests {
         #expect(next?.detail == AgentDetail(tool: "Bash", target: "make", toolAt: now))
     }
 
+    /// The orchestrator reads it to decide the worker's next step, so a later report of the same turn must not lose it.
+    @Test func aTurnsLastMessageStaysUntilTheNextTurn() {
+        let message = "Done.\n\nShall I open the pull request?"
+        let done = AgentStatus.after(
+            AgentReport(kind: claude, agentSession: "one", processID: 10, change: .done, lastMessage: message), current: status(.running), now: now,
+        )
+        let settled = AgentStatus.after(report(.settled), current: done, now: now)
+        let next = AgentStatus.after(report(.running, detail: AgentDetail(prompt: "yes")), current: settled, now: now)
+
+        #expect(done?.lastMessage == message)
+        #expect(settled?.lastMessage == message)
+        #expect(next?.lastMessage == nil)
+    }
+
+    @Test func aLongLastMessageIsClipped() {
+        let message = String(repeating: "a", count: AgentStatus.lastMessageLimit + 10)
+
+        let done = AgentStatus.after(
+            AgentReport(kind: claude, agentSession: "one", processID: 10, change: .done, lastMessage: message), current: status(.running), now: now,
+        )
+
+        #expect(done?.lastMessage?.count == AgentStatus.lastMessageLimit)
+    }
+
     @Test func aPromptStartsAFreshDetail() {
         let current = status(.done, detail: AgentDetail(prompt: "old", tool: "Edit", target: "/a"))
 

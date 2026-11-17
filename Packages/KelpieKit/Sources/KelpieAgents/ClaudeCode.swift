@@ -34,6 +34,7 @@ public struct ClaudeCode: AgentIntegration {
             detail: Self.detail(of: event),
             toolUse: event.toolUseId,
             subagent: Self.subagent(of: event),
+            lastMessage: event.hookEventName == "Stop" ? event.lastAssistantMessage : nil,
         )
     }
 
@@ -51,6 +52,7 @@ public struct ClaudeCode: AgentIntegration {
         /// Set on the events of a subagent, which share the session of the agent that started it.
         var agentId: String?
         var toolResponse: ClaudeToolResponse?
+        var lastAssistantMessage: String?
     }
 
     /// The session ID comes from a hook, so it must be a plain ID before it reaches a shell.
