@@ -124,18 +124,28 @@ private struct UserBubble: View {
     var pending: Pending?
 
     var body: some View {
+        let message = MessageImages.split(text)
         VStack(alignment: .trailing, spacing: 3) {
-            HStack {
-                Spacer(minLength: 60)
-                Text(text)
-                    .textSelection(.enabled)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .foregroundStyle(.white)
-                    .background(Color.accentColor, in: UnevenRoundedRectangle(
-                        topLeadingRadius: 12, bottomLeadingRadius: 12, bottomTrailingRadius: 4, topTrailingRadius: 12, style: .continuous,
-                    ))
-                    .opacity(pending == nil ? 1 : 0.7)
+            if !message.images.isEmpty {
+                HStack(spacing: 6) {
+                    Spacer(minLength: 60)
+                    ForEach(message.images, id: \.self) { SentImage(path: $0) }
+                }
+                .opacity(pending == nil ? 1 : 0.7)
+            }
+            if !message.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                HStack {
+                    Spacer(minLength: 60)
+                    Text(message.text)
+                        .textSelection(.enabled)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .foregroundStyle(.white)
+                        .background(Color.accentColor, in: UnevenRoundedRectangle(
+                            topLeadingRadius: 12, bottomLeadingRadius: 12, bottomTrailingRadius: 4, topTrailingRadius: 12, style: .continuous,
+                        ))
+                        .opacity(pending == nil ? 1 : 0.7)
+                }
             }
             if let pending {
                 Text(pending == .queued ? "Queued until the orchestrator ends its turn" : "Sending")
@@ -144,7 +154,39 @@ private struct UserBubble: View {
             }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(pending == .queued ? "You, queued: \(text)" : "You: \(text)")
+        .accessibilityLabel(accessibilityText(message))
+    }
+
+    private func accessibilityText(_ message: (text: String, images: [String])) -> String {
+        let images = message.images.isEmpty ? "" : message.images.count == 1 ? " with an image" : " with \(message.images.count) images"
+        return (pending == .queued ? "You, queued\(images): " : "You\(images): ") + message.text
+    }
+}
+
+/// An image the user sent, read from the orchestrator's folder. A file that is gone shows a placeholder.
+private struct SentImage: View {
+    let path: String
+    @State private var image: NSImage?
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(nsImage: image).resizable().scaledToFill()
+            } else {
+                Image(systemName: "photo").foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Color.primary.opacity(0.06))
+            }
+        }
+        .frame(width: 120, height: 90)
+        .clipShape(.rect(cornerRadius: 8, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.primary.opacity(0.12)))
+        .task(id: path) { image = await Self.load(path) }
+        .help(path)
+    }
+
+    private static func load(_ path: String) async -> NSImage? {
+        let data = await Task.detached { try? Data(contentsOf: URL(fileURLWithPath: path)) }.value
+        return data.flatMap(NSImage.init(data:))
     }
 }
 

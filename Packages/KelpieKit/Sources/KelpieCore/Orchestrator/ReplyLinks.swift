@@ -28,6 +28,19 @@ public enum ReplyLinks {
         return found.sorted { $0.range.lowerBound < $1.range.lowerBound }
     }
 
+    /// A link reads as its host and path. A long one keeps its host and last part, so an issue link still shows its key.
+    public static func title(of url: URL) -> String {
+        let host = [url.host, url.port.map { ":\($0)" }].compactMap(\.self).joined()
+        let path = url.path == "/" ? "" : url.path
+        let title = host + path
+        guard title.count > titleLength else { return title }
+        let last = url.lastPathComponent
+        let short = "\(host)/…/\(last)"
+        return short.count <= titleLength && !last.isEmpty ? short : title.prefix(titleLength - 1) + "…"
+    }
+
+    private static let titleLength = 42
+
     private static func kind(of url: URL) -> ReplyLink.Kind {
         guard let match = url.path.wholeMatch(of: /\/[^\/]+\/[^\/]+\/pull\/(\d+)\/?/), let number = Int(match.1) else { return .web(url) }
         return .pullRequest(url, number: number)

@@ -176,7 +176,7 @@ struct ReplyInline {
         switch kind {
         case let .worker(terminal): worker(terminal, text: text, labelled: labelled)
         case let .pullRequest(url, number): pullRequest(url, number: number)
-        case let .web(url): link(url, title: Self.title(of: url), tint: Color.primary.opacity(0.07))
+        case let .web(url): link(url, title: ReplyLinks.title(of: url), tint: Color.primary.opacity(0.07))
         }
     }
 
@@ -218,14 +218,6 @@ struct ReplyInline {
         var suffix = AttributedString(" · \(text)")
         suffix.foregroundColor = colour
         return suffix
-    }
-
-    /// A link reads as its host and path, such as "127.0.0.1:14319" or "linear.app/acme/…".
-    private static func title(of url: URL) -> String {
-        let host = [url.host, url.port.map { ":\($0)" }].compactMap(\.self).joined()
-        let path = url.path == "/" ? "" : url.path
-        let title = host + path
-        return title.count > 42 ? title.prefix(41) + "…" : title
     }
 
     private static func range(_ range: Range<String.Index>, of plain: String, in attributed: AttributedString) -> Range<AttributedString.Index> {
