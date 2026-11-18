@@ -11,4 +11,6 @@ protocol IssueTracking: AnyObject {
     func branchIssue(_ branch: String) -> BranchIssue
     func details(of key: String) async throws(IssueError) -> IssueDetails
     func icon(at url: URL) -> NSImage?
+    /// Issues that match a key or words of a summary, best match first, with their icons loaded.
+    func search(_ text: String) async throws(IssueError) -> [IssueSuggestion]
 }

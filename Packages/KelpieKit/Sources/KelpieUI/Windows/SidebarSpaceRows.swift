@@ -24,7 +24,7 @@ struct WorktreeRowView: View {
     private var oneLine: some View {
         Label {
             HStack(spacing: 6) {
-                Text(row.name)
+                SearchHighlightedText(row.name)
                     .foregroundStyle(isDimmed ? .secondary : .primary)
                 Spacer(minLength: 0)
                 if let worker { WorkerMark(step: worker.step) }
@@ -42,7 +42,7 @@ struct WorktreeRowView: View {
         Label {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
-                    Text(row.name)
+                    SearchHighlightedText(row.name)
                         .foregroundStyle(isDimmed ? .secondary : .primary)
                     if let worker {
                         Spacer(minLength: 0)
@@ -53,7 +53,7 @@ struct WorktreeRowView: View {
                     if let jira = row.jiraIssue, !row.isDeleting {
                         JiraIssueBadge(jira: jira, space: .worktree(row.path), model: model)
                     }
-                    Text(row.isDeleting ? "Deleting…" : isChecking ? "Checking…" : detail)
+                    SearchHighlightedText(row.isDeleting ? "Deleting…" : isChecking ? "Checking…" : detail)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                     Spacer(minLength: 0)
@@ -107,12 +107,12 @@ struct BaseRowView: View {
     var body: some View {
         Label {
             VStack(alignment: .leading, spacing: 4) {
-                Text(project.name)
+                SearchHighlightedText(project.name)
                 HStack(spacing: 6) {
                     if let jiraIssue {
                         JiraIssueBadge(jira: jiraIssue, space: .project(project.id), model: model)
                     }
-                    Text(branch)
+                    SearchHighlightedText(branch)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                     Spacer(minLength: 0)

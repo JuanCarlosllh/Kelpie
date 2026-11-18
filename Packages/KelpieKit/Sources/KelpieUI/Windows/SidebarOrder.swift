@@ -28,6 +28,15 @@ extension WorkspaceModel {
     }
 
     var sidebarGroups: [SidebarGroupSnapshot] {
+        guard activeSidebarSearch != nil else { return listedGroups }
+        let shown = Set(SidebarRow.rows(for: self, collapsed: collapsed).compactMap(\.space?.argument))
+        return listedGroups.compactMap { group in
+            let spaces = group.spaces.filter(shown.contains)
+            return spaces.isEmpty ? nil : SidebarGroupSnapshot(id: group.id, spaces: spaces)
+        }
+    }
+
+    private var listedGroups: [SidebarGroupSnapshot] {
         guard groupBy == .project else {
             return shownGroups.map { SidebarGroupSnapshot(id: $0.group.id, spaces: $0.spaces.map(\.argument)) }
         }

@@ -110,7 +110,7 @@ struct SidebarProjectRow: View {
 
     var body: some View {
         Label {
-            Text(project.name)
+            SearchHighlightedText(project.name)
         } icon: {
             if isMissing {
                 Image(systemName: "exclamationmark.triangle")
@@ -134,11 +134,12 @@ struct ProjectHeader: View {
     let toggle: () -> Void
     @State private var isHovered = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.sidebarSearch) private var search
 
     var body: some View {
         HStack(spacing: 6) {
             Label {
-                Text(project.name)
+                SearchHighlightedText(project.name)
             } icon: {
                 ProjectFolderIcon(project: project, model: model)
             }
@@ -147,7 +148,7 @@ struct ProjectHeader: View {
             if isHovered || isBusy {
                 Spacer()
                 HStack(spacing: 12) {
-                    if isHovered {
+                    if isHovered, search == nil {
                         Button(action: toggle) {
                             Image(systemName: "chevron.right")
                                 .rotationEffect(.degrees(isExpanded ? 90 : 0))

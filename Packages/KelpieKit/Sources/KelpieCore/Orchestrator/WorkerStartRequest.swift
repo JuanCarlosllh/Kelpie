@@ -42,6 +42,7 @@ public struct WorkerStartRequest: Equatable, Sendable {
         let worktree = rest.filter { $0.key == "name" || $0.key == "issue" }
         try rest.filter { worktree[$0.key] == nil }.rejectUnknown()
         guard !project.isEmpty else { throw .invalidArguments("project is required") }
+        try WorktreeRequest.requireOne(of: ["name", "issue"], in: worktree)
         let source = try WorktreeRequest(arguments: worktree).source
         guard !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw .invalidArguments("prompt is required") }
         if let model, model.wholeMatch(of: /[A-Za-z0-9][A-Za-z0-9._:\[\]-]*/) == nil {

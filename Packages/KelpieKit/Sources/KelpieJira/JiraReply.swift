@@ -41,6 +41,20 @@ public enum JiraReply {
         return result
     }
 
+    /// The picker answers in sections that may list one issue twice, and carries no status, so only the keys are kept.
+    public static func pickedKeys(from data: Data) throws(JiraError) -> [JiraIssueKey] {
+        let reply: PickerReply
+        do {
+            reply = try JSONDecoder().decode(PickerReply.self, from: data)
+        } catch {
+            Log.jira.error("Jira's picker reply could not be decoded: \(String(describing: error), privacy: .private)")
+            throw .invalidReply
+        }
+        var seen: Set<JiraIssueKey> = []
+        let keys = reply.sections.flatMap { $0.issues ?? [] }.compactMap { JiraIssueKey($0.key) }.filter { seen.insert($0).inserted }
+        return Array(keys.prefix(JiraRequest.searchLimit))
+    }
+
     public static func icon(from data: Data, response: HTTPURLResponse) throws(JiraError) -> Data {
         try check(response)
         guard response.mimeType?.lowercased().hasPrefix("image/") == true,
@@ -51,6 +65,18 @@ public enum JiraReply {
 
     private struct Reply: Decodable {
         let issues: [Item]
+    }
+
+    private struct PickerReply: Decodable {
+        let sections: [PickerSection]
+    }
+
+    private struct PickerSection: Decodable {
+        let issues: [PickerIssue]?
+    }
+
+    private struct PickerIssue: Decodable {
+        let key: String
     }
 
     private struct Item: Decodable {

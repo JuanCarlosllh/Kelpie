@@ -31,6 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             values: savedSettings, store: settingsFile, terminal: terminals, files: window, reviews: window, editors: window,
             readers: markdownWidths, icons: dockIcon, secrets: secrets, jira: window, workers: window, themeStore: themeFolder, themeImporter: ThemeDownloads(),
             usage: window,
+            sidebar: window,
         ),
         registry: registry,
     )
@@ -111,6 +112,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.apply(DiffOptions(values: savedSettings))
         window.apply(WorkerPlacement(values: savedSettings))
         window.apply(WorkerCap(values: savedSettings))
+        window.apply(SidebarSearchVisibility(values: savedSettings))
         model.themes = themeFolder
         window.apply(EditorSettings(values: savedSettings, catalog: ThemeCatalog(extensions: themeFolder.extensions())))
         dockIcon.apply(AppIconStyle(values: savedSettings))

@@ -9,7 +9,7 @@ struct OrchestratorSidebarRow: View {
     var body: some View {
         HStack(spacing: 6) {
             Label {
-                Text("Orchestrator")
+                SearchHighlightedText("Orchestrator")
             } icon: {
                 Image(systemName: "point.3.connected.trianglepath.dotted")
             }

@@ -6,7 +6,7 @@ import Testing
 @MainActor
 struct WorktreeNameFieldTests {
     private let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 40), styleMask: [.titled], backing: .buffered, defer: false)
-    private let field = WorktreePrompt.nameField()
+    private let field = WorktreeSourceField.makeField()
 
     init() {
         window.contentView = field

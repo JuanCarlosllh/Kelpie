@@ -5,6 +5,12 @@ import SwiftUI
 struct ControlPanelView: View {
     static let columnWidth = 230.0
     static let gap = 10.0
+    static let boardWidth = columnWidth * 4 + gap * 3
+
+    /// A board as wide as the view overflows by the vertical scroll bar when a mouse makes the bars take room.
+    static func scrollsSideways(in width: Double) -> Bool {
+        width - NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy) < boardWidth
+    }
 
     let model: WorkspaceModel
     @State private var selection: TerminalID?
@@ -23,9 +29,9 @@ struct ControlPanelView: View {
                 ContentUnavailableView.search(text: board.filter.query)
             } else {
                 GeometryReader { proxy in
-                    ScrollView([.horizontal, .vertical]) {
+                    ScrollView(Self.scrollsSideways(in: proxy.size.width) ? [.horizontal, .vertical] : .vertical) {
                         grid(lanes, grouped: board.lanes == .project)
-                            .frame(width: max(proxy.size.width, Self.columnWidth * 4 + Self.gap * 3), alignment: .topLeading)
+                            .frame(minWidth: Self.boardWidth, alignment: .topLeading)
                     }
                     .defaultScrollAnchor(.topLeading)
                 }
@@ -163,10 +169,10 @@ private struct ControlPanelToolbar: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            FileFilterField(
-                text: board.filter.query, placeholder: "Filter by agent, branch, project or issue", focusRequest: focusRequest,
+            FilterField(
+                placeholder: "Filter by agent, branch, project or issue", text: board.filter.query,
                 onChange: { text in if text != board.filter.query { model.run(.filterControlPanel, ["text": text]) } },
-                onDown: leave, onLeave: leave,
+                onDown: leave, onLeave: leave, focusRequest: focusRequest,
             )
             .frame(maxWidth: 260)
             ScrollView(.horizontal) {

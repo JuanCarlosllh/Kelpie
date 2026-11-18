@@ -149,6 +149,9 @@ public enum AppCommands {
         registry.register(.groupSidebar) { arguments in
             try window.groupProjects(SidebarGrouping.target(in: arguments))
         }
+        registry.register(.searchSidebar) { arguments in
+            try window.searchSidebar(SidebarSearchRequest(arguments: arguments))
+        }
     }
 
     private static func registerProjects(in registry: CommandRegistry, window: MainWindow) {
@@ -169,8 +172,8 @@ public enum AppCommands {
         registry.register(.selectSpace) { arguments in
             try await window.open(Space.target(in: arguments))
         }
-        registry.register(.createWorktree) { arguments in
-            try await window.createWorktree(WorktreeRequest(arguments: arguments))
+        registry.register(answering: .createWorktree) { arguments in
+            try await .createdWorktree(window.createWorktree(WorktreeRequest(arguments: arguments)))
         }
         registry.register(.deleteWorktree) { arguments in
             try await window.deleteWorktree(WorktreeDeletionRequest(arguments: arguments))
@@ -188,31 +191,6 @@ public enum AppCommands {
         registry.register(.openIssue) { arguments in
             let target = try IssueItem.target(in: arguments)
             try window.openIssue(of: target.space, item: target.item)
-        }
-    }
-
-    private static func registerBrowser(in registry: CommandRegistry, window: MainWindow) {
-        registry.register(.openBrowser) { arguments in
-            try window.openBrowser(BrowserOpenRequest(arguments: arguments))
-        }
-        registry.register(.loadBrowser) { arguments in
-            let request = try BrowserLoadRequest(arguments: arguments)
-            try window.browser(request.tab).load(request.url)
-        }
-        let actions: [(CommandDescriptor, (BrowserContent) -> Void)] = [
-            (.browserBack, { $0.back() }), (.browserForward, { $0.forward() }), (.reloadBrowser, { $0.reload() }),
-            (.stopBrowser, { $0.stop() }), (.focusBrowserURL, { $0.focusURL() }),
-            (.zoomInBrowser, { $0.zoom(by: 1) }), (.zoomOutBrowser, { $0.zoom(by: -1) }), (.actualSizeBrowser, { $0.zoom(by: 0) }),
-            (.printBrowser, { $0.printPage() }),
-        ]
-        for (descriptor, action) in actions {
-            registry.register(descriptor) { arguments in try action(window.browser(TerminalID.target(in: arguments))) }
-        }
-        registry.register(.clearBrowserData) { arguments in
-            try await window.browser(TerminalID.target(in: arguments)).clearData()
-        }
-        registry.register(.inspectBrowser) { arguments in
-            try await window.browser(TerminalID.target(in: arguments)).toggleInspector()
         }
     }
 
@@ -264,6 +242,31 @@ public enum AppCommands {
 }
 
 extension AppCommands {
+    private static func registerBrowser(in registry: CommandRegistry, window: MainWindow) {
+        registry.register(.openBrowser) { arguments in
+            try window.openBrowser(BrowserOpenRequest(arguments: arguments))
+        }
+        registry.register(.loadBrowser) { arguments in
+            let request = try BrowserLoadRequest(arguments: arguments)
+            try window.browser(request.tab).load(request.url)
+        }
+        let actions: [(CommandDescriptor, (BrowserContent) -> Void)] = [
+            (.browserBack, { $0.back() }), (.browserForward, { $0.forward() }), (.reloadBrowser, { $0.reload() }),
+            (.stopBrowser, { $0.stop() }), (.focusBrowserURL, { $0.focusURL() }),
+            (.zoomInBrowser, { $0.zoom(by: 1) }), (.zoomOutBrowser, { $0.zoom(by: -1) }), (.actualSizeBrowser, { $0.zoom(by: 0) }),
+            (.printBrowser, { $0.printPage() }),
+        ]
+        for (descriptor, action) in actions {
+            registry.register(descriptor) { arguments in try action(window.browser(TerminalID.target(in: arguments))) }
+        }
+        registry.register(.clearBrowserData) { arguments in
+            try await window.browser(TerminalID.target(in: arguments)).clearData()
+        }
+        registry.register(.inspectBrowser) { arguments in
+            try await window.browser(TerminalID.target(in: arguments)).toggleInspector()
+        }
+    }
+
     private static func registerExtensions(in registry: CommandRegistry, window: MainWindow) {
         registry.register(.installExtension) { arguments in
             try await window.extensionHost().install(ExtensionInstallRequest(arguments: arguments))

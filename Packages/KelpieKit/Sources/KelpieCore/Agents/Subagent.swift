@@ -41,6 +41,14 @@ public enum SubagentChange: Codable, Equatable, Sendable {
     case stopped(agent: String)
 }
 
+public extension AgentStatus {
+    /// Background subagents run on after the turn ends, so the board, the sidebar and the tab show their agent as working.
+    var shownState: AgentState {
+        guard state == .done || state == .idle, detail.subagents.contains(where: \.isRunning) else { return state }
+        return .running
+    }
+}
+
 public extension AgentDetail {
     static let subagentLimit = 32
 

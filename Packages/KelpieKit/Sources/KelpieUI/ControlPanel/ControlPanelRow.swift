@@ -6,7 +6,11 @@ struct ControlPanelRow: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Label(CommandDescriptor.showControlPanel.title, systemImage: "rectangle.3.group")
+            Label {
+                SearchHighlightedText(CommandDescriptor.showControlPanel.title)
+            } icon: {
+                Image(systemName: "rectangle.3.group")
+            }
             if waiting > 0 {
                 Spacer(minLength: 4)
                 Text(waiting, format: .number)

@@ -56,6 +56,13 @@ public final class JiraCloud: JiraIssueFinding, Sendable {
         return try JiraDetailsReply.details(issue: replies.0, comments: replies.1, fields: fields, site: credentials.site)
     }
 
+    public func search(_ text: String, with credentials: JiraCredentials) async throws(JiraError) -> [JiraIssue] {
+        let keys = try await JiraReply.pickedKeys(from: sendChecked(JiraRequest.picker(text, with: credentials)))
+        guard !keys.isEmpty else { return [] }
+        let found = try await issues(for: keys, with: credentials)
+        return keys.compactMap { found[$0] }
+    }
+
     private func sendChecked(_ request: URLRequest) async throws(JiraError) -> Data {
         let (data, response) = try await send(request)
         try JiraReply.check(response)

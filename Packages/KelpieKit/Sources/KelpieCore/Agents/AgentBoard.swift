@@ -168,12 +168,6 @@ public extension AgentBoard {
 }
 
 public extension AgentStatus {
-    /// Background subagents run on after the turn ends, so the board files their agent as working.
-    var boardState: AgentState {
-        guard state == .done || state == .idle, detail.subagents.contains(where: \.isRunning) else { return state }
-        return .running
-    }
-
     /// A new tool or prompt in the same state, which the board shows and nothing else needs. The sidebar shows subagents too.
     func differsOnlyInDetail(from other: AgentStatus) -> Bool {
         self != other && kind == other.kind && state == other.state && since == other.since && processID == other.processID

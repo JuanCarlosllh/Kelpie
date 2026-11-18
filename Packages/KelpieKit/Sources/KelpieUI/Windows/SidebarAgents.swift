@@ -29,7 +29,7 @@ struct AgentLine: Identifiable, Equatable {
 
     init(terminal: TerminalID, title: String, status: AgentStatus) {
         id = terminal
-        state = status.state
+        state = status.shownState
         look = AgentLook(status.kind)
         label = "\(TabTitle.short(Self.withoutGlyph(title))) - \(look.name)"
         since = status.since

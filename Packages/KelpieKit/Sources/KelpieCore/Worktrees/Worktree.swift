@@ -6,14 +6,19 @@ public struct Worktree: Codable, Sendable, Equatable {
     public let rebasing: String?
     public let isPrunable: Bool
     public let isLocked: Bool
+    /// The folders of a sparse checkout. Nil for a full checkout.
+    public let sparseFolders: [String]?
 
-    public init(path: String, head: String, branch: String?, rebasing: String? = nil, isPrunable: Bool, isLocked: Bool = false) {
+    public init(
+        path: String, head: String, branch: String?, rebasing: String? = nil, isPrunable: Bool, isLocked: Bool = false, sparseFolders: [String]? = nil,
+    ) {
         self.path = path
         self.head = head
         self.branch = branch
         self.rebasing = rebasing
         self.isPrunable = isPrunable
         self.isLocked = isLocked
+        self.sparseFolders = sparseFolders
     }
 
     public var isDetached: Bool {

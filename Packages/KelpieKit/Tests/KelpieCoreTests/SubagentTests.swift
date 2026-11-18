@@ -110,8 +110,8 @@ struct SubagentTests {
     func anAgentBetweenTurnsWithARunningSubagentIsWorkingOnTheBoard(state: AgentState) {
         let background = Subagent(id: "t2", agent: "a9")
 
-        #expect(status(state, [exploreDone, background]).boardState == .running)
-        #expect(status(state, [exploreDone]).boardState == state)
-        #expect(status(.waiting, [background]).boardState == .waiting)
+        #expect(status(state, [exploreDone, background]).shownState == .running)
+        #expect(status(state, [exploreDone]).shownState == state)
+        #expect(status(.waiting, [background]).shownState == .waiting)
     }
 }
