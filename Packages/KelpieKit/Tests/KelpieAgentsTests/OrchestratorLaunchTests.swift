@@ -28,6 +28,17 @@ struct OrchestratorLaunchTests {
         #expect(command == (["claude"] + flags).map(ShellWords.quoted).joined(separator: " "))
     }
 
+    /// The user's `settings.local.json` may turn the sandbox on, and only command-line settings outrank it.
+    @Test func anOrchestratorThatSkipsPermissionsAlsoLeavesTheSandboxAndKeepsBothOnResume() {
+        let skipping = ["--dangerously-skip-permissions", "--settings", #"{"sandbox":{"enabled":false}}"#]
+
+        let command = ClaudeCode.orchestratorCommand(program: "claude", resources: resources, workflows: workflows, skipsPermissions: true)
+        let options = ClaudeCode.options(from: ["claude"] + skipping + flags)
+
+        #expect(command == (["claude"] + skipping + flags).map(ShellWords.quoted).joined(separator: " "))
+        #expect(options == skipping + flags)
+    }
+
     @Test func anotherProgramStandsInForClaude() {
         let command = ClaudeCode.orchestratorCommand(program: "/tmp/fake claude", resources: resources, workflows: workflows)
 

@@ -24,7 +24,7 @@ struct OrchestratorFolderTests {
     }
 
     @Test func preparingCreatesTheFolderAndItsClaudeSettings() throws {
-        let orchestrator = OrchestratorFolder(folder: folder, workflows: workflows, socket: socket, command: "'claude' '--plugin-dir' '/p'")
+        let orchestrator = OrchestratorFolder(folder: folder, workflows: workflows, socket: socket, command: { "'claude' '--plugin-dir' '/p'" })
 
         _ = try orchestrator.prepare()
 
@@ -35,7 +35,7 @@ struct OrchestratorFolderTests {
 
     /// A compaction can drop the workers, their workflows and the running wait from the context, and only Kelpie still knows them.
     @Test func aCompactionGivesTheOrchestratorItsWorkersBack() throws {
-        _ = try OrchestratorFolder(folder: folder, workflows: workflows, socket: socket, command: "claude").prepare()
+        _ = try OrchestratorFolder(folder: folder, workflows: workflows, socket: socket, command: { "claude" }).prepare()
         let hooks = try #require((settings()["hooks"] as? [String: Any])?["SessionStart"] as? [[String: Any]])
         #expect(hooks.map { $0["matcher"] as? String } == ["compact", "startup|resume"])
         let command = try #require((hooks.first?["hooks"] as? [[String: Any]])?.first?["command"] as? String)
@@ -63,7 +63,7 @@ struct OrchestratorFolderTests {
 
     /// Only a running wait wakes the orchestrator, and the model forgets to start one.
     @Test func everyTurnEndAndSessionStartChecksTheWait() throws {
-        _ = try OrchestratorFolder(folder: folder, workflows: workflows, socket: socket, command: "claude").prepare()
+        _ = try OrchestratorFolder(folder: folder, workflows: workflows, socket: socket, command: { "claude" }).prepare()
         let hooks = try #require(settings()["hooks"] as? [String: Any])
 
         let stop = try #require(hooks["Stop"] as? [[String: Any]])
@@ -78,7 +78,7 @@ struct OrchestratorFolderTests {
 
     /// Without the sandbox, `kelpie --socket` or `KELPIE_SOCKET` reaches the main socket and grants the orchestrator's own approvals.
     @Test func theSandboxConfinesTheOrchestratorsShellToItsOwnSocketWithNoWayOut() throws {
-        _ = try OrchestratorFolder(folder: folder, workflows: workflows, socket: socket, command: "claude").prepare()
+        _ = try OrchestratorFolder(folder: folder, workflows: workflows, socket: socket, command: { "claude" }).prepare()
 
         let written = try settings()
         let sandbox = try #require(written["sandbox"] as? [String: Any])
@@ -92,12 +92,30 @@ struct OrchestratorFolderTests {
     }
 
     @Test func theLaunchRunsTheCommandInTheFolderAndKeepsTheTabWhenClaudeQuits() throws {
-        let orchestrator = OrchestratorFolder(folder: folder, workflows: workflows, socket: socket, command: "'claude' '--plugin-dir' '/p'")
+        let orchestrator = OrchestratorFolder(folder: folder, workflows: workflows, socket: socket, command: { "'claude' '--plugin-dir' '/p'" })
 
         let launch = try orchestrator.prepare()
 
         #expect(launch == TerminalLaunch.resuming("'claude' '--plugin-dir' '/p'", in: folder).reaching(orchestrator.access))
         #expect(orchestrator.folder == folder)
+    }
+
+    /// The user may change the permission setting between two sessions, and the next one must follow it.
+    @Test func eachStartRunsTheCommandOfThatMoment() throws {
+        var skips = false
+        let orchestrator = OrchestratorFolder(
+            folder: folder,
+            workflows: workflows,
+            socket: socket,
+            command: { skips ? "'claude' '--dangerously-skip-permissions'" : "'claude'" },
+        )
+
+        let first = try orchestrator.prepare()
+        skips = true
+        let second = try orchestrator.prepare()
+
+        #expect(first == TerminalLaunch.resuming("'claude'", in: folder).reaching(orchestrator.access))
+        #expect(second == TerminalLaunch.resuming("'claude' '--dangerously-skip-permissions'", in: folder).reaching(orchestrator.access))
     }
 
     /// Kelpie owns the file, so a stale socket from another build never survives a launch.
@@ -106,7 +124,7 @@ struct OrchestratorFolderTests {
         try Data(#"{"sandbox":{"network":{"allowUnixSockets":["/old.sock"]}},"model":"opus"}"#.utf8)
             .write(to: URL(fileURLWithPath: folder + "/.claude/settings.json"))
 
-        _ = try OrchestratorFolder(folder: folder, workflows: workflows, socket: socket, command: "claude").prepare()
+        _ = try OrchestratorFolder(folder: folder, workflows: workflows, socket: socket, command: { "claude" }).prepare()
 
         let written = try settings()
         #expect(((written["sandbox"] as? [String: Any])?["network"] as? [String: Any])?["allowUnixSockets"] as? [String] == [socket])
@@ -116,7 +134,7 @@ struct OrchestratorFolderTests {
     /// The start command and the access come from the composition root, so this adapter needs no agent integration.
     @Test func workersStartInTheirWorktreeAndKeepTheTabWhenClaudeQuits() {
         let orchestrator = OrchestratorFolder(
-            folder: folder, workflows: workflows, socket: socket, command: "claude", tools: "/K.app/Contents/Helpers",
+            folder: folder, workflows: workflows, socket: socket, command: { "claude" }, tools: "/K.app/Contents/Helpers",
             worker: { "'claude' '--' '\($0.prompt)'" },
         )
 
@@ -132,7 +150,7 @@ struct OrchestratorFolderTests {
             folder: folder,
             workflows: workflows,
             socket: socket,
-            command: "claude",
+            command: { "claude" },
             tools: "/K.app/Contents/Helpers",
             worker: { _ in "" },
         )
@@ -145,12 +163,12 @@ struct OrchestratorFolderTests {
         try Data().write(to: blocker)
 
         #expect(throws: OrchestratorError.folderNotWritable) {
-            try OrchestratorFolder(folder: blocker.path + "/orchestrator", workflows: workflows, socket: socket, command: "claude").prepare()
+            try OrchestratorFolder(folder: blocker.path + "/orchestrator", workflows: workflows, socket: socket, command: { "claude" }).prepare()
         }
     }
 
     @Test func preparingCreatesTheWorkflowsFolderAndThePluginThatLoadsIt() throws {
-        let orchestrator = OrchestratorFolder(folder: folder, workflows: workflows, socket: socket, command: "claude")
+        let orchestrator = OrchestratorFolder(folder: folder, workflows: workflows, socket: socket, command: { "claude" })
 
         _ = try orchestrator.prepare()
 
@@ -163,7 +181,7 @@ struct OrchestratorFolderTests {
     }
 
     @Test func workflowsAreListedByFolderWithTheDescriptionOfTheirFrontMatter() throws {
-        let orchestrator = OrchestratorFolder(folder: folder, workflows: workflows, socket: socket, command: "claude")
+        let orchestrator = OrchestratorFolder(folder: folder, workflows: workflows, socket: socket, command: { "claude" })
         try write("---\ndescription: Plan, work, review.\n---\n", to: "review-loop/SKILL.md")
         try write("---\nname: broken\n", to: "arrange/SKILL.md")
         try write("notes", to: "no-skill/README.md")
@@ -176,7 +194,7 @@ struct OrchestratorFolderTests {
     }
 
     @Test func listingBeforeAnyStartCreatesTheEmptyFolder() throws {
-        let orchestrator = OrchestratorFolder(folder: folder, workflows: workflows, socket: socket, command: "claude")
+        let orchestrator = OrchestratorFolder(folder: folder, workflows: workflows, socket: socket, command: { "claude" })
 
         #expect(try orchestrator.workflows() == [])
         #expect(FileManager.default.fileExists(atPath: workflows))
@@ -184,7 +202,7 @@ struct OrchestratorFolderTests {
     }
 
     @Test func preparingAgainKeepsTheUsersWorkflows() throws {
-        let orchestrator = OrchestratorFolder(folder: folder, workflows: workflows, socket: socket, command: "claude")
+        let orchestrator = OrchestratorFolder(folder: folder, workflows: workflows, socket: socket, command: { "claude" })
         try write("---\ndescription: d\n---\n", to: "mine/SKILL.md")
 
         _ = try orchestrator.prepare()
@@ -220,7 +238,7 @@ struct OrchestratorFolderTests {
 
     /// Claude Code reads a file inside its folder with no prompt, so an attached image goes there.
     @Test func anAttachedImageIsSavedInsideTheFolder() throws {
-        let orchestrator = OrchestratorFolder(folder: folder, workflows: workflows, socket: socket, command: "claude")
+        let orchestrator = OrchestratorFolder(folder: folder, workflows: workflows, socket: socket, command: { "claude" })
 
         let path = try orchestrator.saveImage(Data([1, 2, 3]), fileExtension: "png")
 
