@@ -10,7 +10,7 @@ Start: selecting the space starts the orchestrator when the space holds no termi
 'claude' '--plugin-dir' '<Resources>/kelpie-orchestrator-plugin' \
   '--plugin-dir' '<folder>/.kelpie/workflows-plugin' \
   '--append-system-prompt-file' '<Resources>/kelpie-orchestrator-plugin/system-prompt.md' \
-  '--disallowedTools' 'Edit,MultiEdit,Write,NotebookEdit'; exec <login shell>
+  '--disallowedTools' 'Edit,Write,NotebookEdit'; exec <login shell>
 ```
 
 The login shell takes the tab when Claude Code quits, as on resume. `terminal.new` in the space starts a plain shell in the folder. While `orchestrator.skip-orchestrator-permissions` in Settings > Orchestrator is on, off by default, the command adds `'--dangerously-skip-permissions' '--settings' '{"sandbox":{"enabled":false}}'` after `claude`. Settings given on the command line outrank the folder's `settings.local.json`, which may turn the sandbox on. Only the user can turn it on, since `settings.set` is not an orchestration command. A resume keeps the flags the session started with, so a change applies from the next New Session.

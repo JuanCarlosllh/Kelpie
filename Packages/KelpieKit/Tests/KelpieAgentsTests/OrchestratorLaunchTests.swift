@@ -18,7 +18,7 @@ struct OrchestratorLaunchTests {
             "--plugin-dir", plugin,
             "--plugin-dir", workflows,
             "--append-system-prompt-file", plugin + "/system-prompt.md",
-            "--disallowedTools", "Edit,MultiEdit,Write,NotebookEdit",
+            "--disallowedTools", "Edit,Write,NotebookEdit",
         ]
     }
 
