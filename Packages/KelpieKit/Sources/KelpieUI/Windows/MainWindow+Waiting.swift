@@ -24,12 +24,26 @@ public extension MainWindow {
         }
         if !window.isVisible { show() }
     }
+
+    /// A clone request waits in the orchestrator's own terminal and has no worker to grant, so its buttons open the orchestrator.
+    func act(on terminal: TerminalID, _ action: WaitingAction) {
+        let isClone = workspace.layout(of: .orchestrator).terminals.contains(terminal)
+        switch action {
+        case .grant, .refuse:
+            guard !isClone else { return openWaiting(.approval) }
+            model.decideApproval(of: terminal, granted: action == .grant, note: "")
+        case let .answer(option):
+            model.answerAgent(terminal, option: option)
+        }
+    }
 }
 
 extension MainWindow {
     func syncWaiting() {
         let items = waitingItems()
         if model.waitingBadge != items.count { model.waitingBadge = items.count }
+        let dockBadge = items.isEmpty ? nil : String(items.count)
+        if NSApp.dockTile.badgeLabel != dockBadge { NSApp.dockTile.badgeLabel = dockBadge }
         toolbar.showWaiting(waitingBadgeView(), count: items.count)
         guard let notifier = waitingAlerts.notifier else { return }
         for item in waitingAlerts.notices.new(in: items, isActive: NSApp.isActive, isOn: waitingAlerts.isOn()) {

@@ -66,6 +66,10 @@ public extension CommandDescriptor {
     static let focusBrowserURL = CommandDescriptor(id: "browser.focusURL", title: "Open Location")
     static let clearBrowserData = CommandDescriptor(id: "browser.clearData", title: "Clear Website Data")
     static let inspectBrowser = CommandDescriptor(id: "browser.inspect", title: "Web Inspector")
+    static let zoomInBrowser = CommandDescriptor(id: "browser.zoomIn", title: "Zoom In")
+    static let zoomOutBrowser = CommandDescriptor(id: "browser.zoomOut", title: "Zoom Out")
+    static let actualSizeBrowser = CommandDescriptor(id: "browser.actualSize", title: "Actual Size")
+    static let printBrowser = CommandDescriptor(id: "browser.print", title: "Print…")
     static let openExtensionOptions = CommandDescriptor(id: "extension.options", title: "Extension Options")
     static let installExtension = CommandDescriptor(id: "extension.install", title: "Install Extension…")
     static let enableExtension = CommandDescriptor(id: "extension.enable", title: "Enable Extension")
@@ -107,6 +111,14 @@ public extension CommandDescriptor {
     static let grantApproval = CommandDescriptor(id: "approval.grant", title: "Grant Approval")
     static let refuseApproval = CommandDescriptor(id: "approval.refuse", title: "Refuse Approval")
     static let newOrchestratorSession = CommandDescriptor(id: "orchestrator.new", title: "New Orchestrator Session")
+    /// The record is the user's view of what happened, so the orchestrator's socket refuses it.
+    static let showActivity = CommandDescriptor(id: "activity.show", title: "Show Activity")
+    /// What the user looks at, so the orchestrator's socket refuses it.
+    static let previewWorker = CommandDescriptor(id: "orchestrator.preview", title: "Preview Worker")
+    static let showOrchestratorView = CommandDescriptor(id: "orchestrator.view", title: "Show Conversation or Terminal")
+    /// The user's own messages, so the orchestrator's socket refuses them.
+    static let sendToOrchestrator = CommandDescriptor(id: "orchestrator.send", title: "Send to Orchestrator")
+    static let interruptOrchestrator = CommandDescriptor(id: "orchestrator.interrupt", title: "Interrupt Orchestrator")
     /// The only commands that the orchestrator's socket runs.
     static let orchestration: [CommandDescriptor] = [
         .startWorker, .listWorkers, .showWorker, .sendToWorker, .interruptWorker, .stopWorker, .removeWorker, .stepWorker,

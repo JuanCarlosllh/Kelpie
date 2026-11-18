@@ -97,6 +97,32 @@ struct AgentBoardTests {
         #expect(lanes.map(\.id) == ["scratchpad", "project-2"])
     }
 
+    private func orchestratorCard(_ id: Int, at seconds: Double) -> BoardCard {
+        BoardCard(
+            terminal: TerminalID(rawValue: id), space: .orchestrator, project: nil, projectName: "Orchestrator", title: "claude",
+            state: .running, since: Date(timeIntervalSince1970: seconds),
+        )
+    }
+
+    /// The orchestrator is no Scratchpad agent, so it gets a lane of its own, first, as its row sits above the Scratchpad.
+    @Test func theOrchestratorGetsTheFirstLaneOfItsOwn() {
+        let cards = [card(1, .idle, at: 1, project: nil), card(2, .done, at: 2, project: api), orchestratorCard(3, at: 3)]
+
+        let lanes = AgentBoard.lanes(of: cards, filter: BoardFilter(), by: .project)
+
+        #expect(lanes.map(\.id) == ["orchestrator", "scratchpad", "project-2"])
+        #expect(lanes.map(\.name) == ["Orchestrator", "Scratchpad", "Asset API"])
+        #expect(lanes.map(\.isOrchestrator) == [true, false, false])
+        #expect(lanes[0].count == 1)
+    }
+
+    @Test func withoutSwimlanesTheOrchestratorSharesTheSingleLane() {
+        let lanes = AgentBoard.lanes(of: [card(1, .running, at: 1), orchestratorCard(3, at: 3)], filter: BoardFilter(), by: .none)
+
+        #expect(lanes.map(\.id) == ["all"])
+        #expect(lanes[0].count == 2)
+    }
+
     @Test func onlyDoneAndIdleAgentsAreBetweenTurns() {
         #expect(AgentState.allCases.filter { card(1, $0, at: 1).isBetweenTurns } == [.idle, .done])
     }
@@ -185,6 +211,27 @@ struct AgentBoardKeysTests {
         #expect(tool.differsOnlyInDetail(from: base))
         #expect(!base.differsOnlyInDetail(from: base))
         #expect(!done.differsOnlyInDetail(from: base))
+    }
+
+    @Test func aNewQuestionWhileWaitingIsMoreThanDetail() {
+        func waiting(_ question: String?, tool: String? = nil) -> AgentStatus {
+            AgentStatus(
+                kind: AgentKind(rawValue: "claude"), state: .waiting, since: .distantPast, processID: 1, agentSession: "s",
+                detail: AgentDetail(tool: tool, question: question, choices: AgentChoices(kind: .question, labels: ["English", "Spanish"])),
+            )
+        }
+
+        #expect(!waiting("Which language?").differsOnlyInDetail(from: waiting(nil)))
+        #expect(waiting("Which language?", tool: "AskUserQuestion").differsOnlyInDetail(from: waiting("Which language?")))
+    }
+
+    @Test func onlyAWaitingAgentWaitsOnSomething() {
+        let detail = AgentDetail(question: "Which language?")
+        let waiting = AgentStatus(kind: AgentKind(rawValue: "claude"), state: .waiting, since: .distantPast, processID: 1, agentSession: "s", detail: detail)
+        let running = AgentStatus(kind: AgentKind(rawValue: "claude"), state: .running, since: .distantPast, processID: 1, agentSession: "s", detail: detail)
+
+        #expect(waiting.waitingOn == detail)
+        #expect(running.waitingOn == nil)
     }
 }
 

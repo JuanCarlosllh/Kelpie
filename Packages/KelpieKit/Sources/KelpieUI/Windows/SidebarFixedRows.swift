@@ -18,23 +18,25 @@ struct SidebarFixedRows: View {
             .accessibilityAction { showControlPanel() }
         }
         if model.showsFixedRow(SidebarRow.orchestratorID) {
-            space(.orchestrator, title: "Orchestrator", symbol: "point.3.connected.trianglepath.dotted")
-                .id(SidebarRow.orchestratorID)
+            space(.orchestrator) {
+                OrchestratorSidebarRow(header: OrchestratorHeader(agent: model.orchestratorAgent, rows: model.workerRows, cap: model.workerCap))
+            }
+            .id(SidebarRow.orchestratorID)
         }
         if model.showsFixedRow(SidebarRow.scratchpadID) {
-            space(.scratchpad, title: "Scratchpad", symbol: "note.text")
+            space(.scratchpad) {
+                Label {
+                    SearchHighlightedText("Scratchpad")
+                } icon: {
+                    Image(systemName: "note.text")
+                }
+            }
         }
     }
 
-    private func space(_ space: Space, title: String, symbol: String) -> some View {
+    private func space(_ space: Space, @ViewBuilder label: () -> some View) -> some View {
         SidebarItem(isSelected: shown == space.fixedRowID, isEmphasized: isEmphasized) {
-            SpaceAgents(model: model, space: space, indent: 0) {
-                Label {
-                    SearchHighlightedText(title)
-                } icon: {
-                    Image(systemName: symbol)
-                }
-            }
+            SpaceAgents(model: model, space: space, indent: 0, label: label)
         }
         .onTapGesture { leave(space) }
         .accessibilityAction { leave(space) }

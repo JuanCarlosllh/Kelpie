@@ -1,6 +1,6 @@
 import Foundation
 @testable import KelpieAgents
-import KelpieCore
+@testable import KelpieCore
 import Testing
 
 struct OrchestratorLaunchTests {
@@ -41,6 +41,18 @@ struct OrchestratorLaunchTests {
 
         #expect(options == flags)
         #expect(ClaudeCode().resumeCommand(agent) == (["claude"] + flags + ["--resume", "abc-123"]).map(ShellWords.quoted).joined(separator: " "))
+    }
+
+    /// A resumed session runs no wait, and an idle orchestrator would not start one until someone writes to it.
+    @Test func aResumedOrchestratorIsToldToListenOutOfTheUsersSight() {
+        let agent = SavedAgent(kind: ClaudeCode().kind, session: "abc-123", folder: "/o", options: flags)
+        let prompt = OrchestratorResume.prompt
+
+        let command = ClaudeCode().resumeCommand(agent, prompt: prompt)
+
+        #expect(command == (["claude"] + flags + ["--resume", "abc-123", prompt]).map(ShellWords.quoted).joined(separator: " "))
+        #expect(prompt.contains("kelpie wait"))
+        #expect(Conversation.userText(prompt) == nil)
     }
 
     @Test func theBundledPluginHoldsThePromptAndTheCommandsSkillButNoHooks() throws {

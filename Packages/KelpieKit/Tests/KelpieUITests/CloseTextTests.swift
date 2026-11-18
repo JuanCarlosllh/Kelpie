@@ -32,6 +32,33 @@ struct CloseTextTests {
         #expect(text.message == "Remove the project “kelpie”?")
         #expect(text.details == "npm in “server”\n\nRemoving the project closes its terminals and stops it.")
         #expect(text.button == "Remove")
+        #expect(text.isDestructive)
+    }
+
+    @Test func clearingWebsiteDataSaysEveryTabSignsOut() {
+        let text = CloseText.websiteData
+
+        #expect(text.message == "Clear the website data of every browser tab?")
+        #expect(text.details == "Browser tabs share their cookies, caches and stored data, so every site signs you out.")
+        #expect(text.button == "Clear")
+        #expect(text.isDestructive)
+    }
+
+    @Test func removingAnExtensionSaysItsDataGoesToo() {
+        let text = CloseText.extensionRemoval("uBlock Origin")
+
+        #expect(text.message == "Remove the extension “uBlock Origin”?")
+        #expect(text.details == "Its settings and the data it stored go with it.")
+        #expect(text.button == "Remove")
+        #expect(text.isDestructive)
+    }
+
+    /// The conversation ends even when nothing runs, so a new session always asks.
+    @Test func aNewOrchestratorSessionWithNothingRunningStillSaysTheConversationEnds() {
+        let text = CloseText.orchestratorSession([])
+
+        #expect(text.details == "The conversation ends. The workers keep running.")
+        #expect(!text.isDestructive)
     }
 }
 
@@ -45,5 +72,16 @@ struct CloseAlertTests {
         #expect(alert.buttons.map(\.title) == ["Close", "Cancel"])
         #expect(alert.buttons[0].keyEquivalent == "\r")
         #expect(alert.buttons[1].keyEquivalent == "\u{1B}")
+    }
+
+    /// A reflex Return never loses data, so it goes to Cancel.
+    @Test func aDestructiveConfirmationGivesReturnToCancel() {
+        let alert = CloseAlert.alert(for: .websiteData)
+        alert.layout()
+
+        #expect(alert.buttons.map(\.title) == ["Clear", "Cancel"])
+        #expect(alert.buttons[0].hasDestructiveAction)
+        #expect(alert.buttons[0].keyEquivalent.isEmpty)
+        #expect(alert.buttons[1].keyEquivalent == "\r")
     }
 }

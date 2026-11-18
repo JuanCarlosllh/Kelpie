@@ -30,11 +30,11 @@ struct UsageBadge: View {
                 .frame(width: 11, height: 11)
                 .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
             Text(UsageText.percent(window))
-                .font(.system(size: 12))
+                .font(.callout)
                 .monospacedDigit()
                 .foregroundStyle(window.map { $0.level == .normal ? Color.primary : $0.level.tint } ?? .secondary)
             Text(label)
-                .font(.system(size: 10, weight: .medium))
+                .font(.caption2.weight(.medium))
                 .foregroundStyle(.secondary)
         }
     }
@@ -44,6 +44,7 @@ struct UsageRing: View {
     let fraction: Double
     let tint: Color
     var lineWidth: CGFloat = 2.5
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
@@ -54,6 +55,6 @@ struct UsageRing: View {
                 .stroke(tint, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90))
         }
-        .animation(.smooth, value: fraction)
+        .animation(reduceMotion ? nil : .smooth, value: fraction)
     }
 }

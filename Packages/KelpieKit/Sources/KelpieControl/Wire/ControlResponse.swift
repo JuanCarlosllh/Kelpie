@@ -10,5 +10,6 @@ public enum ControlResponse: Codable, Sendable, Equatable {
     case screenshot(png: Data)
     case terminalText(text: String, truncated: Bool)
     case events(events: [WorkerEvent])
+    case listening(isListening: Bool, queued: Int)
     case failure(reason: ControlFailure)
 }

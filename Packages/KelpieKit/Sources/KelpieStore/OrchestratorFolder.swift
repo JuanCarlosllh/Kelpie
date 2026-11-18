@@ -15,6 +15,12 @@ public final class OrchestratorFolder: OrchestratorPreparing {
         "If the summary dropped something the user asked of you, ask the user again rather than guess.",
     ]
 
+    static let atStart = [
+        "Kelpie wakes you only through kelpie wait, so keep exactly one running in the background.",
+        "Load the kelpie skill, then start kelpie wait with run_in_background on the Bash tool, unless one already runs.",
+    ]
+    static let stopCommand = "kelpie hook stop 2>/dev/null || true"
+
     public let folder: String
     public let workflowsFolder: String
     public let socket: String
@@ -37,6 +43,10 @@ public final class OrchestratorFolder: OrchestratorPreparing {
     static var compactionCommand: String {
         let lines = afterCompaction.map { "'\($0)'" }.joined(separator: " ")
         return "printf '%s\\n' \(lines); kelpie worker list || printf '%s\\n' 'Kelpie did not answer, so run kelpie worker list yourself.'"
+    }
+
+    static var startCommand: String {
+        "printf '%s\\n' \(atStart.map { "'\($0)'" }.joined(separator: " "))"
     }
 
     public var access: OrchestratorAccess {
@@ -62,7 +72,13 @@ public final class OrchestratorFolder: OrchestratorPreparing {
     public func prepare() throws(OrchestratorError) -> TerminalLaunch {
         let settings: [String: Any] = [
             "permissions": ["allow": Self.allowedCommands, "deny": Self.deniedCommands],
-            "hooks": ["SessionStart": [["matcher": "compact", "hooks": [["type": "command", "command": Self.compactionCommand]]]]],
+            "hooks": [
+                "SessionStart": [
+                    ["matcher": "compact", "hooks": [["type": "command", "command": Self.compactionCommand]]],
+                    ["matcher": "startup|resume", "hooks": [["type": "command", "command": Self.startCommand]]],
+                ],
+                "Stop": [["hooks": [["type": "command", "command": Self.stopCommand]]]],
+            ],
             "sandbox": [
                 "enabled": true,
                 "failIfUnavailable": true,

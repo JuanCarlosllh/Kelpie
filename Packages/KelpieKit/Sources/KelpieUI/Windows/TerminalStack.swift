@@ -15,11 +15,52 @@ final class TerminalStack: NSView {
     private var dividers: [DividerKey: DividerView] = [:]
     private let overlay = DropOverlay()
     private weak var selected: NSView?
+    private var guest: Guest?
+    /// The orchestrator's conversation covers its panes, whose surfaces then hide and take no keys.
+    private var covers = false
+    private lazy var coverHost: NSHostingView<ConversationView> = {
+        let host = StillHostingView(rootView: ConversationView(model: model))
+        host.sizingOptions = []
+        host.safeAreaRegions = []
+        addSubview(host)
+        return host
+    }()
+
+    private lazy var guestHost: NSHostingView<WorkerPreviewView> = {
+        let host = StillHostingView(rootView: WorkerPreviewView(model: model))
+        host.sizingOptions = []
+        host.safeAreaRegions = []
+        addSubview(host)
+        return host
+    }()
+
+    /// The question a previewed worker waits on, between the preview's header and its terminal.
+    private lazy var promptHost: NSHostingView<PreviewPromptSlot> = {
+        let host = StillHostingView(rootView: PreviewPromptSlot(prompt: nil, model: model))
+        host.sizingOptions = []
+        host.safeAreaRegions = []
+        addSubview(host)
+        return host
+    }()
+
+    private lazy var promptSizer = NSHostingController(rootView: PreviewPromptSlot(prompt: nil, model: model))
+
+    /// A terminal of another space shown at the right edge, such as a worker's in the orchestrator's space. It stays this stack's subview.
+    struct Guest {
+        static let headerHeight = 98.0
+        static let preferredWidth = 440.0
+
+        /// Nil while the preview shows something other than the terminal.
+        let surface: NSView?
+        var prompt: AgentPrompt?
+    }
 
     private struct DividerKey: Hashable {
         let pane: PaneID
         let direction: SplitDirection
     }
+
+    private var showsStrips = true
 
     init(model: WorkspaceModel) {
         self.model = model
@@ -43,10 +84,22 @@ final class TerminalStack: NSView {
         addSubview(view, positioned: .below, relativeTo: nil)
     }
 
-    func show(_ layout: PaneLayout, views: [TabID: NSView], takesFocus: Bool) {
+    /// `strips` false, as in the orchestrator's space, draws its one terminal without a tab strip.
+    func show(_ layout: PaneLayout, views: [TabID: NSView], takesFocus: Bool, guest: Guest? = nil, covers: Bool = false, strips: Bool = true) {
         panes = layout
         self.views = views
+        self.guest = guest
+        self.covers = covers
+        showsStrips = strips
         arrange(takesFocus: takesFocus)
+    }
+
+    /// The panes keep almost half of the stack, so a narrow window still shows its own terminals.
+    private var regions: (panes: CGRect, guest: CGRect?) {
+        guard guest != nil else { return (bounds, nil) }
+        let width = min(Guest.preferredWidth, bounds.width * 0.55)
+        let parts = bounds.divided(atDistance: width, from: .maxXEdge)
+        return (parts.remainder, parts.slice)
     }
 
     override func layout() {
@@ -56,34 +109,82 @@ final class TerminalStack: NSView {
 
     /// The frame a surface in `pane` would get, also for a space that is not on screen.
     func frame(for pane: PaneID, in layout: PaneLayout) -> CGRect? {
-        guard !bounds.isEmpty, let rect = layout.frames(in: bounds).panes[pane] else { return nil }
+        guard !bounds.isEmpty, let rect = layout.frames(in: regions.panes).panes[pane] else { return nil }
         return backingAlignedRect(split(rect).rest, options: .alignAllEdgesNearest)
     }
 
     private func arrange(takesFocus: Bool) {
-        let frames = panes.frames(in: bounds)
-        var shown: [NSView] = []
-        for pane in panes.panes {
+        let regions = regions
+        let frames = panes.frames(in: regions.panes)
+        var shown = arrangeGuest(in: regions.guest)
+        arrangeCover(in: regions.panes)
+        for pane in panes.panes where !covers {
             guard let rect = frames.panes[pane.id] else { continue }
-            let (top, rest) = split(rect)
-            strip(for: pane.id).frame = backingAlignedRect(top, options: .alignAllEdgesNearest)
+            let (top, rest) = showsStrips ? split(rect) : (.zero, rect)
+            if showsStrips { strip(for: pane.id).frame = backingAlignedRect(top, options: .alignAllEdgesNearest) }
             guard let view = views[pane.selected] else { continue }
             view.frame = backingAlignedRect(rest, options: .alignAllEdgesNearest)
             view.isHidden = false
             shown.append(view)
         }
-        for (id, strip) in strips where frames.panes[id] == nil {
+        for (id, strip) in strips where covers || !showsStrips || frames.panes[id] == nil {
             strip.removeFromSuperview()
             strips[id] = nil
         }
-        arrange(frames.dividers)
-        let focused = panes.focusedTerminal.flatMap { views[$0] }
+        arrange(covers ? [] : frames.dividers)
+        let focused = covers ? nil : panes.focusedTerminal.flatMap { views[$0] }
         if focused !== selected {
             selected = focused
             if let focused, takesFocus { window?.makeFirstResponder(focused) }
         }
         for surface in surfaces.allObjects where !shown.contains(where: { $0 === surface }) {
             surface.isHidden = true
+        }
+    }
+
+    /// Returns the guest's surface when it shows, so the stack does not hide it.
+    private func arrangeGuest(in rect: CGRect?) -> [NSView] {
+        guard let guest, let rect else {
+            if guestHost.superview != nil { guestHost.isHidden = true }
+            arrangePrompt(nil, in: .zero)
+            return []
+        }
+        let parts = rect.divided(atDistance: min(Guest.headerHeight, rect.height), from: .minYEdge)
+        guestHost.frame = backingAlignedRect(guest.surface == nil ? rect : parts.slice, options: .alignAllEdgesNearest)
+        guestHost.isHidden = false
+        guard let surface = guest.surface else {
+            arrangePrompt(nil, in: .zero)
+            return []
+        }
+        let below = arrangePrompt(guest.prompt, in: parts.remainder)
+        surface.frame = backingAlignedRect(below.insetBy(dx: 1, dy: 0).offsetBy(dx: 0.5, dy: 0), options: .alignAllEdgesNearest)
+        surface.isHidden = false
+        return [surface]
+    }
+
+    /// Returns what the card leaves of `rect`. It takes at most half, so the terminal stays usable.
+    @discardableResult
+    private func arrangePrompt(_ prompt: AgentPrompt?, in rect: CGRect) -> CGRect {
+        guard let prompt else {
+            if promptHost.superview != nil { promptHost.isHidden = true }
+            return rect
+        }
+        let slot = PreviewPromptSlot(prompt: prompt, model: model)
+        promptSizer.rootView = slot
+        let height = min(promptSizer.sizeThatFits(in: CGSize(width: rect.width, height: .greatestFiniteMagnitude)).height, rect.height / 2)
+        let parts = rect.divided(atDistance: height, from: .minYEdge)
+        promptHost.rootView = slot
+        promptHost.frame = backingAlignedRect(parts.slice, options: .alignAllEdgesNearest)
+        promptHost.isHidden = false
+        return parts.remainder
+    }
+
+    private func arrangeCover(in rect: CGRect) {
+        if covers {
+            coverHost.frame = backingAlignedRect(rect, options: .alignAllEdgesNearest)
+            coverHost.isHidden = false
+        } else if coverHost.superview != nil {
+            coverHost.isHidden = true
         }
     }
 
@@ -167,7 +268,7 @@ extension TerminalStack {
     /// SwiftUI starts a tab drag only once per tab view, so the tab comes from the pasteboard of each drag.
     private func drop(_ info: NSDraggingInfo) -> Drop? {
         let point = convert(info.draggingLocation, from: nil)
-        guard let (pane, rect) = panes.frames(in: bounds).panes.first(where: { $0.value.contains(point) }) else { return nil }
+        guard let (pane, rect) = panes.frames(in: regions.panes).panes.first(where: { $0.value.contains(point) }) else { return nil }
         let body = split(rect).rest
         let side = PaneLayout.dropZone(at: point, in: body)
         let terminal = TerminalDrag.terminal(in: info.draggingPasteboard.data(forType: TerminalDrag.pasteboardType))
@@ -245,6 +346,12 @@ struct TerminalStackPane: NSViewRepresentable {
     }
 
     func updateNSView(_: TerminalStack, context _: Context) {}
+}
+
+private final class StillHostingView<Content: View>: NSHostingView<Content> {
+    override var mouseDownCanMoveWindow: Bool {
+        false
+    }
 }
 
 /// A tab drag in the title row must move the tab, not the window.

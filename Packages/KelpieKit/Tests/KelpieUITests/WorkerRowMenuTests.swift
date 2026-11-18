@@ -2,7 +2,7 @@ import KelpieCore
 @testable import KelpieUI
 import Testing
 
-/// A right-click on a worker offers only what Kelpie knows of its branch, as the sidebar does for the same worktree.
+/// A right-click on a worker offers what Kelpie knows of its branch, as the sidebar does for the same worktree, and goes to it as Command-click does.
 @MainActor
 struct WorkerRowMenuTests {
     private let base = Worktree(path: "/work/app", head: "abc1234", branch: "main", isPrunable: false)
@@ -15,7 +15,7 @@ struct WorkerRowMenuTests {
         WorkerSnapshot(terminal: TerminalID(rawValue: 3), project: "app", worktree: checkout.path, branch: "ACME-7-fix-login", agent: .running)
     }
 
-    @Test func aWorkerWithAnIssueAndAPullRequestOffersAllFour() {
+    @Test func aWorkerWithAnIssueAndAPullRequestOffersThemAll() {
         let model = WorkspaceModel()
         let row = WorktreeRow(checkout, isMissing: false, pullRequests: ["ACME-7-fix-login": pullRequest(42)]) { _ in
             JiraRowIssue(issue: issue, icon: nil)
@@ -28,13 +28,17 @@ struct WorkerRowMenuTests {
             WorkerRowMenuItem(title: "Copy Issue Key", action: .copy("ACME-7")),
             WorkerRowMenuItem(title: "Open Jira Issue ACME-7", action: .run(.openJiraIssue, ["space": space])),
             WorkerRowMenuItem(title: "Open Pull Request #42", action: .run(.openPullRequest, ["space": space])),
+            WorkerRowMenuItem(title: "Show Worktree", action: .run(.selectTerminal, ["terminal": "3"])),
         ])
     }
 
-    @Test func aWorkerWithoutAnIssueOrAPullRequestOnlyCopiesItsBranch() {
+    @Test func aWorkerWithoutAnIssueOrAPullRequestCopiesItsBranchAndShowsItsWorktree() {
         let model = WorkspaceModel()
         model.repositories = [ProjectID(rawValue: 1): RepositoryRows(base: base, worktrees: [WorktreeRow(checkout, isMissing: false)])]
 
-        #expect(model.menu(for: worker()) == [WorkerRowMenuItem(title: "Copy Branch", action: .copy("ACME-7-fix-login"))])
+        #expect(model.menu(for: worker()) == [
+            WorkerRowMenuItem(title: "Copy Branch", action: .copy("ACME-7-fix-login")),
+            WorkerRowMenuItem(title: "Show Worktree", action: .run(.selectTerminal, ["terminal": "3"])),
+        ])
     }
 }

@@ -1,0 +1,14 @@
+# 12: Orchestrator questions and permission prompts in the conversation
+
+**What to build:** when the orchestrator waits on a question or a permission prompt, the conversation shows it with answer buttons that take the Control Panel's answer path.
+
+**Blocked by:** 10
+
+**Status:** done
+
+- [x] A single question with choices shows its text and one button per option.
+- [x] A permission prompt shows Allow, Always Allow and Deny.
+- [x] A button runs `agent.answer` for the orchestrator's terminal.
+- [x] A prompt the Control Panel cannot answer shows Open Terminal, which flips the switch to Terminal.
+- [x] The card leaves once the orchestrator no longer waits, however it was answered.
+- [x] `orchestrator.md` describes the cards.

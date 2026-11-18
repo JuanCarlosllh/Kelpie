@@ -16,10 +16,9 @@ struct ControlPanelRow: View {
                 Text(waiting, format: .number)
                     .font(.caption.bold())
                     .monospacedDigit()
-                    .foregroundStyle(.white)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 1)
-                    .background(.orange, in: .capsule)
+                    .attentionBadge()
                     .accessibilityLabel("\(waiting) waiting")
             }
         }

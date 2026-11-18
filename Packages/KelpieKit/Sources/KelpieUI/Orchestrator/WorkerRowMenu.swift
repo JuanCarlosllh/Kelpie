@@ -30,6 +30,7 @@ extension WorkspaceModel {
             issue.map { WorkerRowMenuItem(title: "Copy Issue Key", action: .copy($0.key.rawValue)) },
             issue.map { WorkerRowMenuItem(title: $0.openTitle, action: .run(.openJiraIssue, target)) },
             pullRequest(of: space).map { WorkerRowMenuItem(title: $0.openTitle, action: .run(.openPullRequest, target)) },
+            WorkerRowMenuItem(title: "Show Worktree", action: .run(.selectTerminal, ["terminal": String(worker.terminal.rawValue)])),
         ].compactMap(\.self)
     }
 

@@ -28,6 +28,7 @@ final class ExtensionSettingsTests {
     private let host: ExtensionHost
     private let model: SettingsModel
     private var ran: [(CommandID, [String: String])] = []
+    private var asked: [CloseText] = []
 
     init() {
         host = ExtensionHost(file: ExtensionFile(folder: root.appending(path: "extensions")), configuration: .nonPersistent(), store: Self.store)
@@ -87,6 +88,10 @@ final class ExtensionSettingsTests {
             registry.register(descriptor) { [weak self] arguments in self?.ran.append((descriptor.id, arguments)) }
         }
         let window = SettingsWindow(model: model, registry: registry)
+        model.confirm = { [weak self] text in
+            self?.asked.append(text)
+            return true
+        }
 
         model.setExtension(id, enabled: false)
         model.openOptions(of: id)
@@ -95,6 +100,7 @@ final class ExtensionSettingsTests {
         model.checkForUpdates()
 
         #expect(await eventually { self.ran.count == 5 })
+        #expect(asked == [.extensionRemoval("extension")])
         let sent = Dictionary(grouping: ran, by: \.0).mapValues { $0.map(\.1) }
         let off = try ExtensionTargetRequest(arguments: #require(sent[CommandDescriptor.enableExtension.id]?.first), takesEnabled: true)
         #expect(off.id == id && !off.enabled)

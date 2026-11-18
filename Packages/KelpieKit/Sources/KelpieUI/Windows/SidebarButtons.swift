@@ -67,3 +67,16 @@ struct ProjectButtons: View {
         RemoveProjectButton(project: project, model: model)
     }
 }
+
+/// The header's hover button creates a worktree, so its menu offers that too.
+struct ProjectHeaderButtons: View {
+    let project: Project
+    let model: WorkspaceModel
+
+    var body: some View {
+        Button(CommandDescriptor.createWorktree.title) { model.createWorktree(in: project.id) }
+        Divider()
+        ProjectColorMenu(project: project, model: model)
+        RemoveProjectButton(project: project, model: model)
+    }
+}

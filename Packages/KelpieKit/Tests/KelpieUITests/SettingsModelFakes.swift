@@ -14,8 +14,14 @@ final class ShownReaders: MarkdownConfiguring {
 final class ShownWorkers: WorkerPlacementConfiguring {
     private(set) var placements: [WorkerPlacement] = []
 
+    private(set) var caps: [WorkerCap] = []
+
     func apply(_ placement: WorkerPlacement) {
         placements.append(placement)
+    }
+
+    func apply(_ cap: WorkerCap) {
+        caps.append(cap)
     }
 }
 

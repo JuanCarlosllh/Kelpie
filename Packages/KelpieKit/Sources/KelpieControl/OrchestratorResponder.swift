@@ -36,6 +36,8 @@ public final class OrchestratorResponder: ControlResponding {
             return await registry.respond(invoking: id, arguments: arguments)
         case .wait:
             return await .events(events: events.next())
+        case .listening:
+            return .listening(isListening: events.isListening(at: .now), queued: events.queued)
         case .state:
             return .failure(reason: .orchestratorOnly(request: "state"))
         case .screenshot:

@@ -41,6 +41,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
     var restoredTerminals: [TerminalID: SavedTerminal]
     var lastSavedLayout: SavedLayout?
     var layoutSaveTask: Task<Void, Never>?
+    var conversationTask: Task<Void, Never>?
     private(set) var sidebarSplit: SidebarSplit?
     private var keyObserver: NSObjectProtocol?
 
@@ -115,7 +116,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
     }
 
     public var startFolder: String {
-        workspace.startFolder(of: workspace.selected, home: home)
+        workspace.startFolder(of: workspace.host(workspace.selected), home: home)
     }
 
     public func show() {
@@ -239,8 +240,9 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
     }
 
     /// A click in a terminal is a user action, so the focus change runs as a command.
+    /// A click into the previewed worker types there, so it must not take the user to the worker's space.
     private func surfaceFocused(_ id: TerminalID) {
-        guard workspace.focusedTerminal != id else { return }
+        guard workspace.focusedTerminal != id, model.preview?.terminal != id else { return }
         run(.selectTerminal, ["terminal": String(id.rawValue)])
     }
 
@@ -254,7 +256,11 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         followHistory()
         let layout = workspace.layout(of: workspace.selected)
         let keepsSidebarFocus = model.sidebarHasFocus && workspace.selected != model.selected
-        stack.show(layout, views: tabs.views(of: layout.terminals), takesFocus: !keepsSidebarFocus && !controlPanel.isShown)
+        stack.show(
+            layout, views: tabs.views(of: layout.terminals), takesFocus: !keepsSidebarFocus && !controlPanel.isShown, guest: previewGuest(),
+            covers: coversOrchestrator, strips: workspace.selected != .orchestrator,
+        )
+        followConversation()
         if !controlPanel.isShown { window.show(WindowTitle(of: workspace.selected, in: workspace)) }
         model.set(\.projects, to: workspace.projects)
         model.set(\.selected, to: workspace.selected)
@@ -297,7 +303,7 @@ public extension MainWindow {
 
     func startFolder(for pane: PaneID?) throws(CommandError) -> String {
         guard let pane else { return startFolder }
-        return try workspace.startFolder(of: space(holding: pane), home: home)
+        return try workspace.startFolder(of: workspace.host(space(holding: pane)), home: home)
     }
 
     func open(_ launch: TerminalLaunch, in pane: PaneID) async throws -> TerminalID {

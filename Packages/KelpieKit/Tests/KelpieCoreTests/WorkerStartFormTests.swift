@@ -49,4 +49,12 @@ struct WorkerStartFormTests {
     @Test func aFilledFormCanStartWithoutAWorkflowOrModel() {
         #expect(WorkerStartForm(project: "/src/crew", target: "x", workflow: nil, prompt: "p", model: "").canStart)
     }
+
+    /// Start stays dimmed while a field is empty, so the form says which.
+    @Test func theMissingNoteNamesEachEmptyField() {
+        #expect(filled.missing == nil)
+        #expect(WorkerStartForm(project: "/src/crew", target: "fix login").missing == "Write a prompt to start.")
+        #expect(WorkerStartForm(project: "/src/crew", prompt: "Fix it").missing == "Write a name or issue to start.")
+        #expect(WorkerStartForm(target: " ").missing == "Choose a project, write a name or issue and write a prompt to start.")
+    }
 }

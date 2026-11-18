@@ -15,7 +15,7 @@ extension OutlineKeys {
 }
 
 /// Return activates the selected row and Escape gives the keys back to the focused tab.
-/// The rows show the pointing hand and the hover fill of the sidebar rows.
+/// The rows show the hover fill of the sidebar rows.
 class InspectorOutlineView: NSOutlineView {
     private static let returnKey: UInt16 = 36
     private static let enterKey: UInt16 = 76
@@ -31,10 +31,6 @@ class InspectorOutlineView: NSOutlineView {
                 rowView(atRow: row, makeIfNecessary: false)?.needsDisplay = true
             }
         }
-    }
-
-    var clickableRect: NSRect {
-        numberOfRows > 0 ? rect(ofRow: 0).union(rect(ofRow: numberOfRows - 1)) : .zero
     }
 
     /// The arrow opens and closes its folder by itself, and the second click of a double click would undo the first.
@@ -71,17 +67,6 @@ class InspectorOutlineView: NSOutlineView {
     override func scrollWheel(with event: NSEvent) {
         super.scrollWheel(with: event)
         hover(at: event.locationInWindow)
-    }
-
-    /// The outline tiles itself whenever its rows change, so the hand follows the rows.
-    override func tile() {
-        super.tile()
-        window?.invalidateCursorRects(for: self)
-    }
-
-    override func resetCursorRects() {
-        super.resetCursorRects()
-        addCursorRect(clickableRect, cursor: .pointingHand)
     }
 
     override func keyDown(with event: NSEvent) {

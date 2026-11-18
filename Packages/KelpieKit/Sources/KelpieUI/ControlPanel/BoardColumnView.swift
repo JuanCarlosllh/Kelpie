@@ -23,10 +23,9 @@ struct BoardColumnHeader: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Text(state.columnTitle.uppercased())
+            Text(state.columnTitle)
                 .font(.caption.weight(.semibold))
-                .tracking(0.6)
-                .foregroundStyle(state == .waiting ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                .foregroundStyle(state == .waiting ? AnyShapeStyle(.attention) : AnyShapeStyle(.secondary))
             Spacer()
             Text(count, format: .number)
                 .font(.caption)

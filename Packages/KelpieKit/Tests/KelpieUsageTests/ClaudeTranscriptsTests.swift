@@ -67,4 +67,17 @@ struct ClaudeTranscriptsTests {
         #expect(await transcripts().lastMessage(of: "missing") == nil)
         #expect(await transcripts().lastMessage(of: "../4f2a-session") == nil)
     }
+
+    @Test func theConversationIsReadOnceUntilTheFileGrows() async throws {
+        try (turn.joined(separator: "\n") + "\n").write(to: file, atomically: true, encoding: .utf8)
+
+        guard case let .read(items, size) = await transcripts().conversation(of: "4f2a-session", after: nil) else {
+            Issue.record("the conversation was not read")
+            return
+        }
+        #expect(items.first == .user("Fix the login bug", nil))
+        #expect(items.contains(.reply("The tests pass.", nil)))
+        #expect(await transcripts().conversation(of: "4f2a-session", after: size) == .unchanged)
+        #expect(await transcripts().conversation(of: "missing", after: nil) == .missing)
+    }
 }

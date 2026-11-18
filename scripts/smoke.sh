@@ -958,7 +958,7 @@ worker_terminal="$(jq -r .terminal <<<"$worker")"
 worker_tree="$(cd "$KELPIE_WORKSPACES/crew/smoke-worker" && pwd -P)" || fail "kelpie worker start made no worktree"
 [[ "$(jq -c '[.project, .branch, .worktree]' <<<"$worker")" == "[\"crew\",\"smoke-worker\",\"$worker_tree\"]" ]] \
     || fail "kelpie worker start did not report the worker: $worker"
-wait_text "$worker_terminal" "orchestrator=--permission-mode plan -- -do the task=end"
+wait_text "$worker_terminal" "/worker-prompt.md --permission-mode plan -- -do the task=end"
 wait_text "$worker_terminal" "socket=[]"
 [[ "$(terminal "$worker_terminal" .worktree)" == "$worker_tree" && "$(state .orchestrator.isSelected)" == true ]] \
     || fail "the worker did not start in its worktree, or it took the selection from the orchestrator"
@@ -1033,7 +1033,7 @@ wait "$wait_pid" || fail "kelpie wait for the handover failed: $(cat "$waited")"
 grep -qx "handover terminal=$form_terminal workflow=smoke-flow" "$waited" || fail "kelpie wait did not wake with the handover: $(cat "$waited")"
 [[ "$(state "[.orchestrator.workers[] | select(.terminal == $form_terminal)][0].workflow")" == smoke-flow ]] \
     || fail "the orchestrator does not own the handed-over worker"
-wait_text "$form_terminal" "orchestrator=-- form task=end"
+wait_text "$form_terminal" "/worker-prompt.md -- form task=end"
 form_tree="$KELPIE_WORKSPACES/crew/form-worker"
 touch "$form_tree/unsaved.txt"
 fails_with "still holds uncommitted changes" --timeout 60 worker.remove "terminal=$form_terminal"

@@ -16,6 +16,7 @@ extension MainWindow {
         sessions.steer(session, steer)
         let after = await agentChange(of: target.terminal, from: status)
         guard after?.state == .running else { throw WorkerError.notTaken(target.terminal, after?.state) }
+        orchestration?.note(session, .sent(text, at: Date()))
         Log.orchestrator.info("sent text to the worker in terminal \(target.terminal.rawValue, privacy: .public)")
     }
 
@@ -27,6 +28,7 @@ extension MainWindow {
         sessions.steer(session, steer)
         let after = await agentChange(of: target.terminal, from: status)
         if let state = after?.state, state == .running || state == .waiting { throw WorkerError.notTaken(target.terminal, state) }
+        orchestration?.note(session, .interrupted(at: Date()))
     }
 
     /// The terminal and the worktree stay, and the login shell takes the tab when the agent ends.
@@ -82,7 +84,8 @@ extension MainWindow {
         guard let current, current.state == .done, previous?.state != .done, let orchestration, let session = workspace.session(of: id),
               orchestration.roster.workers.contains(where: { $0.session == session }) else { return }
         Task {
-            let message = await orchestration.transcripts.lastMessage(of: current.agentSession)
+            var message = current.lastMessage
+            if message == nil { message = await orchestration.transcripts.lastMessage(of: current.agentSession) }
             orchestration.finish(session, of: id, message: message, at: current.since)
         }
     }

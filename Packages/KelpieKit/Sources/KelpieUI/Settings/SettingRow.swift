@@ -5,7 +5,6 @@ import SwiftUI
 struct SettingRow: View {
     let model: SettingsModel
     let setting: SettingDescriptor
-    @State private var isHovering = false
 
     var body: some View {
         LabeledContent {
@@ -16,7 +15,7 @@ struct SettingRow: View {
                         .buttonStyle(.borderless)
                         .hoverHighlight()
                         .help(setting.section == .terminal && setting.fallback == nil ? "Use the Ghostty value" : "Use the default value")
-                        .opacity(isChanged && isHovering ? 1 : 0)
+                        .opacity(isChanged ? 1 : 0)
                         .disabled(!isChanged)
                 }
                 SettingControl(model: model, setting: setting)
@@ -34,7 +33,6 @@ struct SettingRow: View {
                 Text(caption).foregroundStyle(failure == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red))
             }
         }
-        .onHover { isHovering = $0 }
     }
 
     private var isChanged: Bool {

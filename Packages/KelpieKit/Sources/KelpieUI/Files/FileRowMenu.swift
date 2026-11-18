@@ -27,7 +27,6 @@ struct FileRowMenuItem: Equatable {
     let title: String
     let action: Action
     var shortcut: MenuShortcut?
-    var isDestructive = false
 }
 
 enum FileRowMenuEntry: Equatable {
@@ -106,13 +105,13 @@ enum FileRowMenu: CaseIterable {
     }
 
     private static func reveal(_ paths: [String: String]) -> FileRowMenuEntry {
-        .item(FileRowMenuItem(title: "Reveal in Finder", action: .run(.showFilesInFinder, paths)))
+        .item(FileRowMenuItem(title: CommandDescriptor.showFilesInFinder.title, action: .run(.showFilesInFinder, paths)))
     }
 
     private static func trash(_ paths: [String: String]) -> FileRowMenuEntry {
         .item(FileRowMenuItem(
             title: CommandDescriptor.trashFile.title, action: .run(.trashFile, paths),
-            shortcut: MenuShortcut(key: MenuShortcut.backspace, modifiers: [.command]), isDestructive: true,
+            shortcut: MenuShortcut(key: MenuShortcut.backspace, modifiers: [.command]),
         ))
     }
 }

@@ -22,15 +22,23 @@ struct AgentCardView: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .truncationMode(.middle)
+                    if let worker = model.worker(holding: card.id) {
+                        Spacer(minLength: 0)
+                        WorkerMark(step: worker.step)
+                    }
                 }
                 stateLines
+                if model.worker(holding: card.id)?.approval != nil { approvalLink }
                 if !card.detail.subagents.isEmpty { SubagentList(subagents: card.detail.subagents) }
                 footer
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(nsColor: .controlBackgroundColor), in: .rect(cornerRadius: 10, style: .continuous))
+            .background {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(Color(nsColor: .controlBackgroundColor))
+            }
             .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(border, lineWidth: isSelected ? 2 : 1))
             .shadow(color: .black.opacity(0.08), radius: 4, y: 2)
             .opacity(card.state == .idle && !isSelected ? 0.75 : 1)
@@ -38,7 +46,6 @@ struct AgentCardView: View {
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
-        .clickable()
         .help("Open the terminal of \(card.title)")
         .accessibilityLabel(spokenLabel)
         .accessibilityHint("Opens its terminal")
@@ -54,18 +61,37 @@ struct AgentCardView: View {
         }
     }
 
+    /// The worker's agent may sit idle while its approval waits, so the card says what it waits for and where to decide.
+    private var approvalLink: some View {
+        Button { model.run(.selectSpace, ["space": Space.orchestrator.argument]) } label: {
+            HStack(spacing: 6) {
+                Text("Approval waits for you").foregroundStyle(.attention)
+                Spacer(minLength: 4)
+                Text("Open Orchestrator").fontWeight(.semibold).foregroundStyle(.attention)
+            }
+            .font(.caption)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .background(Color.orange.opacity(0.12), in: .rect(cornerRadius: 6, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Color.orange.opacity(0.4)))
+        }
+        .buttonStyle(.plain)
+        .help("Grant or refuse it in the orchestrator's space")
+        .accessibilityLabel("Approval waits for you, open the orchestrator")
+    }
+
     private var titleRow: some View {
         HStack(spacing: 8) {
             AgentStateIcon(state: card.state, size: 14)
             Text(card.title)
-                .font(.system(size: 13.5, weight: .semibold))
+                .font(.body.weight(.semibold))
                 .lineLimit(1)
             Spacer(minLength: 4)
             TimelineView(.periodic(from: .now, by: card.state == .waiting ? 1 : 60)) { context in
                 Text(AgentBoard.age(from: card.since, to: context.date))
                     .font(.caption)
                     .fontWeight(card.state == .waiting ? .semibold : .regular)
-                    .foregroundStyle(card.state == .waiting ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                    .foregroundStyle(card.state == .waiting ? AnyShapeStyle(.attention) : AnyShapeStyle(.secondary))
                     .monospacedDigit()
             }
         }
@@ -91,7 +117,7 @@ struct AgentCardView: View {
             } else {
                 Button("Open Terminal") { model.selectAgent(card.id) }
                     .buttonStyle(.borderedProminent)
-                    .tint(.orange)
+                    .tint(.attentionButton)
                     .controlSize(.small)
             }
         case .running:
@@ -158,7 +184,8 @@ struct AgentCardView: View {
 
     private var spokenLabel: String {
         let subagents = card.detail.subagents.isEmpty ? nil : Subagent.summary(of: card.detail.subagents)
-        let parts = [card.title, card.state.spokenName, card.projectName, card.branch, card.state == .waiting ? card.detail.question : nil, subagents]
+        let worker = model.worker(holding: card.id).map { worker in worker.step.map { "worker, step \($0)" } ?? "worker" }
+        let parts = [card.title, card.state.spokenName, worker, card.projectName, card.branch, card.state == .waiting ? card.detail.question : nil, subagents]
         return parts.compactMap(\.self).joined(separator: ", ")
     }
 }
@@ -184,8 +211,7 @@ private struct AnswerButtons: View {
 
     @ViewBuilder
     private func button(_ index: Int, _ label: String, numbered: Bool = false) -> some View {
-        let isDeny = choices.kind == .permission && index == choices.labels.count - 1
-        let base = Button(role: isDeny ? .destructive : nil) {
+        let base = Button {
             model.answerAgent(card.id, option: index + 1)
         } label: {
             Text(numbered ? "\(index + 1)  \(label)" : label)
@@ -196,7 +222,7 @@ private struct AnswerButtons: View {
         .help("Answer \(label) in the terminal of \(card.title), as key \(index + 1) does")
         .accessibilityLabel("Answer \(label) for \(card.title)")
         if index == 0 {
-            base.buttonStyle(.borderedProminent).tint(.orange)
+            base.buttonStyle(.borderedProminent).tint(.attentionButton)
         } else {
             base.buttonStyle(.bordered)
         }

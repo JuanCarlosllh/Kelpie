@@ -85,9 +85,11 @@ public struct BoardLane: Equatable, Sendable, Identifiable {
     public let project: ProjectID?
     public let name: String
     public let columns: [BoardColumn]
+    public var isOrchestrator = false
 
     public var id: String {
-        project.map { "project-\($0.rawValue)" } ?? (name.isEmpty ? "all" : "scratchpad")
+        if isOrchestrator { return "orchestrator" }
+        return project.map { "project-\($0.rawValue)" } ?? (name.isEmpty ? "all" : "scratchpad")
     }
 
     public var count: Int {
@@ -103,14 +105,20 @@ public enum AgentBoard {
     public static func lanes(of cards: [BoardCard], filter: BoardFilter, by lanes: BoardLanes) -> [BoardLane] {
         let shown = cards.filter(filter.shows)
         guard lanes == .project else { return [lane(project: nil, name: "", cards: shown)] }
+        let orchestrator = shown.filter { $0.space == .orchestrator }
+        let others = shown.filter { $0.space != .orchestrator }
         var order: [ProjectID?] = []
-        for card in shown where !order.contains(card.project) {
+        for card in others where !order.contains(card.project) {
             order.append(card.project)
         }
-        return order.map { project in
-            let members = shown.filter { $0.project == project }
+        let projects = order.map { project in
+            let members = others.filter { $0.project == project }
             return lane(project: project, name: members.first?.projectName ?? "", cards: members)
         }
+        guard !orchestrator.isEmpty else { return projects }
+        var first = lane(project: nil, name: "Orchestrator", cards: orchestrator)
+        first.isOrchestrator = true
+        return [first] + projects
     }
 
     public static func counts(of lanes: [BoardLane]) -> [AgentState: Int] {
@@ -164,7 +172,12 @@ public extension AgentStatus {
     func differsOnlyInDetail(from other: AgentStatus) -> Bool {
         self != other && kind == other.kind && state == other.state && since == other.since && processID == other.processID
             && agentSession == other.agentSession && folder == other.folder && options == other.options
-            && detail.subagents == other.detail.subagents
+            && detail.subagents == other.detail.subagents && waitingOn?.asks(as: other.waitingOn) != false
+    }
+
+    /// What the agent asks the user, which only a waiting agent does.
+    var waitingOn: AgentDetail? {
+        state == .waiting ? detail : nil
     }
 }
 
@@ -178,5 +191,11 @@ public extension AgentBoard {
         case ..<86400: "\(seconds / 3600)h \(seconds % 3600 / 60)m"
         default: "\(seconds / 86400)d"
         }
+    }
+}
+
+private extension AgentDetail {
+    func asks(as other: AgentDetail?) -> Bool {
+        question == other?.question && choices == other?.choices
     }
 }

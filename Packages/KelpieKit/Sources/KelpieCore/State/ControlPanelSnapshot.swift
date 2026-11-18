@@ -10,6 +10,8 @@ public struct ControlPanelSnapshot: Codable, Sendable, Equatable {
 
     public struct Lane: Codable, Sendable, Equatable {
         public let project: ProjectID?
+        /// True only for the orchestrator's lane, missing otherwise.
+        public var orchestrator: Bool?
         public let columns: [Column]
     }
 
@@ -25,7 +27,10 @@ public struct ControlPanelSnapshot: Codable, Sendable, Equatable {
         hidden = filter.hidden.sorted { $0.rawValue < $1.rawValue }
         self.lanes = lanes
         self.board = board.map { lane in
-            Lane(project: lane.project, columns: lane.columns.map { Column(state: $0.state, terminals: $0.cards.map(\.terminal)) })
+            Lane(
+                project: lane.project, orchestrator: lane.isOrchestrator ? true : nil,
+                columns: lane.columns.map { Column(state: $0.state, terminals: $0.cards.map(\.terminal)) },
+            )
         }
     }
 }

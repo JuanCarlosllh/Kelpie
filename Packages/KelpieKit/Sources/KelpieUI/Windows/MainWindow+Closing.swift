@@ -11,7 +11,9 @@ extension MainWindow {
         guard force || found.isEmpty else { throw .running(CloseRisk.summary(found)) }
     }
 
+    /// Closing the orchestrator's terminal ends its conversation, so it asks as New Session does.
     func confirmClose(_ id: TabID) {
+        guard workspace.space(of: id) != .orchestrator else { return confirmNewOrchestratorSession() }
         confirmEnding(.closeTerminal, ["terminal": String(id.rawValue)], ending: [id]) { found in
             CloseText.tab(title(of: id), found[0].risk)
         }
@@ -34,9 +36,14 @@ extension MainWindow {
         }
     }
 
+    /// The conversation ends even when nothing runs, so this asks every time.
     func confirmNewOrchestratorSession() {
-        confirmEnding(.newOrchestratorSession, [:], ending: orchestratorTerminals()) { found in
-            CloseText.orchestratorSession(found.map { (title(of: $0.id), $0.risk) })
+        let found = risks(of: orchestratorTerminals())
+        let text = CloseText.orchestratorSession(found.map { (title(of: $0.id), $0.risk) })
+        show()
+        Task {
+            guard await CloseAlert.confirm(text, in: window) else { return }
+            run(.newOrchestratorSession, found.isEmpty ? [:] : ["force": "true"])
         }
     }
 

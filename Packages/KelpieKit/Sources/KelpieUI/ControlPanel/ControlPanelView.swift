@@ -14,6 +14,7 @@ struct ControlPanelView: View {
 
     let model: WorkspaceModel
     @State private var selection: TerminalID?
+    @State private var filterFocus = 0
     @FocusState private var isFocused: Bool
     @Namespace private var cards
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -23,13 +24,17 @@ struct ControlPanelView: View {
         let lanes = board.shownLanes
         VStack(alignment: .leading, spacing: 14) {
             ControlPanelHeader(model: model, counts: AgentBoard.counts(of: lanes))
-            ControlPanelToolbar(model: model, board: board)
-            GeometryReader { proxy in
-                ScrollView(Self.scrollsSideways(in: proxy.size.width) ? [.horizontal, .vertical] : .vertical) {
-                    grid(lanes, grouped: board.lanes == .project)
-                        .frame(minWidth: Self.boardWidth, alignment: .topLeading)
+            ControlPanelToolbar(model: model, board: board, focusRequest: filterFocus) { isFocused = true }
+            if !board.filter.query.isEmpty, lanes.allSatisfy({ $0.columns.allSatisfy(\.cards.isEmpty) }) {
+                ContentUnavailableView.search(text: board.filter.query)
+            } else {
+                GeometryReader { proxy in
+                    ScrollView(Self.scrollsSideways(in: proxy.size.width) ? [.horizontal, .vertical] : .vertical) {
+                        grid(lanes, grouped: board.lanes == .project)
+                            .frame(minWidth: Self.boardWidth, alignment: .topLeading)
+                    }
+                    .defaultScrollAnchor(.topLeading)
                 }
-                .defaultScrollAnchor(.topLeading)
             }
         }
         .padding(20)
@@ -56,6 +61,11 @@ struct ControlPanelView: View {
         }
         .onKeyPress(.escape) {
             model.run(.selectSpace, ["space": model.selected.argument])
+            return .handled
+        }
+        .onKeyPress(KeyEquivalent("f"), phases: .down) { press in
+            guard press.modifiers == .command else { return .ignored }
+            filterFocus += 1
             return .handled
         }
         .onChange(of: model.controlPanelFocusRequested, initial: true) { _, requested in
@@ -147,26 +157,24 @@ private struct ControlPanelHeader: View {
         let text = AgentBoard.summary(of: counts)
         let waiting = counts[.waiting] ?? 0
         guard waiting > 0, let split = text.range(of: " · ") else { return Text(text) }
-        return Text("\(Text(text[..<split.lowerBound]).foregroundStyle(.orange).bold())\(text[split.lowerBound...])")
+        return Text("\(Text(text[..<split.lowerBound]).foregroundStyle(.attention).bold())\(text[split.lowerBound...])")
     }
 }
 
 private struct ControlPanelToolbar: View {
     let model: WorkspaceModel
     let board: ControlPanelBoard
-    @State private var query = ""
+    let focusRequest: Int
+    let leave: () -> Void
 
     var body: some View {
         HStack(spacing: 8) {
-            TextField("Filter by agent, branch, project or issue", text: $query)
-                .textFieldStyle(.roundedBorder)
-                .frame(maxWidth: 260)
-                .onChange(of: query) { _, text in
-                    if text != board.filter.query { model.run(.filterControlPanel, ["text": text]) }
-                }
-                .onChange(of: board.filter.query, initial: true) { _, text in
-                    if text != query { query = text }
-                }
+            FilterField(
+                placeholder: "Filter by agent, branch, project or issue", text: board.filter.query,
+                onChange: { text in if text != board.filter.query { model.run(.filterControlPanel, ["text": text]) } },
+                onDown: leave, onLeave: leave, focusRequest: focusRequest,
+            )
+            .frame(maxWidth: 260)
             ScrollView(.horizontal) {
                 HStack(spacing: 6) {
                     ForEach(board.projects, id: \.id) { project in
@@ -210,7 +218,6 @@ private struct ProjectToggle: View {
             .opacity(isOn ? 1 : 0.7)
         }
         .buttonStyle(.plain)
-        .clickable()
         .accessibilityLabel(name)
         .accessibilityValue(isOn ? "Shown" : "Hidden")
         .help(isOn ? "Hide the agents of \(name)" : "Show the agents of \(name)")
@@ -223,8 +230,15 @@ private struct LaneTitle: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Circle().fill(colour).frame(width: 9, height: 9)
-            Text(lane.name).font(.callout.weight(.semibold))
+            if lane.isOrchestrator {
+                Image(systemName: "point.3.connected.trianglepath.dotted")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.secondary)
+            } else {
+                Circle().fill(colour).frame(width: 9, height: 9)
+            }
+            Text(lane.name)
+                .font(.callout.weight(.semibold))
             Text(lane.count == 1 ? "1 agent" : "\(lane.count) agents")
                 .font(.caption)
                 .foregroundStyle(.secondary)

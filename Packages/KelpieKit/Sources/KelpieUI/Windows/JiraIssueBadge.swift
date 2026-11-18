@@ -12,17 +12,21 @@ struct JiraIssueBadge: View {
         Button {
             model.run(.openJiraIssue, ["space": space.argument])
         } label: {
-            icon
+            JiraIssueIcon(jira: jira)
                 .frame(width: 14, height: 14)
         }
         .buttonStyle(.borderless)
-        .clickable()
+        .linkPointer()
         .help(jira.issue.help)
         .accessibilityHidden(true)
     }
+}
 
-    @ViewBuilder
-    private var icon: some View {
+/// Jira's own icon for the issue type, or a ticket symbol before it loads.
+struct JiraIssueIcon: View {
+    let jira: JiraRowIssue
+
+    var body: some View {
         if let image = jira.icon {
             Image(nsImage: image)
                 .resizable()

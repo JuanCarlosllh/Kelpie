@@ -1,12 +1,12 @@
 import SwiftUI
 
 extension View {
-    /// The pointing hand over a view that acts on a click, and the arrow again while it is disabled.
-    func clickable() -> some View {
-        modifier(ClickablePointer())
+    /// The pointing hand, which the HIG keeps for links, over a view that opens a web page. Disabled, it shows the arrow.
+    func linkPointer() -> some View {
+        modifier(LinkPointer())
     }
 
-    /// A clickable view that also shows a rounded fill under the pointer. The fill reaches `spread` past the frame, so the layout stays.
+    /// A rounded fill under the pointer. The fill reaches `spread` past the frame, so the layout stays.
     func hoverHighlight(spread: CGFloat = 3, cornerRadius: CGFloat = 5) -> some View {
         modifier(HoverHighlight(spread: spread, cornerRadius: cornerRadius))
     }
@@ -25,11 +25,11 @@ private struct HoverUnderline: ViewModifier {
         content
             .underline(isHovered && isEnabled)
             .onHover { isHovered = $0 }
-            .clickable()
+            .linkPointer()
     }
 }
 
-private struct ClickablePointer: ViewModifier {
+private struct LinkPointer: ViewModifier {
     @Environment(\.isEnabled) private var isEnabled
 
     func body(content: Content) -> some View {
@@ -51,6 +51,5 @@ private struct HoverHighlight: ViewModifier {
                     .padding(-spread)
             }
             .onHover { isHovered = $0 }
-            .clickable()
     }
 }

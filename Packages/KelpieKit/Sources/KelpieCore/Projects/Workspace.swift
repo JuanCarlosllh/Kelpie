@@ -118,15 +118,6 @@ public struct Workspace: Sendable, Equatable {
         layouts.first { $0.value.pane(pane) != nil }?.key
     }
 
-    public func startFolder(of space: Space, home: String) -> String {
-        switch space {
-        case .orchestrator: orchestratorFolder ?? home
-        case .scratchpad: home
-        case let .project(id): project(id)?.folder ?? home
-        case let .worktree(path): path
-        }
-    }
-
     @discardableResult
     public mutating func add(folder: String) -> ProjectID {
         if let existing = saved.projects.first(where: { $0.folder == folder }) {
@@ -174,7 +165,7 @@ public struct Workspace: Sendable, Equatable {
     }
 
     public mutating func attach(_ terminal: TerminalID, to space: Space) {
-        try? edit(space) { layout, newPane throws(CommandError) in try layout.open(terminal, newPane: newPane) }
+        try? edit(host(space)) { layout, newPane throws(CommandError) in try layout.open(terminal, newPane: newPane) }
     }
 
     public mutating func focus(_ target: FocusTarget) {
@@ -202,6 +193,7 @@ public struct Workspace: Sendable, Equatable {
     }
 
     public mutating func open(_ terminal: TerminalID, in pane: PaneID) throws(CommandError) {
+        guard try space(holding: pane) != .orchestrator else { return attach(terminal, to: .scratchpad) }
         try edit(space(holding: pane)) { layout, newPane throws(CommandError) in try layout.open(terminal, in: pane, newPane: newPane) }
     }
 
@@ -222,6 +214,7 @@ public struct Workspace: Sendable, Equatable {
     /// Without a pane, splits the focused pane of the selected space.
     public mutating func split(_ pane: PaneID?, side: Side, with terminal: TerminalID) throws(CommandError) {
         let space = try pane.map { pane throws(CommandError) in try space(holding: pane, with: terminal) } ?? selected
+        guard space != .orchestrator else { return try landOutsideOrchestrator(terminal) }
         if let other = self.space(of: terminal), other != space {
             throw .invalidArguments("terminal \(terminal.rawValue) is not in the selected space")
         }
@@ -231,6 +224,7 @@ public struct Workspace: Sendable, Equatable {
     public mutating func move(_ terminal: TerminalID, to pane: PaneID, index: Int?) throws(CommandError) {
         let space = try space(holding: pane, with: terminal)
         guard self.space(of: terminal) != nil else { throw .invalidArguments("no terminal \(terminal.rawValue)") }
+        guard space != .orchestrator else { throw Self.orchestratorOnly }
         try edit(space) { layout, _ throws(CommandError) in try layout.move(terminal, to: pane, index: index) }
     }
 

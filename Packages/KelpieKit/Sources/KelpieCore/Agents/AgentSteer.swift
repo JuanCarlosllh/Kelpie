@@ -4,6 +4,8 @@ import Foundation
 public struct AgentSteer: Codable, Equatable, Sendable {
     public enum Action: Codable, Equatable, Sendable {
         case send(String)
+        /// The user's own message to the orchestrator, which queues while a turn runs.
+        case type(String)
         case interrupt
         case stop
     }
@@ -28,6 +30,16 @@ public struct AgentSteer: Codable, Equatable, Sendable {
         return AgentSteer(agentSession: status.agentSession, since: status.since, action: .send(text))
     }
 
+    /// Text typed while a prompt waits would answer it, so only a waiting orchestrator refuses it.
+    public static func type(_ text: String, to status: AgentStatus?) throws(CommandError) -> AgentSteer {
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw .invalidArguments("text is required") }
+        guard let status else { throw .invalidArguments("the orchestrator has not started") }
+        guard status.state != .waiting else {
+            throw .invalidArguments("the orchestrator waits on a prompt, so answer it first, or switch to its terminal")
+        }
+        return AgentSteer(agentSession: status.agentSession, since: status.since, action: .type(text))
+    }
+
     /// Nil when no turn runs, so an interrupt before a send never fails on a turn that just ended.
     public static func interrupt(_ status: AgentStatus?) -> AgentSteer? {
         guard let status, status.state == .running || status.state == .waiting else { return nil }
@@ -47,6 +59,8 @@ public extension AgentStatus {
         case .send:
             guard state == .idle || state == .done, abs(since.timeIntervalSince(steer.since)) < 0.001 else { return nil }
             return moved(to: .running, now: now)
+        case .type:
+            return state == .waiting ? nil : self
         case .interrupt:
             guard state == .running || state == .waiting else { return nil }
             return moved(to: .idle, now: now)

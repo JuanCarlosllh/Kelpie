@@ -1,3 +1,4 @@
+import Foundation
 import KelpieCore
 
 extension MainWindow {
@@ -16,6 +17,7 @@ extension MainWindow {
         try answer(status, choices, option: request.option, session: session, of: request.terminal)
         let after = await agentChange(of: request.terminal, from: status)
         guard after != status else { throw WorkerError.notTaken(request.terminal, after?.state) }
+        orchestration?.note(session, .answered(option: request.option, at: Date()))
         Log.orchestrator.info("the orchestrator answered the question of terminal \(request.terminal.rawValue, privacy: .public)")
     }
 }

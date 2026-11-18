@@ -98,7 +98,7 @@ struct ProgramIcon: View {
     }
 }
 
-private struct RunningArc: NSViewRepresentable {
+struct RunningArc: NSViewRepresentable {
     let size: Double
     let color: Color
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -113,7 +113,7 @@ private struct RunningArc: NSViewRepresentable {
 }
 
 /// Core Animation turns the arc in the render server. A SwiftUI timeline made the window lay out its views on every frame.
-private final class ArcView: NSView {
+final class ArcView: NSView {
     private let arc = CAShapeLayer()
     private var color = NSColor.secondaryLabelColor
     private var inset = 0.0

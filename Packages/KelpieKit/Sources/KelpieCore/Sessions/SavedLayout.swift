@@ -61,12 +61,14 @@ public struct SavedLayout: Codable, Equatable, Sendable {
     public var terminals: [SavedTerminal]
     public var sidebarWidth: Double?
     public var workerColumnWidth: Double?
+    /// The worker whose terminal the orchestrator's space shows in its preview, by session, since a relaunch renumbers terminals.
+    public var previewedWorker: SessionID?
     public var projectOrder: ProjectOrder
     public var groupBy: SidebarGrouping
     public var documents: [SavedDocument]
 
     private enum CodingKeys: String, CodingKey {
-        case version, lastTerminalID, lastPaneID, spaces, terminals, sidebarWidth, workerColumnWidth, projectOrder, groupBy, documents
+        case version, lastTerminalID, lastPaneID, spaces, terminals, sidebarWidth, workerColumnWidth, previewedWorker, projectOrder, groupBy, documents
     }
 
     private struct Skipped: Decodable {
@@ -112,6 +114,7 @@ public struct SavedLayout: Codable, Equatable, Sendable {
             groupBy: Self.choice(container, .groupBy, or: .project),
             documents: container.contains(.documents) ? Self.lenient(container, .documents) : [],
         )
+        previewedWorker = try? container.decodeIfPresent(SessionID.self, forKey: .previewedWorker)
     }
 
     /// A value from a newer build reads as the default instead of throwing, which would move the whole layout aside.

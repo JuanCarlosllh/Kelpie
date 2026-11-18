@@ -128,6 +128,7 @@ struct ProjectsHeader: View {
                 .labelStyle(.iconOnly)
                 .buttonStyle(.borderless)
                 .hoverHighlight()
+                .help(CommandDescriptor.addProject.title)
         }
         .padding(.horizontal, 8)
         .frame(height: 19)

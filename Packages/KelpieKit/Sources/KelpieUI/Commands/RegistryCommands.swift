@@ -28,11 +28,13 @@ public struct RegistryCommands: Commands {
                 .keyboardShortcut("d")
             Button("Split Down") { window().run(.splitPane, ["direction": Side.down.rawValue]) }
                 .keyboardShortcut("d", modifiers: [.command, .shift])
-            Button(CommandDescriptor.newOrchestratorSession.title) { window().confirmNewOrchestratorSession() }
-            Button(CommandDescriptor.showWorkerForm.title) { window().run(.showWorkerForm) }
             Button(CommandDescriptor.addProject.title) { window().chooseProject() }
                 .keyboardShortcut("o")
             Button(CommandDescriptor.installExtension.title) { window().chooseExtension() }
+        }
+        CommandGroup(replacing: .printItem) {
+            Button(CommandDescriptor.printBrowser.title) { window().browserFromMenu(.printBrowser) }
+                .keyboardShortcut("p")
         }
         CommandGroup(replacing: .saveItem) {
             Button(CommandDescriptor.saveFile.title) { window().saveFromMenu() }
@@ -64,14 +66,23 @@ public struct RegistryCommands: Commands {
                 .keyboardShortcut("r")
             Button(CommandDescriptor.inspectBrowser.title) { window().browserFromMenu(.inspectBrowser) }
                 .keyboardShortcut("i", modifiers: [.command, .option])
+            Divider()
+            Button(CommandDescriptor.zoomInBrowser.title) { window().browserFromMenu(.zoomInBrowser) }
+                .keyboardShortcut("=")
+            Button(CommandDescriptor.zoomOutBrowser.title) { window().browserFromMenu(.zoomOutBrowser) }
+                .keyboardShortcut("-")
+            Button(CommandDescriptor.actualSizeBrowser.title) { window().browserFromMenu(.actualSizeBrowser) }
+                .keyboardShortcut("0")
         }
         // SwiftUI refreshes a disabled state only when the menu opens, so a disabled item would keep its key off.
         CommandMenu("Go") {
             Button(CommandDescriptor.goBack.title) { window().run(.goBack) }
-                .keyboardShortcut("[", modifiers: [.command, .control])
+                .keyboardShortcut("[")
             Button(CommandDescriptor.goForward.title) { window().run(.goForward) }
-                .keyboardShortcut("]", modifiers: [.command, .control])
+                .keyboardShortcut("]")
         }
+        ProjectMenu(model: model, window: window)
+        OrchestratorMenu(model: model, window: window)
         CommandMenu("Pane") {
             Button("Show Previous Tab") { window().run(.selectTerminal, ["direction": "previous"]) }
                 .keyboardShortcut("[", modifiers: [.command, .shift])
@@ -79,9 +90,9 @@ public struct RegistryCommands: Commands {
                 .keyboardShortcut("]", modifiers: [.command, .shift])
             Divider()
             Button("Previous Pane") { window().run(.focusPane, ["direction": "previous"]) }
-                .keyboardShortcut("[")
+                .keyboardShortcut("[", modifiers: [.command, .control])
             Button("Next Pane") { window().run(.focusPane, ["direction": "next"]) }
-                .keyboardShortcut("]")
+                .keyboardShortcut("]", modifiers: [.command, .control])
             ForEach(Self.arrows, id: \.side) { arrow in
                 Button("Focus \(arrow.name)") { window().run(.focusPane, ["direction": arrow.side.rawValue]) }
                     .keyboardShortcut(arrow.key, modifiers: [.command, .option])

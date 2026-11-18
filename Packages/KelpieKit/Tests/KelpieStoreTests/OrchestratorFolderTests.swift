@@ -37,7 +37,7 @@ struct OrchestratorFolderTests {
     @Test func aCompactionGivesTheOrchestratorItsWorkersBack() throws {
         _ = try OrchestratorFolder(folder: folder, workflows: workflows, socket: socket, command: "claude").prepare()
         let hooks = try #require((settings()["hooks"] as? [String: Any])?["SessionStart"] as? [[String: Any]])
-        #expect(hooks.map { $0["matcher"] as? String } == ["compact"])
+        #expect(hooks.map { $0["matcher"] as? String } == ["compact", "startup|resume"])
         let command = try #require((hooks.first?["hooks"] as? [[String: Any]])?.first?["command"] as? String)
 
         let tools = root.appendingPathComponent("bin")
@@ -59,6 +59,21 @@ struct OrchestratorFolderTests {
         #expect(printed.contains("listed[worker list]"))
         #expect(printed.contains("workflows:"))
         #expect(printed.contains("kelpie wait"))
+    }
+
+    /// Only a running wait wakes the orchestrator, and the model forgets to start one.
+    @Test func everyTurnEndAndSessionStartChecksTheWait() throws {
+        _ = try OrchestratorFolder(folder: folder, workflows: workflows, socket: socket, command: "claude").prepare()
+        let hooks = try #require(settings()["hooks"] as? [String: Any])
+
+        let stop = try #require(hooks["Stop"] as? [[String: Any]])
+        let stopCommand = (stop.first?["hooks"] as? [[String: Any]])?.first?["command"] as? String
+        let start = try #require(hooks["SessionStart"] as? [[String: Any]]).first { $0["matcher"] as? String == "startup|resume" }
+        let startCommand = (start?["hooks"] as? [[String: Any]])?.first?["command"] as? String
+
+        #expect(stopCommand?.contains("kelpie hook stop") == true)
+        #expect(startCommand?.contains("kelpie wait") == true)
+        #expect(startCommand?.contains("run_in_background") == true)
     }
 
     /// Without the sandbox, `kelpie --socket` or `KELPIE_SOCKET` reaches the main socket and grants the orchestrator's own approvals.

@@ -74,7 +74,7 @@ struct MarkdownHeader: View {
             .fixedSize()
             .help("Text Width")
             Button("Edit", systemImage: "square.and.pencil", action: edit)
-                .help(CommandDescriptor.openFile.title)
+                .help("Edit the file")
                 .disabled(!canEdit)
         }
         .labelStyle(.iconOnly)

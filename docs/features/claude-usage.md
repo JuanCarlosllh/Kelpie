@@ -6,7 +6,7 @@ The title bar shows, just left of the inspector's section buttons, how much of t
 - **History** draws the session so far against an even pace, with a dashed projection to the reset, and the weekly use per day against a seventh of the week. Both come from Kelpie's own reads, so they fill in while Kelpie runs.
 - **Activity** reads Claude Code's session files: the projects and models with the most tokens this week, and a grid of the last 4 weeks by weekday and hour. A folder takes the name of the Kelpie project or worktree that holds it.
 
-`invoke usage.show tab=now|history|activity` opens the popover on that tab, or switches to it while the popover shows. The tab picker runs the same command.
+`invoke usage.show tab=now|history|activity` opens the popover on that tab, or switches to it while the popover shows. The tab picker runs the same command. Before the first read the Now tab shows a No Usage Yet placeholder.
 
 The setting General > Toolbar > Show Claude usage, key `general.claude-usage`, hides the badge, closes the popover and stops the reads. `usage.show` then fails.
 

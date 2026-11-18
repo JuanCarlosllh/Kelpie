@@ -34,6 +34,7 @@ public struct ClaudeCode: AgentIntegration {
             detail: Self.detail(of: event),
             toolUse: event.toolUseId,
             subagent: Self.subagent(of: event),
+            lastMessage: event.hookEventName == "Stop" ? event.lastAssistantMessage : nil,
         )
     }
 
@@ -51,12 +52,13 @@ public struct ClaudeCode: AgentIntegration {
         /// Set on the events of a subagent, which share the session of the agent that started it.
         var agentId: String?
         var toolResponse: ClaudeToolResponse?
+        var lastAssistantMessage: String?
     }
 
     /// The session ID comes from a hook, so it must be a plain ID before it reaches a shell.
-    public func resumeCommand(_ agent: SavedAgent) -> String? {
+    public func resumeCommand(_ agent: SavedAgent, prompt: String?) -> String? {
         guard agent.session.wholeMatch(of: /[A-Za-z0-9-]{1,64}/) != nil else { return nil }
-        return (["claude"] + agent.options + ["--resume", agent.session]).map(ShellWords.quoted).joined(separator: " ")
+        return (["claude"] + agent.options + ["--resume", agent.session] + [prompt].compactMap(\.self)).map(ShellWords.quoted).joined(separator: " ")
     }
 
     /// Flags of `claude --help` 2.1.322 by the words they take, as Commander reads them, plus the prompt-file flags that help hides.

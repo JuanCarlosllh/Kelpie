@@ -10,6 +10,8 @@ public extension MainWindow {
         let orchestration = Orchestration(folder: orchestrator, store: workers, transcripts: transcripts, events: events, repositories: repositories)
         orchestration.onChange = { [weak self] in self?.syncWorkerRows() }
         self.orchestration = orchestration
+        orchestration.noteOrchestrator(.launched(at: Date()))
+        model.orchestratorActivitySeen = Date()
         workspace.orchestratorFolder = orchestrator.folder
         // A resumed orchestrator loads the workflows plugin from its saved flags, without a new prepare.
         _ = try? orchestrator.prepareWorkflows()
@@ -50,7 +52,7 @@ extension MainWindow {
     func startOrchestrator() async throws {
         guard let orchestration, orchestratorTerminals().isEmpty else { return }
         let launch = try orchestration.folder.prepare()
-        _ = try await start(launch, in: .orchestrator, pane: nil) { id in workspace.attach(id, to: .orchestrator) }
+        _ = try await start(launch, in: .orchestrator, pane: nil, orchestrator: true) { id in workspace.attachOrchestrator(id) }
     }
 
     func orchestratorTerminals() -> [TerminalID] {
@@ -73,6 +75,13 @@ extension MainWindow {
                 workers: workerSnapshots(),
                 pendingApprovals: pendingApprovals,
             )
+        }.map { snapshot in
+            var snapshot = snapshot
+            snapshot.preview = model.preview?.terminal
+            snapshot.previewTab = model.preview?.terminal == nil ? nil : model.previewTab.rawValue
+            snapshot.previewsOrchestrator = model.previewsOrchestrator ? true : nil
+            snapshot.view = model.orchestratorView.rawValue
+            return snapshot
         }
     }
 }

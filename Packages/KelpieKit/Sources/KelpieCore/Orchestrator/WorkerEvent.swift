@@ -12,6 +12,7 @@ public struct WorkerEvent: Codable, Equatable, Sendable {
         case question
         case handover
         case clone
+        case stalled
     }
 
     public let kind: Kind

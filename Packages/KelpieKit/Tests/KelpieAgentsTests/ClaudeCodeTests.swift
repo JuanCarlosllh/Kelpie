@@ -44,6 +44,14 @@ struct ClaudeCodeTests {
         #expect(report?.change == change)
     }
 
+    @Test func aStopCarriesTheTurnsLastMessageAndAFailureNone() {
+        let stop = report(["4242"], hook("Stop", #""stop_hook_active":false,"last_assistant_message":"Shall I open the pull request?""#))
+        let failure = report(["4242"], hook("StopFailure", #""error":"rate_limit""#))
+
+        #expect(stop?.lastMessage == "Shall I open the pull request?")
+        #expect(failure?.lastMessage == nil)
+    }
+
     /// Compaction starts a session in the middle of a turn, /clear and /resume end a session for the next in the same process,
     /// and the dialog events can be answered by other hooks.
     @Test(arguments: [

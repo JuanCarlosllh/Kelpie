@@ -205,6 +205,7 @@ private struct PullRequestDetailView: View {
         }
         .buttonStyle(.plain)
         .hoverHighlight(spread: 4)
+        .linkPointer()
         .help(row.help ?? row.text)
     }
 
@@ -278,7 +279,6 @@ extension PullRequestDetailView {
                 .pickerStyle(.segmented)
                 .controlSize(.small)
                 .labelsHidden()
-                .clickable()
             }
         }
     }

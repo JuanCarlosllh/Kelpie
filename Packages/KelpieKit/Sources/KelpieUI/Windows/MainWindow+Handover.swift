@@ -1,3 +1,4 @@
+import Foundation
 import KelpieCore
 
 extension MainWindow {
@@ -7,7 +8,13 @@ extension MainWindow {
 
     /// `worker.start` already saved the worker, so the orchestrator finds it when the event wakes it.
     func handOver(_ worker: WorkerSnapshot, _ handover: WorkerHandover) {
-        orchestration?.events.raise(handover.event(for: worker.terminal))
+        let event = handover.event(for: worker.terminal)
+        if let session = workspace.session(of: worker.terminal) {
+            orchestration?.raise(event, for: session)
+        } else {
+            if let entry = ActivityEntry.event(event, lastMessage: nil, at: Date()) { orchestration?.noteOrchestrator(entry) }
+            orchestration?.events.raise(event)
+        }
         Log.orchestrator.info("handed the worker in terminal \(worker.terminal.rawValue, privacy: .public) to the orchestrator")
     }
 
@@ -24,6 +31,10 @@ extension WorkspaceModel {
 
     func workflowsForForm() -> [Workflow] {
         (try? window?.workflows()) ?? []
+    }
+
+    func modelsForForm() async -> [String] {
+        await window?.claudeUsage.modelSuggestions() ?? ClaudeModels.aliases
     }
 
     func handOverWorker(_ arguments: [String: String]) async throws {

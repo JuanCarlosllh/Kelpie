@@ -4,8 +4,6 @@ struct SidebarItem<Content: View>: View {
     let isSelected: Bool
     let isEmphasized: Bool
     @ViewBuilder let content: Content
-    @State private var isHovered = false
-    @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         content
@@ -16,8 +14,6 @@ struct SidebarItem<Content: View>: View {
             .background(fill, in: .rect(cornerRadius: 8, style: .continuous))
             .environment(\.backgroundProminence, isSelected && isEmphasized ? .increased : .standard)
             .contentShape(.rect)
-            .onHover { isHovered = $0 }
-            .clickable()
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
@@ -26,6 +22,6 @@ struct SidebarItem<Content: View>: View {
         if isSelected {
             return Color(nsColor: isEmphasized ? .selectedContentBackgroundColor : .unemphasizedSelectedContentBackgroundColor)
         }
-        return isHovered && isEnabled ? Color.primary.opacity(0.05) : .clear
+        return .clear
     }
 }

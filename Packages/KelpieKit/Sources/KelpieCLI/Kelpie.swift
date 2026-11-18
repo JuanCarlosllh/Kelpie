@@ -21,6 +21,7 @@ struct Kelpie: ParsableCommand {
             Agents.self,
             Projects.self,
             Wait.self,
+            Hook.self,
         ],
     )
 }

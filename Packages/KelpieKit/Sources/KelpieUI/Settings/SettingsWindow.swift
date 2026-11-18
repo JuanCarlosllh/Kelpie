@@ -12,6 +12,7 @@ public final class SettingsWindow {
         self.model = model
         self.registry = registry
         model.window = self
+        model.confirm = { [weak self] text in await self?.confirm(text) ?? false }
     }
 
     public func show() {
@@ -29,6 +30,11 @@ public final class SettingsWindow {
             jira: model.jiraSnapshot,
             themes: model.themesSnapshot,
         )
+    }
+
+    func confirm(_ text: CloseText) async -> Bool {
+        guard let window else { return false }
+        return await CloseAlert.confirm(text, in: window)
     }
 
     /// Nil when `number` is another window.

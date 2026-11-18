@@ -20,7 +20,7 @@ struct PullRequestBadge: View {
                 .foregroundStyle(ink)
         }
         .buttonStyle(.borderless)
-        .clickable()
+        .linkPointer()
         .background(CardAnchor(card: model.pullRequestCard, space: space))
         .onHover { inside in
             if inside { model.pullRequestCard.pointerEntered(glyph: space) } else { model.pullRequestCard.pointerLeft() }
@@ -37,8 +37,7 @@ struct PullRequestBadge: View {
 
 extension StatusTint {
     func color(isDark: Bool, increasedContrast: Bool) -> Color {
-        let rgb = StatusPalette.foreground(self, isDark: isDark, increasedContrast: increasedContrast)
-        return Color(.sRGB, red: rgb.red, green: rgb.green, blue: rgb.blue)
+        Color(StatusPalette.foreground(self, isDark: isDark, increasedContrast: increasedContrast))
     }
 }
 

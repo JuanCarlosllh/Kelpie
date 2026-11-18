@@ -12,11 +12,13 @@ public struct WorkerSnapshot: Codable, Sendable, Equatable {
     public let lastMessageLine: String?
     public let approval: String?
     public let pullRequest: WorkerPullRequest?
+    /// True while the worker is stalled, and missing otherwise.
+    public let stalled: Bool?
 
     public init(
         terminal: TerminalID, project: String, worktree: String, branch: String, agent: AgentState?, since: String? = nil,
         workflow: String? = nil, step: String? = nil, lastMessageLine: String? = nil, approval: String? = nil,
-        pullRequest: WorkerPullRequest? = nil,
+        pullRequest: WorkerPullRequest? = nil, stalled: Bool? = nil,
     ) {
         self.terminal = terminal
         self.project = project
@@ -29,6 +31,7 @@ public struct WorkerSnapshot: Codable, Sendable, Equatable {
         self.lastMessageLine = lastMessageLine
         self.approval = approval
         self.pullRequest = pullRequest
+        self.stalled = stalled == true ? true : nil
     }
 }
 

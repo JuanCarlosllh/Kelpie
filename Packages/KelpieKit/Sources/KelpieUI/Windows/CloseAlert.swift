@@ -5,6 +5,17 @@ struct CloseText: Equatable {
     let message: String
     let details: String
     let button: String
+    var isDestructive = false
+
+    static let websiteData = CloseText(
+        message: "Clear the website data of every browser tab?",
+        details: "Browser tabs share their cookies, caches and stored data, so every site signs you out.",
+        button: "Clear", isDestructive: true,
+    )
+
+    static func extensionRemoval(_ name: String) -> CloseText {
+        CloseText(message: "Remove the extension “\(name)”?", details: "Its settings and the data it stored go with it.", button: "Remove", isDestructive: true)
+    }
 
     static func tab(_ title: String, _ risk: CloseRisk) -> CloseText {
         let details = switch risk {
@@ -22,11 +33,13 @@ struct CloseText: Equatable {
 
     static func project(_ name: String, _ running: [(title: String, risk: CloseRisk)]) -> CloseText {
         let details = listing(running, then: "Removing the project closes its terminals and stops")
-        return CloseText(message: "Remove the project “\(name)”?", details: details, button: "Remove")
+        return CloseText(message: "Remove the project “\(name)”?", details: details, button: "Remove", isDestructive: true)
     }
 
     static func orchestratorSession(_ running: [(title: String, risk: CloseRisk)]) -> CloseText {
-        let details = listing(running, then: "The workers keep running. A new session stops")
+        let details = running.isEmpty
+            ? "The conversation ends. The workers keep running."
+            : listing(running, then: "The workers keep running. A new session stops")
         return CloseText(message: "Start a new orchestrator session?", details: details, button: "New Session")
     }
 
@@ -53,14 +66,19 @@ enum CloseAlert {
         await alert(for: text).beginSheetModal(for: window) == .alertFirstButtonReturn
     }
 
-    /// Nothing is lost that the user cannot start again, so Return confirms. Layout takes Return from a destructive button.
+    /// Return confirms what the user can start again. A destructive action gives Return to Cancel, so a reflex keypress loses nothing.
     static func alert(for text: CloseText) -> NSAlert {
         let alert = NSAlert()
         alert.messageText = text.message
         alert.informativeText = text.details
         alert.alertStyle = .warning
-        alert.addButton(withTitle: text.button)
-        alert.addButton(withTitle: "Cancel")
+        let confirm = alert.addButton(withTitle: text.button)
+        let cancel = alert.addButton(withTitle: "Cancel")
+        if text.isDestructive {
+            confirm.hasDestructiveAction = true
+            confirm.keyEquivalent = ""
+            cancel.keyEquivalent = "\r"
+        }
         return alert
     }
 }

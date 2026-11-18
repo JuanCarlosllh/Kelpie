@@ -187,4 +187,63 @@ final class OrchestrationEventsTests {
 
         #expect(await queued() == [])
     }
+
+    private func lines(_ entries: [ActivityEntry]) -> [String] {
+        entries.map { "\($0.actor.rawValue): \($0.line)" + ($0.detail.map { " (\($0))" } ?? "") }
+    }
+
+    @Test func aWorkersEventsGoToItsOwnActivityAndAreSaved() throws {
+        own()
+
+        orchestration.finish(session, of: terminal, message: "Plan ready.\nDetails", at: Date())
+        try orchestration.ask(session, of: terminal, summary: "Approve the plan")
+        try orchestration.decide(session, ApprovalDecision(terminal: terminal, granted: true, note: "go"))
+        orchestration.note(session, .step("work", at: Date()))
+
+        #expect(lines(store.load().first?.activity ?? []) == [
+            "worker: Finished its turn (Plan ready.)",
+            "orchestrator: Asked you to approve (Approve the plan)",
+            "you: Granted the approval (go)",
+            "orchestrator: Moved to step work",
+        ])
+    }
+
+    @Test func aWorkerThatLeavesIsRecordedInTheOrchestratorsActivity() {
+        own()
+
+        orchestration.remove(session, of: terminal, as: .stopped)
+
+        #expect(lines(orchestration.activity) == ["orchestrator: Stopped the worker on x"])
+        #expect(lines(store.loadActivity()) == ["orchestrator: Stopped the worker on x"])
+    }
+
+    @Test func clonesGoToTheOrchestratorsActivity() {
+        orchestration.askClone(CloneRequest(url: "git@github.com:acme/app.git", reason: "BIL-88 lives there", raised: Date()))
+        orchestration.settleClone("git@github.com:acme/app.git", details: ["decision": "granted", "project": "app"])
+
+        #expect(lines(orchestration.activity) == [
+            "orchestrator: Asked to clone git@github.com:acme/app.git (BIL-88 lives there)",
+            "you: Allowed the clone of git@github.com:acme/app.git (app)",
+        ])
+    }
+
+    @Test func anEventOfAnotherAgentRecordsNothing() {
+        orchestration.raise(WorkerEvent(.merged, terminal: terminal, details: ["number": "4"]), for: session)
+
+        #expect(orchestration.activity.isEmpty)
+    }
+
+    @Test func theOrchestratorsActivityComesBackAfterARelaunch() {
+        orchestration.noteOrchestrator(.launched(at: Date()))
+
+        let relaunched = Orchestration(
+            folder: OrchestratorFolder(folder: directory.path, workflows: directory.path + "/workflows", socket: "/tmp/o.sock", command: "claude"),
+            store: WorkerFile(url: directory.appendingPathComponent("workers.json")),
+            transcripts: NoTranscripts(),
+            events: WorkerEvents(),
+            repositories: NoRepositories(),
+        )
+
+        #expect(lines(relaunched.activity) == ["kelpie: Kelpie started"])
+    }
 }

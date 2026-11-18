@@ -8,6 +8,10 @@ extension MainWindow {
     public func restore() async {
         window.contentView?.layoutSubtreeIfNeeded()
         let scrolls = workspace.migrateReviews()
+        let orchestratorTabs = workspace.terminals(in: .orchestrator)
+        if let kept = orchestratorTabs.first(where: { restoredTerminals[$0]?.agent != nil }) ?? orchestratorTabs.first {
+            workspace.keepOnlyOrchestrator(kept)
+        }
         for space in allSpaces {
             let layout = workspace.layout(of: space)
             for pane in layout.panes {
@@ -33,7 +37,12 @@ extension MainWindow {
         guard let session = workspace.session(of: id) else { return workspace.detach(id) }
         let saved = restoredTerminals[id]
         let folder = saved.flatMap { Folder.exists($0.folder) ? $0.folder : nil } ?? workspace.startFolder(of: space, home: home)
-        let launch = saved?.agent.flatMap { resuming($0, folder: folder) } ?? TerminalLaunch(command: nil, workingDirectory: folder, environment: [:])
+        let prompt = space == .orchestrator ? OrchestratorResume.prompt : nil
+        let launch = saved?.agent.flatMap { resuming($0, folder: folder, prompt: prompt) } ?? TerminalLaunch(
+            command: nil,
+            workingDirectory: folder,
+            environment: [:],
+        )
         let relay = sessions.relay(reachingOrchestrator(launch, in: space), session: session)
         do {
             let view = try await terminals.open(relay, id: id, title: saved?.title ?? "Terminal", frame: stack.frame(for: pane, in: layout))
@@ -47,8 +56,8 @@ extension MainWindow {
     }
 
     /// A resumed agent works in the folder it starts in, so it starts in its own project folder while that exists.
-    private func resuming(_ agent: SavedAgent, folder: String) -> TerminalLaunch? {
-        guard let command = agentIntegrations.first(where: { $0.kind == agent.kind })?.resumeCommand(agent) else { return nil }
+    private func resuming(_ agent: SavedAgent, folder: String, prompt: String?) -> TerminalLaunch? {
+        guard let command = agentIntegrations.first(where: { $0.kind == agent.kind })?.resumeCommand(agent, prompt: prompt) else { return nil }
         return TerminalLaunch.resuming(command, in: agent.folder.flatMap { Folder.exists($0) ? $0 : nil } ?? folder)
     }
 
@@ -92,6 +101,7 @@ extension MainWindow {
         }
         layout.sidebarWidth = model.sidebarWidth
         layout.workerColumnWidth = model.workerColumnWidth
+        layout.previewedWorker = model.previewedWorker
         layout.projectOrder = model.projectOrder
         layout.groupBy = model.groupBy
         return layout
@@ -120,12 +130,16 @@ extension MainWindow {
     }
 
     /// The tab is placed and saved before the relay starts, so no host can run that the layout does not know.
+    /// A tab asked for in the orchestrator's space starts in the Scratchpad, which then shows it. Only `orchestrator` starts there.
     func start(
         _ launch: TerminalLaunch,
-        in space: Space,
-        pane: PaneID?,
+        in requested: Space,
+        pane requestedPane: PaneID?,
+        orchestrator: Bool = false,
         place: (TerminalID) throws(TerminalError) -> Void,
     ) async throws(TerminalError) -> TerminalID {
+        let space = orchestrator ? requested : workspace.host(requested)
+        let pane = space == requested ? requestedPane : nil
         guard workspace.contains(space) else { throw .spaceRemoved }
         if let pane, workspace.space(of: pane) != space { throw .paneRemoved }
         let (id, session) = workspace.newTerminal()
@@ -135,6 +149,7 @@ extension MainWindow {
             workspace.detach(id)
             throw error
         }
+        if space != requested { try? workspace.selectTerminal(id) }
         saveLayout(now: true)
         let layout = workspace.layout(of: space)
         let frame = layout.pane(of: id).flatMap { stack.frame(for: $0.id, in: layout) }

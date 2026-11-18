@@ -21,6 +21,35 @@ struct WorkerEventsTests {
         #expect(WorkerEvent.merges(from: after, to: after).isEmpty)
     }
 
+    /// A wait that just returned is about to wake the orchestrator, so its turn may end until it starts the next one.
+    @Test func aRunningWaitOrOneThatJustAnsweredListens() async {
+        let events = WorkerEvents()
+        #expect(!events.isListening(at: .now))
+
+        let wait = Task { await events.next() }
+        for _ in 0 ..< 1000 where !events.isListening(at: .now) {
+            await Task.yield()
+        }
+        #expect(events.isListening(at: .now + .seconds(60)))
+        events.raise(event(.turnFinished, 3))
+        _ = await wait.value
+
+        let answered = ContinuousClock.now
+        #expect(events.isListening(at: answered))
+        #expect(!events.isListening(at: answered + WorkerEvents.answerGrace + .seconds(1)))
+    }
+
+    @Test func theQueueCountsEventsUntilAWaitTakesThem() async {
+        let events = WorkerEvents()
+
+        events.raise(event(.turnFinished, 3))
+        events.raise(event(.ended, 5))
+        #expect(events.queued == 2)
+        _ = await events.next()
+
+        #expect(events.queued == 0)
+    }
+
     @Test func eventsRaisedWhileNoWaitRunsComeBackInOrderOnTheNextWait() async {
         let events = WorkerEvents()
 

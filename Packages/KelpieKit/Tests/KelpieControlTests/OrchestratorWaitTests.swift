@@ -46,6 +46,17 @@ final class OrchestratorWaitTests {
         close(fd)
     }
 
+    @Test func listeningSaysWhetherAWaitRunsAndCountsTheQueue() async throws {
+        let server = try start()
+
+        #expect(await send(.listening, timeout: .seconds(2)) == .listening(isListening: false, queued: 0))
+        events.raise(finished)
+        #expect(await send(.listening, timeout: .seconds(2)) == .listening(isListening: false, queued: 1))
+        #expect(await send(.wait) == .events(events: [finished]))
+        #expect(await send(.listening, timeout: .seconds(2)) == .listening(isListening: true, queued: 0))
+        await server.shutdown()
+    }
+
     @Test func aWaitStaysOpenPastTheDeadlineWhileOtherRequestsAnswer() async throws {
         let server = try start()
         let wait = Task { await send(.wait) }

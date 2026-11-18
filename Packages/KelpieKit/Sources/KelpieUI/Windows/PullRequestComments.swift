@@ -90,6 +90,7 @@ struct CommentRow: View {
             .buttonStyle(.borderless)
             .foregroundStyle(.secondary)
             .hoverHighlight()
+            .linkPointer()
             .opacity(isHovered ? 1 : 0)
             .help("Open on \(service)")
             .accessibilityHidden(true)

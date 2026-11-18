@@ -13,6 +13,8 @@ public struct OwnedWorker: Codable, Equatable, Sendable {
     public var workflow: String?
     public var step: String?
     public var approval: PendingApproval?
+    /// Missing in a file written before workers had activity.
+    public var activity: [ActivityEntry]?
 
     public init(
         session: SessionID, project: String, worktree: String, branch: String, started: Date, workflow: String? = nil,
@@ -86,6 +88,18 @@ public struct WorkerRoster: Equatable, Sendable {
         workers[index].lastMessage = message ?? workers[index].lastMessage
         workers[index].finished = date
         return true
+    }
+
+    public mutating func note(_ session: SessionID, _ entry: ActivityEntry) -> Bool {
+        guard let index = workers.firstIndex(where: { $0.session == session }) else { return false }
+        var activity = workers[index].activity ?? []
+        activity.append(entry, keepingAtMost: ActivityEntry.limit)
+        workers[index].activity = activity
+        return true
+    }
+
+    public func worker(_ session: SessionID) -> OwnedWorker? {
+        workers.first { $0.session == session }
     }
 
     public mutating func step(_ session: SessionID, to name: String) -> Bool {

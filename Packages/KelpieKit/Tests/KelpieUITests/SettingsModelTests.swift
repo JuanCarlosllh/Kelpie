@@ -197,14 +197,20 @@ struct SettingsModelTests {
         #expect(model().shown("markdown.width") == .string("medium"))
     }
 
-    @Test func theWorkerPlacementReachesTheWindowAndResetsToTheBottom() throws {
+    @Test func theWorkerPlacementReachesTheWindowAndResetsToTheLeft() throws {
         try model().set("orchestrator.worker-placement", to: "right")
 
         #expect(workers.placements.last == .right)
         #expect(model().shown("orchestrator.worker-placement") == .string("right"))
 
         try model().reset("orchestrator.worker-placement")
-        #expect(workers.placements.last == .bottom)
+        #expect(workers.placements.last == .left)
+    }
+
+    @Test func theWorkerCapReachesTheWindowForTheHeader() throws {
+        try model().set("orchestrator.max-workers", to: "6")
+
+        #expect(workers.caps.last?.limit == 6)
     }
 
     /// The Dock shows the icon of the running app, so a pick must replace it at once and Automatic must give it back.
