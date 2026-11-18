@@ -9,6 +9,7 @@ App icon: `App/AppIcon.icon` is an Icon Composer document with two layers, the d
 ## Gotchas
 
 - The Dock caches an app's icon by the modification date of its bundle folder, which a rebuild does not change, so new icon art showed as the blank generic icon. A build step touches the bundle.
+- The settings window opens without the zoom animation. The animation showed a frame of the sidebar before its icons redrew for the key window, so the icons blinked on each open.
 - A `font-family` line in a later Ghostty file adds a fallback font instead of replacing the family. The generated settings file writes `font-family = ""` first.
 - Ghostty answers `ghostty_app_set_color_scheme` and `ghostty_surface_set_color_scheme` with a soft `reload_config` action, and recolours nothing until the host updates the config again. `GhosttyRuntime` serves it with the current config and routes it by the app pointer, because tests run several runtimes at once.
 - Ghostty loads a theme first and applies the config over it, so a `background` or `palette` line in the user's Ghostty config beats any Kelpie theme. `ghostty_config_get` cannot read `theme` or `cursor-color`.

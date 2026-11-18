@@ -62,6 +62,8 @@ public final class SettingsWindow {
         window.tabbingMode = .disallowed
         window.isRestorable = false
         window.isReleasedWhenClosed = false
+        // The open animation shows the sidebar before its icons redraw for the key window, so they blink.
+        window.animationBehavior = .none
         window.setContentSize(NSSize(width: 760, height: 540))
         window.center()
         return window
