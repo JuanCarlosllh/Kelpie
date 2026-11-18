@@ -1,4 +1,5 @@
 import AppKit
+import Foundation
 @testable import KelpieUI
 import Testing
 
@@ -35,5 +36,34 @@ struct DraftTextTests {
 
         #expect(attached.fileExtension == "png")
         #expect(NSImage(data: attached.data) != nil)
+    }
+
+    @Test func pasteIsEnabledForAScreenshotOnTheClipboard() {
+        let view = ConversationTextView(usingTextLayoutManager: false)
+        view.isRichText = true
+        view.importsGraphics = false
+
+        #expect(view.readablePasteboardTypes.contains(.png))
+        #expect(view.readablePasteboardTypes.contains(.tiff))
+    }
+
+    @Test(arguments: [(nil, 1), ("https://example.com/cat.png", 1), ("Some text around a picture", 0)] as [(String?, Int)])
+    func aPictureWinsUnlessRealTextCameWithIt(text: String?, expected: Int) throws {
+        let pasteboard = NSPasteboard(name: NSPasteboard.Name("kelpie-test-\(UUID().uuidString)"))
+        defer { pasteboard.releaseGlobally() }
+        pasteboard.clearContents()
+        try pasteboard.setData(#require(Self.png()), forType: .png)
+        if let text { pasteboard.setString(text, forType: .string) }
+
+        #expect(DraftImage.read(from: pasteboard).count == expected)
+    }
+
+    private static func png() -> Data? {
+        let image = NSImage(size: NSSize(width: 4, height: 4), flipped: false) { rect in
+            NSColor.blue.setFill()
+            rect.fill()
+            return true
+        }
+        return image.tiffRepresentation.flatMap { NSBitmapImageRep(data: $0)?.representation(using: .png, properties: [:]) }
     }
 }

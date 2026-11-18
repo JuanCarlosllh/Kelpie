@@ -40,7 +40,7 @@ struct ConversationField: NSViewRepresentable {
         textView.isHorizontallyResizable = false
         textView.autoresizingMask = [.width]
         textView.typingAttributes = DraftText.attributes
-        textView.registerForDraggedTypes([.fileURL, .png, .tiff])
+        textView.registerForDraggedTypes(DraftImage.pasteboardTypes)
         textView.setAccessibilityLabel("Message the orchestrator")
         textView.textStorage?.setAttributedString(DraftText.attributed(text))
         context.coordinator.shown = text
@@ -158,6 +158,11 @@ final class ConversationTextView: NSTextView {
         guard abs(size.width - lastWidth) > 0.5 else { return }
         lastWidth = size.width
         field?.measure(self)
+    }
+
+    /// AppKit enables Paste only for these types, and without images a screenshot on the clipboard pastes nothing.
+    override var readablePasteboardTypes: [NSPasteboard.PasteboardType] {
+        super.readablePasteboardTypes + DraftImage.pasteboardTypes
     }
 
     override func paste(_: Any?) {
