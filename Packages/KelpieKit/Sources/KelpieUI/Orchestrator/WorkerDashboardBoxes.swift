@@ -12,11 +12,11 @@ struct ApprovalBox: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Image(systemName: "hand.raised.fill").foregroundStyle(.orange).accessibilityHidden(true)
-                Text("Approval").font(.callout.weight(.semibold))
-                Text(approval.summary).font(.callout).lineLimit(isRoomy ? nil : 4).textSelection(.enabled)
-            }
+            WaitingText.make(symbol: "hand.raised.fill", label: "Approval", text: approval.summary)
+                .font(.callout)
+                .lineLimit(isRoomy ? nil : 4)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
             controls {
                 TextField("Note for the orchestrator, optional", text: $note)
                     .textFieldStyle(.roundedBorder)
@@ -61,11 +61,9 @@ struct StallBox: View {
     var body: some View {
         let controls = AnyLayout.controls(for: model.workerPlacement)
         return controls {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Image(systemName: "exclamationmark.arrow.circlepath").foregroundStyle(.orange).accessibilityHidden(true)
-                Text("Stalled").font(.callout.weight(.semibold))
-                Text("Nothing moved it on after its turn ended.").font(.callout).foregroundStyle(.secondary)
-            }
+            WaitingText.make(symbol: "exclamationmark.arrow.circlepath", label: "Stalled", text: "Nothing moved it on after its turn ended.", isSecondary: true)
+                .font(.callout)
+                .frame(maxWidth: .infinity, alignment: .leading)
             Button("Nudge Orchestrator") { model.nudgeOrchestrator(about: terminal, worker: worker, ended: ended) }
                 .buttonStyle(.bordered)
                 .tint(.attentionButton)
@@ -175,8 +173,7 @@ struct WaitingLine: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Image(systemName: symbol).foregroundStyle(.attention).accessibilityHidden(true)
-            Text("\(Text(label).fontWeight(.semibold)) \(text)")
+            WaitingText.make(symbol: symbol, label: label, text: text)
                 .font(.callout)
                 .lineLimit(2)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -217,5 +214,13 @@ struct WaitingLine: View {
         case .question: "Answer…"
         case .approval: "Review…"
         }
+    }
+}
+
+/// The icon and the label sit inside the paragraph, so a wrapped line starts at the left edge rather than under the label.
+enum WaitingText {
+    static func make(symbol: String, label: String, text: String, isSecondary: Bool = false) -> Text {
+        let body = isSecondary ? Text(text).foregroundStyle(.secondary) : Text(text)
+        return Text("\(Text(Image(systemName: symbol)).foregroundStyle(.attention)) \(Text(label).fontWeight(.semibold)) \(body)")
     }
 }
