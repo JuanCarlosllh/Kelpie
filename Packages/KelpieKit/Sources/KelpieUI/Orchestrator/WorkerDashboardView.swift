@@ -109,8 +109,6 @@ struct WorkerDashboardView: View {
 }
 
 struct WorkerRowView: View {
-    private static let indent = 23.0
-
     let row: WorkerRow
     let model: WorkspaceModel
     @State private var isHovered = false
@@ -118,15 +116,15 @@ struct WorkerRowView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             opener
-            WorkerChips(space: space, model: model).padding(.leading, Self.indent)
+            WorkerChips(space: space, model: model)
             if let waitingOn = row.waitingOn {
-                WaitingLine(.question(waitingOn)) { model.previewWorker(row.id, tab: .activity) }.padding(.leading, Self.indent)
+                WaitingLine(.question(waitingOn)) { model.previewWorker(row.id, tab: .activity) }
             }
             if let approval = row.approval {
-                WaitingLine(.approval(approval)) { model.previewWorker(row.id, tab: .activity) }.padding(.leading, Self.indent)
+                WaitingLine(.approval(approval)) { model.previewWorker(row.id, tab: .activity) }
             }
             if row.stalled != nil, let ended = row.since {
-                StallBox(terminal: row.id, worker: title.lead, ended: ended, model: model).padding(.leading, Self.indent)
+                StallBox(terminal: row.id, worker: title.lead, ended: ended, model: model)
             }
         }
         .padding(.horizontal, 10)
@@ -160,34 +158,32 @@ struct WorkerRowView: View {
         return Button {
             if NSEvent.modifierFlags.contains(.command) { model.selectAgent(row.id) } else { model.previewWorker(row.id) }
         } label: {
-            HStack(alignment: .top, spacing: 10) {
-                stateIcon.padding(.top, 2)
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(title.lead)
-                            .font(.callout.monospaced().weight(.bold))
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                        if let summary = title.summary, !isBeside { Text(summary).font(.callout.weight(.semibold)).lineLimit(1) }
-                        Spacer(minLength: 4)
-                        age
-                    }
-                    if let summary = title.summary, isBeside { Text(summary).font(.callout.weight(.semibold)).lineLimit(1) }
-                    HStack(spacing: 6) {
-                        Circle().fill(colour).frame(width: 7, height: 7)
-                        Text(worker.project).lineLimit(1)
-                        if let branch = title.branch { Text(branch).monospaced().lineLimit(1).truncationMode(.middle) }
-                        if let progress, !isBeside { tag(progress) }
-                    }
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    if let progress, isBeside { tag(progress) }
-                    if row.waitingOn == nil {
-                        Text(worker.lastMessageLine ?? "No finished turn yet")
-                            .font(.callout)
-                            .foregroundStyle(worker.lastMessageLine == nil ? .tertiary : .secondary)
-                            .lineLimit(isBeside ? 2 : 1)
-                    }
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    stateIcon.alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
+                    Text(title.lead)
+                        .font(.callout.monospaced().weight(.bold))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    if let summary = title.summary, !isBeside { Text(summary).font(.callout.weight(.semibold)).lineLimit(1) }
+                    Spacer(minLength: 4)
+                    age
+                }
+                if let summary = title.summary, isBeside { Text(summary).font(.callout.weight(.semibold)).lineLimit(1) }
+                HStack(spacing: 6) {
+                    Circle().fill(colour).frame(width: 7, height: 7)
+                    Text(worker.project).lineLimit(1)
+                    if let branch = title.branch { Text(branch).monospaced().lineLimit(1).truncationMode(.middle) }
+                    if let progress, !isBeside { tag(progress) }
+                }
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                if let progress, isBeside { tag(progress) }
+                if row.waitingOn == nil {
+                    Text(worker.lastMessageLine ?? "No finished turn yet")
+                        .font(.callout)
+                        .foregroundStyle(worker.lastMessageLine == nil ? .tertiary : .secondary)
+                        .lineLimit(isBeside ? 2 : 1)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
