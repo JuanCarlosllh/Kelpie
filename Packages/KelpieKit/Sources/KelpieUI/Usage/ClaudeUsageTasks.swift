@@ -81,6 +81,12 @@ final class ClaudeUsageTasks {
         activityRead = now
     }
 
+    /// The aliases at once without a reader, and the last two weeks of session files with one.
+    func modelSuggestions(now: Date = .now) async -> [String] {
+        let uses = await reader?.uses(since: now.addingTimeInterval(-14 * 24 * 3600)) ?? []
+        return ClaudeModels.suggestions(recent: uses)
+    }
+
     func snapshot(popover: Int?) -> ClaudeUsageSnapshot {
         ClaudeUsageSnapshot(
             isShown: visibility.isShown, usage: refresh.usage, updatedAt: refresh.updatedAt, problem: refresh.error?.description, popover: popover,

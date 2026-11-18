@@ -33,6 +33,10 @@ extension WorkspaceModel {
         (try? window?.workflows()) ?? []
     }
 
+    func modelsForForm() async -> [String] {
+        await window?.claudeUsage.modelSuggestions() ?? ClaudeModels.aliases
+    }
+
     func handOverWorker(_ arguments: [String: String]) async throws {
         _ = try await window?.registry.run(CommandDescriptor.handOverWorker.id, arguments: arguments)
     }

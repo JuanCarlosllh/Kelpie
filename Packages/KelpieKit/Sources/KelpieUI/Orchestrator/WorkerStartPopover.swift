@@ -5,6 +5,7 @@ import SwiftUI
 struct WorkerStartPopover: View {
     @Bindable var model: WorkspaceModel
     @State private var workflows: [Workflow] = []
+    @State private var models = ClaudeModels.aliases
     @State private var problem: String?
     @State private var isStarting = false
 
@@ -37,7 +38,7 @@ struct WorkerStartPopover: View {
                 }
                 GridRow {
                     label("Model")
-                    TextField("Model", text: $model.workerForm.model, prompt: Text("Your Claude Code default")).labelsHidden()
+                    ModelComboBox(text: $model.workerForm.model, suggestions: models, placeholder: "Your Claude Code default")
                 }
                 GridRow(alignment: .top) {
                     label("Prompt")
@@ -106,6 +107,7 @@ struct WorkerStartPopover: View {
 
     private func load() {
         workflows = model.workflowsForForm()
+        Task { models = await model.modelsForForm() }
         if !model.projects.contains(where: { $0.folder == model.workerForm.project }) { model.workerForm.project = model.projects.first?.folder ?? "" }
     }
 
