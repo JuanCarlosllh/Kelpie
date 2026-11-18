@@ -18,7 +18,7 @@ struct OrchestratorLaunchTests {
             "--plugin-dir", plugin,
             "--plugin-dir", workflows,
             "--append-system-prompt-file", plugin + "/system-prompt.md",
-            "--disallowedTools", "Edit,MultiEdit,Write,NotebookEdit",
+            "--disallowedTools", "Edit,Write,NotebookEdit",
         ]
     }
 
@@ -26,6 +26,17 @@ struct OrchestratorLaunchTests {
         let command = ClaudeCode.orchestratorCommand(program: "claude", resources: resources, workflows: workflows)
 
         #expect(command == (["claude"] + flags).map(ShellWords.quoted).joined(separator: " "))
+    }
+
+    /// The user's `settings.local.json` may turn the sandbox on, and only command-line settings outrank it.
+    @Test func anOrchestratorThatSkipsPermissionsAlsoLeavesTheSandboxAndKeepsBothOnResume() {
+        let skipping = ["--dangerously-skip-permissions", "--settings", #"{"sandbox":{"enabled":false}}"#]
+
+        let command = ClaudeCode.orchestratorCommand(program: "claude", resources: resources, workflows: workflows, skipsPermissions: true)
+        let options = ClaudeCode.options(from: ["claude"] + skipping + flags)
+
+        #expect(command == (["claude"] + skipping + flags).map(ShellWords.quoted).joined(separator: " "))
+        #expect(options == skipping + flags)
     }
 
     @Test func anotherProgramStandsInForClaude() {

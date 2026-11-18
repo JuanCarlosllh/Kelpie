@@ -15,6 +15,18 @@ public extension SettingDescriptor {
         note: "Starts new workers with --dangerously-skip-permissions, so they run every tool without asking. Only you can turn this on.",
         fallback: .bool(false),
     )
+    static let skipOrchestratorPermissions = SettingDescriptor(
+        key: "orchestrator.skip-orchestrator-permissions", title: "Skip orchestrator permissions and sandbox",
+        keywords: ["yolo", "dangerously", "bypass", "prompts", "approval", "sandbox"], section: .orchestrator, group: "Session", kind: .toggle,
+        note: "Starts new orchestrator sessions with --dangerously-skip-permissions and no sandbox, so its shell reaches the network and the main socket.",
+        fallback: .bool(false),
+    )
+}
+
+public enum OrchestratorPermissions {
+    public static func skipped(_ values: SettingValues) -> Bool {
+        values.resolved(.skipOrchestratorPermissions) == .bool(true)
+    }
 }
 
 public enum WorkerPermissions {

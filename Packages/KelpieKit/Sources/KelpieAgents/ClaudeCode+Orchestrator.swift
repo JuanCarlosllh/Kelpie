@@ -7,13 +7,15 @@ public extension ClaudeCode {
     /// Stands in for `claude` in the orchestrator, so `make smoke` needs no Claude login.
     static let orchestratorProgramKey = "KELPIE_ORCHESTRATOR_CLAUDE"
     /// The system prompt also forbids editing through the shell, which no tool list can stop.
-    static let editingTools = ["Edit", "MultiEdit", "Write", "NotebookEdit"]
+    static let editingTools = ["Edit", "Write", "NotebookEdit"]
+    /// Command-line settings outrank the user's `settings.local.json`, which may turn the sandbox on.
+    static let unsandboxed = #"{"sandbox":{"enabled":false}}"#
 
     /// Every flag is one `options(from:)` keeps, so the resume of the orchestrator loads the same plugins and prompt.
-    static func orchestratorCommand(program: String, resources: String, workflows: String) -> String {
+    static func orchestratorCommand(program: String, resources: String, workflows: String, skipsPermissions: Bool = false) -> String {
         let plugin = "\(resources)/\(orchestratorPluginFolder)"
-        let words = [
-            program,
+        let skipping = skipsPermissions ? ["--dangerously-skip-permissions", "--settings", unsandboxed] : []
+        let words = [program] + skipping + [
             "--plugin-dir", plugin,
             "--plugin-dir", workflows,
             "--append-system-prompt-file", "\(plugin)/\(orchestratorPromptFile)",

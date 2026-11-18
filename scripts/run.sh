@@ -6,6 +6,10 @@ app="$(cd "$1" && pwd -P)"
 socket="${KELPIE_SOCKET:-$(scripts/socket-path.sh)}"
 
 scripts/stop.sh "$app"
+# open passes its environment on, and Claude Code saves no transcript in a session that inherits these markers.
+if [[ -n "${CLAUDECODE:-}" ]]; then
+    unset CLAUDECODE AI_AGENT CLAUDE_PID CLAUDE_EFFORT GIT_EDITOR $(compgen -e | grep '^CLAUDE_CODE_')
+fi
 launched="$(date +%s)"
 flags=(-n)
 # A person at a terminal wants the window; an agent or a script must not take the focus.

@@ -24,12 +24,13 @@ public final class OrchestratorFolder: OrchestratorPreparing {
     public let folder: String
     public let workflowsFolder: String
     public let socket: String
-    private let command: String
+    private let command: () -> String
     private let tools: String
     private let worker: (WorkerAgent) -> String
 
     public init(
-        folder: String, workflows: String, socket: String, command: String, tools: String = "", worker: @escaping (WorkerAgent) -> String = { _ in "" },
+        folder: String, workflows: String, socket: String, command: @escaping () -> String, tools: String = "",
+        worker: @escaping (WorkerAgent) -> String = { _ in "" },
     ) {
         self.folder = folder
         workflowsFolder = workflows
@@ -97,7 +98,7 @@ public final class OrchestratorFolder: OrchestratorPreparing {
             throw .folderNotWritable
         }
         _ = try prepareWorkflows()
-        return TerminalLaunch.resuming(command, in: folder).reaching(access)
+        return TerminalLaunch.resuming(command(), in: folder).reaching(access)
     }
 
     /// Kelpie owns the plugin, whose skills are the workflows folder, so a resume with its `--plugin-dir` loads new workflows too.

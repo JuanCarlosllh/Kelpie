@@ -72,9 +72,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         folder: Self.orchestratorFolder,
         workflows: OrchestratorFolder.resolveWorkflows(environment: Self.environment, home: NSHomeDirectory()),
         socket: Self.orchestratorSocket?.value ?? "",
-        command: ClaudeCode.orchestratorCommand(
-            program: Self.claude, resources: Bundle.main.resourcePath ?? "", workflows: OrchestratorFolder.workflowsPlugin(in: Self.orchestratorFolder),
-        ),
+        command: { [settings] in
+            ClaudeCode.orchestratorCommand(
+                program: Self.claude, resources: Bundle.main.resourcePath ?? "", workflows: OrchestratorFolder.workflowsPlugin(in: Self.orchestratorFolder),
+                skipsPermissions: OrchestratorPermissions.skipped(settings.model.values),
+            )
+        },
         tools: Bundle.main.bundlePath + "/Contents/Helpers",
         worker: { [settings] in
             ClaudeCode.workerCommand(

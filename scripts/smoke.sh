@@ -920,7 +920,7 @@ wait_state '.orchestrator.terminals | length' 1 "opening the orchestrator did no
 orchestrator_terminal="$(state '.orchestrator.terminals[0]')"
 [[ "$(state '.orchestrator.isSelected')" == true && "$(state '.windows[0].title')" == Orchestrator ]] || fail "the orchestrator is not the selected space"
 wait_text "$orchestrator_terminal" "/Contents/Resources/kelpie-orchestrator-plugin --plugin-dir $KELPIE_ORCHESTRATOR/.kelpie/workflows-plugin --append-system-prompt-file "
-wait_text "$orchestrator_terminal" "/kelpie-orchestrator-plugin/system-prompt.md --disallowedTools Edit,MultiEdit,Write,NotebookEdit=end"
+wait_text "$orchestrator_terminal" "/kelpie-orchestrator-plugin/system-prompt.md --disallowedTools Edit,Write,NotebookEdit=end"
 orchestrator_record="$KELPIE_SESSIONS/$(session_of "$orchestrator_terminal").json"
 [[ "$(jq -r .folder "$orchestrator_record")" == "$(cd "$KELPIE_ORCHESTRATOR" && pwd -P)" ]] || fail "the orchestrator did not start in its own folder"
 orchestrator_settings="$KELPIE_ORCHESTRATOR/.claude/settings.json"

@@ -5,7 +5,7 @@ description: Kelpie's orchestration commands. Load before your first `kelpie` co
 
 # Kelpie orchestration commands
 
-You reach Kelpie only through `kelpie`. Run it by that name, with no path, no `--socket` and no `KELPIE_SOCKET`, because your sandbox reaches only your own socket. A result is one JSON line on stdout. An error is JSON on stderr with a non-zero exit, and its message names the cause. `kelpie <command> --help` lists a command's arguments.
+You reach Kelpie only through `kelpie`. Run it by that name, with no path, no `--socket` and no `KELPIE_SOCKET`, because Kelpie gave you your own socket and the main one is the user's. A result is one JSON line on stdout. An error is JSON on stderr with a non-zero exit, and its message names the cause. `kelpie <command> --help` lists a command's arguments.
 
 A worker is named by its `terminal` number. Every command that takes a terminal acts only on the workers you own, and fails for any other with "not a worker of the orchestrator".
 

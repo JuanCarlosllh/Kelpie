@@ -23,6 +23,13 @@ struct WorkerRosterTests {
         #expect(BuiltInSettings.descriptor("orchestrator.skip-worker-permissions")?.section == .orchestrator)
     }
 
+    @Test func theOrchestratorAsksForPermissionsUntilTheUserTurnsTheSettingOn() throws {
+        #expect(!OrchestratorPermissions.skipped(SettingValues()))
+        #expect(try OrchestratorPermissions.skipped(SettingValues().setting("orchestrator.skip-orchestrator-permissions", to: "true")))
+        #expect(try !(OrchestratorPermissions.skipped(SettingValues().setting("orchestrator.skip-worker-permissions", to: "true"))))
+        #expect(BuiltInSettings.descriptor("orchestrator.skip-orchestrator-permissions")?.section == .orchestrator)
+    }
+
     @Test func aStartBelowTheCapGetsAPlace() throws {
         var roster = WorkerRoster([worker("aaaaaaaaaaaa")])
 
