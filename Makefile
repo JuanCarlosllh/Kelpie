@@ -7,7 +7,11 @@ DERIVED := build/DerivedData
 APP := $(DERIVED)/Build/Products/Debug/Kelpie.app
 # Tree-sitter reparses on every keystroke, and its C code at -O0 takes 300 ms for a 500 KB file.
 OPTIMIZE_C := -Xcc -O2
-XCODEBUILD := xcodebuild -project Kelpie.xcodeproj -scheme Kelpie -configuration Debug GCC_OPTIMIZATION_LEVEL=2 \
+-include local.mk
+KELPIE_SIGN_IDENTITY ?= -
+# A self-signed identity has no Team ID, so the hardened runtime refuses a separate debug dylib.
+SIGN := KELPIE_SIGN_IDENTITY='$(KELPIE_SIGN_IDENTITY)' ENABLE_DEBUG_DYLIB=NO
+XCODEBUILD := xcodebuild -project Kelpie.xcodeproj -scheme Kelpie -configuration Debug GCC_OPTIMIZATION_LEVEL=2 $(SIGN) \
 	-derivedDataPath $(DERIVED) -destination 'platform=macOS,arch=arm64'
 # Its own folder, so a release build never replaces the files of the running debug app.
 RELEASE := build/Release
@@ -48,7 +52,7 @@ stop:
 	scripts/stop.sh $(APP)
 
 install: generate
-	set -o pipefail; xcodebuild -project Kelpie.xcodeproj -scheme Kelpie -configuration Release ARCHS=arm64 \
+	set -o pipefail; xcodebuild -project Kelpie.xcodeproj -scheme Kelpie -configuration Release ARCHS=arm64 $(SIGN) \
 		-derivedDataPath $(RELEASE) -clonedSourcePackagesDirPath $(DERIVED)/SourcePackages \
 		-destination 'platform=macOS,arch=arm64' build | xcbeautify --quiet
 	rsync -a --delete $(RELEASE_APP)/ $(INSTALLED)/

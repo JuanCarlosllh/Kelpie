@@ -52,7 +52,8 @@ targets:
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.developer-tools
         ENABLE_HARDENED_RUNTIME: YES
         CODE_SIGN_STYLE: Manual
-        CODE_SIGN_IDENTITY: "-"
+        KELPIE_SIGN_IDENTITY: "-"
+        CODE_SIGN_IDENTITY: $(KELPIE_SIGN_IDENTITY)
         DEVELOPMENT_TEAM: ""
       configs:
         Debug:

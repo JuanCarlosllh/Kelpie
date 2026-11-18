@@ -146,6 +146,7 @@ Every user action is a command in `CommandRegistry`. Menus, shortcuts and the so
 - `NSWindow(contentViewController:)` builds the SwiftUI body inside `MainWindow.init`, before `model.window` is set. Views call `WorkspaceModel` methods, never closures stored on the model, or a button keeps a stale action.
 - SwiftFormat removes `self.` inside `Logger` interpolations, and Swift 6 then fails to compile. Read the property into a local first.
 - Debug ad-hoc signatures carry `get-task-allow` but not the hardened-runtime flag. Recheck this when release signing lands.
+- macOS ties a Desktop, Documents or Downloads grant to the code signature. An ad-hoc signature changes with each build, so programs in the terminals bring the prompts back. Put `KELPIE_SIGN_IDENTITY = <name>` from `security find-identity -v -p codesigning` in the gitignored `local.mk`, and the build signs the app and its helpers with it.
 - Ghostty's own crash handler catches crashes, so `scripts/crash.sh` finds nothing. Files land in `~/.local/state/ghostty/crash/`. Attach lldb for a backtrace.
 - Ghostty keeps the keys it binds, so a menu key never fires from a terminal. `kelpie.ghostty` unbinds ⌘, and ⌘⇧, for Settings, and ⌘R and ⌥⌘I for the browser. Unbind a new menu key there too.
 - Ghostty reads `GHOSTTY_RESOURCES_DIR` once in `ghostty_init`. The app finds its themes through the bundled terminfo, but `swift test` has no bundle, so `make test` exports the variable. A bare `swift test` fails the named theme loads.
