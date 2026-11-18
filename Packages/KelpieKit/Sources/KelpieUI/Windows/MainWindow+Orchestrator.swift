@@ -52,7 +52,7 @@ extension MainWindow {
     func startOrchestrator() async throws {
         guard let orchestration, orchestratorTerminals().isEmpty else { return }
         let launch = try orchestration.folder.prepare()
-        _ = try await start(launch, in: .orchestrator, pane: nil) { id in workspace.attach(id, to: .orchestrator) }
+        _ = try await start(launch, in: .orchestrator, pane: nil, orchestrator: true) { id in workspace.attachOrchestrator(id) }
     }
 
     func orchestratorTerminals() -> [TerminalID] {

@@ -60,6 +60,8 @@ final class TerminalStack: NSView {
         let direction: SplitDirection
     }
 
+    private var showsStrips = true
+
     init(model: WorkspaceModel) {
         self.model = model
         super.init(frame: .zero)
@@ -82,11 +84,13 @@ final class TerminalStack: NSView {
         addSubview(view, positioned: .below, relativeTo: nil)
     }
 
-    func show(_ layout: PaneLayout, views: [TabID: NSView], takesFocus: Bool, guest: Guest? = nil, covers: Bool = false) {
+    /// `strips` false, as in the orchestrator's space, draws its one terminal without a tab strip.
+    func show(_ layout: PaneLayout, views: [TabID: NSView], takesFocus: Bool, guest: Guest? = nil, covers: Bool = false, strips: Bool = true) {
         panes = layout
         self.views = views
         self.guest = guest
         self.covers = covers
+        showsStrips = strips
         arrange(takesFocus: takesFocus)
     }
 
@@ -116,14 +120,14 @@ final class TerminalStack: NSView {
         arrangeCover(in: regions.panes)
         for pane in panes.panes where !covers {
             guard let rect = frames.panes[pane.id] else { continue }
-            let (top, rest) = split(rect)
-            strip(for: pane.id).frame = backingAlignedRect(top, options: .alignAllEdgesNearest)
+            let (top, rest) = showsStrips ? split(rect) : (.zero, rect)
+            if showsStrips { strip(for: pane.id).frame = backingAlignedRect(top, options: .alignAllEdgesNearest) }
             guard let view = views[pane.selected] else { continue }
             view.frame = backingAlignedRect(rest, options: .alignAllEdgesNearest)
             view.isHidden = false
             shown.append(view)
         }
-        for (id, strip) in strips where covers || frames.panes[id] == nil {
+        for (id, strip) in strips where covers || !showsStrips || frames.panes[id] == nil {
             strip.removeFromSuperview()
             strips[id] = nil
         }

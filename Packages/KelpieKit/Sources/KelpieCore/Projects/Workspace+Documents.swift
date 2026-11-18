@@ -50,6 +50,7 @@ public extension Workspace {
     /// A browser that a terminal link opens lands as a review would, beside that terminal.
     mutating func openBrowser(_ id: TabID, beside terminal: TabID) throws(CommandError) {
         guard let space = space(of: terminal) else { throw .invalidArguments("no tab \(terminal.rawValue)") }
+        guard space != .orchestrator else { return attach(id, to: .scratchpad) }
         try openForReview(id, in: space, splitting: layout(of: space).pane(of: terminal)?.id)
     }
 

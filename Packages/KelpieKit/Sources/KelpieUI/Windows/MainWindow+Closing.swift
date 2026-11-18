@@ -11,7 +11,9 @@ extension MainWindow {
         guard force || found.isEmpty else { throw .running(CloseRisk.summary(found)) }
     }
 
+    /// Closing the orchestrator's terminal ends its conversation, so it asks as New Session does.
     func confirmClose(_ id: TabID) {
+        guard workspace.space(of: id) != .orchestrator else { return confirmNewOrchestratorSession() }
         confirmEnding(.closeTerminal, ["terminal": String(id.rawValue)], ending: [id]) { found in
             CloseText.tab(title(of: id), found[0].risk)
         }

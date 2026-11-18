@@ -116,7 +116,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
     }
 
     public var startFolder: String {
-        workspace.startFolder(of: workspace.selected, home: home)
+        workspace.startFolder(of: workspace.host(workspace.selected), home: home)
     }
 
     public func show() {
@@ -258,7 +258,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         let keepsSidebarFocus = model.sidebarHasFocus && workspace.selected != model.selected
         stack.show(
             layout, views: tabs.views(of: layout.terminals), takesFocus: !keepsSidebarFocus && !controlPanel.isShown, guest: previewGuest(),
-            covers: coversOrchestrator,
+            covers: coversOrchestrator, strips: workspace.selected != .orchestrator,
         )
         followConversation()
         if !controlPanel.isShown { window.show(WindowTitle(of: workspace.selected, in: workspace)) }
@@ -311,7 +311,7 @@ public extension MainWindow {
 
     func startFolder(for pane: PaneID?) throws(CommandError) -> String {
         guard let pane else { return startFolder }
-        return try workspace.startFolder(of: space(holding: pane), home: home)
+        return try workspace.startFolder(of: workspace.host(space(holding: pane)), home: home)
     }
 
     func open(_ launch: TerminalLaunch, in pane: PaneID) async throws -> TerminalID {

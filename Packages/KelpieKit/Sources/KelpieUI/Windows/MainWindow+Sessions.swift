@@ -8,6 +8,10 @@ extension MainWindow {
     public func restore() async {
         window.contentView?.layoutSubtreeIfNeeded()
         let scrolls = workspace.migrateReviews()
+        let orchestratorTabs = workspace.terminals(in: .orchestrator)
+        if let kept = orchestratorTabs.first(where: { restoredTerminals[$0]?.agent != nil }) ?? orchestratorTabs.first {
+            workspace.keepOnlyOrchestrator(kept)
+        }
         for space in allSpaces {
             let layout = workspace.layout(of: space)
             for pane in layout.panes {
@@ -126,12 +130,16 @@ extension MainWindow {
     }
 
     /// The tab is placed and saved before the relay starts, so no host can run that the layout does not know.
+    /// A tab asked for in the orchestrator's space starts in the Scratchpad, which then shows it. Only `orchestrator` starts there.
     func start(
         _ launch: TerminalLaunch,
-        in space: Space,
-        pane: PaneID?,
+        in requested: Space,
+        pane requestedPane: PaneID?,
+        orchestrator: Bool = false,
         place: (TerminalID) throws(TerminalError) -> Void,
     ) async throws(TerminalError) -> TerminalID {
+        let space = orchestrator ? requested : workspace.host(requested)
+        let pane = space == requested ? requestedPane : nil
         guard workspace.contains(space) else { throw .spaceRemoved }
         if let pane, workspace.space(of: pane) != space { throw .paneRemoved }
         let (id, session) = workspace.newTerminal()
@@ -141,6 +149,7 @@ extension MainWindow {
             workspace.detach(id)
             throw error
         }
+        if space != requested { try? workspace.selectTerminal(id) }
         saveLayout(now: true)
         let layout = workspace.layout(of: space)
         let frame = layout.pane(of: id).flatMap { stack.frame(for: $0.id, in: layout) }
