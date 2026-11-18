@@ -120,11 +120,11 @@ struct WorkerRowView: View {
             opener
             WorkerChips(space: space, model: model).padding(.leading, Self.indent)
             if let waitingOn = row.waitingOn {
-                AgentPromptCard(prompt: AgentPrompt(terminal: row.id, detail: waitingOn, asker: .worker), model: model, showsTitle: false)
-                    .padding(.leading, Self.indent)
+                WaitingLine(.question(waitingOn)) { model.previewWorker(row.id, tab: .activity) }.padding(.leading, Self.indent)
             }
-            if let approval = row
-                .approval { ApprovalBox(terminal: row.id, approval: approval, model: model).padding(.leading, Self.indent).id(approval.raised) }
+            if let approval = row.approval {
+                WaitingLine(.approval(approval)) { model.previewWorker(row.id, tab: .activity) }.padding(.leading, Self.indent)
+            }
             if row.stalled != nil, let ended = row.since {
                 StallBox(terminal: row.id, worker: title.lead, ended: ended, model: model).padding(.leading, Self.indent)
             }

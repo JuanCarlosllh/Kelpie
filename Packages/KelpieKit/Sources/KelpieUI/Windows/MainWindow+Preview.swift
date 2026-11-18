@@ -51,6 +51,7 @@ extension MainWindow {
               let snapshot = snapshot(of: worker) else { return nil }
         let preview = WorkerPreview(
             terminal: snapshot.terminal, worker: snapshot, activity: worker.activity ?? [], waitingOn: agents.live[snapshot.terminal]?.waitingOn,
+            approval: worker.approval,
         )
         return .worker(preview, model.previewTab)
     }

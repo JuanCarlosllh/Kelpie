@@ -7,6 +7,7 @@ struct WorkerPreview: Equatable {
     let worker: WorkerSnapshot
     let activity: [ActivityEntry]
     let waitingOn: AgentDetail?
+    var approval: PendingApproval?
 
     var prompt: AgentPrompt? {
         waitingOn.map { AgentPrompt(terminal: terminal, detail: $0, asker: .worker) }
@@ -36,6 +37,11 @@ struct WorkerPreviewView: View {
                 case let .worker(worker, tab):
                     workerHeader(worker, tab: tab)
                     if tab == .activity {
+                        if let approval = worker.approval {
+                            ApprovalBox(terminal: worker.terminal, approval: approval, model: model, isRoomy: true)
+                                .padding(10)
+                                .id(approval.raised)
+                        }
                         PreviewPromptSlot(prompt: worker.prompt, model: model)
                         ActivityTimeline(entries: worker.activity)
                     }

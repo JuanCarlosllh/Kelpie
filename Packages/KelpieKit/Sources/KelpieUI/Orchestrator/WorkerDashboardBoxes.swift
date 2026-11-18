@@ -6,6 +6,8 @@ struct ApprovalBox: View {
     let terminal: TerminalID
     let approval: PendingApproval
     let model: WorkspaceModel
+    /// In the preview the summary shows whole, and the note field takes the width.
+    var isRoomy = false
     @State private var note = ""
 
     var body: some View {
@@ -13,13 +15,13 @@ struct ApprovalBox: View {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Image(systemName: "hand.raised.fill").foregroundStyle(.orange).accessibilityHidden(true)
                 Text("Approval").font(.callout.weight(.semibold))
-                Text(approval.summary).font(.callout).lineLimit(4).textSelection(.enabled)
+                Text(approval.summary).font(.callout).lineLimit(isRoomy ? nil : 4).textSelection(.enabled)
             }
             controls {
                 TextField("Note for the orchestrator, optional", text: $note)
                     .textFieldStyle(.roundedBorder)
                     .controlSize(.small)
-                    .frame(maxWidth: 360)
+                    .frame(maxWidth: isRoomy ? .infinity : 360)
                 HStack(spacing: 6) {
                     Button("Grant") { decide(granted: true) }
                         .buttonStyle(.borderedProminent)
@@ -153,5 +155,67 @@ private extension AnyLayout {
     /// A column is too narrow for a box's field and buttons on one line.
     static func controls(for placement: WorkerPlacement) -> AnyLayout {
         placement.isBeside ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 6))
+    }
+}
+
+/// What a worker in Needs You waits on, in one or two lines. The preview shows it whole with its answers.
+struct WaitingLine: View {
+    enum Wait {
+        case question(AgentDetail)
+        case approval(PendingApproval)
+    }
+
+    let wait: Wait
+    let open: () -> Void
+
+    init(_ wait: Wait, open: @escaping () -> Void) {
+        self.wait = wait
+        self.open = open
+    }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Image(systemName: symbol).foregroundStyle(.attention).accessibilityHidden(true)
+            Text("\(Text(label).fontWeight(.semibold)) \(text)")
+                .font(.callout)
+                .lineLimit(2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button(button, action: open)
+                .buttonStyle(.borderedProminent)
+                .tint(.attentionButton)
+                .controlSize(.small)
+                .help("Show it whole in the preview, with its answers")
+        }
+        .padding(8)
+        .background(Color.orange.opacity(0.12), in: .rect(cornerRadius: 7, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+
+    private var symbol: String {
+        switch wait {
+        case .question: "questionmark.bubble.fill"
+        case .approval: "hand.raised.fill"
+        }
+    }
+
+    private var label: String {
+        switch wait {
+        case let .question(detail): detail.choices?.kind == .permission ? "Permission" : "Asks"
+        case .approval: "Approval"
+        }
+    }
+
+    private var text: String {
+        switch wait {
+        case let .question(detail): detail.question ?? [detail.tool, detail.target].compactMap(\.self).joined(separator: " · ")
+        case let .approval(approval): approval.summary
+        }
+    }
+
+    private var button: String {
+        switch wait {
+        case .question: "Answer…"
+        case .approval: "Review…"
+        }
     }
 }
