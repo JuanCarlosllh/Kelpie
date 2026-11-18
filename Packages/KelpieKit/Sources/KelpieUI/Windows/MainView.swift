@@ -83,6 +83,7 @@ public final class WorkspaceModel {
     var orchestratorView = OrchestratorView.conversation
     var conversation = ConversationState.notStarted
     var conversationDraft = ""
+    var conversationImages: [DraftImage] = []
     var outbox = Outbox()
     var orchestratorPrompt: AgentPrompt?
     var conversationFailure: String?

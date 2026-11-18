@@ -1,3 +1,5 @@
+import Foundation
+
 public enum OrchestratorError: Error, Equatable, CustomStringConvertible {
     case folderNotWritable
 
@@ -22,4 +24,6 @@ public protocol OrchestratorPreparing: AnyObject {
     /// Creates the workflows folder and the plugin that loads it into the orchestrator, and returns the folder.
     func prepareWorkflows() throws(OrchestratorError) -> String
     func workflows() throws(OrchestratorError) -> [Workflow]
+    /// Saves an image the user attached inside the folder, where Claude Code reads it with no prompt, and returns its path.
+    func saveImage(_ data: Data, fileExtension: String) throws(OrchestratorError) -> String
 }

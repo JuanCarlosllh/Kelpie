@@ -63,6 +63,15 @@ extension MainWindow {
         Log.orchestrator.info("sent the user's message to the orchestrator")
     }
 
+    func saveOrchestratorImages(_ images: [DraftImage]) throws(CommandError) -> [String] {
+        guard let orchestration else { throw .invalidArguments("the orchestrator has not started") }
+        do {
+            return try images.map { image throws(OrchestratorError) in try orchestration.folder.saveImage(image.data, fileExtension: image.fileExtension) }
+        } catch {
+            throw .invalidArguments("the image could not be saved, \(error.description)")
+        }
+    }
+
     func interruptOrchestrator() throws {
         let (terminal, session) = try orchestratorAgent()
         guard let steer = AgentSteer.interrupt(agents.live[terminal]) else { return }

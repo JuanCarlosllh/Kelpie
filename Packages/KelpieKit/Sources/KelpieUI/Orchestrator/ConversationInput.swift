@@ -4,8 +4,8 @@ import SwiftUI
 /// The user types to the orchestrator here, never into its hidden terminal, so Kelpie's own typing collides with nothing.
 struct ConversationInput: View {
     let model: WorkspaceModel
-    @FocusState private var isFocused: Bool
-    @State private var selection: TextSelection?
+    @State private var isFocused = false
+    @State private var fieldHeight: CGFloat = 16
 
     private var state: AgentState? {
         model.orchestratorAgent
@@ -16,30 +16,21 @@ struct ConversationInput: View {
     }
 
     private var canSend: Bool {
-        state != nil && state != .waiting && !model.conversationDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let hasText = !model.conversationDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        return state != nil && state != .waiting && (hasText || !model.conversationImages.isEmpty)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            TextField(placeholder, text: Bindable(model).conversationDraft, selection: $selection, axis: .vertical)
-                .textFieldStyle(.plain)
-                .lineLimit(1 ... 8)
-                .focused($isFocused)
-                .disabled(state == nil)
-                .onKeyPress(.return, phases: .down) { press in
-                    guard !press.modifiers.contains(.shift) else {
-                        breakLine()
-                        return .handled
-                    }
-                    send()
-                    return .handled
-                }
-                .onKeyPress(.escape) {
-                    guard canInterrupt else { return .ignored }
-                    model.run(.interruptOrchestrator)
-                    return .handled
-                }
-                .accessibilityLabel("Message the orchestrator")
+            if !model.conversationImages.isEmpty { attachedImages }
+            ConversationField(
+                text: model.conversationDraft, placeholder: placeholder, isEnabled: state != nil, height: $fieldHeight, isFocused: $isFocused,
+                onChange: { model.conversationDraft = $0 },
+                onImages: { model.conversationImages += $0 },
+                onReturn: send,
+                onEscape: { if canInterrupt { model.run(.interruptOrchestrator) } },
+            )
+            .frame(height: fieldHeight)
             HStack(spacing: 8) {
                 Text(hint)
                     .font(.caption)
@@ -62,7 +53,18 @@ struct ConversationInput: View {
         .readingColumn()
         .padding(.bottom, 14)
         .padding(.top, 6)
-        .onAppear { isFocused = true }
+    }
+
+    private var attachedImages: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                ForEach(model.conversationImages) { image in
+                    AttachedImage(image: image) { model.conversationImages.removeAll { $0.id == image.id } }
+                }
+            }
+            .padding(.vertical, 2)
+        }
+        .scrollIndicators(.never)
     }
 
     private var placeholder: String {
@@ -76,41 +78,52 @@ struct ConversationInput: View {
         return "Return sends. Shift-Return adds a line."
     }
 
-    private func breakLine() {
-        var range: Range<String.Index>?
-        if case let .selection(selected) = selection?.indices { range = selected }
-        let typed = DraftNewline.insert(into: model.conversationDraft, replacing: range)
-        model.conversationDraft = typed.text
-        selection = TextSelection(insertionPoint: typed.caret)
-    }
-
     private func send() {
         guard canSend else { return }
-        let text = model.conversationDraft
         model.conversationFailure = nil
-        model.sendToOrchestrator(text)
+        model.sendToOrchestrator(model.conversationDraft, images: model.conversationImages)
     }
 }
 
-enum DraftNewline {
-    /// Without a caret, as before the field is first clicked, the break goes at the end.
-    static func insert(into text: String, replacing range: Range<String.Index>?) -> (text: String, caret: String.Index) {
-        let range = range ?? text.endIndex ..< text.endIndex
-        var typed = text
-        typed.replaceSubrange(range, with: "\n")
-        let offset = text.distance(from: text.startIndex, to: range.lowerBound) + 1
-        return (typed, typed.index(typed.startIndex, offsetBy: offset))
+/// A thumbnail of an image the draft carries, with a button that takes it off.
+private struct AttachedImage: View {
+    let image: DraftImage
+    let remove: () -> Void
+
+    var body: some View {
+        Image(nsImage: image.preview)
+            .resizable()
+            .scaledToFill()
+            .frame(width: 56, height: 56)
+            .clipShape(.rect(cornerRadius: 6, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Color.primary.opacity(0.15)))
+            .overlay(alignment: .topTrailing) {
+                Button(action: remove) {
+                    Image(systemName: "xmark.circle.fill")
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(.white, .black.opacity(0.6))
+                        .font(.system(size: 14))
+                }
+                .buttonStyle(.plain)
+                .padding(3)
+                .help("Remove Image")
+                .accessibilityLabel("Remove image")
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Attached image")
     }
 }
 
 extension WorkspaceModel {
-    /// The draft clears only once the host took the text, so a refusal keeps what the user wrote under the field.
-    func sendToOrchestrator(_ text: String) {
-        guard let registry = window?.registry else { return }
+    /// The draft clears only once the host took the text, so a refusal keeps what the user wrote and attached.
+    func sendToOrchestrator(_ text: String, images: [DraftImage] = []) {
+        guard let window else { return }
         Task {
             do {
-                _ = try await registry.run(CommandDescriptor.sendToOrchestrator.id, arguments: ["text": text])
+                let message = try MessageImages.compose(text, images: window.saveOrchestratorImages(images))
+                _ = try await window.registry.run(CommandDescriptor.sendToOrchestrator.id, arguments: ["text": message])
                 conversationDraft = ""
+                conversationImages = []
             } catch {
                 conversationFailure = (error as? CommandError)?.reason ?? error.localizedDescription
             }

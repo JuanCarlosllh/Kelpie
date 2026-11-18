@@ -217,4 +217,14 @@ struct OrchestratorFolderTests {
     func workflowsComeFromTheEnvironmentOrOneFolderSharedByEveryBuild(environment: [String: String], expected: String) {
         #expect(OrchestratorFolder.resolveWorkflows(environment: environment, home: "/Users/me") == expected)
     }
+
+    /// Claude Code reads a file inside its folder with no prompt, so an attached image goes there.
+    @Test func anAttachedImageIsSavedInsideTheFolder() throws {
+        let orchestrator = OrchestratorFolder(folder: folder, workflows: workflows, socket: socket, command: "claude")
+
+        let path = try orchestrator.saveImage(Data([1, 2, 3]), fileExtension: "png")
+
+        #expect(path.hasPrefix(folder + "/images/") && path.hasSuffix(".png"))
+        #expect(try Data(contentsOf: URL(fileURLWithPath: path)) == Data([1, 2, 3]))
+    }
 }

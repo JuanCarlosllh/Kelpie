@@ -35,4 +35,13 @@ struct ReplyLinksTests {
     @Test func aNameInsideALinkIsNoMention() {
         #expect(found("https://example.com/test/readme") == ["web: https://example.com/test/readme"])
     }
+
+    @Test func aLongLinkKeepsItsHostAndLastPart() throws {
+        let issue = try #require(URL(string: "https://yourdomain.atlassian.net/browse/ACME-12345"))
+        let deep = try #require(URL(string: "https://yourdomain.atlassian.net/jira/software/projects/ACME/boards/12"))
+
+        #expect(ReplyLinks.title(of: issue) == "yourdomain.atlassian.net/browse/ACME-12345")
+        #expect(ReplyLinks.title(of: deep) == "yourdomain.atlassian.net/…/12")
+        #expect(try ReplyLinks.title(of: #require(URL(string: "http://127.0.0.1:14319/"))) == "127.0.0.1:14319")
+    }
 }
