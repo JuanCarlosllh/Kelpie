@@ -8,6 +8,6 @@
 
 - [ ] New Worker opens as a sheet, from the header button and the menu item alike. Not done on purpose: docs/features/orchestrator.md records that the form is a popover because AppKit refuses to quit while a window holds a sheet
 - [x] Start stays the default button and Cancel the cancel button, and a note says which required field is empty while Start is disabled
-- [x] New Worktree is already a sheet on the window. Its field now has a visible label, "Name or issue"
+- [ ] New Worktree opens as a sheet with a labelled branch field, instead of an alert with a text field. Partly done: it stays an alert sheet, whose field now has the visible label "Name or issue". A custom sheet would rebuild the issue lookup the alert hosts
 - [x] Both forms keep their current validation and failure messages
-- [x] docs/features/orchestrator.md describes the missing note
+- [x] docs/features/orchestrator.md describes the missing note, and worktrees.md the labelled prompt

@@ -23,7 +23,7 @@ struct ApprovalBox: View {
                 HStack(spacing: 6) {
                     Button("Grant") { decide(granted: true) }
                         .buttonStyle(.borderedProminent)
-                        .tint(.orange)
+                        .tint(.attentionButton)
                         .controlSize(.small)
                         .help("Let the worker move on, and tell the orchestrator")
                     Button("Refuse") { decide(granted: false) }
@@ -66,7 +66,7 @@ struct StallBox: View {
             }
             Button("Nudge Orchestrator") { model.nudgeOrchestrator(about: terminal, worker: worker, ended: ended) }
                 .buttonStyle(.bordered)
-                .tint(.orange)
+                .tint(.attentionButton)
                 .controlSize(.small)
                 .disabled(!model.isOrchestratorRunning)
                 .help(model.isOrchestratorRunning ? "Ask the orchestrator to move this worker on" : "The orchestrator has not started")
@@ -104,7 +104,7 @@ struct CloneBox: View {
                 HStack(spacing: 6) {
                     Button("Clone", action: clone)
                         .buttonStyle(.borderedProminent)
-                        .tint(.orange)
+                        .tint(.attentionButton)
                         .controlSize(.small)
                         .disabled(isCloning)
                         .help("Clone the repository into the projects folder of Settings > Orchestrator and add it as a project")

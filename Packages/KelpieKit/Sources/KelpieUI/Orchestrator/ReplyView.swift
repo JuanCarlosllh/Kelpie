@@ -137,7 +137,7 @@ struct ReplyInline {
     private nonisolated static let workerScheme = "kelpie-worker"
 
     let model: WorkspaceModel
-    var attention: Color = .orange
+    let attention: Color
 
     nonisolated static func worker(in url: URL) -> TerminalID? {
         guard url.scheme == workerScheme, let number = url.host.flatMap(Int.init) else { return nil }

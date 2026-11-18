@@ -42,6 +42,11 @@ struct StatusPaletteTests {
         #expect(contrast(increased.ink, increased.fill) > contrast(standard.ink, standard.fill))
     }
 
+    /// A prominent orange button draws its title in white, which system orange fails at about 2:1.
+    @Test func theAttentionButtonFillReadsUnderWhiteText() {
+        #expect(contrast(.hex(0xFFFFFF), StatusPalette.attentionButton) >= 4.5)
+    }
+
     /// The orange of a "needs you" label sits on the window, not on glass, and is text.
     @Test(arguments: [false, true], [false, true])
     func orangeTextReadsOnTheWindow(isDark: Bool, increasedContrast: Bool) {

@@ -37,8 +37,7 @@ struct PullRequestBadge: View {
 
 extension StatusTint {
     func color(isDark: Bool, increasedContrast: Bool) -> Color {
-        let rgb = StatusPalette.foreground(self, isDark: isDark, increasedContrast: increasedContrast)
-        return Color(.sRGB, red: rgb.red, green: rgb.green, blue: rgb.blue)
+        Color(StatusPalette.foreground(self, isDark: isDark, increasedContrast: increasedContrast))
     }
 }
 

@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** done
+**Status:** done, with two criteria left out
 
 - [ ] The toolbar can be customized. Not done on purpose: the toolbar's tracking separators place the window buttons in the sidebar and Review Branch before the inspector, as docs/features/window.md describes, and a user who removed one would break that layout
 - [ ] Help opens Kelpie's documentation. Not done: Kelpie has no published documentation to open, and the Help menu's search already finds every menu command

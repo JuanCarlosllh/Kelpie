@@ -26,6 +26,8 @@ struct AgentPromptCard: View {
     let prompt: AgentPrompt
     let model: WorkspaceModel
     var showsTitle = true
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         let detail = prompt.detail
@@ -63,7 +65,10 @@ struct AgentPromptCard: View {
         }
         Button("Open Terminal") { openTerminal() }
             .buttonStyle(detail.choices == nil ? AnyPrimitiveButtonStyle(.borderedProminent) : AnyPrimitiveButtonStyle(.link))
-            .tint(.orange)
+            .tint(detail.choices == nil ? Color.attentionButton : StatusTint.orange.color(
+                isDark: colorScheme == .dark,
+                increasedContrast: contrast == .increased,
+            ))
     }
 
     private func openTerminal() {
@@ -82,7 +87,7 @@ struct AgentPromptCard: View {
         }
         .help("Answer \(label), as key \(index + 1) does in the agent's terminal")
         if index == 0 {
-            button.buttonStyle(.borderedProminent).tint(.orange)
+            button.buttonStyle(.borderedProminent).tint(.attentionButton)
         } else {
             button.buttonStyle(.bordered)
         }

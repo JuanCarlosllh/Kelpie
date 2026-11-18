@@ -7,7 +7,7 @@
 **Status:** done
 
 - [x] The menu holds Interrupt, Show Conversation, Show Terminal, New Worker…, New Orchestrator Session…, and Grant, Refuse and Nudge Orchestrator for the selected worker
-- [x] Interrupt answers Command-period in the orchestrator's space, and Escape in the conversation's input
+- [x] Interrupt answers Command-period, and Escape in the conversation's input. Changed: Command-period acts only in the orchestrator's space, so it never stops the orchestrator from a worker's terminal
 - [x] New Worker… has a shortcut, and Show Conversation and Show Terminal have shortcuts
 - [x] Grant, Refuse and Nudge are disabled when the selected worker has no approval or is not stalled
 - [x] The worker row's context menu gains Show Worktree, which today only Command-click reaches

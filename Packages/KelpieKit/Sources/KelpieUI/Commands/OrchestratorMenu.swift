@@ -26,9 +26,9 @@ struct OrchestratorMenu: Commands {
             }
             .keyboardShortcut(".")
             Divider()
-            Button("Grant Approval") { decide(granted: true) }
+            Button(CommandDescriptor.grantApproval.title) { decide(granted: true) }
                 .disabled(previewed?.approval == nil)
-            Button("Refuse Approval") { decide(granted: false) }
+            Button(CommandDescriptor.refuseApproval.title) { decide(granted: false) }
                 .disabled(previewed?.approval == nil)
             Button("Nudge Orchestrator") { nudge() }
                 .disabled(previewed?.stalled == nil || !model.isOrchestratorRunning)

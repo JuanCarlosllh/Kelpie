@@ -20,6 +20,9 @@ public enum StatusPalette {
         }
     }
 
+    /// The fill of a prominent orange button, dark enough for its white title in both appearances.
+    public static let attentionButton = RGB.hex(0xB35C00)
+
     /// The filled orange capsule of a count that waits on the user. Its number is dark, since white on orange reads at about 2:1.
     public static func attentionBadge(isDark: Bool, increasedContrast: Bool) -> (fill: RGB, ink: RGB) {
         switch (isDark, increasedContrast) {

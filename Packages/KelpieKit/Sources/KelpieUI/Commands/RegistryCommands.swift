@@ -66,7 +66,7 @@ public struct RegistryCommands: Commands {
                 .keyboardShortcut("i", modifiers: [.command, .option])
             Divider()
             Button(CommandDescriptor.zoomInBrowser.title) { window().browserFromMenu(.zoomInBrowser) }
-                .keyboardShortcut("+")
+                .keyboardShortcut("=")
             Button(CommandDescriptor.zoomOutBrowser.title) { window().browserFromMenu(.zoomOutBrowser) }
                 .keyboardShortcut("-")
             Button(CommandDescriptor.actualSizeBrowser.title) { window().browserFromMenu(.actualSizeBrowser) }

@@ -8,6 +8,15 @@ struct AttentionInk: ShapeStyle {
     }
 }
 
+extension Color {
+    init(_ rgb: RGB) {
+        self.init(.sRGB, red: rgb.red, green: rgb.green, blue: rgb.blue)
+    }
+
+    /// The tint of a prominent orange button, under its white title.
+    static let attentionButton = Color(StatusPalette.attentionButton)
+}
+
 extension ShapeStyle where Self == AttentionInk {
     static var attention: AttentionInk {
         AttentionInk()
@@ -27,10 +36,10 @@ private struct AttentionBadge: ViewModifier {
 
     func body(content: Content) -> some View {
         let badge = StatusPalette.attentionBadge(isDark: colorScheme == .dark, increasedContrast: contrast == .increased)
-        let ink = Color(.sRGB, red: badge.ink.red, green: badge.ink.green, blue: badge.ink.blue)
+        let ink = Color(badge.ink)
         content
             .foregroundStyle(ink)
-            .background(Color(.sRGB, red: badge.fill.red, green: badge.fill.green, blue: badge.fill.blue), in: .capsule)
+            .background(Color(badge.fill), in: .capsule)
             .overlay {
                 if contrast == .increased { Capsule().strokeBorder(ink, lineWidth: 1) }
             }

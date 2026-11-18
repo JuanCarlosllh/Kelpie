@@ -119,7 +119,7 @@ struct AgentCardView: View {
             } else {
                 Button("Open Terminal") { model.selectAgent(card.id) }
                     .buttonStyle(.borderedProminent)
-                    .tint(.orange)
+                    .tint(.attentionButton)
                     .controlSize(.small)
             }
         case .running:
@@ -224,7 +224,7 @@ private struct AnswerButtons: View {
         .help("Answer \(label) in the terminal of \(card.title), as key \(index + 1) does")
         .accessibilityLabel("Answer \(label) for \(card.title)")
         if index == 0 {
-            base.buttonStyle(.borderedProminent).tint(.orange)
+            base.buttonStyle(.borderedProminent).tint(.attentionButton)
         } else {
             base.buttonStyle(.bordered)
         }
