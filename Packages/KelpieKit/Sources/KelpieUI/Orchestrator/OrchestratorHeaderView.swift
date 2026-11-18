@@ -1,10 +1,6 @@
 import KelpieCore
 import SwiftUI
 
-extension Color {
-    static let orchestrator = Color(nsColor: .systemIndigo)
-}
-
 /// The band across the orchestrator's space that says which mode the user is in.
 struct OrchestratorHeaderView: View {
     let model: WorkspaceModel
@@ -17,10 +13,8 @@ struct OrchestratorHeaderView: View {
         let header = header
         HStack(spacing: 12) {
             Image(systemName: "point.3.connected.trianglepath.dotted")
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 26, height: 26)
-                .background(Color.orchestrator, in: .rect(cornerRadius: 7, style: .continuous))
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
             Text("Orchestrator").font(.headline).fixedSize()
             state(header)
@@ -50,8 +44,6 @@ struct OrchestratorHeaderView: View {
         .controlSize(.small)
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
-        .background(Color.orchestrator.opacity(0.16))
-        .overlay(alignment: .bottom) { Color.orchestrator.opacity(0.6).frame(height: 1) }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Orchestrator")
     }
@@ -64,7 +56,7 @@ struct OrchestratorHeaderView: View {
         .font(.callout)
         .padding(.horizontal, 8)
         .padding(.vertical, 2)
-        .background(Color.orchestrator.opacity(0.22), in: .capsule)
+        .background(.quaternary, in: .capsule)
     }
 
     private func capacity(_ header: OrchestratorHeader) -> some View {
@@ -72,7 +64,7 @@ struct OrchestratorHeaderView: View {
             HStack(spacing: 2) {
                 ForEach(Array(header.slots.enumerated()), id: \.offset) { _, filled in
                     RoundedRectangle(cornerRadius: 1.5)
-                        .fill(filled ? Color.orchestrator : Color.orchestrator.opacity(0.25))
+                        .fill(filled ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary))
                         .frame(width: 5, height: 13)
                 }
             }
@@ -100,7 +92,6 @@ struct OrchestratorHeaderView: View {
             Label(CommandDescriptor.showWorkerForm.title, systemImage: "plus")
         }
         .buttonStyle(.borderedProminent)
-        .tint(.orchestrator)
         .help("Start a worker on a prompt and hand it to the orchestrator")
         .popover(isPresented: Bindable(model).isWorkerFormShown, arrowEdge: .bottom) { WorkerStartPopover(model: model) }
     }

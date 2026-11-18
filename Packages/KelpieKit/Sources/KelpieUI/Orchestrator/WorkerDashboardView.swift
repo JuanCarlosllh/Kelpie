@@ -130,12 +130,7 @@ struct WorkerRowView: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(background, in: .rect(cornerRadius: 8, style: .continuous))
-        .overlay {
-            if model.preview?.terminal == row.id {
-                RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.orchestrator, lineWidth: 1.5)
-            }
-        }
+        .background(Color.workerRow(isSelected: model.preview?.terminal == row.id, isHovered: isHovered), in: .rect(cornerRadius: 8, style: .continuous))
         .onHover { isHovered = $0 }
     }
 
@@ -235,8 +230,8 @@ struct WorkerRowView: View {
             .lineLimit(1)
             .padding(.horizontal, 6)
             .padding(.vertical, 1)
-            .foregroundStyle(Color.orchestrator)
-            .background(Color.orchestrator.opacity(0.14), in: .rect(cornerRadius: 5, style: .continuous))
+            .foregroundStyle(.secondary)
+            .background(Color.primary.opacity(0.07), in: .rect(cornerRadius: 5, style: .continuous))
     }
 
     /// Such as "kit › review", or only the step when the worker started without a workflow.
@@ -249,15 +244,17 @@ struct WorkerRowView: View {
         model.projectColour(model.projects.first { $0.name == row.worker.project }?.id)
     }
 
-    private var background: Color {
-        if row.group == .needsYou { return .orange.opacity(isHovered ? 0.18 : 0.12) }
-        return isHovered ? Color.primary.opacity(0.07) : Color(nsColor: .controlBackgroundColor)
-    }
-
     private func spokenLabel(_ title: WorkerTitle) -> String {
         let worker = row.worker
         let parts = [title.spoken, worker.project, worker.agent?.spokenName ?? "no agent", progress, worker.lastMessageLine]
         return parts.compactMap(\.self).joined(separator: ", ")
+    }
+}
+
+extension Color {
+    static func workerRow(isSelected: Bool, isHovered: Bool) -> Color {
+        if isSelected { return Color(nsColor: .unemphasizedSelectedContentBackgroundColor) }
+        return isHovered ? Color.primary.opacity(0.07) : Color(nsColor: .controlBackgroundColor)
     }
 }
 

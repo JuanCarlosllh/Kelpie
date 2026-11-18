@@ -50,8 +50,8 @@ struct AgentPromptCard: View {
         }
         .padding(showsTitle ? 12 : 9)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.orange.opacity(0.12), in: .rect(cornerRadius: 10, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.orange.opacity(0.5)))
+        .background(Color(nsColor: .controlBackgroundColor), in: .rect(cornerRadius: 10, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.orange.opacity(0.55)))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(String(prompt.title.prefix(1)) + prompt.title.dropFirst().lowercased())
     }

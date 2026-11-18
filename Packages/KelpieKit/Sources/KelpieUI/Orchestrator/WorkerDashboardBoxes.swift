@@ -124,9 +124,10 @@ struct CloneBox: View {
                 }
             }
         }
-        .padding(8)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.orange.opacity(0.12), in: .rect(cornerRadius: 7, style: .continuous))
+        .background(Color(nsColor: .controlBackgroundColor), in: .rect(cornerRadius: 8, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Clone request: \(request.url)")
     }

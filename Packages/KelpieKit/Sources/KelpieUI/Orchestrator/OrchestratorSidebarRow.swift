@@ -6,23 +6,19 @@ struct OrchestratorSidebarRow: View {
     let header: OrchestratorHeader
     @Environment(\.backgroundProminence) private var prominence
 
-    /// On the selected row the fill is already indigo, so the marks take the row's foreground.
-    private var ink: Color {
-        prominence == .increased ? .white.opacity(0.3) : .orchestrator
-    }
-
     var body: some View {
         HStack(spacing: 6) {
             Label {
                 Text("Orchestrator")
             } icon: {
                 Image(systemName: "point.3.connected.trianglepath.dotted")
-                    .foregroundStyle(prominence == .increased ? AnyShapeStyle(.foreground) : AnyShapeStyle(Color.orchestrator))
             }
             Spacer(minLength: 4)
             if let agent = header.agent { AgentStateIcon(state: agent) }
             if header.workers > 0 {
-                count(header.workers, spoken: "\(header.workers) workers").foregroundStyle(.white).background(ink, in: .capsule)
+                count(header.workers, spoken: "\(header.workers) workers")
+                    .foregroundStyle(.secondary)
+                    .background(prominence == .increased ? Color.white.opacity(0.25) : Color.primary.opacity(0.08), in: .capsule)
             }
             if header.needsYou > 0 { count(header.needsYou, spoken: "\(header.needsYou) need you").attentionBadge() }
         }

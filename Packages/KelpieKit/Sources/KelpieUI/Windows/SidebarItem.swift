@@ -3,8 +3,6 @@ import SwiftUI
 struct SidebarItem<Content: View>: View {
     let isSelected: Bool
     let isEmphasized: Bool
-    /// A row that stands for a mode, such as the orchestrator's, is selected in the mode's colour.
-    var tint: Color?
     @ViewBuilder let content: Content
 
     var body: some View {
@@ -21,9 +19,6 @@ struct SidebarItem<Content: View>: View {
     }
 
     private var fill: Color {
-        if isSelected, let tint {
-            return isEmphasized ? tint : tint.opacity(0.28)
-        }
         if isSelected {
             return Color(nsColor: isEmphasized ? .selectedContentBackgroundColor : .unemphasizedSelectedContentBackgroundColor)
         }

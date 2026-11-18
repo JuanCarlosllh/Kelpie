@@ -38,8 +38,6 @@ struct AgentCardView: View {
             .background {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .fill(Color(nsColor: .controlBackgroundColor))
-                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(card.space == .orchestrator ? Color.orchestrator.opacity(0.16) : .clear))
             }
             .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(border, lineWidth: isSelected ? 2 : 1))
             .shadow(color: .black.opacity(0.08), radius: 4, y: 2)

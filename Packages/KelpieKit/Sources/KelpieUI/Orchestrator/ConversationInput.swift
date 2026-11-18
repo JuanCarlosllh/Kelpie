@@ -51,7 +51,6 @@ struct ConversationInput: View {
                     .help("Stop the orchestrator's turn, as Escape here and Command-period do")
                 Button("Send", action: send)
                     .buttonStyle(.borderedProminent)
-                    .tint(.orchestrator)
                     .disabled(!canSend)
             }
             .controlSize(.small)
@@ -59,8 +58,8 @@ struct ConversationInput: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
         .background(Color(nsColor: .controlBackgroundColor), in: .rect(cornerRadius: 10, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(isFocused ? Color.orchestrator : Color.primary.opacity(0.15)))
-        .padding(.horizontal, 14)
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(isFocused ? Color.accentColor : Color.primary.opacity(0.15)))
+        .readingColumn()
         .padding(.bottom, 14)
         .padding(.top, 6)
         .onAppear { isFocused = true }

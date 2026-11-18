@@ -11,10 +11,10 @@ struct WorkerMark: View {
                 .font(.system(size: 10, weight: .semibold))
             if let step { Text(step).font(.caption2.weight(.medium)).lineLimit(1) }
         }
-        .foregroundStyle(Color.orchestrator)
+        .foregroundStyle(.secondary)
         .padding(.horizontal, 5)
         .padding(.vertical, 1)
-        .background(Color.orchestrator.opacity(0.14), in: .rect(cornerRadius: 5, style: .continuous))
+        .background(Color.primary.opacity(0.07), in: .rect(cornerRadius: 5, style: .continuous))
         .fixedSize()
         .help(step.map { "A worker of the orchestrator, in step \($0)" } ?? "A worker of the orchestrator")
         .accessibilityElement()

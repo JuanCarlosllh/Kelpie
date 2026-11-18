@@ -52,7 +52,7 @@ struct WorkerPreviewView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .background(Color(nsColor: .windowBackgroundColor))
-            .overlay(alignment: .leading) { Color.orchestrator.opacity(0.6).frame(width: 1) }
+            .overlay(alignment: .leading) { Color(nsColor: .separatorColor).frame(width: 1) }
         }
     }
 
@@ -124,7 +124,7 @@ struct WorkerPreviewView: View {
     private func label(_ text: String) -> some View {
         Text(text)
             .font(.caption2.weight(.bold))
-            .foregroundStyle(Color.orchestrator)
+            .foregroundStyle(.secondary)
             .fixedSize()
     }
 
@@ -143,7 +143,7 @@ private extension View {
         padding(.horizontal, 12)
             .padding(.top, 10)
             .frame(maxWidth: .infinity, minHeight: WorkerPreviewView.headerHeight, maxHeight: WorkerPreviewView.headerHeight, alignment: .topLeading)
-            .background(Color.orchestrator.opacity(0.12))
+            .overlay(alignment: .bottom) { Divider() }
     }
 }
 
@@ -158,7 +158,7 @@ struct PreviewPromptSlot: View {
                 .padding(10)
                 .frame(maxWidth: .infinity)
                 .background(Color(nsColor: .windowBackgroundColor))
-                .overlay(alignment: .leading) { Color.orchestrator.opacity(0.6).frame(width: 1) }
+                .overlay(alignment: .leading) { Color(nsColor: .separatorColor).frame(width: 1) }
         }
     }
 }
@@ -226,10 +226,10 @@ private extension ActivityEntry.Actor {
 
     var tint: Color {
         switch self {
-        case .you: .orange
-        case .orchestrator: .orchestrator
-        case .worker: .blue
-        case .kelpie: .secondary
+        case .you: .accentColor
+        case .orchestrator: .primary
+        case .worker: .secondary
+        case .kelpie: Color(nsColor: .tertiaryLabelColor)
         }
     }
 }

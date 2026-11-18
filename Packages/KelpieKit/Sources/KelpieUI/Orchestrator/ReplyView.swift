@@ -18,7 +18,6 @@ struct ReplyView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .tint(Color.orchestrator)
         .environment(\.openURL, OpenURLAction { url in
             guard let terminal = ReplyInline.worker(in: url) else { return .systemAction }
             model.previewWorker(terminal)
@@ -51,7 +50,7 @@ private struct ReplyBlockView: View {
             CodeBlockView(language: language, code: code)
         case let .quote(text):
             HStack(spacing: 10) {
-                Color.orchestrator.opacity(0.5).frame(width: 3)
+                Color.primary.opacity(0.15).frame(width: 3)
                 line(text).foregroundStyle(.secondary)
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -186,7 +185,7 @@ struct ReplyInline {
             return AttributedString(text)
         }
         let needsYou = row.group == .needsYou
-        var chip = link(url, title: text, tint: (needsYou ? Color.orange : Color.orchestrator).opacity(0.16))
+        var chip = link(url, title: text, tint: needsYou ? Color.orange.opacity(0.16) : Color.primary.opacity(0.07))
         chip.inlinePresentationIntent = .stronglyEmphasized
         let jira = model.jiraIssue(of: .worktree(row.worker.worktree))
         if !labelled {
@@ -202,7 +201,7 @@ struct ReplyInline {
     private func pullRequest(_ url: URL, number: Int) -> AttributedString {
         let known = model.workerRows.lazy.compactMap { model.pullRequest(of: .worktree($0.worker.worktree)) }
             .first { $0.number == number && $0.url.path.trimmingCharacters(in: ["/"]) == url.path.trimmingCharacters(in: ["/"]) }
-        var chip = link(url, title: "#\(number)", tint: Color.orchestrator.opacity(0.12))
+        var chip = link(url, title: "#\(number)", tint: Color.primary.opacity(0.07))
         chip.inlinePresentationIntent = .stronglyEmphasized
         if let known { chip += Self.suffix(known.status.label, colour: .secondary) }
         return chip

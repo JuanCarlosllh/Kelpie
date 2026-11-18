@@ -23,17 +23,20 @@ enum ConversationState: Equatable {
 
 /// The orchestrator's conversation, drawn from its transcript, as `docs/adr/0006` decides. Activity lives in the preview instead.
 struct ConversationView: View {
+    /// Lines past this width get hard to follow, so a wide window centres the conversation instead of stretching it.
+    static let readingWidth: CGFloat = 760
+
     let model: WorkspaceModel
 
     var body: some View {
         VStack(spacing: 0) {
             content.frame(maxWidth: .infinity, maxHeight: .infinity)
             if listedItems == nil, hasTail {
-                VStack(alignment: .leading, spacing: 14) { tail }.padding(.horizontal, 20).padding(.bottom, 8)
+                VStack(alignment: .leading, spacing: 14) { tail }.readingColumn().padding(.bottom, 8)
             }
             ConversationInput(model: model)
         }
-        .background(Color(nsColor: .textBackgroundColor).opacity(0.5))
+        .background(Color.conversation)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Conversation")
     }
@@ -98,7 +101,7 @@ struct ConversationView: View {
                     }
                     tail
                 }
-                .padding(.horizontal, 20)
+                .readingColumn()
                 .padding(.vertical, 16)
                 Color.clear.frame(height: 1).id("end")
             }
@@ -129,7 +132,7 @@ private struct UserBubble: View {
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
                     .foregroundStyle(.white)
-                    .background(Color.orchestrator, in: UnevenRoundedRectangle(
+                    .background(Color.accentColor, in: UnevenRoundedRectangle(
                         topLeadingRadius: 12, bottomLeadingRadius: 12, bottomTrailingRadius: 4, topTrailingRadius: 12, style: .continuous,
                     ))
                     .opacity(pending == nil ? 1 : 0.7)
@@ -145,20 +148,19 @@ private struct UserBubble: View {
     }
 }
 
-/// A turning arc and the time the turn has run, so the user sees that the orchestrator works between replies.
-/// The arc turns in Core Animation, so only the time redraws, once a second.
+/// A spinner and the time the turn has run, so the user sees that the orchestrator works between replies.
 private struct ThinkingRow: View {
     let since: Date
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             HStack(spacing: 6) {
-                RunningArc(size: 11, color: .orchestrator).frame(width: 14, height: 11)
+                ProgressView().controlSize(.mini)
                 Text("Thinking…")
                 Text(AgentBoard.age(from: since, to: context.date)).foregroundStyle(.secondary).monospacedDigit()
             }
             .font(.callout.weight(.medium))
-            .foregroundStyle(Color.orchestrator)
+            .foregroundStyle(.secondary)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("The orchestrator is thinking")
         }
@@ -207,6 +209,24 @@ private struct ConversationRow: View {
         }
         let count = calls.count == 1 ? "Used 1 tool" : "Used \(calls.count) tools"
         return "\(count) · \(names.prefix(3).joined(separator: ", "))"
+    }
+}
+
+extension Color {
+    /// A shade lighter than the window in both appearances, so the conversation stands apart from the columns beside it.
+    static let conversation = Color(nsColor: NSColor(name: nil) { appearance in
+        if appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua {
+            return NSColor.windowBackgroundColor.blended(withFraction: 0.04, of: .white) ?? .windowBackgroundColor
+        }
+        return .textBackgroundColor
+    })
+}
+
+extension View {
+    func readingColumn() -> some View {
+        frame(maxWidth: ConversationView.readingWidth, alignment: .leading)
+            .padding(.horizontal, 20)
+            .frame(maxWidth: .infinity)
     }
 }
 
