@@ -73,6 +73,7 @@ final class HostLoop {
     static let flushTimer: UInt = 2
     static let reapTimer: UInt = 3
     static let submitTimer: UInt = 4
+    static let panelTimer: UInt = 5
 
     let options: SessionHostOptions
     let queue: KQueue
@@ -90,6 +91,9 @@ final class HostLoop {
     var foregroundGroup: pid_t = 0
     var pendingInput: [UInt8] = []
     var pendingSubmit: [UInt8]?
+    /// A message held back while the agent panel switches back to the main agent.
+    var pendingMessage: String?
+    var panelKeys = 0
     var exitCode: Int32?
     var ending = false
     var exitWhenFlushed = false
@@ -156,17 +160,24 @@ final class HostLoop {
         cleanUp()
     }
 
+    private func timerFired(_ ident: UInt, buffer: inout [UInt8]) {
+        switch ident {
+        case Self.killTimer: signalChildren(SIGKILL)
+        case Self.submitTimer: submit()
+        case Self.panelTimer: typeToMainAgent()
+        case Self.reapTimer:
+            reapIfExited(buffer: &buffer)
+            checkForeground(rescan: true)
+        default: done = true
+        }
+    }
+
     private func handle(_ event: kevent, buffer: inout [UInt8]) {
         switch Int32(event.filter) {
         case EVFILT_SIGNAL: beginEnd()
         case EVFILT_PROC where event.ident == UInt(child): childExited(buffer: &buffer)
         case EVFILT_PROC: agentExited(pid_t(event.ident))
-        case EVFILT_TIMER where event.ident == Self.killTimer: signalChildren(SIGKILL)
-        case EVFILT_TIMER where event.ident == Self.submitTimer: submit()
-        case EVFILT_TIMER where event.ident == Self.reapTimer:
-            reapIfExited(buffer: &buffer)
-            checkForeground(rescan: true)
-        case EVFILT_TIMER: done = true
+        case EVFILT_TIMER: timerFired(event.ident, buffer: &buffer)
         case EVFILT_READ: readable(Int32(event.ident), buffer: &buffer)
         case EVFILT_WRITE: writable(Int32(event.ident))
         default: break
