@@ -38,11 +38,25 @@ public enum ConversationItem: Equatable, Sendable {
     case reply(String, Date?)
     /// The tools run between two replies, collapsed into one line that expands.
     case tools([ToolCall])
+    case subagent(SubagentRun)
+}
+
+/// An item with an id that survives the read window sliding past earlier lines, and a reply's blocks parsed once off the main actor.
+public struct ConversationEntry: Equatable, Sendable, Identifiable {
+    public let id: String
+    public internal(set) var item: ConversationItem
+    public let blocks: [MarkdownBlock]
+
+    public init(id: String, item: ConversationItem, blocks: [MarkdownBlock] = []) {
+        self.id = id
+        self.item = item
+        self.blocks = blocks
+    }
 }
 
 /// What the user and the orchestrator say to each other, read from the orchestrator's transcript, as `docs/adr/0006` decides.
 public enum Conversation {
-    public static func items(from lines: [Data]) -> [ConversationItem] {
+    public static func entries(from lines: [Data]) -> [ConversationEntry] {
         var builder = ConversationBuilder()
         for data in lines {
             guard let line = try? JSONDecoder().decode(TranscriptEntry.self, from: data), line.isSidechain != true else { continue }
@@ -74,55 +88,121 @@ public enum Conversation {
 
 /// Tool calls wait until a reply or a user message ends their run, so they collapse into one item.
 private struct ConversationBuilder {
-    private var items: [ConversationItem] = []
+    private static let agentTools: Set<String> = ["Agent", "Task"]
+
+    private var items: [ConversationEntry] = []
+    private var ids: Set<String> = []
     private var tools: [ToolCall] = []
+    private var toolsID: String?
+    /// Where each subagent sits in `items`, by the id of its tool call.
+    private var subagents: [String: Int] = [:]
 
     mutating func add(user line: TranscriptEntry) {
-        guard line.isMeta != true, let content = line.message?.content, !content.isToolResult else { return }
+        guard let content = line.message?.content else { return }
+        endSubagents(in: content, of: line)
+        guard line.isMeta != true, !content.isToolResult else { return }
         flushTools()
-        if let text = Conversation.userText(content.text) { items.append(.user(text, line.date)) }
+        if let text = Conversation.userText(content.text) { append(.user(text, line.date), id: line.uuid) }
     }
 
     /// Claude Code hands a message typed during a turn to the agent mid-turn, and records it as an attachment, not a user line.
     mutating func add(queued line: TranscriptEntry) {
-        guard line.attachment?.type == "queued_command", let text = Conversation.userText(line.attachment?.prompt?.string) else { return }
+        guard line.attachment?.type == "queued_command", let prompt = line.attachment?.prompt?.string else { return }
+        endSubagents(noticedIn: prompt, at: line.date)
+        guard let text = Conversation.userText(prompt) else { return }
         flushTools()
-        items.append(.user(text, line.date))
+        append(.user(text, line.date), id: line.uuid)
     }
 
     mutating func add(assistant line: TranscriptEntry) {
-        for block in line.message?.content?.blocks ?? [] {
+        for (index, block) in (line.message?.content?.blocks ?? []).enumerated() {
+            let id = line.uuid.map { "\($0)/\(index)" }
             if block.type == "text", let text = block.text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty {
                 flushTools()
-                items.append(.reply(text, line.date))
+                append(.reply(text, line.date), id: id, blocks: MarkdownBlocks.parse(text))
+            } else if block.type == "tool_use", let name = block.name, Self.agentTools.contains(name), let id = block.id {
+                flushTools()
+                let input = block.input ?? [:]
+                let subagent = SubagentRun(
+                    id: id, description: input["description"] ?? "Subagent", kind: input["subagent_type"] ?? "general-purpose", started: line.date,
+                )
+                subagents[id] = items.count
+                append(.subagent(subagent), id: id)
             } else if block.type == "tool_use", let name = block.name {
                 let call = ToolCall(name: name, input: block.input ?? [:])
-                if !call.isKelpie { tools.append(call) }
+                guard !call.isKelpie else { continue }
+                if tools.isEmpty { toolsID = id }
+                tools.append(call)
             }
         }
     }
 
-    mutating func finished() -> [ConversationItem] {
+    /// A foreground subagent ends with its tool result. A background one only launches there and ends with a notice.
+    private mutating func endSubagents(in content: TranscriptContent, of line: TranscriptEntry) {
+        for block in content.blocks where block.type == "tool_result" {
+            guard let id = block.toolUseID, line.toolUseResult?.status != "async_launched" else { continue }
+            let result = block.content?.text
+            let state: SubagentRun.State = block.isError != true ? .finished : result?.contains("interrupted") == true ? .stopped : .failed
+            update(id) { $0.end(state, at: line.date, result: result) }
+        }
+        endSubagents(noticedIn: content.text ?? "", at: line.date)
+    }
+
+    private mutating func endSubagents(noticedIn text: String, at date: Date?) {
+        for notice in SubagentRun.notices(in: text) {
+            update(notice.toolUse) { $0.end(notice.state, at: date, result: notice.result) }
+        }
+    }
+
+    private mutating func update(_ id: String, _ change: (inout SubagentRun) -> Void) {
+        guard let index = subagents[id], case var .subagent(subagent) = items[index].item else { return }
+        change(&subagent)
+        items[index].item = .subagent(subagent)
+    }
+
+    mutating func finished() -> [ConversationEntry] {
         flushTools()
         return items
     }
 
     private mutating func flushTools() {
-        if !tools.isEmpty { items.append(.tools(tools)) }
+        if !tools.isEmpty { append(.tools(tools), id: toolsID) }
         tools = []
+        toolsID = nil
+    }
+
+    /// A line without a uuid, or a uuid seen twice, falls back to the position, which is unique but shifts with the window.
+    private mutating func append(_ item: ConversationItem, id: String?, blocks: [MarkdownBlock] = []) {
+        let unique = id.flatMap { ids.insert($0).inserted ? $0 : nil } ?? "#\(items.count)"
+        items.append(ConversationEntry(id: unique, item: item, blocks: blocks))
     }
 }
 
 private struct TranscriptEntry: Decodable {
     let type: String?
+    let uuid: String?
     let isSidechain: Bool?
     let isMeta: Bool?
     let timestamp: String?
     let message: TranscriptMessage?
     let attachment: TranscriptAttachment?
+    let toolUseResult: ToolUseResult?
 
     var date: Date? {
         timestamp.flatMap { try? Date($0, strategy: .iso8601) }
+    }
+}
+
+/// Claude Code's record of a tool's outcome, which is text for some tools and an object for the Agent tool.
+private struct ToolUseResult: Decodable {
+    let status: String?
+
+    init(from decoder: any Decoder) throws {
+        status = try? decoder.container(keyedBy: CodingKeys.self).decodeIfPresent(String.self, forKey: .status)
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case status
     }
 }
 
@@ -168,11 +248,17 @@ private enum TranscriptContent: Decodable {
 private struct TranscriptBlock: Decodable {
     let type: String
     let text: String?
+    let id: String?
     let name: String?
     let input: [String: String]?
+    let toolUseID: String?
+    let isError: Bool?
+    let content: TranscriptContent?
 
     private enum CodingKeys: String, CodingKey {
-        case type, text, name, input
+        case type, text, id, name, input, content
+        case toolUseID = "tool_use_id"
+        case isError = "is_error"
     }
 
     /// Only the string values of a tool's input are kept, which is all a label needs.
@@ -180,7 +266,11 @@ private struct TranscriptBlock: Decodable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         type = try container.decode(String.self, forKey: .type)
         text = try container.decodeIfPresent(String.self, forKey: .text)
+        id = try? container.decodeIfPresent(String.self, forKey: .id)
         name = try container.decodeIfPresent(String.self, forKey: .name)
+        toolUseID = try? container.decodeIfPresent(String.self, forKey: .toolUseID)
+        isError = try? container.decodeIfPresent(Bool.self, forKey: .isError)
+        content = try? container.decodeIfPresent(TranscriptContent.self, forKey: .content)
         let raw = try? container.decodeIfPresent([String: LooseString].self, forKey: .input)
         input = raw?.compactMapValues(\.string)
     }

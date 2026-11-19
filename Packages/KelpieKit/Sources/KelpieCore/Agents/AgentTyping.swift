@@ -17,6 +17,15 @@ public enum AgentTyping {
         kittyFlags & allKeysAsCodes != 0 ? Array("\u{1B}[13u".utf8) : [0x0D]
     }
 
+    /// Kitty's keyboard protocol keeps the legacy codes for unmodified arrows.
+    public static func key(_ key: AgentPanel.Key, kittyFlags: UInt8) -> [UInt8] {
+        switch key {
+        case .up: Array("\u{1B}[A".utf8)
+        case .down: Array("\u{1B}[B".utf8)
+        case .enter: submit(kittyFlags: kittyFlags)
+        }
+    }
+
     public static func escape(kittyFlags: UInt8) -> [UInt8] {
         kittyFlags & (disambiguate | allKeysAsCodes) != 0 ? Array("\u{1B}[27u".utf8) : [0x1B]
     }

@@ -75,9 +75,36 @@ struct ClaudeTranscriptsTests {
             Issue.record("the conversation was not read")
             return
         }
-        #expect(items.first == .user("Fix the login bug", nil))
-        #expect(items.contains(.reply("The tests pass.", nil)))
+        #expect(items.first?.item == .user("Fix the login bug", nil))
+        #expect(items.contains { $0.item == .reply("The tests pass.", nil) })
         #expect(await transcripts().conversation(of: "4f2a-session", after: size) == .unchanged)
         #expect(await transcripts().conversation(of: "missing", after: nil) == .missing)
+    }
+
+    /// A subagent writes only its own file, so its step must reach the conversation while the session's file stays the same.
+    @Test func aRunningSubagentShowsTheToolItRunsNow() async throws {
+        let launch = assistant("msg_c", #"{"type":"tool_use","id":"t9","name":"Agent","input":{"description":"Find the roster","subagent_type":"Explore"}}"#)
+        let result = #"[{"type":"tool_result","tool_use_id":"t9","content":"launched"}]"#
+        let launched = #"{"type":"user","toolUseResult":{"status":"async_launched"},"message":{"role":"user","content":\#(result)}}"#
+        try write(turn + [launch, launched])
+        let subagents = file.deletingPathExtension().appendingPathComponent("subagents")
+        try FileManager.default.createDirectory(at: subagents, withIntermediateDirectories: true)
+        try Data(#"{"toolUseId":"t9","finished":false}"#.utf8).write(to: subagents.appendingPathComponent("agent-a9.meta.json"))
+        let step = assistant("msg_s", #"{"type":"tool_use","id":"s1","name":"Read","input":{"file_path":"/work/WorkerFile.swift"}}"#)
+        try Data((step + "\n").utf8).write(to: subagents.appendingPathComponent("agent-a9.jsonl"))
+
+        guard case let .read(items, size) = await transcripts().conversation(of: "4f2a-session", after: nil) else {
+            Issue.record("the conversation was not read")
+            return
+        }
+        #expect(items.subagentRuns.map(\.step) == ["Read · WorkerFile.swift"])
+
+        let next = assistant("msg_t", #"{"type":"tool_use","id":"s2","name":"Grep","input":{"pattern":"roster"}}"#)
+        try Data((step + "\n" + next + "\n").utf8).write(to: subagents.appendingPathComponent("agent-a9.jsonl"))
+        guard case let .read(again, _) = await transcripts().conversation(of: "4f2a-session", after: size) else {
+            Issue.record("a new step did not read the conversation again")
+            return
+        }
+        #expect(again.subagentRuns.map(\.step) == ["Grep · roster"])
     }
 }

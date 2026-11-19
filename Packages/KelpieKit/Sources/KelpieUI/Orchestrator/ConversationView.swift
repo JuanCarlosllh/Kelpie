@@ -17,7 +17,7 @@ enum OrchestratorView: String, CaseIterable, Sendable {
 enum ConversationState: Equatable {
     case notStarted
     case loading
-    case items([ConversationItem])
+    case items([ConversationEntry])
     case unreadable
 }
 
@@ -27,6 +27,18 @@ struct ConversationView: View {
     static let readingWidth: CGFloat = 760
 
     let model: WorkspaceModel
+    @State private var position = ScrollPosition(edge: .bottom)
+    @State private var cache = ReplyCache()
+    @State private var openURL: OpenURLAction
+
+    init(model: WorkspaceModel) {
+        self.model = model
+        _openURL = State(initialValue: OpenURLAction { [weak model] url in
+            guard let terminal = ReplyInline.worker(in: url) else { return .systemAction }
+            model?.previewWorker(terminal)
+            return .handled
+        })
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -57,7 +69,7 @@ struct ConversationView: View {
     }
 
     /// Nil while the view shows a message instead of a list.
-    private var listedItems: [ConversationItem]? {
+    private var listedItems: [ConversationEntry]? {
         guard case let .items(items) = model.conversation, !items.isEmpty || hasTail else { return nil }
         return items
     }
@@ -92,25 +104,31 @@ struct ConversationView: View {
         }
     }
 
-    private func list(_ items: [ConversationItem]) -> some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 14) {
-                    ForEach(Array(items.enumerated()), id: \.offset) { index, item in
-                        ConversationRow(item: item, model: model).id(index)
-                    }
-                    tail
+    /// Rows compare by value, so a worker's change redraws only the replies, and a new line redraws only the rows it changed.
+    private func list(_ entries: [ConversationEntry]) -> some View {
+        let context = model.replyContext
+        let live = Dictionary(model.orchestratorSubagents.map { ($0.id, $0.isRunning) }) { _, last in last }
+        return ScrollView {
+            LazyVStack(alignment: .leading, spacing: 14) {
+                ForEach(entries) { entry in
+                    ConversationRow(entry: entry, context: entry.isReply ? context : nil, liveIsRunning: live[entry.id], cache: cache).equatable()
                 }
-                .readingColumn()
-                .padding(.vertical, 16)
-                Color.clear.frame(height: 1).id("end")
+                tail
             }
-            .onAppear { proxy.scrollTo("end", anchor: .bottom) }
-            .onChange(of: items.count) { proxy.scrollTo("end", anchor: .bottom) }
-            .onChange(of: model.outbox) { proxy.scrollTo("end", anchor: .bottom) }
-            .onChange(of: isThinking) { proxy.scrollTo("end", anchor: .bottom) }
-            .onChange(of: model.orchestratorPrompt) { proxy.scrollTo("end", anchor: .bottom) }
+            .readingColumn()
+            .padding(.vertical, 16)
         }
+        .scrollPosition($position)
+        .defaultScrollAnchor(.bottom, for: .initialOffset)
+        .environment(\.openURL, openURL)
+        .onChange(of: entries.count) { scrollToEnd() }
+        .onChange(of: model.outbox) { scrollToEnd() }
+        .onChange(of: isThinking) { scrollToEnd() }
+        .onChange(of: model.orchestratorPrompt) { scrollToEnd() }
+    }
+
+    private func scrollToEnd() {
+        position.scrollTo(edge: .bottom)
     }
 }
 
@@ -209,17 +227,26 @@ private struct ThinkingRow: View {
     }
 }
 
-private struct ConversationRow: View {
-    let item: ConversationItem
-    let model: WorkspaceModel
+private struct ConversationRow: View, Equatable {
+    let entry: ConversationEntry
+    /// Only a reply reads the workers, so other rows get nil and ignore their changes.
+    let context: ReplyContext?
+    let liveIsRunning: Bool?
+    let cache: ReplyCache
     @State private var isExpanded = false
 
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.entry == rhs.entry && lhs.context == rhs.context && lhs.liveIsRunning == rhs.liveIsRunning
+    }
+
     var body: some View {
-        switch item {
+        switch entry.item {
         case let .user(text, _):
             UserBubble(text: text).contextMenu { copy(text) }
         case let .reply(text, _):
-            ReplyView(text: text, model: model).contextMenu { copy(text) }
+            ReplyView(blocks: entry.blocks, context: context ?? ReplyContext(), cache: cache).contextMenu { copy(text) }
+        case let .subagent(run):
+            SubagentRunRow(run: run, liveIsRunning: liveIsRunning)
         case let .tools(calls):
             DisclosureGroup(isExpanded: $isExpanded) {
                 VStack(alignment: .leading, spacing: 3) {
@@ -275,5 +302,11 @@ extension View {
 extension WorkspaceModel {
     func showOrchestrator(_ view: OrchestratorView) {
         run(.showOrchestratorView, ["view": view.rawValue])
+    }
+}
+
+private extension ConversationEntry {
+    var isReply: Bool {
+        if case .reply = item { true } else { false }
     }
 }

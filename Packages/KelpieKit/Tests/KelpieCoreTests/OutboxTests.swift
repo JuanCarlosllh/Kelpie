@@ -3,8 +3,8 @@ import Foundation
 import Testing
 
 struct OutboxTests {
-    private func users(_ count: Int) -> [ConversationItem] {
-        (0 ..< count).flatMap { [ConversationItem.user("m\($0)", nil), .reply("r\($0)", nil)] }
+    private func users(_ count: Int) -> [ConversationEntry] {
+        (0 ..< count).flatMap { [ConversationEntry(id: "u\($0)", item: .user("m\($0)", nil)), .init(id: "r\($0)", item: .reply("r\($0)", nil))] }
     }
 
     @Test func aSentMessageStaysUntilTheTranscriptGainsAUserMessage() {
@@ -12,7 +12,7 @@ struct OutboxTests {
         outbox.confirm(by: users(2), in: "s")
         outbox.send("Hand KEL-1 over", queued: false, session: "s")
 
-        outbox.confirm(by: users(2) + [.reply("still working", nil)], in: "s")
+        outbox.confirm(by: users(2) + [.init(id: "w", item: .reply("still working", nil))], in: "s")
         #expect(outbox.messages.map(\.text) == ["Hand KEL-1 over"])
 
         outbox.confirm(by: users(3), in: "s")
