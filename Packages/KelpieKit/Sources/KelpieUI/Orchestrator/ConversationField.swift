@@ -6,6 +6,8 @@ struct ConversationField: NSViewRepresentable {
     let text: String
     let placeholder: String
     let isEnabled: Bool
+    /// A draft that starts with `!` runs in the orchestrator's shell, so its text turns orange.
+    var isShell = false
     var maxLines = 8
     @Binding var height: CGFloat
     @Binding var isFocused: Bool
@@ -63,7 +65,13 @@ struct ConversationField: NSViewRepresentable {
             context.coordinator.shown = text
             textView.textStorage?.setAttributedString(DraftText.attributed(text))
             textView.setSelectedRange(NSRange(location: textView.textStorage?.length ?? 0, length: 0))
-            textView.typingAttributes = DraftText.attributes
+            context.coordinator.colouredShell = nil
+        }
+        if context.coordinator.colouredShell != isShell, let storage = textView.textStorage {
+            context.coordinator.colouredShell = isShell
+            let colour = isShell ? NSColor.systemOrange : NSColor.labelColor
+            storage.addAttribute(.foregroundColor, value: colour, range: NSRange(location: 0, length: storage.length))
+            textView.typingAttributes = DraftText.attributes(shell: isShell)
         }
         textView.needsDisplay = true
         context.coordinator.measure(textView)
@@ -74,6 +82,7 @@ struct ConversationField: NSViewRepresentable {
         var field: ConversationField
         /// The draft as the text view last showed it, so the model's echo of a keystroke rebuilds nothing.
         var shown = ""
+        var colouredShell: Bool?
 
         init(_ field: ConversationField) {
             self.field = field
@@ -87,7 +96,7 @@ struct ConversationField: NSViewRepresentable {
         }
 
         func textViewDidChangeSelection(_ notification: Notification) {
-            (notification.object as? NSTextView)?.typingAttributes = DraftText.attributes
+            (notification.object as? NSTextView)?.typingAttributes = DraftText.attributes(shell: field.isShell)
         }
 
         func textView(_: NSTextView, doCommandBy selector: Selector) -> Bool {

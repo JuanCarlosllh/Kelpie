@@ -7,7 +7,11 @@ enum DraftText {
     static let font = NSFont.systemFont(ofSize: NSFont.systemFontSize)
 
     static var attributes: [NSAttributedString.Key: Any] {
-        [.font: font, .foregroundColor: NSColor.labelColor]
+        attributes(shell: false)
+    }
+
+    static func attributes(shell: Bool) -> [NSAttributedString.Key: Any] {
+        [.font: font, .foregroundColor: shell ? NSColor.systemOrange : NSColor.labelColor]
     }
 
     static func attributed(_ text: String) -> NSAttributedString {

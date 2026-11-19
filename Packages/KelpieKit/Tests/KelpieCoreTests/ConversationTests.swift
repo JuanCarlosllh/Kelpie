@@ -25,6 +25,7 @@ struct ConversationTests {
             case let .user(text, _): "you: \(text)"
             case let .reply(text, _): "orchestrator: \(text)"
             case let .tools(calls): "tools: " + calls.map(\.label).joined(separator: " | ")
+            case let .shell(command, output, _): "shell: \(command)" + (output.map { " → \($0)" } ?? " running")
             case let .subagent(run): "subagent \(run.kind): \(run.description) \(run.state.rawValue)" + (run.result.map { " → \($0)" } ?? "")
             }
         }
@@ -210,5 +211,21 @@ struct ConversationTests {
         let lines = [Data(#"{"type":"assistant","message":{"id":"msg_a","content":[{"type":"text","text":\#(json)}]}}"#.utf8)]
 
         #expect(Conversation.entries(from: lines).map(\.blocks) == [MarkdownBlocks.parse(reply)])
+    }
+
+    @Test func aShellCommandShowsWithItsOutputAndNoOutputYetWhileItRuns() {
+        let command = user("<bash-input> gh pr close 2608</bash-input>")
+        let output = user("<bash-stdout>✓ Closed pull request #2608</bash-stdout><bash-stderr>warning: slow</bash-stderr>")
+        let silent = user("<bash-stdout>(Bash completed with no output)</bash-stdout><bash-stderr></bash-stderr>")
+
+        #expect(items([command]) == ["shell: gh pr close 2608 running"])
+        #expect(items([command, output, user("Thanks")]) == ["shell: gh pr close 2608 → ✓ Closed pull request #2608\nwarning: slow", "you: Thanks"])
+        #expect(items([user("<bash-input>ls</bash-input>"), silent]) == ["shell: ls → (Bash completed with no output)"])
+        #expect(items([output]).isEmpty)
+    }
+
+    @Test func aDraftThatStartsWithABangRunsInTheShell() {
+        #expect(Conversation.isShell("!git status"))
+        #expect(!Conversation.isShell("Run !git status"))
     }
 }

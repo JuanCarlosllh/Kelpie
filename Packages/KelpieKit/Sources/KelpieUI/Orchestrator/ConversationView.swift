@@ -55,7 +55,13 @@ struct ConversationView: View {
 
     /// What closes the list: messages the transcript does not show yet, the thinking line and the orchestrator's prompt.
     @ViewBuilder private var tail: some View {
-        ForEach(model.outbox.messages) { message in UserBubble(text: message.text, pending: message.isQueued ? .queued : .sending) }
+        ForEach(model.outbox.messages) { message in
+            if Conversation.isShell(message.text) {
+                PendingShell(command: message.text, isQueued: message.isQueued)
+            } else {
+                UserBubble(text: message.text, pending: message.isQueued ? .queued : .sending)
+            }
+        }
         if isThinking, let since = model.orchestratorSince { ThinkingRow(since: since) }
         if let prompt = model.orchestratorPrompt { AgentPromptCard(prompt: prompt, model: model) }
     }
@@ -181,6 +187,24 @@ private struct UserBubble: View {
     }
 }
 
+/// A `!` command the transcript does not show yet. Claude Code drops the `!` when it records one, so the bubble does too.
+private struct PendingShell: View {
+    let command: String
+    let isQueued: Bool
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 3) {
+            HStack {
+                Spacer(minLength: 60)
+                ShellBubble(command: command.dropFirst().trimmingCharacters(in: .whitespaces)).opacity(0.7)
+            }
+            Text(isQueued ? "Queued until the orchestrator ends its turn" : "Sending to the orchestrator's shell")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+}
+
 /// An image the user sent, read from the orchestrator's folder. A file that is gone shows a placeholder.
 private struct SentImage: View {
     let path: String
@@ -247,6 +271,8 @@ private struct ConversationRow: View, Equatable {
             ReplyView(blocks: entry.blocks, context: context ?? ReplyContext(), cache: cache).contextMenu { copy(text) }
         case let .subagent(run):
             SubagentRunRow(run: run, liveIsRunning: liveIsRunning)
+        case let .shell(command, output, _):
+            ShellRow(command: command, output: output)
         case let .tools(calls):
             DisclosureGroup(isExpanded: $isExpanded) {
                 VStack(alignment: .leading, spacing: 3) {
