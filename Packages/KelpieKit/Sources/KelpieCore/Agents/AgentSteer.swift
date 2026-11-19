@@ -40,6 +40,16 @@ public struct AgentSteer: Codable, Equatable, Sendable {
         return AgentSteer(agentSession: status.agentSession, since: status.since, action: .type(text))
     }
 
+    /// Only between turns, so the compaction never queues behind a turn that keeps filling the context.
+    public static func compact(focus: String = "", to status: AgentStatus?) throws(CommandError) -> AgentSteer {
+        guard let status else { throw .invalidArguments("the orchestrator has not started") }
+        guard status.state == .idle || status.state == .done else {
+            throw .invalidArguments("the orchestrator is \(status.state.rawValue), so compact once its turn ends")
+        }
+        let focus = focus.trimmingCharacters(in: .whitespacesAndNewlines)
+        return AgentSteer(agentSession: status.agentSession, since: status.since, action: .type(focus.isEmpty ? "/compact" : "/compact \(focus)"))
+    }
+
     /// Nil when no turn runs, so an interrupt before a send never fails on a turn that just ended.
     public static func interrupt(_ status: AgentStatus?) -> AgentSteer? {
         guard let status, status.state == .running || status.state == .waiting else { return nil }

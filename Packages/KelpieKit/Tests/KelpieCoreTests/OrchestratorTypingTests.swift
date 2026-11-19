@@ -30,6 +30,18 @@ struct OrchestratorTypingTests {
         #expect(throws: CommandError.self) { try AgentSteer.type("next", to: nil) }
     }
 
+    @Test(arguments: [AgentState.idle, .done])
+    func compactingTypesTheCommandBetweenTurns(state: AgentState) throws {
+        #expect(try AgentSteer.compact(to: agent(state)).action == .type("/compact"))
+        #expect(try AgentSteer.compact(focus: " the open PRs ", to: agent(state)).action == .type("/compact the open PRs"))
+    }
+
+    @Test(arguments: [AgentState.running, .waiting])
+    func compactingWaitsUntilTheTurnEnds(state: AgentState) {
+        #expect(throws: CommandError.self) { try AgentSteer.compact(to: agent(state)) }
+        #expect(throws: CommandError.self) { try AgentSteer.compact(to: nil) }
+    }
+
     @Test func anotherSessionDropsTheText() {
         let steer = AgentSteer(agentSession: "two", since: since, action: .type("next"))
         #expect(agent(.idle).after(steer, now: now) == nil)

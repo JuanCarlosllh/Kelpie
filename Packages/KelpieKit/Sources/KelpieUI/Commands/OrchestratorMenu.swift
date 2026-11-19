@@ -25,6 +25,8 @@ struct OrchestratorMenu: Commands {
                 window().run(.interruptOrchestrator)
             }
             .keyboardShortcut(".")
+            Button(CommandDescriptor.compactOrchestrator.title) { window().run(.compactOrchestrator) }
+                .disabled(model.orchestratorAgent != .idle && model.orchestratorAgent != .done)
             Divider()
             Button(CommandDescriptor.grantApproval.title) { decide(granted: true) }
                 .disabled(previewed?.approval == nil)

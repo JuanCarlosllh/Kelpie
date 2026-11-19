@@ -89,6 +89,7 @@ public final class WorkspaceModel {
     var outbox = Outbox()
     var orchestratorPrompt: AgentPrompt?
     var conversationFailure: String?
+    var orchestratorContext: ContextUsage?
     var preview: ShownPreview?
     @ObservationIgnored var orchestratorActivitySeen: Date?
     var unseenOrchestratorActivity = 0

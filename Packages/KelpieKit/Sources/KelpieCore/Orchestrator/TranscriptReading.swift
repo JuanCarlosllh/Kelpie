@@ -12,7 +12,7 @@ public extension TranscriptReading {
 }
 
 public enum ConversationRead: Equatable, Sendable {
-    case read([ConversationEntry], size: UInt64)
+    case read([ConversationEntry], size: UInt64, context: ContextUsage?)
     case unchanged
     case missing
 }

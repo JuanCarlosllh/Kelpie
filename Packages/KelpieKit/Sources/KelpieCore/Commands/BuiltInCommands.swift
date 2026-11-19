@@ -119,6 +119,7 @@ public extension CommandDescriptor {
     /// The user's own messages, so the orchestrator's socket refuses them.
     static let sendToOrchestrator = CommandDescriptor(id: "orchestrator.send", title: "Send to Orchestrator")
     static let interruptOrchestrator = CommandDescriptor(id: "orchestrator.interrupt", title: "Interrupt Orchestrator")
+    static let compactOrchestrator = CommandDescriptor(id: "orchestrator.compact", title: "Compact Orchestrator")
     /// The only commands that the orchestrator's socket runs.
     static let orchestration: [CommandDescriptor] = [
         .startWorker, .listWorkers, .showWorker, .sendToWorker, .interruptWorker, .stopWorker, .removeWorker, .stepWorker,

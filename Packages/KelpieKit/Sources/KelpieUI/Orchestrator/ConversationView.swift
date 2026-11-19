@@ -251,6 +251,21 @@ private struct ThinkingRow: View {
     }
 }
 
+/// The orchestrator keeps only a summary of what came before this line.
+private struct CompactedRow: View {
+    var body: some View {
+        HStack(spacing: 8) {
+            VStack { Divider() }
+            Label("Conversation compacted", systemImage: "arrow.down.right.and.arrow.up.left")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize()
+            VStack { Divider() }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
 private struct ConversationRow: View, Equatable {
     let entry: ConversationEntry
     /// Only a reply reads the workers, so other rows get nil and ignore their changes.
@@ -273,6 +288,8 @@ private struct ConversationRow: View, Equatable {
             SubagentRunRow(run: run, liveIsRunning: liveIsRunning)
         case let .shell(command, output, _):
             ShellRow(command: command, output: output)
+        case .compacted:
+            CompactedRow()
         case let .tools(calls):
             DisclosureGroup(isExpanded: $isExpanded) {
                 VStack(alignment: .leading, spacing: 3) {

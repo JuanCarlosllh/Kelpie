@@ -6,6 +6,7 @@ struct ConversationInput: View {
     let model: WorkspaceModel
     @State private var isFocused = false
     @State private var fieldHeight: CGFloat = 16
+    @State private var focusRequest = 0
 
     private var state: AgentState? {
         model.orchestratorAgent
@@ -13,6 +14,14 @@ struct ConversationInput: View {
 
     private var canInterrupt: Bool {
         state == .running || state == .waiting
+    }
+
+    private var canCompact: Bool {
+        state == .idle || state == .done
+    }
+
+    private var isCompacting: Bool {
+        model.outbox.messages.contains { $0.text == "/compact" || $0.text.hasPrefix("/compact ") }
     }
 
     private var isShell: Bool {
@@ -35,7 +44,8 @@ struct ConversationInput: View {
             VStack(alignment: .leading, spacing: 6) {
                 if !model.conversationImages.isEmpty { attachedImages }
                 ConversationField(
-                    text: model.conversationDraft, placeholder: placeholder, isEnabled: state != nil, isShell: isShell, height: $fieldHeight,
+                    text: model.conversationDraft, placeholder: placeholder, isEnabled: state != nil, isShell: isShell,
+                    focusRequest: focusRequest, height: $fieldHeight,
                     isFocused: $isFocused,
                     onChange: { model.conversationDraft = $0 },
                     onImages: { model.conversationImages += $0 },
@@ -49,6 +59,16 @@ struct ConversationInput: View {
                         .foregroundStyle(model.conversationFailure == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red))
                         .lineLimit(1)
                     Spacer(minLength: 4)
+                    if let usage = model.orchestratorContext {
+                        ContextGauge(
+                            usage: usage, canCompact: canCompact, isCompacting: isCompacting,
+                            compact: { model.run(.compactOrchestrator) },
+                            compactWithInstructions: {
+                                model.conversationDraft = "/compact "
+                                focusRequest += 1
+                            },
+                        )
+                    }
                     Button { model.run(.interruptOrchestrator) } label: { Label("Interrupt", systemImage: "stop.fill") }
                         .disabled(!canInterrupt)
                         .help("Stop the orchestrator's turn, as Escape here and Command-period do")

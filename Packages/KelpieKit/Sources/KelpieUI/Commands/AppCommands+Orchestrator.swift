@@ -60,6 +60,10 @@ extension AppCommands {
             try arguments.rejectUnknown()
             try window.interruptOrchestrator()
         }
+        registry.register(.compactOrchestrator) { arguments in
+            try arguments.rejectUnknown(allowing: "focus")
+            try window.compactOrchestrator(focus: arguments["focus"] ?? "")
+        }
         registry.register(.showOrchestratorView) { arguments in
             try arguments.rejectUnknown(allowing: "view")
             guard let view = arguments["view"].flatMap(OrchestratorView.init(rawValue:)) else {

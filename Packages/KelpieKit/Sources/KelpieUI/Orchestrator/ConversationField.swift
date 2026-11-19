@@ -9,6 +9,8 @@ struct ConversationField: NSViewRepresentable {
     /// A draft that starts with `!` runs in the orchestrator's shell, so its text turns orange.
     var isShell = false
     var maxLines = 8
+    /// Each new value takes the keyboard focus once, without fighting the user over it as a two-way binding would.
+    var focusRequest = 0
     @Binding var height: CGFloat
     @Binding var isFocused: Bool
     let onChange: (String) -> Void
@@ -61,6 +63,10 @@ struct ConversationField: NSViewRepresentable {
         textView.placeholder = placeholder
         textView.isEditable = isEnabled
         textView.isSelectable = isEnabled
+        if focusRequest != context.coordinator.focusRequest {
+            context.coordinator.focusRequest = focusRequest
+            textView.window?.makeFirstResponder(textView)
+        }
         if text != context.coordinator.shown {
             context.coordinator.shown = text
             textView.textStorage?.setAttributedString(DraftText.attributed(text))
@@ -83,6 +89,7 @@ struct ConversationField: NSViewRepresentable {
         /// The draft as the text view last showed it, so the model's echo of a keystroke rebuilds nothing.
         var shown = ""
         var colouredShell: Bool?
+        var focusRequest = 0
 
         init(_ field: ConversationField) {
             self.field = field

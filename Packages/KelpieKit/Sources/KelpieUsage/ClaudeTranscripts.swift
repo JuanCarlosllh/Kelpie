@@ -44,7 +44,8 @@ public struct ClaudeTranscripts: TranscriptReading {
         if start > 0, !lines.isEmpty { lines.removeFirst() }
         let items = Conversation.entries(from: lines)
         let running = Set(items.subagentRuns.filter(\.isRunning).map(\.id))
-        return .read(items.withProgress(steps: subagents.steps(of: running), finished: subagents.finished), size: size + subagents.bytes)
+        let entries = items.withProgress(steps: subagents.steps(of: running), finished: subagents.finished)
+        return .read(entries, size: size + subagents.bytes, context: Conversation.context(from: lines))
     }
 
     static func lastMessage(inFile path: String, window: Int = window) -> String? {
