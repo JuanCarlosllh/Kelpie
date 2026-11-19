@@ -34,20 +34,25 @@ extension MainWindow {
     private func readConversation(after known: (session: String, size: UInt64)?) async -> (session: String, size: UInt64)? {
         guard let orchestration, let session = orchestratorTerminals().lazy.compactMap({ self.agents.live[$0]?.agentSession }).first else {
             model.set(\.conversation, to: hasOrchestratorAgent() ? .loading : .notStarted)
+            model.set(\.orchestratorContext, to: nil)
             return nil
         }
         let size = known?.session == session ? known?.size : nil
+        if size == nil { model.set(\.orchestratorContext, to: nil) }
         switch await orchestration.transcripts.conversation(of: session, after: size) {
-        case let .read(items, size):
+        case let .read(items, size, context):
             var outbox = model.outbox
             outbox.confirm(by: items, in: session)
             model.set(\.outbox, to: outbox)
             model.set(\.conversation, to: .items(items))
+            let options = orchestratorTerminals().lazy.compactMap { self.agents.live[$0]?.options }.first ?? []
+            model.set(\.orchestratorContext, to: context?.launched(with: options))
             return (session, size)
         case .unchanged:
             return known
         case .missing:
             model.set(\.conversation, to: .unreadable)
+            model.set(\.orchestratorContext, to: nil)
             return nil
         }
     }
@@ -70,6 +75,15 @@ extension MainWindow {
         } catch {
             throw .invalidArguments("the image could not be saved, \(error.description)")
         }
+    }
+
+    func compactOrchestrator(focus: String) throws {
+        let (terminal, session) = try orchestratorAgent()
+        let status = agents.live[terminal]
+        let steer = try AgentSteer.compact(focus: focus, to: status)
+        try sessions.steer(session, steer)
+        if case let .type(text) = steer.action { model.outbox.send(text, queued: false, session: status?.agentSession ?? "") }
+        Log.orchestrator.info("asked the orchestrator to compact")
     }
 
     func interruptOrchestrator() throws {

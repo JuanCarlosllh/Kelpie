@@ -71,7 +71,7 @@ struct ClaudeTranscriptsTests {
     @Test func theConversationIsReadOnceUntilTheFileGrows() async throws {
         try (turn.joined(separator: "\n") + "\n").write(to: file, atomically: true, encoding: .utf8)
 
-        guard case let .read(items, size) = await transcripts().conversation(of: "4f2a-session", after: nil) else {
+        guard case let .read(items, size, _) = await transcripts().conversation(of: "4f2a-session", after: nil) else {
             Issue.record("the conversation was not read")
             return
         }
@@ -79,6 +79,18 @@ struct ClaudeTranscriptsTests {
         #expect(items.contains { $0.item == .reply("The tests pass.", nil) })
         #expect(await transcripts().conversation(of: "4f2a-session", after: size) == .unchanged)
         #expect(await transcripts().conversation(of: "missing", after: nil) == .missing)
+    }
+
+    @Test func aReadCarriesTheContextOfTheLastReply() async throws {
+        let usage = #"{"input_tokens":3,"cache_creation_input_tokens":200,"cache_read_input_tokens":40000,"output_tokens":50}"#
+        let reply = #"{"type":"assistant","message":{"id":"msg_c","model":"claude-opus-5-5","content":[{"type":"text","text":"Done."}],"usage":\#(usage)}}"#
+        try write(turn + [reply])
+
+        guard case let .read(_, _, context) = await transcripts().conversation(of: "4f2a-session", after: nil) else {
+            Issue.record("the conversation was not read")
+            return
+        }
+        #expect(context?.tokens == 40253)
     }
 
     /// A subagent writes only its own file, so its step must reach the conversation while the session's file stays the same.
@@ -93,7 +105,7 @@ struct ClaudeTranscriptsTests {
         let step = assistant("msg_s", #"{"type":"tool_use","id":"s1","name":"Read","input":{"file_path":"/work/WorkerFile.swift"}}"#)
         try Data((step + "\n").utf8).write(to: subagents.appendingPathComponent("agent-a9.jsonl"))
 
-        guard case let .read(items, size) = await transcripts().conversation(of: "4f2a-session", after: nil) else {
+        guard case let .read(items, size, _) = await transcripts().conversation(of: "4f2a-session", after: nil) else {
             Issue.record("the conversation was not read")
             return
         }
@@ -101,7 +113,7 @@ struct ClaudeTranscriptsTests {
 
         let next = assistant("msg_t", #"{"type":"tool_use","id":"s2","name":"Grep","input":{"pattern":"roster"}}"#)
         try Data((step + "\n" + next + "\n").utf8).write(to: subagents.appendingPathComponent("agent-a9.jsonl"))
-        guard case let .read(again, _) = await transcripts().conversation(of: "4f2a-session", after: size) else {
+        guard case let .read(again, _, _) = await transcripts().conversation(of: "4f2a-session", after: size) else {
             Issue.record("a new step did not read the conversation again")
             return
         }
