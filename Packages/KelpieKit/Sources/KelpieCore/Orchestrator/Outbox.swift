@@ -21,8 +21,8 @@ public struct Outbox: Equatable, Sendable {
         messages.append(Message(id: sent, text: text, isQueued: queued, session: session))
     }
 
-    public mutating func confirm(by items: [ConversationItem], in session: String) {
-        let users = items.count { if case .user = $0 { true } else { false } }
+    public mutating func confirm(by entries: [ConversationEntry], in session: String) {
+        let users = entries.count { if case .user = $0.item { true } else { false } }
         if session != self.session {
             messages.removeAll { $0.session != session }
             self.session = session

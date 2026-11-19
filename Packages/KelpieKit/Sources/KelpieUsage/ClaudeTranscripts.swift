@@ -22,6 +22,7 @@ public struct ClaudeTranscripts: TranscriptReading {
     }
 
     /// The last 8 MiB at most, which holds many hours of an orchestrator's conversation, without the line it cuts.
+    /// The size it answers counts the subagents' files too, so a subagent's new step reads the conversation again.
     public func conversation(of agentSession: String, after size: UInt64?) async -> ConversationRead {
         guard agentSession.wholeMatch(of: /[A-Za-z0-9-]{1,64}/) != nil else { return .missing }
         let root = await ClaudeSessionFiles.folder(environment: environment(), home: home)
@@ -35,12 +36,15 @@ public struct ClaudeTranscripts: TranscriptReading {
         guard let handle = FileHandle(forReadingAtPath: path) else { return .missing }
         defer { try? handle.close() }
         guard let size = try? handle.seekToEnd() else { return .missing }
-        if size == known { return .unchanged }
+        let subagents = SubagentFiles(session: path)
+        if size + subagents.bytes == known { return .unchanged }
         let start = size > UInt64(conversationWindow) ? size - UInt64(conversationWindow) : 0
         guard (try? handle.seek(toOffset: start)) != nil, let data = try? handle.read(upToCount: Int(size - start)) else { return .missing }
         var lines = data.split(separator: UInt8(ascii: "\n")).map { Data($0) }
         if start > 0, !lines.isEmpty { lines.removeFirst() }
-        return .read(Conversation.items(from: lines), size: size)
+        let items = Conversation.entries(from: lines)
+        let running = Set(items.subagentRuns.filter(\.isRunning).map(\.id))
+        return .read(items.withProgress(steps: subagents.steps(of: running), finished: subagents.finished), size: size + subagents.bytes)
     }
 
     static func lastMessage(inFile path: String, window: Int = window) -> String? {

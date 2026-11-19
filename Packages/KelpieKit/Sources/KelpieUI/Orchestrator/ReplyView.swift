@@ -3,26 +3,23 @@ import KelpieCore
 import SwiftUI
 
 /// An orchestrator reply, block by block, with the workers, pull requests and links it names drawn as chips inside its text.
+/// It reads the workers from `context` rather than the model, so a worker's change redraws only when the snapshot differs.
 struct ReplyView: View {
-    let text: String
-    let model: WorkspaceModel
+    let blocks: [MarkdownBlock]
+    let context: ReplyContext
+    let cache: ReplyCache
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         let attention = StatusTint.orange.color(isDark: colorScheme == .dark, increasedContrast: contrast == .increased)
-        let inline = ReplyInline(model: model, attention: attention)
+        let inline = ReplyInline(context: context, attention: attention, cache: cache)
         VStack(alignment: .leading, spacing: 8) {
-            ForEach(Array(MarkdownBlocks.parse(text).enumerated()), id: \.offset) { _, block in
+            ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
                 ReplyBlockView(block: block, inline: inline)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .environment(\.openURL, OpenURLAction { url in
-            guard let terminal = ReplyInline.worker(in: url) else { return .systemAction }
-            model.previewWorker(terminal)
-            return .handled
-        })
     }
 }
 
@@ -130,13 +127,82 @@ private struct TableBlockView: View {
     }
 }
 
+/// What a reply's chips show about the workers, taken from the model once for the whole conversation.
+struct ReplyContext: Equatable {
+    struct Name: Equatable {
+        let text: String
+        let terminal: TerminalID
+    }
+
+    struct Worker: Equatable {
+        let needsYou: Bool
+        let jiraKey: String?
+        let jiraStatus: String?
+    }
+
+    struct KnownPullRequest: Equatable {
+        let number: Int
+        let path: String
+        let status: String
+    }
+
+    var names: [Name] = []
+    var workers: [TerminalID: Worker] = [:]
+    var pullRequests: [KnownPullRequest] = []
+}
+
+extension WorkspaceModel {
+    var replyContext: ReplyContext {
+        var context = ReplyContext()
+        for row in workerRows {
+            let space = Space.worktree(row.worker.worktree)
+            let jira = jiraIssue(of: space)?.issue
+            context.names += [jira?.key.rawValue, row.worker.branch, "terminal \(row.id.rawValue)"].compactMap { $0.map { .init(text: $0, terminal: row.id) } }
+            context.workers[row.id] = .init(needsYou: row.group == .needsYou, jiraKey: jira?.key.rawValue, jiraStatus: jira?.status)
+            if let pull = pullRequest(of: space) {
+                context.pullRequests.append(.init(number: pull.number, path: pull.url.path.trimmingCharacters(in: ["/"]), status: pull.status.label))
+            }
+        }
+        return context
+    }
+}
+
+/// Attributed text by block, kept until the workers or the appearance change, so a row the stack builds again skips the markdown.
+@MainActor
+final class ReplyCache {
+    private static let limit = 4096
+
+    private struct Key: Hashable {
+        let text: String
+        let labelled: Bool
+    }
+
+    private var strings: [Key: AttributedString] = [:]
+    private var context = ReplyContext()
+    private var attention: Color?
+
+    func attributed(_ text: String, labelled: Bool, context: ReplyContext, attention: Color, make: () -> AttributedString) -> AttributedString {
+        if context != self.context || attention != self.attention || strings.count >= Self.limit {
+            strings = [:]
+            self.context = context
+            self.attention = attention
+        }
+        let key = Key(text: text, labelled: labelled)
+        if let string = strings[key] { return string }
+        let string = make()
+        strings[key] = string
+        return string
+    }
+}
+
 /// Inline markdown, then the spans `ReplyLinks` finds restyled as chips. Code spans keep their text.
 @MainActor
 struct ReplyInline {
     private nonisolated static let workerScheme = "kelpie-worker"
 
-    let model: WorkspaceModel
+    let context: ReplyContext
     let attention: Color
+    let cache: ReplyCache
 
     nonisolated static func worker(in url: URL) -> TerminalID? {
         guard url.scheme == workerScheme, let number = url.host.flatMap(Int.init) else { return nil }
@@ -145,13 +211,17 @@ struct ReplyInline {
 
     /// Only the first mention of a worker says its status, and `labelled` false, as in a table, says none.
     func attributed(_ text: String, labelled: Bool = true) -> AttributedString {
+        cache.attributed(text, labelled: labelled, context: context, attention: attention) { render(text, labelled: labelled) }
+    }
+
+    private func render(_ text: String, labelled: Bool) -> AttributedString {
         var attributed = (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
             ?? AttributedString(text)
         for run in attributed.runs where run.inlinePresentationIntent?.contains(.code) == true {
             attributed[run.range].backgroundColor = Color.primary.opacity(0.08)
         }
         let plain = String(attributed.characters)
-        let links = ReplyLinks.scan(plain, names: names)
+        let links = ReplyLinks.scan(plain, names: context.names.map { ($0.text, $0.terminal) })
         var mentioned: Set<TerminalID> = []
         let firsts = links.map { link in
             guard labelled, case let .worker(terminal) = link.kind else { return false }
@@ -165,13 +235,6 @@ struct ReplyInline {
         return attributed
     }
 
-    private var names: [(String, TerminalID)] {
-        model.workerRows.flatMap { row in
-            let key = model.jiraIssue(of: .worktree(row.worker.worktree))?.issue.key.rawValue
-            return [key, row.worker.branch, "terminal \(row.id.rawValue)"].compactMap { $0.map { ($0, row.id) } }
-        }
-    }
-
     private func chip(_ kind: ReplyLink.Kind, text: String, labelled: Bool) -> AttributedString {
         switch kind {
         case let .worker(terminal): worker(terminal, text: text, labelled: labelled)
@@ -181,29 +244,27 @@ struct ReplyInline {
     }
 
     private func worker(_ terminal: TerminalID, text: String, labelled: Bool) -> AttributedString {
-        guard let row = model.workerRows.first(where: { $0.id == terminal }), let url = URL(string: "\(Self.workerScheme)://\(terminal.rawValue)") else {
+        guard let row = context.workers[terminal], let url = URL(string: "\(Self.workerScheme)://\(terminal.rawValue)") else {
             return AttributedString(text)
         }
-        let needsYou = row.group == .needsYou
-        var chip = link(url, title: text, tint: needsYou ? Color.orange.opacity(0.16) : Color.primary.opacity(0.07))
+        var chip = link(url, title: text, tint: row.needsYou ? Color.orange.opacity(0.16) : Color.primary.opacity(0.07))
         chip.inlinePresentationIntent = .stronglyEmphasized
-        let jira = model.jiraIssue(of: .worktree(row.worker.worktree))
         if !labelled {
             return chip
-        } else if needsYou {
+        } else if row.needsYou {
             chip += Self.suffix("needs you", colour: attention)
-        } else if let jira, text.caseInsensitiveCompare(jira.issue.key.rawValue) == .orderedSame {
-            chip += Self.suffix(jira.issue.status, colour: .secondary)
+        } else if let key = row.jiraKey, let status = row.jiraStatus, text.caseInsensitiveCompare(key) == .orderedSame {
+            chip += Self.suffix(status, colour: .secondary)
         }
         return chip
     }
 
     private func pullRequest(_ url: URL, number: Int) -> AttributedString {
-        let known = model.workerRows.lazy.compactMap { model.pullRequest(of: .worktree($0.worker.worktree)) }
-            .first { $0.number == number && $0.url.path.trimmingCharacters(in: ["/"]) == url.path.trimmingCharacters(in: ["/"]) }
+        let path = url.path.trimmingCharacters(in: ["/"])
+        let known = context.pullRequests.first { $0.number == number && $0.path == path }
         var chip = link(url, title: "#\(number)", tint: Color.primary.opacity(0.07))
         chip.inlinePresentationIntent = .stronglyEmphasized
-        if let known { chip += Self.suffix(known.status.label, colour: .secondary) }
+        if let known { chip += Self.suffix(known.status, colour: .secondary) }
         return chip
     }
 

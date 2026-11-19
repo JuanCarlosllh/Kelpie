@@ -20,11 +20,12 @@ struct ConversationTests {
     private let result = #"{"type":"user","message":{"role":"user","content":[{"type":"tool_result","content":"ok"}]}}"#
 
     private func items(_ lines: [String]) -> [String] {
-        Conversation.items(from: lines.map { Data($0.utf8) }).map { item in
-            switch item {
+        Conversation.entries(from: lines.map { Data($0.utf8) }).map { entry in
+            switch entry.item {
             case let .user(text, _): "you: \(text)"
             case let .reply(text, _): "orchestrator: \(text)"
             case let .tools(calls): "tools: " + calls.map(\.label).joined(separator: " | ")
+            case let .subagent(run): "subagent \(run.kind): \(run.description) \(run.state.rawValue)" + (run.result.map { " → \($0)" } ?? "")
             }
         }
     }
@@ -116,5 +117,98 @@ struct ConversationTests {
         #expect(ToolCall(name: "Skill", input: ["skill": "workflows:review"]).label == "Skill · workflows:review")
         #expect(ToolCall(name: "WebFetch", input: [:]).label == "WebFetch")
         #expect(ToolCall(name: "Bash", input: ["command": String(repeating: "x", count: 200)]).label.count <= 70)
+    }
+
+    private func agent(_ id: String, _ description: String, type: String = "Explore") -> String {
+        let input = #"{"description":"\#(description)","subagent_type":"\#(type)","prompt":"look"}"#
+        let block = #"{"type":"tool_use","id":"\#(id)","name":"Agent","input":\#(input)}"#
+        return #"{"type":"assistant","timestamp":"2026-11-16T10:00:02Z","message":{"id":"m-\#(id)","content":[\#(block)]}}"#
+    }
+
+    private func agentResult(_ id: String, _ text: String, status: String, error: Bool = false) -> String {
+        let block = #"{"type":"tool_result","tool_use_id":"\#(id)","is_error":\#(error),"content":[{"type":"text","text":"\#(text)"}]}"#
+        return #"{"type":"user","timestamp":"2026-11-16T10:01:00Z","toolUseResult":{"status":"\#(status)"},"message":{"role":"user","content":[\#(block)]}}"#
+    }
+
+    @Test func aForegroundSubagentEndsWithItsResultAndSplitsTheTools() {
+        let lines = [
+            user("How do workers report?"),
+            tool("m1", "Bash", #"{"command":"gh pr view 412"}"#),
+            agent("t1", "Find how workers report"),
+            agentResult("t1", "Through hooks.", status: "completed"),
+            text("m2", "Through hooks."),
+        ]
+
+        #expect(items(lines) == [
+            "you: How do workers report?",
+            "tools: Bash · gh pr view 412",
+            "subagent Explore: Find how workers report finished → Through hooks.",
+            "orchestrator: Through hooks.",
+        ])
+    }
+
+    @Test func aBackgroundSubagentRunsUntilItsNoticeArrives() {
+        let launched = [
+            agent("t2", "Check Jira status", type: "general-purpose"),
+            agentResult("t2", "Async agent launched", status: "async_launched"),
+            text("m3", "I asked a subagent."),
+        ]
+        let notice = "<task-notification>\n<task-id>a1</task-id>\n<tool-use-id>t2</tool-use-id>\n<status>completed</status>\n"
+            + "<result>ACME-12345 is in review.</result>\n</task-notification>"
+
+        #expect(items(launched) == ["subagent general-purpose: Check Jira status running", "orchestrator: I asked a subagent."])
+        #expect(items(launched + [user(notice)]) == [
+            "subagent general-purpose: Check Jira status finished → ACME-12345 is in review.", "orchestrator: I asked a subagent.",
+        ])
+    }
+
+    @Test func anInterruptedSubagentIsStoppedAndAnotherErrorFailed() {
+        let lines = [
+            agent("t3", "Read the roster"),
+            agentResult("t3", "[Request interrupted by user for tool use]", status: "", error: true),
+            agent("t4", "Read the logs"),
+            agentResult("t4", "Agent crashed", status: "", error: true),
+        ]
+
+        #expect(items(lines) == [
+            "subagent Explore: Read the roster stopped → [Request interrupted by user for tool use]",
+            "subagent Explore: Read the logs failed → Agent crashed",
+        ])
+    }
+
+    private func line(_ uuid: String, _ json: String) -> Data {
+        Data(json.replacingOccurrences(of: #"{"type":"#, with: #"{"uuid":"\#(uuid)","type":"#).utf8)
+    }
+
+    private func ids(_ lines: [Data]) -> [String] {
+        Conversation.entries(from: lines).map(\.id)
+    }
+
+    @Test func anItemKeepsItsIdWhenEarlierLinesLeaveTheWindow() {
+        let lines = [
+            line("u1", user("Take KEL-142 through review")),
+            line("a1", text("msg_a", "On it.")),
+            line("a2", tool("msg_b", "Bash", #"{"command":"gh pr view 412"}"#)),
+            line("u2", user("And KEL-143?")),
+            line("a3", text("msg_c", "Started.")),
+        ]
+
+        #expect(ids(lines) == ["u1", "a1/0", "a2/0", "u2", "a3/0"])
+        #expect(ids(Array(lines.dropFirst(2))) == ["a2/0", "u2", "a3/0"])
+    }
+
+    @Test func twoTextBlocksOfOneLineGetTheirOwnIDsAndARepeatedUUIDFallsBackToItsPlace() {
+        let both = #"{"type":"assistant","message":{"id":"msg_a","content":[{"type":"text","text":"First."},{"type":"text","text":"Second."}]}}"#
+
+        #expect(ids([line("a1", both), line("u1", user("One")), line("u1", user("Two"))]) == ["a1/0", "a1/1", "u1", "#3"])
+        #expect(ids([Data(user("One").utf8), Data(user("Two").utf8)]) == ["#0", "#1"])
+    }
+
+    @Test func aReplyCarriesItsBlocksParsedOnce() throws {
+        let reply = "## Status\n\n- KEL-142 in review\n- KEL-143 started"
+        let json = try #require(String(bytes: JSONEncoder().encode(reply), encoding: .utf8))
+        let lines = [Data(#"{"type":"assistant","message":{"id":"msg_a","content":[{"type":"text","text":\#(json)}]}}"#.utf8)]
+
+        #expect(Conversation.entries(from: lines).map(\.blocks) == [MarkdownBlocks.parse(reply)])
     }
 }

@@ -21,30 +21,33 @@ struct ConversationInput: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            if !model.conversationImages.isEmpty { attachedImages }
-            ConversationField(
-                text: model.conversationDraft, placeholder: placeholder, isEnabled: state != nil, height: $fieldHeight, isFocused: $isFocused,
-                onChange: { model.conversationDraft = $0 },
-                onImages: { model.conversationImages += $0 },
-                onReturn: send,
-                onEscape: { if canInterrupt { model.run(.interruptOrchestrator) } },
-            )
-            .frame(height: fieldHeight)
-            HStack(spacing: 8) {
-                Text(hint)
-                    .font(.caption)
-                    .foregroundStyle(model.conversationFailure == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red))
-                    .lineLimit(1)
-                Spacer(minLength: 4)
-                Button { model.run(.interruptOrchestrator) } label: { Label("Interrupt", systemImage: "stop.fill") }
-                    .disabled(!canInterrupt)
-                    .help("Stop the orchestrator's turn, as Escape here and Command-period do")
-                Button("Send", action: send)
-                    .buttonStyle(.borderedProminent)
-                    .disabled(!canSend)
+        VStack(alignment: .leading, spacing: 0) {
+            SubagentTray(model: model)
+            VStack(alignment: .leading, spacing: 6) {
+                if !model.conversationImages.isEmpty { attachedImages }
+                ConversationField(
+                    text: model.conversationDraft, placeholder: placeholder, isEnabled: state != nil, height: $fieldHeight, isFocused: $isFocused,
+                    onChange: { model.conversationDraft = $0 },
+                    onImages: { model.conversationImages += $0 },
+                    onReturn: send,
+                    onEscape: { if canInterrupt { model.run(.interruptOrchestrator) } },
+                )
+                .frame(height: fieldHeight)
+                HStack(spacing: 8) {
+                    Text(hint)
+                        .font(.caption)
+                        .foregroundStyle(model.conversationFailure == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red))
+                        .lineLimit(1)
+                    Spacer(minLength: 4)
+                    Button { model.run(.interruptOrchestrator) } label: { Label("Interrupt", systemImage: "stop.fill") }
+                        .disabled(!canInterrupt)
+                        .help("Stop the orchestrator's turn, as Escape here and Command-period do")
+                    Button("Send", action: send)
+                        .buttonStyle(.borderedProminent)
+                        .disabled(!canSend)
+                }
+                .controlSize(.small)
             }
-            .controlSize(.small)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)

@@ -44,6 +44,8 @@ public final class WorkspaceModel {
     var cloneRequests: [CloneRequest] = []
     var isOrchestratorRunning = false
     var orchestratorAgent: AgentState?
+    /// What the hooks report, which the sidebar shows too, so the tray never disagrees with it.
+    var orchestratorSubagents: [Subagent] = []
     var orchestratorSince: Date?
     var workerCap = 4
     var isWorkerFormShown = false
