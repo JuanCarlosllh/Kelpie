@@ -15,9 +15,18 @@ struct ConversationInput: View {
         state == .running || state == .waiting
     }
 
+    private var isShell: Bool {
+        Conversation.isShell(model.conversationDraft)
+    }
+
     private var canSend: Bool {
         let hasText = !model.conversationDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        if isShell { return state != nil && state != .waiting && model.conversationImages.isEmpty && model.conversationDraft.count > 1 }
         return state != nil && state != .waiting && (hasText || !model.conversationImages.isEmpty)
+    }
+
+    private var border: Color {
+        isShell ? .orange : isFocused ? .accentColor : Color.primary.opacity(0.15)
     }
 
     var body: some View {
@@ -26,7 +35,8 @@ struct ConversationInput: View {
             VStack(alignment: .leading, spacing: 6) {
                 if !model.conversationImages.isEmpty { attachedImages }
                 ConversationField(
-                    text: model.conversationDraft, placeholder: placeholder, isEnabled: state != nil, height: $fieldHeight, isFocused: $isFocused,
+                    text: model.conversationDraft, placeholder: placeholder, isEnabled: state != nil, isShell: isShell, height: $fieldHeight,
+                    isFocused: $isFocused,
                     onChange: { model.conversationDraft = $0 },
                     onImages: { model.conversationImages += $0 },
                     onReturn: send,
@@ -42,8 +52,9 @@ struct ConversationInput: View {
                     Button { model.run(.interruptOrchestrator) } label: { Label("Interrupt", systemImage: "stop.fill") }
                         .disabled(!canInterrupt)
                         .help("Stop the orchestrator's turn, as Escape here and Command-period do")
-                    Button("Send", action: send)
+                    Button(isShell ? "Run" : "Send", action: send)
                         .buttonStyle(.borderedProminent)
+                        .tint(isShell ? .orange : nil)
                         .disabled(!canSend)
                 }
                 .controlSize(.small)
@@ -51,8 +62,12 @@ struct ConversationInput: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .background(Color(nsColor: .controlBackgroundColor), in: .rect(cornerRadius: 10, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(isFocused ? Color.accentColor : Color.primary.opacity(0.15)))
+        .background {
+            RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color(nsColor: .controlBackgroundColor))
+                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.orange.opacity(isShell ? 0.08 : 0)))
+        }
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(border, lineWidth: isShell ? 1.5 : 1))
+        .animation(.easeOut(duration: 0.15), value: isShell)
         .readingColumn()
         .padding(.bottom, 14)
         .padding(.top, 6)
@@ -71,12 +86,14 @@ struct ConversationInput: View {
     }
 
     private var placeholder: String {
-        state == nil ? "The orchestrator has not started" : "Message the orchestrator, or type / for a command"
+        state == nil ? "The orchestrator has not started" : "Message the orchestrator, type / for a command or ! for the shell"
     }
 
     private var hint: String {
         if let failure = model.conversationFailure { return failure }
         if state == .waiting { return "The orchestrator waits on a prompt. Answer it above, or in its terminal." }
+        if isShell, !model.conversationImages.isEmpty { return "A shell command takes no images. Remove them to run it." }
+        if isShell { return "Return runs this in the orchestrator's shell, not as a message." }
         if state == .running { return "Return sends. A message queues while it works." }
         return "Return sends. Shift-Return adds a line."
     }

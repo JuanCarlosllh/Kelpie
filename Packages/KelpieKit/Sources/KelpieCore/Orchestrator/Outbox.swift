@@ -1,5 +1,5 @@
 /// Messages the user sent that the orchestrator's transcript does not show yet, so the conversation shows them at once.
-/// A message leaves when the transcript gains a user message, counted rather than matched, since a paste may read differently there.
+/// A message leaves when the transcript gains a user message or a `!` command, counted rather than matched, since a paste may read differently there.
 public struct Outbox: Equatable, Sendable {
     public struct Message: Equatable, Sendable, Identifiable {
         public let id: Int
@@ -22,7 +22,12 @@ public struct Outbox: Equatable, Sendable {
     }
 
     public mutating func confirm(by entries: [ConversationEntry], in session: String) {
-        let users = entries.count { if case .user = $0.item { true } else { false } }
+        let users = entries.count { entry in
+            switch entry.item {
+            case .user, .shell: true
+            default: false
+            }
+        }
         if session != self.session {
             messages.removeAll { $0.session != session }
             self.session = session

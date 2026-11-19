@@ -39,6 +39,8 @@ public enum ConversationItem: Equatable, Sendable {
     /// The tools run between two replies, collapsed into one line that expands.
     case tools([ToolCall])
     case subagent(SubagentRun)
+    /// A command the user ran with `!` in Claude Code's shell mode, and its output once it ended.
+    case shell(String, output: String?, Date?)
 }
 
 /// An item with an id that survives the read window sliding past earlier lines, and a reply's blocks parsed once off the main actor.
@@ -80,7 +82,23 @@ public enum Conversation {
         return raw.hasPrefix("<") ? nil : raw
     }
 
-    private static func tag(_ name: String, in text: String) -> String? {
+    /// Claude Code runs a draft that starts with `!` in its shell instead of sending it to the agent.
+    public static func isShell(_ draft: String) -> Bool {
+        draft.hasPrefix("!")
+    }
+
+    static func shellCommand(_ raw: String?) -> String? {
+        raw.flatMap { tag("bash-input", in: $0) }
+    }
+
+    /// Nil for a line that is no shell output. Claude Code writes its own note when a command printed nothing.
+    static func shellOutput(_ raw: String?) -> String? {
+        guard let raw, let stdout = tag("bash-stdout", in: raw) else { return nil }
+        let stderr = tag("bash-stderr", in: raw) ?? ""
+        return [stdout, stderr].filter { !$0.isEmpty }.joined(separator: "\n")
+    }
+
+    static func tag(_ name: String, in text: String) -> String? {
         guard let start = text.range(of: "<\(name)>"), let end = text.range(of: "</\(name)>", range: start.upperBound ..< text.endIndex) else { return nil }
         return text[start.upperBound ..< end.lowerBound].trimmingCharacters(in: .whitespacesAndNewlines)
     }
@@ -94,6 +112,7 @@ private struct ConversationBuilder {
     private var ids: Set<String> = []
     private var tools: [ToolCall] = []
     private var toolsID: String?
+    private var lastShell: Int?
     /// Where each subagent sits in `items`, by the id of its tool call.
     private var subagents: [String: Int] = [:]
 
@@ -101,8 +120,17 @@ private struct ConversationBuilder {
         guard let content = line.message?.content else { return }
         endSubagents(in: content, of: line)
         guard line.isMeta != true, !content.isToolResult else { return }
+        if let output = Conversation.shellOutput(content.text) {
+            endShell(with: output)
+            return
+        }
         flushTools()
-        if let text = Conversation.userText(content.text) { append(.user(text, line.date), id: line.uuid) }
+        if let command = Conversation.shellCommand(content.text) {
+            lastShell = items.count
+            append(.shell(command, output: nil, line.date), id: line.uuid)
+        } else if let text = Conversation.userText(content.text) {
+            append(.user(text, line.date), id: line.uuid)
+        }
     }
 
     /// Claude Code hands a message typed during a turn to the agent mid-turn, and records it as an attachment, not a user line.
@@ -158,6 +186,12 @@ private struct ConversationBuilder {
         guard let index = subagents[id], case var .subagent(subagent) = items[index].item else { return }
         change(&subagent)
         items[index].item = .subagent(subagent)
+    }
+
+    private mutating func endShell(with output: String) {
+        guard let index = lastShell, case let .shell(command, nil, date) = items[index].item else { return }
+        items[index].item = .shell(command, output: output, date)
+        lastShell = nil
     }
 
     mutating func finished() -> [ConversationEntry] {

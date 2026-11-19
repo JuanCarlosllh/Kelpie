@@ -53,4 +53,15 @@ struct OutboxTests {
 
         #expect(outbox.messages.isEmpty)
     }
+
+    @Test func aShellCommandConfirmsItsMessageSoTheNextOneShowsOnce() {
+        var outbox = Outbox()
+        outbox.confirm(by: users(1), in: "s")
+        outbox.send("!git status", queued: false, session: "s")
+        outbox.send("And now?", queued: false, session: "s")
+
+        outbox.confirm(by: users(1) + [.init(id: "b", item: .shell("git status", output: nil, nil))], in: "s")
+
+        #expect(outbox.messages.map(\.text) == ["And now?"])
+    }
 }
