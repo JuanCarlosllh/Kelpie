@@ -14,6 +14,7 @@ extension MainWindow {
 
     func refreshNow() {
         refresh.began()
+        defer { refresh.ended() }
         let interval = Log.signposts.beginInterval("refresh")
         defer { Log.signposts.endInterval("refresh", interval) }
         activity.forgetSeen(in: workspace)

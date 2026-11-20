@@ -1,25 +1,29 @@
+import Foundation
 import KelpieCore
 
 enum RefreshTrigger: String, CaseIterable {
     case command, terminal, agent, worktrees, pullRequests, issues, sourceControl, tab, resize
 }
 
-/// Who asked for a window refresh and how many refreshes ran, since the last report.
+/// Who asked for a window refresh, how many refreshes ran and how long they took, since the last report.
 struct RefreshCounts: Equatable {
     private(set) var asked: [RefreshTrigger: Int] = [:]
     private(set) var runs = 0
+    private(set) var spent: Duration = .zero
 
     mutating func ask(_ trigger: RefreshTrigger) {
         asked[trigger, default: 0] += 1
     }
 
-    mutating func run() {
+    mutating func run(taking time: Duration = .zero) {
         runs += 1
+        spent += time
     }
 
     var summary: String {
         let sources = RefreshTrigger.allCases.compactMap { trigger in asked[trigger].map { "\(trigger.rawValue) \($0)" } }
-        return (["runs \(runs)"] + sources).joined(separator: ", ")
+        let milliseconds = Double(spent.components.attoseconds) / 1e15 + Double(spent.components.seconds) * 1000
+        return (["runs \(runs) in \(String(format: "%.1f", milliseconds)) ms"] + sources).joined(separator: ", ")
     }
 }
 
@@ -65,7 +69,10 @@ final class WindowRefresh {
     func began() {
         isPending = false
         lastRun = .now
-        counts.run()
+    }
+
+    func ended() {
+        counts.run(taking: lastRun.map { .now - $0 } ?? .zero)
         reportSoon()
     }
 

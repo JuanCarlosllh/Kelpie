@@ -103,7 +103,7 @@ scripts/debug.sh sample [seconds]             sample the process, for hangs and 
 scripts/crash.sh [--since EPOCH] [--wait N]   summary of the newest Kelpie crash report
 ```
 
-While the window refreshes, `scripts/logs.sh --follow` prints one `window refreshes: runs N, terminal N, agent N` line a second, with the refreshes that ran and how often each source asked. Instruments shows the intervals `refresh`, `arrange`, `sidebar rows` and `editor colours` under Points of Interest.
+While the window refreshes, `scripts/logs.sh --follow` prints one `window refreshes: runs N in M ms, terminal N, agent N` line a second, with the refreshes that ran, the main-thread time they took and how often each source asked. Instruments shows the intervals `refresh`, `arrange`, `sidebar rows` and `editor colours` under Points of Interest.
 
 `scripts/debug.sh` needs `sudo DevToolsSecurity -enable` once per machine. All scripts print JSON errors and exit 64 on bad arguments.
 
