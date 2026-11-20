@@ -46,7 +46,9 @@ public enum ReplyLinks {
         return .pullRequest(url, number: number)
     }
 
+    /// Most blocks name no worker, and a plain search says so without building an expression per name.
     private static func ranges(of name: String, in text: String) -> [Range<String.Index>] {
+        guard text.range(of: name, options: .caseInsensitive) != nil else { return [] }
         let pattern = "(?<![A-Za-z0-9_-])" + NSRegularExpression.escapedPattern(for: name) + "(?![A-Za-z0-9_-])"
         guard let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive) else { return [] }
         return regex.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap { Range($0.range, in: text) }
