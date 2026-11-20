@@ -124,10 +124,13 @@ final class TerminalStack: NSView {
     }
 
     /// The column gives back room down to its narrowest, so the panes keep their minimum in a narrow window.
+    private var columnRoom: Double {
+        max(bounds.width - WorkerColumn.terminalMinWidth, min(WorkerColumn.widths.lowerBound, bounds.width))
+    }
+
     private var regions: (panes: CGRect, column: CGRect?) {
         guard let column else { return (bounds, nil) }
-        let room = max(bounds.width - WorkerColumn.terminalMinWidth, min(WorkerColumn.widths.lowerBound, bounds.width))
-        let width = min(WorkerColumn.width(column.width), room)
+        let width = min(WorkerColumn.width(column.width), columnRoom)
         let parts = bounds.divided(atDistance: width, from: column.placement.outerEdge)
         return (parts.remainder, parts.slice)
     }
@@ -181,17 +184,19 @@ final class TerminalStack: NSView {
             return []
         }
         let inner = column.placement.innerEdge
-        edge.place(along: inner, of: rect)
-        let parts = rect.divided(atDistance: min(Guest.headerHeight, rect.height), from: .minYEdge)
+        let widest = min(WorkerColumn.widths.upperBound, columnRoom)
+        edge.place(along: inner, of: rect, directions: column.placement.directions(width: rect.width, widest: widest))
+        let content = rect.divided(atDistance: min(ColumnEdgeView.width, rect.width), from: inner).remainder
+        let parts = content.divided(atDistance: min(Guest.headerHeight, content.height), from: .minYEdge)
         let surface = holdsSurface ? nil : column.preview?.surface
-        columnHost.frame = backingAlignedRect(surface == nil ? rect : parts.slice, options: .alignAllEdgesNearest)
+        columnHost.frame = backingAlignedRect(surface == nil ? content : parts.slice, options: .alignAllEdgesNearest)
         columnHost.isHidden = false
         guard let surface else {
             arrangePrompt(nil, in: .zero)
             return []
         }
         let below = arrangePrompt(column.preview?.prompt, in: parts.remainder)
-        surface.frame = backingAlignedRect(below.divided(atDistance: 1, from: inner).remainder, options: .alignAllEdgesNearest)
+        surface.frame = backingAlignedRect(below, options: .alignAllEdgesNearest)
         surface.isHidden = false
         return [surface]
     }

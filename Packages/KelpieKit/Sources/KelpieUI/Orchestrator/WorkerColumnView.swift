@@ -1,3 +1,4 @@
+import AppKit
 import KelpieCore
 import SwiftUI
 
@@ -39,6 +40,15 @@ extension WorkerPlacement {
 
     var innerEdge: CGRectEdge {
         self == .right ? .minXEdge : .maxXEdge
+    }
+
+    /// The column grows away from the side it sits on.
+    func directions(width: Double, widest: Double) -> NSHorizontalDirection.Set {
+        let grows: NSHorizontalDirection.Set = self == .right ? .left : .right
+        var directions: NSHorizontalDirection.Set = []
+        if width < widest { directions.formUnion(grows) }
+        if width > WorkerColumn.widths.lowerBound { directions.formUnion(grows == .left ? .right : .left) }
+        return directions
     }
 }
 

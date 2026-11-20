@@ -49,6 +49,10 @@ struct TerminalStackColumnTests {
         TerminalStack.Column(placement: placement, width: 300, preview: TerminalStack.Guest(surface: surface, prompt: prompt))
     }
 
+    private var edge: ColumnEdgeView? {
+        stack.subviews.lazy.compactMap { $0 as? ColumnEdgeView }.first
+    }
+
     private func eventually(_ condition: () -> Bool) async -> Bool {
         for _ in 0 ..< 250 {
             if condition() { return true }
@@ -65,15 +69,15 @@ struct TerminalStackColumnTests {
         #expect(orchestrator.frame == CGRect(x: 0, y: 0, width: 600, height: 500))
     }
 
-    /// The separator on the column's inner edge keeps one point, so the terminal never draws under it.
+    /// The resize edge owns a strip of its own, so the terminal's text pointer never competes with the resize pointer.
     @Test func aWorkerOnItsTerminalTabShowsInsideTheColumnBelowTheHeader() throws {
         try show(preview(worker, .left))
-        #expect(worker.frame == CGRect(x: 0, y: 98, width: 299, height: 402))
+        #expect(worker.frame == CGRect(x: 0, y: 98, width: 294, height: 402))
         #expect(!worker.isHidden)
         #expect(orchestrator.frame == CGRect(x: 300, y: 0, width: 600, height: 500))
 
         try show(preview(worker, .right))
-        #expect(worker.frame == CGRect(x: 601, y: 98, width: 299, height: 402))
+        #expect(worker.frame == CGRect(x: 606, y: 98, width: 294, height: 402))
         #expect(orchestrator.frame == CGRect(x: 0, y: 0, width: 600, height: 500))
     }
 
@@ -84,7 +88,29 @@ struct TerminalStackColumnTests {
         stack.place(.right)
 
         #expect(orchestrator.frame == CGRect(x: 0, y: 0, width: 600, height: 500))
-        #expect(worker.frame == CGRect(x: 601, y: 98, width: 299, height: 402))
+        #expect(worker.frame == CGRect(x: 606, y: 98, width: 294, height: 402))
+    }
+
+    /// As the sidebar's divider does, the edge points only the way the column can still go.
+    @Test func theEdgePointsOnlyWhereTheColumnCanGo() throws {
+        try show(list(.left, width: 260))
+        #expect(edge?.directions == .right)
+        try show(list(.left, width: 520))
+        #expect(edge?.directions == .left)
+        try show(list(.left, width: 300))
+        #expect(edge?.directions == [.left, .right])
+        try show(list(.right, width: 260))
+        #expect(edge?.directions == .left)
+        try show(list(.right, width: 520))
+        #expect(edge?.directions == .right)
+    }
+
+    @Test func anEdgeThatTheRoomStopsCannotGrow() throws {
+        stack.frame = CGRect(x: 0, y: 0, width: 600, height: 500)
+
+        try show(list(width: 500))
+
+        #expect(edge?.directions == [.left])
     }
 
     @Test func anActivityPreviewPlacesNoTerminalAndLeavesThePanesAlone() throws {
@@ -135,7 +161,7 @@ struct TerminalStackColumnTests {
         #expect(worker.isHidden)
 
         #expect(await eventually { !worker.isHidden })
-        #expect(worker.frame == CGRect(x: 0, y: 98, width: 299, height: 402))
+        #expect(worker.frame == CGRect(x: 0, y: 98, width: 294, height: 402))
     }
 
     @Test func goingBackHidesTheTerminalAtOnce() throws {

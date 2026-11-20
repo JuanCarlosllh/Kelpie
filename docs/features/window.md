@@ -8,7 +8,7 @@ Review Branch: the button opens the review of the whole branch of the selected s
 
 History: `invoke history.back` and `invoke history.forward` move through the tabs the user was in, in any space, as the arrows before the title, Go > Back and Go > Forward with ⌘[ and ⌘], as in Xcode and Finder, and the mouse side buttons do. A closed tab drops out, and a space with no tabs is no stop. At either end the commands do nothing. `state` reports `canGoBack` and `canGoForward` for the window. The history is not saved across launches.
 
-Pointer: as the HIG asks, only a view that opens a web page shows the pointing hand, through `linkPointer()`: the pull request and Jira badges and chips, the pull request title, its checks and comments, and the issue rows. Rows, tabs, cards, pickers and the Files and Source Control outlines keep the arrow, and `hoverHighlight()` adds only its fill.
+Pointer: as the HIG asks, only a view that opens a web page shows the pointing hand, through `linkPointer()`: the pull request and Jira badges and chips, the pull request title, its checks and comments, and the issue rows. Rows, tabs, cards, pickers and the Files and Source Control outlines keep the arrow, and `hoverHighlight()` adds only its fill. The dividers between panes and the edge of the orchestrator's worker column show the system's column and row resize pointers, as the sidebar's divider does.
 
 ## Gotchas
 
