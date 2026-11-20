@@ -56,7 +56,7 @@ Each file in `docs/features/` describes one feature: its commands and arguments,
 | File | Covers | Types and paths |
 |---|---|---|
 | `window.md` | The window, title bar, toolbar, inspector and history | `MainWindow`, `WindowRefresh`, `MainView`, `WindowChrome`, `WindowToolbar`, `WindowDragArea`, `WindowTitle`, `DividerView`, `Inspector`, `HistoryStep` |
-| `sidebar.md` | The sidebar, projects, project order, sorting and grouping | `Sidebar*`, `SidebarSplit`, `ProjectDrag`, `ProjectPicker`, `WorktreeRow*`, `DetachedRowView` |
+| `sidebar.md` | The sidebar, projects, project order, sorting and grouping | `Sidebar*`, `SidebarSplit`, `FolderPresence`, `ProjectDrag`, `ProjectPicker`, `WorktreeRow*`, `DetachedRowView` |
 | `terminals.md` | Terminals, running programs, close alerts and panes | `TerminalStack`, `PaneTabs`, `PaneLayout`, `CloseAlert`, KelpieTerminal |
 | `sessions-and-agents.md` | Session hosts, the relay, agent status, resume and quit | KelpieSession, KelpieSessionHost, KelpieSessionCLI, KelpiePTY, KelpieAgents, `MainWindow+Sessions`, `MainWindow+Agents` |
 | `settings.md` | The settings window, terminal and editor settings, themes and the app icon | `Settings*`, `BuiltInSettings`, KelpieThemes, `ThemeCatalog`, `scripts/editor-themes.sh`, `DockIcon`, `App/AppIcon.icon`, `scripts/app-icons.sh` |

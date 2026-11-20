@@ -14,6 +14,7 @@ extension MainWindow {
 
     public func snapshot() -> AppSnapshot {
         refresh.flush()
+        folders.forget()
         let focused = workspace.focusedTerminal
         let spaces = allSpaces
         let windows = window.isVisible
@@ -120,6 +121,6 @@ extension MainWindow {
     }
 
     func isMissing(_ worktree: Worktree) -> Bool {
-        worktree.isPrunable || !Folder.exists(worktree.path)
+        worktree.isPrunable || !folders.exists(worktree.path)
     }
 }

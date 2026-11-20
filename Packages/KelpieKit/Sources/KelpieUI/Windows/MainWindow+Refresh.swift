@@ -4,6 +4,7 @@ extension MainWindow {
     /// A command refreshes at once, so its reply and the next `state` show the result.
     func sync(_ trigger: RefreshTrigger = .command) {
         refresh.ask(trigger)
+        if trigger == .command { folders.forget() }
         refreshNow()
     }
 
@@ -27,7 +28,7 @@ extension MainWindow {
         if !controlPanel.isShown { window.show(WindowTitle(of: workspace.selected, in: workspace)) }
         model.set(\.projects, to: workspace.projects)
         model.set(\.selected, to: workspace.selected)
-        model.set(\.missing, to: Set(workspace.projects.filter { !Folder.exists($0.folder) }.map(\.id)))
+        model.set(\.missing, to: Set(workspace.projects.filter { !folders.exists($0.folder) }.map(\.id)))
         model.set(\.repositories, to: repositoryRows())
         updatePullRequestPanel()
         updateSourceControlPanel()

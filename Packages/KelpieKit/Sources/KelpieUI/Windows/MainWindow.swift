@@ -23,6 +23,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
     let model: WorkspaceModel
     let toolbar = WindowToolbar()
     let refresh = WindowRefresh()
+    var folders = FolderPresence()
     let stack: TerminalStack
     let window: NSWindow
     var workspace: Workspace
@@ -269,6 +270,7 @@ public extension MainWindow {
             var next = workspace
             next.update(list, of: id)
             save(next)
+            folders.forget()
             scheduleSync(.worktrees)
         }
         Task { await refreshPullRequests(of: ids) }
