@@ -91,6 +91,7 @@ Never run the whole suite for a small change.
 - `make check` runs all of them. Run it only when the user asks.
 - Live tests run only with a switch. `KELPIE_LIVE_CLAUDE=1` checks the flag tables in `ClaudeCode` against the installed claude. `KELPIE_LIVE_GITHUB=1` runs the live test in `GitHubPullRequestsTests`. `KELPIE_LIVE_JIRA=1` with `KELPIE_JIRA_SITE`, `KELPIE_JIRA_EMAIL`, `KELPIE_JIRA_TOKEN` and `KELPIE_JIRA_KEY` runs `JiraCloudLiveTests` against a real site.
 - `KELPIE_BENCH=1 make test FILTER=ConversationScrollBenchmark` scrolls a long conversation in a window behind the others and prints the main thread's busy time per frame. Run it before and after a change to `KelpieUI/Orchestrator` that touches the conversation's rows. `KELPIE_BENCH_SHOTS=<folder>` writes what the list shows as PNG files instead.
+- `KELPIE_BENCH=1 make test FILTER=EditorScrollBenchmark` scrolls a 20,000-line file the same way. Run it before and after a change to `EditorView`, `EditorTextView` or `LineNumberRuler`. Compare the `cpu` figure of each line, since a busy machine stretches the frame times by more than twice.
 
 ## Debugging
 

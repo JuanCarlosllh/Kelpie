@@ -112,7 +112,7 @@ let package = Package(
         .testTarget(name: "KelpieJiraTests", dependencies: ["KelpieJira", "KelpieCore", "KelpieEditor"]),
         .testTarget(name: "KelpieSessionTests", dependencies: ["KelpieSession", "KelpiePTY", "KelpieCore", "KelpieSessionCLI"]),
         .testTarget(name: "KelpieSessionHostTests", dependencies: ["KelpieSessionHost"]),
-        .testTarget(name: "KelpieUITests", dependencies: ["KelpieUI", "KelpieCore", "KelpieStore", "KelpieTerminal", "KelpieGit"]),
+        .testTarget(name: "KelpieUITests", dependencies: ["KelpieUI", "KelpieCore", "KelpieEditor", "KelpieStore", "KelpieTerminal", "KelpieGit"]),
         .testTarget(name: "KelpieAgentsTests", dependencies: ["KelpieAgents", "KelpieCore"]),
         .testTarget(name: "KelpieEditorTests", dependencies: ["KelpieEditor", .product(name: "SwiftTreeSitter", package: "swift-tree-sitter")]),
     ],
