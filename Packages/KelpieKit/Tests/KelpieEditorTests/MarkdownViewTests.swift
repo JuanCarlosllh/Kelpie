@@ -273,3 +273,42 @@ struct MarkdownViewTests {
         return bitmap
     }
 }
+
+/// A redraw request per colour made the reader freeze for seconds on a long code fence.
+@MainActor
+struct MarkdownColourPaintTests {
+    private final class CountingTextView: NSTextView {
+        var redraws = 0
+
+        override func setNeedsDisplay(_ rect: NSRect, avoidAdditionalLayout flag: Bool) {
+            redraws += 1
+            super.setNeedsDisplay(rect, avoidAdditionalLayout: flag)
+        }
+    }
+
+    @Test func aBatchOfColoursAsksForARedrawOfItsRangeNotOnePerColour() {
+        let storage = NSTextStorage(string: String(repeating: "let value = compute(1, 2)\n", count: 200))
+        let layout = MarkdownLayoutManager()
+        storage.addLayoutManager(layout)
+        let container = NSTextContainer(size: NSSize(width: 600, height: 1e7))
+        layout.addTextContainer(container)
+        let view = CountingTextView(frame: NSRect(x: 0, y: 0, width: 600, height: 400), textContainer: container)
+        layout.ensureLayout(for: container)
+        let words = (0 ..< 200).map { NSRange(location: $0 * 26, length: 3) }
+        let colour = { (colour: NSColor) in
+            for word in words {
+                layout.addTemporaryAttribute(.foregroundColor, value: colour, forCharacterRange: word)
+            }
+        }
+
+        view.redraws = 0
+        colour(.blue)
+        let onePerColour = view.redraws
+        view.redraws = 0
+        layout.paintColours(over: NSRange(location: 0, length: storage.length)) { colour(.red) }
+
+        #expect(onePerColour == words.count)
+        #expect(view.redraws > 0 && view.redraws < 5, "redraws \(view.redraws)")
+        #expect(layout.temporaryAttribute(.foregroundColor, atCharacterIndex: 26, effectiveRange: nil) as? NSColor == .red)
+    }
+}

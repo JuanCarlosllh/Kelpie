@@ -181,10 +181,14 @@ public final class MarkdownView: NSScrollView, DragHosting, NSTextViewDelegate {
     }
 
     private func paint(_ highlights: [Highlight], from start: Int) {
-        guard let layout = textView.layoutManager else { return }
-        for highlight in highlights {
-            let range = NSRange(location: highlight.range.location + start, length: highlight.range.length)
-            layout.addTemporaryAttribute(.foregroundColor, value: EditorPalette.color(for: highlight.kind), forCharacterRange: range)
+        guard let layout = textView.layoutManager as? MarkdownLayoutManager, let lower = highlights.map(\.range.location).min(),
+              let upper = highlights.map({ NSMaxRange($0.range) }).max()
+        else { return }
+        layout.paintColours(over: NSRange(location: start + lower, length: upper - lower)) {
+            for highlight in highlights {
+                let range = NSRange(location: highlight.range.location + start, length: highlight.range.length)
+                layout.addTemporaryAttribute(.foregroundColor, value: EditorPalette.color(for: highlight.kind), forCharacterRange: range)
+            }
         }
     }
 
