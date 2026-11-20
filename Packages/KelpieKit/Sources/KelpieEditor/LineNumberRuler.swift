@@ -6,7 +6,11 @@ import KelpieCore
 final class LineNumberRuler: NSRulerView {
     private static let padding = 8.0
     private static let markWidth = 3.0
+    private static let keptNumbers = 512
     private let textView: NSTextView
+    /// Typesetting a number costs far more than drawing it, and a scroll draws the same numbers again on every tick.
+    private var numbers: [Int: CTLine] = [:]
+    private var numbersFont: NSFont?
 
     init(textView: NSTextView, scrollView: NSScrollView) {
         self.textView = textView
@@ -52,7 +56,7 @@ final class LineNumberRuler: NSRulerView {
         colours.background.setFill()
         dirtyRect.fill()
         drawHashMarksAndLabels(in: dirtyRect)
-        for (mark, rect) in markRects() {
+        for (mark, rect) in markRects(within: shownLines) {
             Self.color(of: mark.kind, in: colours).setFill()
             rect.fill()
         }
@@ -65,25 +69,27 @@ final class LineNumberRuler: NSRulerView {
         let text = textView.string as NSString
         let glyphs = layout.glyphRange(forBoundingRect: textView.visibleRect, in: container)
         let visible = layout.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
-        let attributes: [NSAttributedString.Key: Any] = [.font: style.gutterFont, .foregroundColor: style.colours.lineNumber]
+        let digit = ("0" as NSString).size(withAttributes: [.font: style.gutterFont])
+        style.colours.lineNumber.setFill()
         var index = text.lineRange(for: NSRange(location: visible.location, length: 0)).location
         var number = lines.line(at: index) + 1
         while index < NSMaxRange(visible) {
             let line = text.lineRange(for: NSRange(location: index, length: 0))
             let fragment = layout.lineFragmentRect(forGlyphAt: layout.glyphIndexForCharacter(at: line.location), effectiveRange: nil)
-            label(number, at: fragment, attributes: attributes)
+            label(number, at: fragment, digit: digit, font: style.gutterFont)
             number += 1
             index = NSMaxRange(line)
         }
         if index == text.length, text.length == 0 || text.character(at: text.length - 1) == 0x0A {
-            label(number, at: layout.extraLineFragmentRect, attributes: attributes)
+            label(number, at: layout.extraLineFragmentRect, digit: digit, font: style.gutterFont)
         }
     }
 
     /// A click on a changed or removed mark shows the lines the base had there.
     override func mouseDown(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
-        guard let (mark, rect) = markRects().first(where: { $0.1.insetBy(dx: -4, dy: -2).contains(point) }), !mark.oldLines.isEmpty else {
+        let rects = markRects(within: shownLines)
+        guard let (mark, rect) = rects.first(where: { $0.1.insetBy(dx: -4, dy: -2).contains(point) }), !mark.oldLines.isEmpty else {
             return super.mouseDown(with: event)
         }
         let label = NSTextField(wrappingLabelWithString: mark.oldLines.prefix(40).joined(separator: "\n"))
@@ -98,16 +104,43 @@ final class LineNumberRuler: NSRulerView {
         popover.show(relativeTo: rect, of: self, preferredEdge: .maxX)
     }
 
-    private func label(_ number: Int, at fragment: NSRect, attributes: [NSAttributedString.Key: Any]) {
-        let top = convert(NSPoint(x: 0, y: fragment.minY + textView.textContainerOrigin.y), from: textView).y
-        let string = String(number) as NSString
-        let size = string.size(withAttributes: attributes)
-        let baseline = top + (fragment.height - size.height) / 2
-        string.draw(at: NSPoint(x: ruleThickness - Self.padding - Self.markWidth - size.width, y: baseline), withAttributes: attributes)
+    /// The gutter font has digits of one width, so a number is measured from its length. It takes the fill colour of the context.
+    private func label(_ number: Int, at fragment: NSRect, digit: NSSize, font: NSFont) {
+        guard let context = NSGraphicsContext.current?.cgContext else { return }
+        let line = typeset(number, in: font)
+        let top = convert(NSPoint(x: 0, y: fragment.minY + textView.textContainerOrigin.y), from: textView).y + (fragment.height - digit.height) / 2
+        let width = Double(String(number).utf8.count) * digit.width
+        // AppKit's string drawing, which this replaces, puts the baseline a whole number of points below the top of the text.
+        let baseline = top + font.ascender.rounded()
+        let scale = window?.backingScaleFactor ?? 2
+        context.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
+        context.textPosition = CGPoint(x: ruleThickness - Self.padding - Self.markWidth - width, y: (baseline * scale).rounded() / scale)
+        CTLineDraw(line, context)
     }
 
-    /// A removal is a short bar on the boundary below its line.
-    func markRects() -> [(LineMark, NSRect)] {
+    private func typeset(_ number: Int, in font: NSFont) -> CTLine {
+        if numbersFont != font || numbers.count >= Self.keptNumbers {
+            numbers = [:]
+            numbersFont = font
+        }
+        if let line = numbers[number] { return line }
+        let fromContext = NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String)
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: String(number), attributes: [.font: font, fromContext: true]))
+        numbers[number] = line
+        return line
+    }
+
+    /// The lines on screen and one beyond each end, from 1, so a removal's bar on the edge of the screen still draws.
+    var shownLines: ClosedRange<Int>? {
+        guard let lines, let layout = textView.layoutManager, let container = textView.textContainer else { return nil }
+        let glyphs = layout.glyphRange(forBoundingRect: textView.visibleRect, in: container)
+        let shown = layout.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
+        return lines.line(at: shown.location) ... lines.line(at: max(shown.location, NSMaxRange(shown) - 1)) + 2
+    }
+
+    /// A removal is a short bar on the boundary below its line. Within `shown`, marks off screen are skipped and a mark that
+    /// runs off screen is cut there, so a draw asks the layout only for lines it has already laid out.
+    func markRects(within shown: ClosedRange<Int>? = nil) -> [(LineMark, NSRect)] {
         guard let lines, !marks.isEmpty, let layout = textView.layoutManager else { return [] }
         let length = (textView.string as NSString).length
         func fragment(_ line: Int) -> NSRect {
@@ -119,11 +152,14 @@ final class LineNumberRuler: NSRulerView {
             let top = convert(NSPoint(x: 0, y: rect.minY + textView.textContainerOrigin.y), from: textView).y
             return NSRect(x: ruleThickness - Self.markWidth, y: top, width: Self.markWidth, height: rect.height)
         }
-        return marks.map { mark in
+        return marks.compactMap { mark in
             guard mark.kind == .removed else {
-                let first = ruler(fragment(mark.line))
-                return (mark, first.union(ruler(fragment(mark.line + mark.count - 1))))
+                let first = max(mark.line, shown?.lowerBound ?? mark.line)
+                let last = min(mark.line + mark.count - 1, shown?.upperBound ?? .max)
+                guard first <= last else { return nil }
+                return (mark, ruler(fragment(first)).union(ruler(fragment(last))))
             }
+            if let shown, !shown.contains(max(mark.line, 1)) { return nil }
             let edge = mark.line == 0 ? ruler(fragment(1)).minY : ruler(fragment(mark.line)).maxY
             return (mark, NSRect(x: ruleThickness - Self.markWidth, y: edge - 2, width: Self.markWidth, height: 4))
         }
