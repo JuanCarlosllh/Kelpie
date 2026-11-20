@@ -315,6 +315,8 @@ private extension EditorView {
         guard let text = textView as? EditorTextView else { return }
         let range = NSIntersectionRange(range, NSRange(location: 0, length: (textView.string as NSString).length))
         guard range.length > 0 else { return }
+        let interval = Log.signposts.beginInterval("editor colours")
+        defer { Log.signposts.endInterval("editor colours", interval) }
         text.paintColours(over: range) { layout in
             layout.removeTemporaryAttribute(.foregroundColor, forCharacterRange: range)
             for highlight in highlights {

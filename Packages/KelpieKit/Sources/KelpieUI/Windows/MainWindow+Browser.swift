@@ -7,7 +7,7 @@ extension MainWindow {
     func openBrowser(_ request: BrowserOpenRequest) throws {
         let space = try browserSpace(for: request)
         guard !workspace.isDeleting(space) else { throw TerminalError.worktreeDeleting }
-        let content = try browserKind().content(at: request.url?.absoluteString ?? BrowserAddress.blank) { [weak self] in self?.sync() }
+        let content = try browserKind().content(at: request.url?.absoluteString ?? BrowserAddress.blank) { [weak self] in self?.sync(.tab) }
         let id = try place(content, in: space, pane: request.pane, beside: request.beside)
         guard request.beside == nil else {
             try workspace.reveal(id)
@@ -20,15 +20,15 @@ extension MainWindow {
     func openInBrowser(_ request: FilesOpenInBrowserRequest) throws {
         let space = workspace.selected
         guard !workspace.isDeleting(space) else { throw TerminalError.worktreeDeleting }
-        let content = try browserKind().content(at: request.page.url.absoluteString, folder: request.page.folder) { [weak self] in self?.sync() }
+        let content = try browserKind().content(at: request.page.url.absoluteString, folder: request.page.folder) { [weak self] in self?.sync(.tab) }
         try select(terminal: place(content, in: space, pane: nil))
     }
 
     /// A saved file page comes back with read access to the folder of the space that holds it, or not at all.
     func openSaved(_ document: SavedDocument, as kind: any DocumentKind) throws -> any TabContent {
-        guard let browser = kind as? BrowserKind else { return try kind.open(document.location) { [weak self] in self?.sync() } }
+        guard let browser = kind as? BrowserKind else { return try kind.open(document.location) { [weak self] in self?.sync(.tab) } }
         let folder = workspace.space(of: document.id).flatMap { $0 == .scratchpad ? nil : workspace.startFolder(of: $0, home: home) }
-        return try browser.content(at: document.location, folder: folder) { [weak self] in self?.sync() }
+        return try browser.content(at: document.location, folder: folder) { [weak self] in self?.sync(.tab) }
     }
 
     /// An options page opens as a tab of the selected space, or of `pane`, in a view built from its extension's context.
@@ -41,13 +41,13 @@ extension MainWindow {
             return space
         } ?? workspace.selected
         guard !workspace.isDeleting(space) else { throw TerminalError.worktreeDeleting }
-        let content = try kind.content(at: page.absoluteString) { [weak self] in self?.sync() }
+        let content = try kind.content(at: page.absoluteString) { [weak self] in self?.sync(.tab) }
         try select(terminal: place(content, in: space, pane: request.pane))
     }
 
     /// An extension page that an update closed comes back where it was, and the user keeps the space, the tab and the keys.
     func restoreBrowser(_ page: ClosedPage) throws {
-        let content = try browserKind().content(at: page.location) { [weak self] in self?.sync() }
+        let content = try browserKind().content(at: page.location) { [weak self] in self?.sync(.tab) }
         let id = workspace.newDocument(.browser, at: content.location)
         workspace.restore(id, at: page.place)
         add(content, as: id)
@@ -132,7 +132,7 @@ extension MainWindow {
     private func adoptPopup(_ configuration: WKWebViewConfiguration, openedBy opener: TabID) -> WKWebView? {
         guard let space = workspace.space(of: opener), !workspace.isDeleting(space), let pane = workspace.layout(of: space).pane(of: opener)?.id,
               let kind = try? browserKind(), let from = tabs.content(of: opener) as? BrowserContent else { return nil }
-        let content = kind.popup(configuration, openedBy: from) { [weak self] in self?.sync() }
+        let content = kind.popup(configuration, openedBy: from) { [weak self] in self?.sync(.tab) }
         let id = workspace.newDocument(.browser, at: BrowserAddress.blank)
         do {
             try workspace.open(id, in: pane)

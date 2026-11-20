@@ -59,7 +59,7 @@ extension MainWindow {
         guard let opener = documentKinds.first(where: { $0.kind == kind }) else {
             throw CommandError.invalidArguments("this build cannot open \(kind.rawValue) tabs")
         }
-        let content = try opener.open(path) { [weak self] in self?.sync() }
+        let content = try opener.open(path) { [weak self] in self?.sync(.tab) }
         content.apply(model.editorStyle)
         let id = workspace.newDocument(kind, at: path)
         if let pane {

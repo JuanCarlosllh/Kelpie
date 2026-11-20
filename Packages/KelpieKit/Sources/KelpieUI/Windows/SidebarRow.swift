@@ -32,6 +32,8 @@ enum SidebarRow: Identifiable, Equatable {
     /// A search opens every project and Detached row, so a match never hides behind a fold.
     @MainActor
     static func rows(for model: WorkspaceModel, collapsed: Set<ProjectID>, openDetached: Set<ProjectID> = []) -> [SidebarRow] {
+        let interval = Log.signposts.beginInterval("sidebar rows")
+        defer { Log.signposts.endInterval("sidebar rows", interval) }
         guard let search = model.activeSidebarSearch else { return listed(for: model, collapsed: collapsed, openDetached: openDetached) }
         return searched(listed(for: model, collapsed: [], openDetached: Set(model.projects.map(\.id))), by: search, in: model)
     }

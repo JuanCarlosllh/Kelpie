@@ -22,6 +22,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
     let workspacesRoot: String
     let model: WorkspaceModel
     let toolbar = WindowToolbar()
+    let refresh = WindowRefresh()
     let stack: TerminalStack
     let window: NSWindow
     var workspace: Workspace
@@ -95,17 +96,17 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         window.isRestorable = false
         window.isReleasedWhenClosed = false
         window.center()
-        terminals.onChange = { [weak self] _ in self?.sync() }
+        terminals.onChange = { [weak self] _ in self?.sync(.terminal) }
         terminals.onCloseRequest = { [weak self] id in try? self?.close(id, force: true) }
         terminals.onFocus = { [weak self] id in self?.surfaceFocused(id) }
         terminals.onActivity = { [weak self] id in self?.noteActivity(id) }
         terminals.onOpenURL = { [weak self] id, url in self?.run(.openBrowser, ["url": url.absoluteString, "beside": String(id.rawValue)]) }
         wireToolbar()
         watchSideButtons()
-        worktreeTasks.onChange = { [weak self] in self?.sync() }
-        pullRequestTasks.onChange = { [weak self] in self?.sync() }
-        jiraTasks.onChange = { [weak self] in self?.sync() }
-        sourceControlTasks.onChange = { [weak self] in self?.sync() }
+        worktreeTasks.onChange = { [weak self] in self?.sync(.worktrees) }
+        pullRequestTasks.onChange = { [weak self] in self?.sync(.pullRequests) }
+        jiraTasks.onChange = { [weak self] in self?.sync(.issues) }
+        sourceControlTasks.onChange = { [weak self] in self?.sync(.sourceControl) }
         sourceControlTasks.onRead = { [weak self] space in self?.refreshTabs(in: space) }
         model.window = self
         let center = NotificationCenter.default
@@ -250,35 +251,6 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         guard let space = workspace.space(of: pane) else { throw .invalidArguments("no pane \(pane.rawValue)") }
         return space
     }
-
-    func sync() {
-        activity.forgetSeen(in: workspace)
-        followHistory()
-        let layout = workspace.layout(of: workspace.selected)
-        let keepsSidebarFocus = model.sidebarHasFocus && workspace.selected != model.selected
-        stack.show(
-            layout, views: tabs.views(of: layout.terminals), takesFocus: !keepsSidebarFocus && !controlPanel.isShown, guest: previewGuest(),
-            covers: coversOrchestrator, strips: workspace.selected != .orchestrator,
-        )
-        followConversation()
-        if !controlPanel.isShown { window.show(WindowTitle(of: workspace.selected, in: workspace)) }
-        model.set(\.projects, to: workspace.projects)
-        model.set(\.selected, to: workspace.selected)
-        model.set(\.missing, to: Set(workspace.projects.filter { !Folder.exists($0.folder) }.map(\.id)))
-        model.set(\.repositories, to: repositoryRows())
-        updatePullRequestPanel()
-        updateSourceControlPanel()
-        updateIssuePanel()
-        syncExtensions()
-        model.set(\.busy, to: worktreeTasks.busy)
-        syncAgents()
-        syncControlPanel()
-        showFiles()
-        model.set(\.panes, to: layout.panes.reduce(into: [:]) { strips, pane in
-            strips[pane.id] = PaneStrip(tabs: pane.tabs.map(tab), selected: pane.selected, isFocused: pane.id == layout.focused)
-        })
-        saveLayout()
-    }
 }
 
 public extension MainWindow {
@@ -295,7 +267,7 @@ public extension MainWindow {
             var next = workspace
             next.update(list, of: id)
             save(next)
-            sync()
+            sync(.worktrees)
         }
         Task { await refreshPullRequests(of: ids) }
         Task { await refreshJiraIssues() }
@@ -356,7 +328,8 @@ public extension MainWindow {
     }
 
     func resize(pane: PaneID, toward side: Side, ratio: Double) {
-        try? resize(ResizeRequest(pane: pane, side: side, change: .ratio(ratio)))
+        guard (try? workspace.resize(pane, toward: side, ratio: ratio)) != nil else { return }
+        sync(.resize)
     }
 
     func toggleZoom(_ pane: PaneID?) throws(CommandError) {
