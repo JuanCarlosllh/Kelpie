@@ -15,7 +15,12 @@ final class TerminalStack: NSView {
     private var dividers: [DividerKey: DividerView] = [:]
     private let overlay = DropOverlay()
     private weak var selected: NSView?
-    private var guest: Guest?
+    private var column: Column?
+    private var page: Page?
+    private let slideDuration: TimeInterval
+    /// The worker's surface cannot slide with the column, so it waits until the preview has slid in.
+    private var holdsSurface = false
+    private var reveal: Task<Void, Never>?
     /// The orchestrator's conversation covers its panes, whose surfaces then hide and take no keys.
     private var covers = false
     private lazy var coverHost: NSHostingView<ConversationView> = {
@@ -26,8 +31,8 @@ final class TerminalStack: NSView {
         return host
     }()
 
-    private lazy var guestHost: NSHostingView<WorkerPreviewView> = {
-        let host = StillHostingView(rootView: WorkerPreviewView(model: model))
+    private lazy var columnHost: NSHostingView<WorkerColumnView> = {
+        let host = StillHostingView(rootView: WorkerColumnView(model: model, showsPreview: false, animation: nil))
         host.sizingOptions = []
         host.safeAreaRegions = []
         addSubview(host)
@@ -45,14 +50,36 @@ final class TerminalStack: NSView {
 
     private lazy var promptSizer = NSHostingController(rootView: PreviewPromptSlot(prompt: nil, model: model))
 
-    /// A terminal of another space shown at the right edge, such as a worker's in the orchestrator's space. It stays this stack's subview.
+    /// Above the column's hosting views, so the drag works beside the worker's terminal too.
+    private lazy var edge: ColumnEdgeView = {
+        _ = columnHost
+        _ = promptHost
+        let edge = ColumnEdgeView()
+        edge.onDrag = { [weak self] point in self?.resizeColumn(toward: point) }
+        addSubview(edge)
+        return edge
+    }()
+
+    /// The orchestrator's workers at one edge, with the preview of one of them when it shows.
+    struct Column {
+        var placement: WorkerPlacement
+        /// The saved width, which the stack keeps within the column's range.
+        var width: Double?
+        /// Nil while the column lists the workers.
+        var preview: Guest?
+    }
+
+    /// A terminal of another space shown in the worker column, such as a worker's in the orchestrator's space. It stays this stack's subview.
     struct Guest {
         static let headerHeight = 98.0
-        static let preferredWidth = 440.0
 
         /// Nil while the preview shows something other than the terminal.
         let surface: NSView?
         var prompt: AgentPrompt?
+    }
+
+    private enum Page {
+        case list, preview
     }
 
     private struct DividerKey: Hashable {
@@ -62,8 +89,9 @@ final class TerminalStack: NSView {
 
     private var showsStrips = true
 
-    init(model: WorkspaceModel) {
+    init(model: WorkspaceModel, slideDuration: TimeInterval = 0.25) {
         self.model = model
+        self.slideDuration = slideDuration
         super.init(frame: .zero)
         addSubview(overlay)
         registerForDraggedTypes([TerminalDrag.pasteboardType])
@@ -85,20 +113,25 @@ final class TerminalStack: NSView {
     }
 
     /// `strips` false, as in the orchestrator's space, draws its one terminal without a tab strip.
-    func show(_ layout: PaneLayout, views: [TabID: NSView], takesFocus: Bool, guest: Guest? = nil, covers: Bool = false, strips: Bool = true) {
+    func show(_ layout: PaneLayout, views: [TabID: NSView], takesFocus: Bool, column: Column? = nil, covers: Bool = false, strips: Bool = true) {
         panes = layout
         self.views = views
-        self.guest = guest
+        showPage(column.map { $0.preview == nil ? .list : .preview })
+        self.column = column
         self.covers = covers
         showsStrips = strips
         arrange(takesFocus: takesFocus)
     }
 
-    /// The panes keep almost half of the stack, so a narrow window still shows its own terminals.
-    private var regions: (panes: CGRect, guest: CGRect?) {
-        guard guest != nil else { return (bounds, nil) }
-        let width = min(Guest.preferredWidth, bounds.width * 0.55)
-        let parts = bounds.divided(atDistance: width, from: .maxXEdge)
+    /// The column gives back room down to its narrowest, so the panes keep their minimum in a narrow window.
+    private var columnRoom: Double {
+        max(bounds.width - WorkerColumn.terminalMinWidth, min(WorkerColumn.widths.lowerBound, bounds.width))
+    }
+
+    private var regions: (panes: CGRect, column: CGRect?) {
+        guard let column else { return (bounds, nil) }
+        let width = min(WorkerColumn.width(column.width), columnRoom)
+        let parts = bounds.divided(atDistance: width, from: column.placement.outerEdge)
         return (parts.remainder, parts.slice)
     }
 
@@ -116,7 +149,7 @@ final class TerminalStack: NSView {
     private func arrange(takesFocus: Bool) {
         let regions = regions
         let frames = panes.frames(in: regions.panes)
-        var shown = arrangeGuest(in: regions.guest)
+        var shown = arrangeColumn(in: regions.column)
         arrangeCover(in: regions.panes)
         for pane in panes.panes where !covers {
             guard let rect = frames.panes[pane.id] else { continue }
@@ -142,24 +175,61 @@ final class TerminalStack: NSView {
         }
     }
 
-    /// Returns the guest's surface when it shows, so the stack does not hide it.
-    private func arrangeGuest(in rect: CGRect?) -> [NSView] {
-        guard let guest, let rect else {
-            if guestHost.superview != nil { guestHost.isHidden = true }
+    /// Returns the previewed worker's surface when it shows, so the stack does not hide it.
+    private func arrangeColumn(in rect: CGRect?) -> [NSView] {
+        guard let column, let rect else {
+            if columnHost.superview != nil { columnHost.isHidden = true }
+            if edge.superview != nil { edge.isHidden = true }
             arrangePrompt(nil, in: .zero)
             return []
         }
-        let parts = rect.divided(atDistance: min(Guest.headerHeight, rect.height), from: .minYEdge)
-        guestHost.frame = backingAlignedRect(guest.surface == nil ? rect : parts.slice, options: .alignAllEdgesNearest)
-        guestHost.isHidden = false
-        guard let surface = guest.surface else {
+        let inner = column.placement.innerEdge
+        let widest = min(WorkerColumn.widths.upperBound, columnRoom)
+        edge.place(along: inner, of: rect, directions: column.placement.directions(width: rect.width, widest: widest))
+        let content = rect.divided(atDistance: min(ColumnEdgeView.width, rect.width), from: inner).remainder
+        let parts = content.divided(atDistance: min(Guest.headerHeight, content.height), from: .minYEdge)
+        let surface = holdsSurface ? nil : column.preview?.surface
+        columnHost.frame = backingAlignedRect(surface == nil ? content : parts.slice, options: .alignAllEdgesNearest)
+        columnHost.isHidden = false
+        guard let surface else {
             arrangePrompt(nil, in: .zero)
             return []
         }
-        let below = arrangePrompt(guest.prompt, in: parts.remainder)
-        surface.frame = backingAlignedRect(below.insetBy(dx: 1, dy: 0).offsetBy(dx: 0.5, dy: 0), options: .alignAllEdgesNearest)
+        let below = arrangePrompt(column.preview?.prompt, in: parts.remainder)
+        surface.frame = backingAlignedRect(below, options: .alignAllEdgesNearest)
         surface.isHidden = false
         return [surface]
+    }
+
+    /// Only a move between the list and the preview slides. A column that was hidden shows its page at once.
+    private func showPage(_ next: Page?) {
+        guard next != page else { return }
+        let slides = page != nil && next != nil && slideDuration > 0 && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        page = next
+        if let next {
+            columnHost.rootView = WorkerColumnView(model: model, showsPreview: next == .preview, animation: slides ? .snappy(duration: slideDuration) : nil)
+        }
+        reveal?.cancel()
+        holdsSurface = slides && next == .preview
+        guard holdsSurface else { return }
+        reveal = Task { [weak self, slideDuration] in
+            try? await Task.sleep(for: .seconds(slideDuration))
+            guard !Task.isCancelled, let self else { return }
+            holdsSurface = false
+            arrange(takesFocus: false)
+        }
+    }
+
+    func place(_ placement: WorkerPlacement) {
+        column?.placement = placement
+        arrange(takesFocus: false)
+    }
+
+    private func resizeColumn(toward point: CGPoint) {
+        guard let placement = column?.placement else { return }
+        model.resizeWorkerColumn(to: placement.outerEdge == .maxXEdge ? bounds.maxX - point.x : point.x - bounds.minX)
+        column?.width = model.workerColumnWidth
+        arrange(takesFocus: false)
     }
 
     /// Returns what the card leaves of `rect`. It takes at most half, so the terminal stays usable.
@@ -274,48 +344,6 @@ extension TerminalStack {
         let terminal = TerminalDrag.terminal(in: info.draggingPasteboard.data(forType: TerminalDrag.pasteboardType))
         guard model.canDrop(terminal, on: pane, side: side) else { return nil }
         return Drop(pane: pane, side: side, highlight: body.half(toward: side))
-    }
-}
-
-private final class DropOverlay: NSView {
-    private var target: CGRect?
-
-    override init(frame: NSRect) {
-        super.init(frame: frame)
-        wantsLayer = true
-        layer?.backgroundColor = NSColor.controlAccentColor.withAlphaComponent(0.3).cgColor
-        alphaValue = 0
-    }
-
-    @available(*, unavailable)
-    required init?(coder _: NSCoder) {
-        nil
-    }
-
-    override func hitTest(_: NSPoint) -> NSView? {
-        nil
-    }
-
-    /// An overlay that is still fading out glides to the new place instead of jumping.
-    func show(_ rect: CGRect) {
-        guard rect != target else { return }
-        target = rect
-        if alphaValue <= 0 { frame = rect }
-        animate {
-            frame = rect
-            alphaValue = 1
-        }
-    }
-
-    func hide() {
-        guard target != nil else { return }
-        target = nil
-        animate { alphaValue = 0 }
-    }
-
-    private func animate(_ changes: () -> Void) {
-        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return changes() }
-        NSAnimationContext.animate(.snappy(duration: 0.2), changes: changes)
     }
 }
 

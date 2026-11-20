@@ -172,6 +172,7 @@ extension MainWindow {
 extension MainWindow: WorkerPlacementConfiguring {
     public func apply(_ placement: WorkerPlacement) {
         model.workerPlacement = placement
+        stack.place(placement)
     }
 
     public func apply(_ cap: WorkerCap) {

@@ -112,10 +112,6 @@ public final class WorkspaceModel {
         controlPanel.isShown
     }
 
-    var shownWorkerPlacement: WorkerPlacement? {
-        selected == .orchestrator ? workerPlacement : nil
-    }
-
     var shownInspectorSection: InspectorSection? {
         isInspectorPresented ? inspectorSection : nil
     }
@@ -331,27 +327,21 @@ struct MainView: View {
     }
 
     private var spaceContent: some View {
-        HStack(spacing: 0) {
-            if model.shownWorkerPlacement == .left { WorkerDashboardView(model: model) }
-            VStack(spacing: 0) {
-                TerminalStackPane(stack: stack)
-                    .overlay(alignment: .top) { Divider().allowsHitTesting(false) }
-                    .overlay {
-                        if model.panes.isEmpty, model.selected != .orchestrator || model.orchestratorView == .terminal {
-                            ContentUnavailableView(
-                                "No Terminals",
-                                systemImage: "pawprint",
-                                description: Text("Open a terminal here with Command-T."),
-                            )
-                        }
-                    }
-                if model.shownWorkerPlacement == .bottom { WorkerDashboardView(model: model) }
+        TerminalStackPane(stack: stack)
+            .frame(minWidth: model.selected == .orchestrator ? WorkerColumn.widths.lowerBound + WorkerColumn.terminalMinWidth : nil)
+            .overlay(alignment: .top) { Divider().allowsHitTesting(false) }
+            .overlay {
+                if model.panes.isEmpty, model.selected != .orchestrator || model.orchestratorView == .terminal {
+                    ContentUnavailableView(
+                        "No Terminals",
+                        systemImage: "pawprint",
+                        description: Text("Open a terminal here with Command-T."),
+                    )
+                    .allowsHitTesting(false)
+                }
             }
-            .frame(minWidth: model.shownWorkerPlacement?.isBeside == true ? WorkerColumn.terminalMinWidth : nil)
-            if model.shownWorkerPlacement == .right { WorkerDashboardView(model: model) }
-        }
-        .overlay {
-            if model.isControlPanelShown { ControlPanelView(model: model) }
-        }
+            .overlay {
+                if model.isControlPanelShown { ControlPanelView(model: model) }
+            }
     }
 }

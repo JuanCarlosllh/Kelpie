@@ -2,7 +2,7 @@ import Foundation
 import KelpieCore
 
 extension MainWindow {
-    /// A worker's terminal stays in its worktree's space. The preview only shows it at the right edge of the orchestrator's space.
+    /// A worker's terminal stays in its worktree's space. The preview only shows it in the worker column of the orchestrator's space.
     func preview(_ request: PreviewRequest) throws {
         switch request {
         case .close:
@@ -21,15 +21,25 @@ extension MainWindow {
     }
 
     /// Nil outside the orchestrator's space and under the Control Panel. Only a worker's Terminal tab places a surface.
-    func previewGuest() -> TerminalStack.Guest? {
-        guard workspace.selected == .orchestrator, !controlPanel.isShown, let shown = shownPreview() else {
+    func workerColumn() -> TerminalStack.Column? {
+        guard workspace.selected == .orchestrator, !controlPanel.isShown else {
             model.set(\.preview, to: nil)
             return nil
         }
+        var column = TerminalStack.Column(placement: model.workerPlacement, width: model.workerColumnWidth)
+        let shown = shownPreview()
         model.set(\.preview, to: shown)
-        if case .orchestrator = shown { model.orchestratorActivitySeen = Date() }
-        guard case let .worker(preview, .terminal) = shown else { return TerminalStack.Guest(surface: nil) }
-        return TerminalStack.Guest(surface: tabs.views(of: [preview.terminal])[preview.terminal], prompt: preview.prompt)
+        switch shown {
+        case nil:
+            break
+        case .orchestrator:
+            model.orchestratorActivitySeen = Date()
+            column.preview = TerminalStack.Guest(surface: nil)
+        case let .worker(preview, tab):
+            let surface = tab == .terminal ? tabs.views(of: [preview.terminal])[preview.terminal] : nil
+            column.preview = TerminalStack.Guest(surface: surface, prompt: surface == nil ? nil : preview.prompt)
+        }
+        return column
     }
 
     func forgetGonePreview() {

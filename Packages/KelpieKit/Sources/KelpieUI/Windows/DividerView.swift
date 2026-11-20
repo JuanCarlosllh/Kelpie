@@ -35,7 +35,7 @@ final class DividerView: NSControl {
 
     override func resetCursorRects() {
         guard let divider else { return }
-        addCursorRect(bounds, cursor: divider.direction == .right ? .resizeLeftRight : .resizeUpDown)
+        addCursorRect(bounds, cursor: divider.direction == .right ? .columnResize : .rowResize)
     }
 
     override func mouseDown(with event: NSEvent) {

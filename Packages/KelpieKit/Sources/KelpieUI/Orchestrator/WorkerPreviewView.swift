@@ -1,7 +1,7 @@
 import KelpieCore
 import SwiftUI
 
-/// The worker whose terminal or activity the orchestrator's space shows at its right edge.
+/// The worker whose terminal or activity the worker column shows.
 struct WorkerPreview: Equatable {
     let terminal: TerminalID
     let worker: WorkerSnapshot
@@ -24,14 +24,15 @@ enum ShownPreview: Equatable {
     }
 }
 
-/// The right edge of the orchestrator's space. On the Terminal tab it is only the header, and `TerminalStack` places the surface below it.
+/// The preview page of the worker column. On the Terminal tab it is only the header, and `TerminalStack` places the surface below it.
 struct WorkerPreviewView: View {
     static let headerHeight = TerminalStack.Guest.headerHeight
 
     let model: WorkspaceModel
+    let preview: ShownPreview?
 
     var body: some View {
-        if let preview = model.preview {
+        if let preview {
             VStack(spacing: 0) {
                 switch preview {
                 case let .worker(worker, tab):
@@ -51,8 +52,6 @@ struct WorkerPreviewView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background(Color(nsColor: .windowBackgroundColor))
-            .overlay(alignment: .leading) { Color(nsColor: .separatorColor).frame(width: 1) }
         }
     }
 
@@ -64,7 +63,7 @@ struct WorkerPreviewView: View {
         )
         return VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 6) {
-                label("Worker Preview")
+                backButton
                 Spacer(minLength: 4)
                 Button { model.selectAgent(preview.terminal) } label: {
                     Image(systemName: "arrow.up.forward.square").font(.system(size: 12, weight: .semibold))
@@ -72,7 +71,6 @@ struct WorkerPreviewView: View {
                 .buttonStyle(.borderless)
                 .help("Go to the worker's worktree. Command-click on a worker row does the same.")
                 .accessibilityLabel("Open Worktree")
-                closeButton
             }
             HStack(spacing: 6) {
                 Text(title.lead).font(.callout.monospaced().weight(.bold)).layoutPriority(1)
@@ -105,9 +103,8 @@ struct WorkerPreviewView: View {
     private var orchestratorHeader: some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 6) {
-                label("Orchestrator Activity")
+                backButton
                 Spacer(minLength: 4)
-                closeButton
             }
             Text("Orchestrator").font(.callout.weight(.bold))
             Text("What belongs to no worker: clones, launches and workers that left")
@@ -121,20 +118,13 @@ struct WorkerPreviewView: View {
         .accessibilityLabel("Orchestrator activity")
     }
 
-    private func label(_ text: String) -> some View {
-        Text(text)
-            .font(.caption2.weight(.bold))
-            .foregroundStyle(.secondary)
-            .fixedSize()
-    }
-
-    private var closeButton: some View {
+    private var backButton: some View {
         Button { model.previewWorker(nil) } label: {
-            Image(systemName: "xmark").font(.system(size: 11, weight: .semibold))
+            Image(systemName: "chevron.left").font(.system(size: 12, weight: .semibold))
         }
         .buttonStyle(.borderless)
-        .help("Close the preview")
-        .accessibilityLabel("Close the preview")
+        .help("Back to Workers")
+        .accessibilityLabel("Back to Workers")
     }
 }
 
@@ -158,7 +148,6 @@ struct PreviewPromptSlot: View {
                 .padding(10)
                 .frame(maxWidth: .infinity)
                 .background(Color(nsColor: .windowBackgroundColor))
-                .overlay(alignment: .leading) { Color(nsColor: .separatorColor).frame(width: 1) }
         }
     }
 }
