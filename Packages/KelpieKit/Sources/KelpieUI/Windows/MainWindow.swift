@@ -231,7 +231,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
     }
 
     private func becameKey() {
-        model.editors = InstalledEditors.current()
+        model.set(\.editors, to: InstalledEditors.current())
         sync()
         Task { await refreshWorktrees() }
     }
