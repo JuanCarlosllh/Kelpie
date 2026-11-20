@@ -1,4 +1,7 @@
+import Foundation
+import KelpieCore
 @testable import KelpieUI
+import Observation
 import Testing
 
 struct WindowRefreshTests {
@@ -27,16 +30,11 @@ struct WindowRefreshTests {
     }
 
     @MainActor
-    @Test func anEventSoonAfterARefreshWaitsForTheInterval() async throws {
-        let refresh = WindowRefresh()
-        var runs = 0
-        refresh.run = { runs += 1 }
-        refresh.began()
-        refresh.schedule(.agent)
-        for _ in 0 ..< 5 { await Task.yield() }
-        #expect(runs == 0)
-        try await Task.sleep(for: WindowRefresh.interval * 4)
-        #expect(runs == 1)
+    @Test func anEventSoonAfterARefreshWaitsForTheRestOfTheInterval() {
+        let start = ContinuousClock.now
+        #expect(WindowRefresh.wait(since: nil, at: start) == .zero)
+        #expect(WindowRefresh.wait(since: start, at: start + .milliseconds(10)) == WindowRefresh.interval - .milliseconds(10))
+        #expect(WindowRefresh.wait(since: start, at: start + .seconds(1)) == .zero)
     }
 
     @MainActor
@@ -71,4 +69,35 @@ struct WindowRefreshTests {
         #expect(refresh.counts.asked == [.resize: 1])
         #expect(refresh.counts.runs == 1)
     }
+}
+
+@MainActor
+struct ControlPanelObservationTests {
+    private let model = WorkspaceModel()
+
+    private func changes(_ read: @escaping () -> Void, when change: () -> Void) -> Bool {
+        let changed = Flag()
+        withObservationTracking(read) { changed.isSet = true }
+        change()
+        return changed.isSet
+    }
+
+    @Test func aToolStartOnTheBoardLeavesAViewThatOnlyAsksWhetherTheBoardShowsAlone() {
+        let model = model
+        let redraws = changes { _ = model.isControlPanelShown } when: {
+            model.controlPanel.activity.note(Date(timeIntervalSince1970: 10), for: TerminalID(rawValue: 1))
+        }
+        #expect(!redraws)
+    }
+
+    @Test func showingTheBoardReachesThatView() {
+        let model = model
+        let redraws = changes { _ = model.isControlPanelShown } when: { model.controlPanel.isShown = true }
+        #expect(redraws)
+        #expect(model.isControlPanelShown)
+    }
+}
+
+private final class Flag: @unchecked Sendable {
+    var isSet = false
 }

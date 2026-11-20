@@ -44,11 +44,15 @@ final class WindowRefresh {
         ask(trigger)
         guard !isPending else { return }
         isPending = true
-        let wait = lastRun.map { $0 + Self.interval - .now } ?? .zero
+        let wait = Self.wait(since: lastRun, at: .now)
         Task { [weak self] in
             if wait > .zero { try? await Task.sleep(for: wait) }
             self?.flush()
         }
+    }
+
+    static func wait(since lastRun: ContinuousClock.Instant?, at now: ContinuousClock.Instant) -> Duration {
+        lastRun.map { max(.zero, $0 + interval - now) } ?? .zero
     }
 
     /// Whoever reads what a refresh writes runs the pending one first.

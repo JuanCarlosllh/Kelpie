@@ -39,7 +39,12 @@ public final class WorkspaceModel {
     var groupBy = SidebarGrouping.project
     var agents: [Space: [AgentLine]] = [:]
     var agentsCollapsed: Set<Space> = []
-    var controlPanel = ControlPanelBoard()
+    var controlPanel = ControlPanelBoard() {
+        didSet { if isControlPanelShown != controlPanel.isShown { isControlPanelShown = controlPanel.isShown } }
+    }
+
+    /// Stored apart from the board, so a tool start that changes the board's activity redraws only the board.
+    private(set) var isControlPanelShown = false
     var workerRows: [WorkerRow] = []
     var cloneRequests: [CloneRequest] = []
     var isOrchestratorRunning = false
@@ -106,10 +111,6 @@ public final class WorkspaceModel {
 
     public var isSidebarVisible: Bool {
         sidebar != .detailOnly
-    }
-
-    var isControlPanelShown: Bool {
-        controlPanel.isShown
     }
 
     var shownWorkerPlacement: WorkerPlacement? {
