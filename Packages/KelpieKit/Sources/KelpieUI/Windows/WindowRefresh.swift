@@ -23,11 +23,16 @@ struct RefreshCounts: Equatable {
     }
 }
 
+/// Events can come many times a frame, so those that ask within `interval` of the last refresh share the next one.
 @MainActor
 final class WindowRefresh {
     static let reportEvery: Duration = .seconds(1)
+    static let interval: Duration = .milliseconds(33)
 
+    var run: (() -> Void)?
     private(set) var counts = RefreshCounts()
+    private(set) var isPending = false
+    private var lastRun: ContinuousClock.Instant?
     private var report: Task<Void, Never>?
 
     func ask(_ trigger: RefreshTrigger) {
@@ -35,7 +40,27 @@ final class WindowRefresh {
         reportSoon()
     }
 
+    func schedule(_ trigger: RefreshTrigger) {
+        ask(trigger)
+        guard !isPending else { return }
+        isPending = true
+        let wait = lastRun.map { $0 + Self.interval - .now } ?? .zero
+        Task { [weak self] in
+            if wait > .zero { try? await Task.sleep(for: wait) }
+            self?.flush()
+        }
+    }
+
+    /// Whoever reads what a refresh writes runs the pending one first.
+    func flush() {
+        guard isPending else { return }
+        isPending = false
+        run?()
+    }
+
     func began() {
+        isPending = false
+        lastRun = .now
         counts.run()
         reportSoon()
     }

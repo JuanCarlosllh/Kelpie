@@ -1,8 +1,17 @@
 import KelpieCore
 
 extension MainWindow {
+    /// A command refreshes at once, so its reply and the next `state` show the result.
     func sync(_ trigger: RefreshTrigger = .command) {
         refresh.ask(trigger)
+        refreshNow()
+    }
+
+    func scheduleSync(_ trigger: RefreshTrigger) {
+        refresh.schedule(trigger)
+    }
+
+    func refreshNow() {
         refresh.began()
         let interval = Log.signposts.beginInterval("refresh")
         defer { Log.signposts.endInterval("refresh", interval) }

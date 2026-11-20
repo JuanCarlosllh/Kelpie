@@ -4,7 +4,7 @@ import KelpieCore
 extension MainWindow {
     func makeIssueTasks() -> IssueTasks {
         let tasks = IssueTasks(trackers: [jiraTasks])
-        tasks.onChange = { [weak self] in self?.sync(.issues) }
+        tasks.onChange = { [weak self] in self?.scheduleSync(.issues) }
         return tasks
     }
 

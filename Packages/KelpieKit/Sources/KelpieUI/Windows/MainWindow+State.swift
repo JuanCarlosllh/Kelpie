@@ -13,6 +13,7 @@ extension MainWindow {
     }
 
     public func snapshot() -> AppSnapshot {
+        refresh.flush()
         let focused = workspace.focusedTerminal
         let spaces = allSpaces
         let windows = window.isVisible

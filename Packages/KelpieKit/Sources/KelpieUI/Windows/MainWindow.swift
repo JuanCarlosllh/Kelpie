@@ -96,17 +96,18 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         window.isRestorable = false
         window.isReleasedWhenClosed = false
         window.center()
-        terminals.onChange = { [weak self] _ in self?.sync(.terminal) }
+        refresh.run = { [weak self] in self?.refreshNow() }
+        terminals.onChange = { [weak self] _ in self?.scheduleSync(.terminal) }
         terminals.onCloseRequest = { [weak self] id in try? self?.close(id, force: true) }
         terminals.onFocus = { [weak self] id in self?.surfaceFocused(id) }
         terminals.onActivity = { [weak self] id in self?.noteActivity(id) }
         terminals.onOpenURL = { [weak self] id, url in self?.run(.openBrowser, ["url": url.absoluteString, "beside": String(id.rawValue)]) }
         wireToolbar()
         watchSideButtons()
-        worktreeTasks.onChange = { [weak self] in self?.sync(.worktrees) }
-        pullRequestTasks.onChange = { [weak self] in self?.sync(.pullRequests) }
-        jiraTasks.onChange = { [weak self] in self?.sync(.issues) }
-        sourceControlTasks.onChange = { [weak self] in self?.sync(.sourceControl) }
+        worktreeTasks.onChange = { [weak self] in self?.scheduleSync(.worktrees) }
+        pullRequestTasks.onChange = { [weak self] in self?.scheduleSync(.pullRequests) }
+        jiraTasks.onChange = { [weak self] in self?.scheduleSync(.issues) }
+        sourceControlTasks.onChange = { [weak self] in self?.scheduleSync(.sourceControl) }
         sourceControlTasks.onRead = { [weak self] space in self?.refreshTabs(in: space) }
         model.window = self
         let center = NotificationCenter.default
@@ -209,6 +210,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
     }
 
     public func capture(window number: Int?) async throws(CaptureError) -> Data {
+        refresh.flush()
         guard window.isVisible, number == nil || number == window.windowNumber else { throw .noWindow }
         return try await WindowRender.png(of: window)
     }
@@ -267,7 +269,7 @@ public extension MainWindow {
             var next = workspace
             next.update(list, of: id)
             save(next)
-            sync(.worktrees)
+            scheduleSync(.worktrees)
         }
         Task { await refreshPullRequests(of: ids) }
         Task { await refreshJiraIssues() }

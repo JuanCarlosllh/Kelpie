@@ -12,6 +12,58 @@ struct WindowRefreshTests {
     }
 
     @MainActor
+    @Test func eventsInOneBurstShareOneRefresh() async {
+        let refresh = WindowRefresh()
+        var runs = 0
+        refresh.run = { [unowned refresh] in
+            runs += 1
+            refresh.began()
+        }
+        for _ in 0 ..< 5 { refresh.schedule(.terminal) }
+        #expect(runs == 0)
+        while refresh.isPending { await Task.yield() }
+        #expect(runs == 1)
+        #expect(refresh.counts.asked == [.terminal: 5])
+    }
+
+    @MainActor
+    @Test func anEventSoonAfterARefreshWaitsForTheInterval() async throws {
+        let refresh = WindowRefresh()
+        var runs = 0
+        refresh.run = { runs += 1 }
+        refresh.began()
+        refresh.schedule(.agent)
+        for _ in 0 ..< 5 { await Task.yield() }
+        #expect(runs == 0)
+        try await Task.sleep(for: WindowRefresh.interval * 4)
+        #expect(runs == 1)
+    }
+
+    @MainActor
+    @Test func aCommandRefreshesAtOnceSoThePendingRefreshNeverRuns() async throws {
+        let refresh = WindowRefresh()
+        var runs = 0
+        refresh.run = { runs += 1 }
+        refresh.schedule(.agent)
+        refresh.began()
+        try await Task.sleep(for: WindowRefresh.interval * 4)
+        #expect(runs == 0)
+    }
+
+    @MainActor
+    @Test func aReaderRunsThePendingRefreshFirstAndOnlyOnce() {
+        let refresh = WindowRefresh()
+        var runs = 0
+        refresh.run = { runs += 1 }
+        refresh.flush()
+        #expect(runs == 0)
+        refresh.schedule(.tab)
+        refresh.flush()
+        refresh.flush()
+        #expect(runs == 1)
+    }
+
+    @MainActor
     @Test func aRefreshCountsItsSourceAndItsRun() {
         let refresh = WindowRefresh()
         refresh.ask(.resize)
