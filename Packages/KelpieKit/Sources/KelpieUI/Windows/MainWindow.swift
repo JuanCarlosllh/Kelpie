@@ -26,7 +26,12 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
     var folders = FolderPresence()
     let stack: TerminalStack
     let window: NSWindow
-    var workspace: Workspace
+    var workspace: Workspace {
+        didSet { ownedWorktrees = nil }
+    }
+
+    /// Built on the first ask after the workspace changes, since a refresh asks for every project several times.
+    var ownedWorktrees: [ProjectID: [Worktree]]?
     var activity = TerminalActivity()
     var agents = TerminalAgents()
     var controlPanel = ControlPanelBoard()
