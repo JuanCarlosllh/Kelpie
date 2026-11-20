@@ -194,16 +194,17 @@ extension GhosttyTerminals: GhosttyEvents {
 
     func handle(_ event: SurfaceEvent, from id: TerminalID) {
         guard var status = statuses[id] else { return }
+        var isActivity = false
         switch event {
         case let .title(title): status.title = title
         case let .workingDirectory(path): status.workingDirectory = path
         case .childExited: status.exitCode = commandExits[id]
         case let .commandFinished(code):
             commandExits[id] = code
-            onActivity?(id)
+            isActivity = true
         case .bell:
             NSSound.beep()
-            onActivity?(id)
+            isActivity = true
         case let .mouseShape(shape):
             views[id]?.setCursorShape(shape)
             return
@@ -211,6 +212,9 @@ extension GhosttyTerminals: GhosttyEvents {
             onOpenURL?(id, url)
             return
         }
+        if isActivity { onActivity?(id) }
+        // A shell sets the same title at every prompt, and each change refreshes the whole window.
+        guard isActivity || status != statuses[id] else { return }
         statuses[id] = status
         onChange?(id)
     }
