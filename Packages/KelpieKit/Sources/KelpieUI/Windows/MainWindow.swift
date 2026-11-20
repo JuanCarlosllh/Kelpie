@@ -257,7 +257,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         let layout = workspace.layout(of: workspace.selected)
         let keepsSidebarFocus = model.sidebarHasFocus && workspace.selected != model.selected
         stack.show(
-            layout, views: tabs.views(of: layout.terminals), takesFocus: !keepsSidebarFocus && !controlPanel.isShown, guest: previewGuest(),
+            layout, views: tabs.views(of: layout.terminals), takesFocus: !keepsSidebarFocus && !controlPanel.isShown, column: workerColumn(),
             covers: coversOrchestrator, strips: workspace.selected != .orchestrator,
         )
         followConversation()

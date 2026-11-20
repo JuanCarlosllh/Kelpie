@@ -2,41 +2,13 @@ import AppKit
 import KelpieCore
 import SwiftUI
 
-/// The workers of the orchestrator. Below its terminals it grows with its rows up to a cap and then scrolls. Beside them it takes the full height.
+/// The list page of the worker column: the orchestrator's own activity, clone requests and the workers in their groups.
 struct WorkerDashboardView: View {
-    static let maxHeight = 300.0
-
     let model: WorkspaceModel
-    @State private var contentHeight = 0.0
-    @State private var dragStart: Double?
-
-    private var placement: WorkerPlacement {
-        model.workerPlacement
-    }
 
     var body: some View {
-        if !placement.isBeside {
-            VStack(spacing: 0) {
-                Divider()
-                content
-            }
-            .background(Color(nsColor: .windowBackgroundColor))
-        } else {
-            HStack(spacing: 0) {
-                if placement == .right { Divider() }
-                content.frame(maxHeight: .infinity, alignment: .top)
-                if placement == .left { Divider() }
-            }
-            .frame(minWidth: WorkerColumn.widths.lowerBound, idealWidth: width, maxWidth: width)
-            .layoutPriority(1)
-            .background(Color(nsColor: .windowBackgroundColor))
-            .overlay(alignment: placement == .left ? .trailing : .leading) { resizeHandle }
-        }
-    }
-
-    private var content: some View {
         let groups = WorkerDashboard.groups(of: model.workerRows)
-        return VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 0) {
             OrchestratorActivityRow(model: model)
                 .padding(.horizontal, 12)
                 .padding(.top, 10)
@@ -63,36 +35,13 @@ struct WorkerDashboardView: View {
                     }
                     .padding(.horizontal, 12)
                     .padding(.vertical, 10)
-                    .onGeometryChange(for: Double.self) { $0.size.height } action: { contentHeight = $0 }
                 }
                 .scrollBounceBehavior(.basedOnSize)
-                .frame(height: placement.isBeside ? nil : min(contentHeight, Self.maxHeight))
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Workers")
-    }
-
-    private var width: Double {
-        WorkerColumn.width(model.workerColumnWidth)
-    }
-
-    private var resizeHandle: some View {
-        Color.clear
-            .frame(width: 6)
-            .contentShape(.rect)
-            .pointerStyle(.columnResize)
-            .gesture(
-                DragGesture(minimumDistance: 1, coordinateSpace: .global)
-                    .onChanged { drag in
-                        let start = dragStart ?? width
-                        dragStart = start
-                        let change = placement == .left ? drag.translation.width : -drag.translation.width
-                        model.resizeWorkerColumn(to: start + change)
-                    }
-                    .onEnded { _ in dragStart = nil },
-            )
-            .accessibilityHidden(true)
     }
 
     private func section(_ group: WorkerRowGroup) -> some View {
@@ -130,7 +79,7 @@ struct WorkerRowView: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.workerRow(isSelected: model.preview?.terminal == row.id, isHovered: isHovered), in: .rect(cornerRadius: 8, style: .continuous))
+        .background(Color.workerRow(isHovered: isHovered), in: .rect(cornerRadius: 8, style: .continuous))
         .onHover { isHovered = $0 }
     }
 
@@ -141,10 +90,6 @@ struct WorkerRowView: View {
     private var title: WorkerTitle {
         let issue = model.jiraIssue(of: space).map { WorkerTitle.Issue(key: $0.issue.key.rawValue, summary: $0.issue.summary) }
         return WorkerTitle(branch: row.worker.branch, issue: issue)
-    }
-
-    private var isBeside: Bool {
-        model.workerPlacement.isBeside
     }
 
     private var opener: some View {
@@ -160,34 +105,32 @@ struct WorkerRowView: View {
                         .font(.callout.monospaced().weight(.bold))
                         .lineLimit(1)
                         .truncationMode(.middle)
-                    if let summary = title.summary, !isBeside { Text(summary).font(.callout.weight(.semibold)).lineLimit(1) }
                     Spacer(minLength: 4)
                     age
                 }
-                if let summary = title.summary, isBeside { Text(summary).font(.callout.weight(.semibold)).lineLimit(1) }
+                if let summary = title.summary { Text(summary).font(.callout.weight(.semibold)).lineLimit(1) }
                 HStack(spacing: 6) {
                     Circle().fill(colour).frame(width: 7, height: 7)
                     Text(worker.project).lineLimit(1)
                     if let branch = title.branch { Text(branch).monospaced().lineLimit(1).truncationMode(.middle) }
-                    if let progress, !isBeside { tag(progress) }
                 }
                 .font(.callout)
                 .foregroundStyle(.secondary)
-                if let progress, isBeside { tag(progress) }
+                if let progress { tag(progress) }
                 if row.waitingOn == nil {
                     Text(worker.lastMessageLine ?? "No finished turn yet")
                         .font(.callout)
                         .foregroundStyle(worker.lastMessageLine == nil ? .tertiary : .secondary)
-                        .lineLimit(isBeside ? 2 : 1)
+                        .lineLimit(2)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .help("Show the terminal of \(title.lead) beside the orchestrator. Command-click goes to its worktree.")
+        .help("Show \(title.lead) in the worker column. Command-click goes to its worktree.")
         .accessibilityLabel(spokenLabel(title))
-        .accessibilityHint("Shows its terminal in the preview")
+        .accessibilityHint("Shows it in the preview")
         .contextMenu { menu }
         .accessibilityActions { menu }
     }
@@ -252,18 +195,7 @@ struct WorkerRowView: View {
 }
 
 extension Color {
-    static func workerRow(isSelected: Bool, isHovered: Bool) -> Color {
-        if isSelected { return Color(nsColor: .unemphasizedSelectedContentBackgroundColor) }
-        return isHovered ? Color.primary.opacity(0.07) : Color(nsColor: .controlBackgroundColor)
-    }
-}
-
-enum WorkerColumn {
-    static let widths = 260.0 ... 520.0
-    static let standardWidth = 320.0
-    static let terminalMinWidth = 240.0
-
-    static func width(_ saved: Double?) -> Double {
-        min(max(saved ?? standardWidth, widths.lowerBound), widths.upperBound)
+    static func workerRow(isHovered: Bool) -> Color {
+        isHovered ? Color.primary.opacity(0.07) : Color(nsColor: .controlBackgroundColor)
     }
 }

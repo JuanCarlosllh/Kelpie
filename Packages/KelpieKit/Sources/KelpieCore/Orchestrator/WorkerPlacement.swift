@@ -1,6 +1,5 @@
-/// Where the orchestrator's space shows its workers: below the terminals, or as a column beside them.
+/// The side of the orchestrator's space where its worker column shows.
 public enum WorkerPlacement: String, CaseIterable, Sendable {
-    case bottom
     case left
     case right
 
@@ -12,13 +11,8 @@ public enum WorkerPlacement: String, CaseIterable, Sendable {
         self = Self(rawValue: text) ?? .left
     }
 
-    public var isBeside: Bool {
-        self != .bottom
-    }
-
     public var title: String {
         switch self {
-        case .bottom: "Bottom"
         case .left: "Left"
         case .right: "Right"
         }

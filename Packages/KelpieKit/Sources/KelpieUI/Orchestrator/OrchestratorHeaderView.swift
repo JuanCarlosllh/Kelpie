@@ -110,7 +110,7 @@ struct OrchestratorHeaderView: View {
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .fixedSize()
-        .help("Move the worker list below or beside the terminals")
+        .help("Move the worker column to the left or the right of the conversation")
         .accessibilityLabel("Worker list position")
         .accessibilityValue(model.workerPlacement.title)
     }
@@ -134,7 +134,6 @@ private struct LabelVisibility: LabelStyle {
 extension WorkerPlacement {
     var symbol: String {
         switch self {
-        case .bottom: "rectangle.bottomthird.inset.filled"
         case .left: "sidebar.left"
         case .right: "sidebar.right"
         }

@@ -17,7 +17,7 @@ struct ApprovalBox: View {
                 .lineLimit(isRoomy ? nil : 4)
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            controls {
+            VStack(alignment: .leading, spacing: 6) {
                 TextField("Note for the orchestrator, optional", text: $note)
                     .textFieldStyle(.roundedBorder)
                     .controlSize(.small)
@@ -42,10 +42,6 @@ struct ApprovalBox: View {
         .accessibilityLabel("Approval: \(approval.summary)")
     }
 
-    private var controls: AnyLayout {
-        AnyLayout.controls(for: model.workerPlacement)
-    }
-
     private func decide(granted: Bool) {
         model.decideApproval(of: terminal, granted: granted, note: note)
     }
@@ -59,8 +55,7 @@ struct StallBox: View {
     let model: WorkspaceModel
 
     var body: some View {
-        let controls = AnyLayout.controls(for: model.workerPlacement)
-        return controls {
+        VStack(alignment: .leading, spacing: 6) {
             WaitingText.make(symbol: "exclamationmark.arrow.circlepath", label: "Stalled", text: "Nothing moved it on after its turn ended.", isSecondary: true)
                 .font(.callout)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -100,7 +95,7 @@ struct CloneBox: View {
                 Text(request.url).font(.callout.monospaced()).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
             }
             Text(request.reason).font(.callout).foregroundStyle(.secondary).lineLimit(3).textSelection(.enabled)
-            controls {
+            VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
                     Button("Clone", action: clone)
                         .buttonStyle(.borderedProminent)
@@ -132,10 +127,6 @@ struct CloneBox: View {
         .accessibilityLabel("Clone request: \(request.url)")
     }
 
-    private var controls: AnyLayout {
-        AnyLayout.controls(for: model.workerPlacement)
-    }
-
     private func clone() {
         problem = nil
         isCloning = true
@@ -147,13 +138,6 @@ struct CloneBox: View {
                 problem = FailureText.of(error, from: .cloneProject)?.details ?? String(describing: error)
             }
         }
-    }
-}
-
-private extension AnyLayout {
-    /// A column is too narrow for a box's field and buttons on one line.
-    static func controls(for placement: WorkerPlacement) -> AnyLayout {
-        placement.isBeside ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 6))
     }
 }
 

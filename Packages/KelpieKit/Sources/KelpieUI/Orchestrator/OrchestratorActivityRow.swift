@@ -32,7 +32,7 @@ struct OrchestratorActivityRow: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.workerRow(isSelected: model.previewsOrchestrator, isHovered: isHovered), in: .rect(cornerRadius: 8, style: .continuous))
+            .background(Color.workerRow(isHovered: isHovered), in: .rect(cornerRadius: 8, style: .continuous))
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
