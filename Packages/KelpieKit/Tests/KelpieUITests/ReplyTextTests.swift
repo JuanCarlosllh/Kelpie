@@ -1,0 +1,115 @@
+import AppKit
+import KelpieCore
+@testable import KelpieUI
+import Testing
+
+@MainActor
+struct ReplyTextTests {
+    private static let worker = TerminalID(rawValue: 7)
+
+    private static func context(needsYou: Bool = false) -> ReplyContext {
+        var context = ReplyContext()
+        context.names = [.init(text: "KEL-12", terminal: worker)]
+        context.workers[worker] = .init(needsYou: needsYou, jiraKey: "KEL-12", jiraStatus: "In Review")
+        context.pullRequests = [.init(number: 412, path: "acme/kelpie/pull/412", status: "Checks pending")]
+        return context
+    }
+
+    private func inline(_ text: String, context: ReplyContext = ReplyContext(), labelled: Bool = true) -> NSAttributedString {
+        ReplyInline(context: context).attributed(text, labelled: labelled)
+    }
+
+    private func segments(_ markdown: String, context: ReplyContext = ReplyContext()) -> [ReplySegment] {
+        ReplyComposer(inline: ReplyInline(context: context)).segments(of: MarkdownBlocks.parse(markdown))
+    }
+
+    @Test func plainTextSkipsTheParserAndKeepsItsWords() {
+        #expect(inline("Nothing to mark up here.").string == "Nothing to mark up here.")
+    }
+
+    @Test func strongTextIsBoldAndCodeIsMarked() throws {
+        let text = inline("a **bold** and `code` word")
+
+        #expect(text.string == "a bold and code word")
+        let bold = try #require(text.attribute(.font, at: 2, effectiveRange: nil) as? NSFont)
+        #expect(bold.fontDescriptor.symbolicTraits.contains(.bold))
+        #expect(text.attribute(.replyCode, at: 11, effectiveRange: nil) != nil)
+        #expect(text.attribute(.replyCode, at: 0, effectiveRange: nil) == nil)
+    }
+
+    @Test func aLineBreakInsideABlockStaysInItsParagraph() {
+        #expect(inline("one\ntwo").string == "one\u{2028}two")
+    }
+
+    @Test func aWorkerBecomesAChipThatSaysItsStatusOnce() throws {
+        let text = inline("KEL-12 is done, see KEL-12.", context: Self.context())
+
+        #expect(text.string == "\u{202F}KEL-12\u{2009} · In Review is done, see \u{202F}KEL-12\u{2009}.")
+        let link = try #require(text.attribute(.link, at: 1, effectiveRange: nil) as? URL)
+        #expect(ReplyInline.worker(in: link) == Self.worker)
+    }
+
+    @Test func aWorkerThatNeedsTheUserSaysSo() {
+        #expect(inline("KEL-12 waits.", context: Self.context(needsYou: true)).string == "\u{202F}KEL-12\u{2009} · needs you waits.")
+    }
+
+    @Test func aTableCellSaysNoStatus() {
+        #expect(inline("KEL-12", context: Self.context(), labelled: false).string == "\u{202F}KEL-12\u{2009}")
+    }
+
+    @Test func aNameInsideCodeStaysText() {
+        let text = inline("run `kelpie worker show KEL-12` now", context: Self.context())
+
+        #expect(text.string == "run kelpie worker show KEL-12 now")
+    }
+
+    @Test func aPullRequestLinkReadsAsItsNumberAndStatus() {
+        let text = inline("See https://github.com/acme/kelpie/pull/412.", context: Self.context())
+
+        #expect(text.string == "See \u{202F}#412\u{2009} · Checks pending.")
+    }
+
+    @Test func textBlocksJoinIntoOneSegmentAndABoxSplitsThem() throws {
+        let parts = segments("# Title\n\nFirst.\n\n- one\n- two\n\n```swift\nlet a = 1\n```\n\nLast.")
+
+        try #require(parts.count == 3)
+        guard case let .text(first) = parts[0], case let .code(language, code) = parts[1], case let .text(last) = parts[2] else {
+            Issue.record("expected text, code, text")
+            return
+        }
+        #expect(first.string == "Title\nFirst.\n\t•\tone\n\t•\ttwo")
+        #expect(language == "swift")
+        #expect(code.string == "let a = 1")
+        #expect(last.string == "Last.")
+    }
+
+    @Test func theLastParagraphOfATextAddsNoSpaceBelowIt() throws {
+        guard case let .text(text) = try #require(segments("One.\n\nTwo.").first) else { return }
+
+        let first = try #require(text.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle)
+        let last = try #require(text.attribute(.paragraphStyle, at: text.length - 1, effectiveRange: nil) as? NSParagraphStyle)
+        #expect(first.paragraphSpacing == ReplyStyle.blockSpacing)
+        #expect(last.paragraphSpacing == 0)
+    }
+
+    @Test func aTableIsOneParagraphPerRowWithATabBetweenCells() throws {
+        guard case let .table(table) = try #require(segments("| Issue | State |\n|---|---|\n| KEL-1 | Open |\n| KEL-2 | Done |").first) else {
+            Issue.record("expected a table")
+            return
+        }
+
+        #expect(table.string == "Issue\tState\n\u{00A0}\nKEL-1\tOpen\nKEL-2\tDone")
+        let style = try #require(table.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle)
+        #expect(style.tabStops.count == 1)
+        #expect(table.attribute(.replyRule, at: 12, effectiveRange: nil) != nil)
+    }
+
+    @Test func aNumberedListHangsItsTextPastTheWidestMarker() throws {
+        guard case let .text(text) = try #require(segments((1 ... 12).map { "\($0). item" }.joined(separator: "\n")).first) else { return }
+
+        let style = try #require(text.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle)
+        let widest = ("12." as NSString).size(withAttributes: [.font: ReplyStyle.marker]).width
+        #expect(style.headIndent >= widest + ReplyStyle.markerGap)
+        #expect(style.tabStops.map(\.alignment) == [.right, .left])
+    }
+}

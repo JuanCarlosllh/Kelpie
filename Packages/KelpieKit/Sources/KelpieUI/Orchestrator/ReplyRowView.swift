@@ -1,0 +1,257 @@
+import AppKit
+import KelpieCore
+
+/// What a reply's views ask of the list that shows them.
+@MainActor
+protocol ReplyRowHost: AnyObject {
+    func showWorker(_ terminal: TerminalID)
+    func toggleRow(_ id: String)
+    /// Only one text holds a selection, as in a single text view.
+    func selectionBegan(in view: ReplyTextView)
+}
+
+/// A drag that starts on the conversation selects text or does nothing. It never moves the window.
+class FlippedView: NSView {
+    override var isFlipped: Bool {
+        true
+    }
+
+    override var mouseDownCanMoveWindow: Bool {
+        false
+    }
+}
+
+/// A row that AppKit draws: a reply, the user's message or a line of tools.
+/// It holds the views of the parts near the screen only, so a long reply never draws at once.
+final class ReplyRowView: FlippedView {
+    weak var host: ReplyRowHost?
+    private(set) var layout: ReplyLayout?
+    private var id = ""
+    private var copied: String?
+    private var attached: [Int: NSView] = [:]
+
+    /// `copied` is what Copy Message copies: a reply's markdown, so lists and code survive a paste. Nil offers no copy.
+    func show(_ layout: ReplyLayout, id: String, copied: String?) {
+        self.id = id
+        self.copied = copied
+        guard layout !== self.layout else { return }
+        clear()
+        self.layout = layout
+    }
+
+    func clear() {
+        layout = nil
+        attached.values.forEach { $0.removeFromSuperview() }
+        attached = [:]
+    }
+
+    /// Adds the parts that reach into `shown` and takes away those outside `kept`, both measured from the row's top.
+    func reveal(_ shown: ClosedRange<CGFloat>, keeping kept: ClosedRange<CGFloat>) {
+        guard let layout else { return }
+        for (index, part) in layout.parts.enumerated() {
+            let span = part.top ... part.top + part.height
+            if span.overlaps(shown), attached[index] == nil {
+                attached[index] = attach(part.part, top: part.top, width: layout.width)
+            } else if !span.overlaps(kept), let view = attached.removeValue(forKey: index) {
+                view.removeFromSuperview()
+            }
+            if let paged = attached[index] as? PagedPart {
+                paged.reveal(
+                    (shown.lowerBound - part.top) ... (shown.upperBound - part.top),
+                    keeping: (kept.lowerBound - part.top) ... (kept.upperBound - part.top),
+                )
+            }
+        }
+    }
+
+    private func attach(_ part: ReplyLayout.Part, top: CGFloat, width: CGFloat) -> NSView {
+        let view: NSView
+        var leading: CGFloat = 0
+        switch part {
+        case let .page(stack, page):
+            let text = stack.view(of: page)
+            text.delegate = self
+            view = text
+        case let .box(box):
+            let boxView = box.view(width: width)
+            boxView.pageDelegate = self
+            view = boxView
+        case let .bubble(bubble):
+            let bubbleView = bubble.view()
+            bubbleView.delegate = self
+            leading = bubble.frame.minX
+            view = bubbleView
+        case let .tools(tools):
+            let toolsView = tools.view(width: width)
+            toolsView.toggle = { [weak self] in
+                guard let self else { return }
+                host?.toggleRow(id)
+            }
+            view = toolsView
+        }
+        view.setFrameOrigin(NSPoint(x: leading, y: top))
+        addSubview(view)
+        return view
+    }
+
+    override func menu(for _: NSEvent) -> NSMenu? {
+        guard copied != nil else { return nil }
+        let menu = NSMenu()
+        menu.addItem(copyMessageItem())
+        return menu
+    }
+
+    private func copyMessageItem() -> NSMenuItem {
+        let item = NSMenuItem(title: "Copy Message", action: #selector(copyMessage), keyEquivalent: "")
+        item.target = self
+        return item
+    }
+
+    @objc private func copyMessage() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(copied ?? "", forType: .string)
+    }
+}
+
+extension ReplyRowView: NSTextViewDelegate {
+    func textView(_: NSTextView, clickedOnLink link: Any, at _: Int) -> Bool {
+        guard let url = link as? URL ?? (link as? String).flatMap(URL.init(string:)), let terminal = ReplyInline.worker(in: url) else { return false }
+        host?.showWorker(terminal)
+        return true
+    }
+
+    func textView(_: NSTextView, menu: NSMenu, for _: NSEvent, at _: Int) -> NSMenu? {
+        guard copied != nil else { return menu }
+        menu.insertItem(copyMessageItem(), at: 0)
+        menu.insertItem(.separator(), at: 1)
+        return menu
+    }
+}
+
+/// A page of a reply's text. It selects and copies, follows links and never edits.
+final class ReplyTextView: NSTextView {
+    /// AppKit draws a view only where it shows, a strip per scrolled frame. A page is small, so it draws whole, once.
+    /// Text that scrolls sideways can be very wide, so it still draws only the columns its box shows.
+    override var visibleRect: NSRect {
+        guard let clip = superview?.superview as? NSClipView, clip.superview is SidewaysScrollView else { return bounds }
+        let columns = convert(clip.bounds, from: clip)
+        return NSRect(x: columns.minX, y: 0, width: columns.width, height: bounds.height).intersection(bounds)
+    }
+
+    override func becomeFirstResponder() -> Bool {
+        var view = superview
+        while let current = view, !(current is ReplyRowView) { view = current.superview }
+        (view as? ReplyRowView)?.host?.selectionBegan(in: self)
+        return super.becomeFirstResponder()
+    }
+
+    override func resignFirstResponder() -> Bool {
+        setSelectedRange(NSRange(location: 0, length: 0))
+        return super.resignFirstResponder()
+    }
+}
+
+/// A scroll view that scrolls only sideways and hands a vertical scroll to the conversation around it.
+final class SidewaysScrollView: NSScrollView {
+    override func scrollWheel(with event: NSEvent) {
+        if abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY) {
+            super.scrollWheel(with: event)
+        } else {
+            nextResponder?.scrollWheel(with: event)
+        }
+    }
+}
+
+/// The box of a code block or a table. Text wider than the box scrolls sideways, and code gets its language and a copy button on top.
+/// Its fill and border are the layer's own, so a tall box draws nothing.
+final class ReplyBoxView: FlippedView, PagedPart {
+    private let box: ReplyBox
+    private let content = FlippedView()
+    private let pages: PageSet
+    private let top: CGFloat
+    private var copyButton: NSButton?
+
+    init(box: ReplyBox, width: CGFloat) {
+        self.box = box
+        top = (box.title == nil ? 0 : ReplyStyle.boxHeader + 1)
+        pages = PageSet(box.text, at: NSPoint(x: ReplyStyle.boxPadding, y: ReplyStyle.boxPadding))
+        super.init(frame: NSRect(x: 0, y: 0, width: width, height: box.height))
+        wantsLayer = true
+        layer?.cornerRadius = 8
+        layer?.cornerCurve = .continuous
+        layer?.borderWidth = 1
+        let inset = 2 * ReplyStyle.boxPadding
+        content.frame = NSRect(x: 0, y: top, width: box.text.size.width + inset, height: box.text.size.height + inset)
+        if content.frame.width <= width {
+            addSubview(content)
+        } else {
+            let scroll = SidewaysScrollView(frame: NSRect(x: 0, y: top, width: width, height: content.frame.height))
+            scroll.drawsBackground = false
+            scroll.hasHorizontalScroller = true
+            scroll.scrollerStyle = .overlay
+            scroll.autohidesScrollers = true
+            scroll.verticalScrollElasticity = .none
+            scroll.documentView = content
+            addSubview(scroll)
+        }
+        if let title = box.title { addHeader(title) }
+        setAccessibilityElement(true)
+        setAccessibilityRole(.group)
+    }
+
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) {
+        nil
+    }
+
+    var pageDelegate: NSTextViewDelegate? {
+        get { pages.delegate }
+        set { pages.delegate = newValue }
+    }
+
+    override var wantsUpdateLayer: Bool {
+        true
+    }
+
+    override func updateLayer() {
+        layer?.backgroundColor = (box.title == nil ? ReplyStyle.tableBoxFill : ReplyStyle.codeBoxFill).cgColor
+        layer?.borderColor = ReplyStyle.boxBorder.cgColor
+    }
+
+    func reveal(_ shown: ClosedRange<CGFloat>, keeping kept: ClosedRange<CGFloat>) {
+        pages.reveal((shown.lowerBound - top) ... (shown.upperBound - top), keeping: (kept.lowerBound - top) ... (kept.upperBound - top), in: content)
+    }
+
+    private func addHeader(_ title: String) {
+        let label = NSTextField(labelWithString: title)
+        label.font = ReplyStyle.caption
+        label.textColor = .secondaryLabelColor
+        label.sizeToFit()
+        label.setFrameOrigin(NSPoint(x: ReplyStyle.boxPadding, y: ((ReplyStyle.boxHeader - label.frame.height) / 2).rounded()))
+        addSubview(label)
+        let rule = NSBox(frame: NSRect(x: 0, y: ReplyStyle.boxHeader, width: bounds.width, height: 1))
+        rule.boxType = .separator
+        addSubview(rule)
+        let button = NSButton(image: Self.symbol("doc.on.doc"), target: self, action: #selector(copyCode))
+        button.isBordered = false
+        button.contentTintColor = .secondaryLabelColor
+        button.toolTip = "Copy the code"
+        button.setAccessibilityLabel("Copy")
+        button.frame = NSRect(x: bounds.width - 30, y: 3, width: 22, height: ReplyStyle.boxHeader - 6)
+        addSubview(button)
+        copyButton = button
+        setAccessibilityLabel(title == "code" ? "Code" : "\(title) code")
+    }
+
+    private static func symbol(_ name: String) -> NSImage {
+        let image = NSImage(systemSymbolName: name, accessibilityDescription: nil) ?? NSImage()
+        return image.withSymbolConfiguration(.init(pointSize: 11, weight: .regular)) ?? image
+    }
+
+    @objc private func copyCode() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(box.copied, forType: .string)
+        copyButton?.image = Self.symbol("checkmark")
+        copyButton?.setAccessibilityLabel("Copied")
+    }
+}

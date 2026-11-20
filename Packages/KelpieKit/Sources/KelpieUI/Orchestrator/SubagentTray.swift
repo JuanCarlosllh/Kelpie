@@ -103,7 +103,7 @@ struct SubagentRunRow: View {
     let run: SubagentRun
     /// Whether the hooks say it still runs, nil when they do not know it.
     let liveIsRunning: Bool?
-    @State private var isExpanded = false
+    @Binding var isExpanded: Bool
 
     /// The hooks know best whether it still runs. The transcript misses the end of a subagent whose session went away.
     private var state: SubagentRun.State {

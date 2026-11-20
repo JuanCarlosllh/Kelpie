@@ -27,43 +27,19 @@ struct ConversationView: View {
     static let readingWidth: CGFloat = 760
 
     let model: WorkspaceModel
-    @State private var position = ScrollPosition(edge: .bottom)
-    @State private var cache = ReplyCache()
-    @State private var openURL: OpenURLAction
-
-    init(model: WorkspaceModel) {
-        self.model = model
-        _openURL = State(initialValue: OpenURLAction { [weak model] url in
-            guard let terminal = ReplyInline.worker(in: url) else { return .systemAction }
-            model?.previewWorker(terminal)
-            return .handled
-        })
-    }
+    @State private var proxy = ConversationListProxy()
 
     var body: some View {
         VStack(spacing: 0) {
             content.frame(maxWidth: .infinity, maxHeight: .infinity)
             if listedItems == nil, hasTail {
-                VStack(alignment: .leading, spacing: 14) { tail }.readingColumn().padding(.bottom, 8)
+                VStack(alignment: .leading, spacing: 14) { ConversationTail(model: model) }.readingColumn().padding(.bottom, 8)
             }
             ConversationInput(model: model)
         }
         .background(Color.conversation)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Conversation")
-    }
-
-    /// What closes the list: messages the transcript does not show yet, the thinking line and the orchestrator's prompt.
-    @ViewBuilder private var tail: some View {
-        ForEach(model.outbox.messages) { message in
-            if Conversation.isShell(message.text) {
-                PendingShell(command: message.text, isQueued: message.isQueued)
-            } else {
-                UserBubble(text: message.text, pending: message.isQueued ? .queued : .sending)
-            }
-        }
-        if isThinking, let since = model.orchestratorSince { ThinkingRow(since: since) }
-        if let prompt = model.orchestratorPrompt { AgentPromptCard(prompt: prompt, model: model) }
     }
 
     private var isThinking: Bool {
@@ -110,31 +86,31 @@ struct ConversationView: View {
         }
     }
 
-    /// Rows compare by value, so a worker's change redraws only the replies, and a new line redraws only the rows it changed.
+    /// The list follows its end, so a new line, a sent message, the thinking line or a prompt each bring it back there.
     private func list(_ entries: [ConversationEntry]) -> some View {
-        let context = model.replyContext
         let live = Dictionary(model.orchestratorSubagents.map { ($0.id, $0.isRunning) }) { _, last in last }
-        return ScrollView {
-            LazyVStack(alignment: .leading, spacing: 14) {
-                ForEach(entries) { entry in
-                    ConversationRow(entry: entry, context: entry.isReply ? context : nil, liveIsRunning: live[entry.id], cache: cache).equatable()
-                }
-                tail
-            }
-            .readingColumn()
-            .padding(.vertical, 16)
-        }
-        .scrollPosition($position)
-        .defaultScrollAnchor(.bottom, for: .initialOffset)
-        .environment(\.openURL, openURL)
-        .onChange(of: entries.count) { scrollToEnd() }
-        .onChange(of: model.outbox) { scrollToEnd() }
-        .onChange(of: isThinking) { scrollToEnd() }
-        .onChange(of: model.orchestratorPrompt) { scrollToEnd() }
+        return ConversationList(entries: entries, context: model.replyContext, live: live, model: model, proxy: proxy)
+            .onChange(of: entries.count) { proxy.scrollToEnd() }
+            .onChange(of: model.outbox) { proxy.scrollToEnd() }
+            .onChange(of: isThinking) { proxy.scrollToEnd() }
+            .onChange(of: model.orchestratorPrompt) { proxy.scrollToEnd() }
     }
+}
 
-    private func scrollToEnd() {
-        position.scrollTo(edge: .bottom)
+/// What closes the conversation: messages the transcript does not show yet, the thinking line and the orchestrator's prompt.
+struct ConversationTail: View {
+    let model: WorkspaceModel
+
+    var body: some View {
+        ForEach(model.outbox.messages) { message in
+            if Conversation.isShell(message.text) {
+                PendingShell(command: message.text, isQueued: message.isQueued)
+            } else {
+                UserBubble(text: message.text, pending: message.isQueued ? .queued : .sending)
+            }
+        }
+        if model.orchestratorAgent == .running, let since = model.orchestratorSince { ThinkingRow(since: since) }
+        if let prompt = model.orchestratorPrompt { AgentPromptCard(prompt: prompt, model: model) }
     }
 }
 
@@ -266,61 +242,34 @@ private struct CompactedRow: View {
     }
 }
 
-private struct ConversationRow: View, Equatable {
+/// A row of the conversation that SwiftUI draws: a message with images, a subagent, a shell command or a compaction.
+/// `ReplyRowView` draws the others.
+struct ConversationRow: View {
     let entry: ConversationEntry
-    /// Only a reply reads the workers, so other rows get nil and ignore their changes.
-    let context: ReplyContext?
     let liveIsRunning: Bool?
-    let cache: ReplyCache
-    @State private var isExpanded = false
-
-    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.entry == rhs.entry && lhs.context == rhs.context && lhs.liveIsRunning == rhs.liveIsRunning
-    }
+    let expansion: RowExpansion
 
     var body: some View {
         switch entry.item {
         case let .user(text, _):
             UserBubble(text: text).contextMenu { copy(text) }
-        case let .reply(text, _):
-            ReplyView(blocks: entry.blocks, context: context ?? ReplyContext(), cache: cache).contextMenu { copy(text) }
+        case .reply, .tools:
+            EmptyView()
         case let .subagent(run):
-            SubagentRunRow(run: run, liveIsRunning: liveIsRunning)
+            SubagentRunRow(run: run, liveIsRunning: liveIsRunning, isExpanded: expansion.binding(for: entry.id))
         case let .shell(command, output, _):
-            ShellRow(command: command, output: output)
+            ShellRow(command: command, output: output, isExpanded: expansion.binding(for: entry.id))
         case .compacted:
             CompactedRow()
-        case let .tools(calls):
-            DisclosureGroup(isExpanded: $isExpanded) {
-                VStack(alignment: .leading, spacing: 3) {
-                    ForEach(Array(calls.enumerated()), id: \.offset) { _, call in
-                        Text(call.label).font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            } label: {
-                Text(Self.summary(of: calls)).font(.caption).foregroundStyle(.secondary)
-            }
         }
     }
 
-    /// A reply copies as the markdown the orchestrator wrote, so its lists and code survive a paste.
+    /// A message copies as the text the user wrote.
     private func copy(_ text: String) -> some View {
         Button("Copy Message") {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(text, forType: .string)
         }
-    }
-
-    /// Such as "Used 3 tools · Atlassian, Bash".
-    static func summary(of calls: [ToolCall]) -> String {
-        var names: [String] = []
-        for call in calls {
-            let name = call.label.components(separatedBy: " · ").first ?? call.name
-            if !names.contains(name) { names.append(name) }
-        }
-        let count = calls.count == 1 ? "Used 1 tool" : "Used \(calls.count) tools"
-        return "\(count) · \(names.prefix(3).joined(separator: ", "))"
     }
 }
 
@@ -345,11 +294,5 @@ extension View {
 extension WorkspaceModel {
     func showOrchestrator(_ view: OrchestratorView) {
         run(.showOrchestratorView, ["view": view.rawValue])
-    }
-}
-
-private extension ConversationEntry {
-    var isReply: Bool {
-        if case .reply = item { true } else { false }
     }
 }

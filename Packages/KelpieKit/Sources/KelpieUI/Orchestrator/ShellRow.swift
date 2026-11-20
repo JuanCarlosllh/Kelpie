@@ -9,7 +9,7 @@ struct ShellRow: View {
 
     let command: String
     let output: String?
-    @State private var isExpanded = false
+    @Binding var isExpanded: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {

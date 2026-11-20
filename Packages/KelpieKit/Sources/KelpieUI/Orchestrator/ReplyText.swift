@@ -1,0 +1,270 @@
+import AppKit
+import KelpieCore
+
+/// Inline markdown, then the spans `ReplyLinks` finds restyled as chips. Code spans keep their text.
+struct ReplyInline {
+    private static let workerScheme = "kelpie-worker"
+    /// Text without any of these holds no inline markdown, so it skips the parser.
+    private static let markup = CharacterSet(charactersIn: "*_`[]~\\<&")
+
+    let context: ReplyContext
+
+    static func worker(in url: URL) -> TerminalID? {
+        guard url.scheme == workerScheme, let number = url.host.flatMap(Int.init) else { return nil }
+        return TerminalID(rawValue: number)
+    }
+
+    /// Only the first mention of a worker says its status, and `labelled` false, as in a table, says none.
+    func attributed(_ text: String, font: NSFont = ReplyStyle.body, colour: NSColor = .labelColor, labelled: Bool = true) -> NSMutableAttributedString {
+        let result = NSMutableAttributedString()
+        if text.rangeOfCharacter(from: Self.markup) == nil {
+            result.append(NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: colour]))
+        } else {
+            let parsed = (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(text)
+            for run in parsed.runs {
+                result.append(NSAttributedString(string: String(parsed[run.range].characters), attributes: attributes(of: run, font: font, colour: colour)))
+            }
+        }
+        addChips(to: result, font: font, labelled: labelled)
+        result.mutableString.replaceOccurrences(of: "\n", with: "\u{2028}", range: NSRange(location: 0, length: result.length))
+        return result
+    }
+
+    private func attributes(of run: AttributedString.Runs.Run, font: NSFont, colour: NSColor) -> [NSAttributedString.Key: Any] {
+        let intent = run.inlinePresentationIntent ?? []
+        var attributes: [NSAttributedString.Key: Any] = [.font: ReplyStyle.font(font, intent), .foregroundColor: colour]
+        if intent.contains(.code) {
+            attributes[.replyCode] = true
+            attributes[.backgroundColor] = ReplyStyle.inlineCodeFill
+        }
+        if intent.contains(.strikethrough) { attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue }
+        if let link = run.link { attributes[.link] = link }
+        return attributes
+    }
+
+    private func addChips(to text: NSMutableAttributedString, font: NSFont, labelled: Bool) {
+        let plain = text.string
+        let links = ReplyLinks.scan(plain, names: context.names.map { ($0.text, $0.terminal) })
+        guard !links.isEmpty else { return }
+        var mentioned: Set<TerminalID> = []
+        let firsts = links.map { link in
+            guard labelled, case let .worker(terminal) = link.kind else { return false }
+            return mentioned.insert(terminal).inserted
+        }
+        for (link, first) in zip(links, firsts).reversed() {
+            let range = NSRange(link.range, in: plain)
+            var isCode = false
+            text.enumerateAttribute(.replyCode, in: range) { value, _, stop in
+                if value != nil {
+                    isCode = true
+                    stop.pointee = true
+                }
+            }
+            guard !isCode else { continue }
+            text.replaceCharacters(in: range, with: chip(link.kind, text: String(plain[link.range]), font: font, labelled: first))
+        }
+    }
+
+    private func chip(_ kind: ReplyLink.Kind, text: String, font: NSFont, labelled: Bool) -> NSAttributedString {
+        switch kind {
+        case let .worker(terminal): worker(terminal, text: text, font: font, labelled: labelled)
+        case let .pullRequest(url, number): pullRequest(url, number: number, font: font)
+        case let .web(url): link(url, title: ReplyLinks.title(of: url), font: font, fill: ReplyStyle.chipFill)
+        }
+    }
+
+    private func worker(_ terminal: TerminalID, text: String, font: NSFont, labelled: Bool) -> NSAttributedString {
+        guard let row = context.workers[terminal], let url = URL(string: "\(Self.workerScheme)://\(terminal.rawValue)") else {
+            return NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: NSColor.labelColor])
+        }
+        let strong = ReplyStyle.font(font, .stronglyEmphasized)
+        let chip = link(url, title: text, font: strong, fill: row.needsYou ? ReplyStyle.attentionChipFill : ReplyStyle.chipFill)
+        if !labelled {
+            return chip
+        } else if row.needsYou {
+            chip.append(Self.suffix("needs you", font: strong, colour: ReplyStyle.attention))
+        } else if let key = row.jiraKey, let status = row.jiraStatus, text.caseInsensitiveCompare(key) == .orderedSame {
+            chip.append(Self.suffix(status, font: strong, colour: .secondaryLabelColor))
+        }
+        return chip
+    }
+
+    private func pullRequest(_ url: URL, number: Int, font: NSFont) -> NSAttributedString {
+        let path = url.path.trimmingCharacters(in: ["/"])
+        let known = context.pullRequests.first { $0.number == number && $0.path == path }
+        let strong = ReplyStyle.font(font, .stronglyEmphasized)
+        let chip = link(url, title: "#\(number)", font: strong, fill: ReplyStyle.chipFill)
+        if let known { chip.append(Self.suffix(known.status, font: strong, colour: .secondaryLabelColor)) }
+        return chip
+    }
+
+    /// The space that opens a chip never breaks, so a chip at the start of a line leaves no tinted gap on the line before.
+    private func link(_ url: URL, title: String, font: NSFont, fill: NSColor) -> NSMutableAttributedString {
+        NSMutableAttributedString(string: "\u{202F}\(title)\u{2009}", attributes: [.font: font, .link: url, .backgroundColor: fill])
+    }
+
+    private static func suffix(_ text: String, font: NSFont, colour: NSColor) -> NSAttributedString {
+        NSAttributedString(string: " · \(text)", attributes: [.font: font, .foregroundColor: colour])
+    }
+}
+
+/// A run of a reply's blocks that one view draws: wrapped text, or a box that scrolls sideways.
+/// Its texts never change once built, so a segment may cross from the queue that composed it.
+enum ReplySegment: @unchecked Sendable {
+    case text(NSAttributedString)
+    case code(language: String?, NSAttributedString)
+    case table(NSAttributedString)
+}
+
+/// Joins a reply's paragraphs, headings, lists, quotes and rules into one text, so a selection runs across them.
+struct ReplyComposer {
+    let inline: ReplyInline
+
+    func segments(of blocks: [MarkdownBlock]) -> [ReplySegment] {
+        var segments: [ReplySegment] = []
+        var text = NSMutableAttributedString()
+        func flush() {
+            guard text.length > 0 else { return }
+            segments.append(.text(Self.closed(text)))
+            text = NSMutableAttributedString()
+        }
+        for block in blocks {
+            switch block {
+            case let .code(language, code):
+                flush()
+                segments.append(.code(
+                    language: language,
+                    NSAttributedString(string: code, attributes: [.font: ReplyStyle.code, .foregroundColor: NSColor.labelColor]),
+                ))
+            case let .table(header, rows):
+                flush()
+                segments.append(.table(NSAttributedString(attributedString: table(header: header, rows: rows))))
+            default:
+                if text.length > 0 { text.append(Self.separator(after: text)) }
+                text.append(self.text(of: block))
+            }
+        }
+        flush()
+        return segments
+    }
+
+    /// The break between two blocks belongs to the first, so it carries that block's paragraph style and nothing else.
+    private static func separator(after text: NSAttributedString) -> NSAttributedString {
+        let last = text.attributes(at: text.length - 1, effectiveRange: nil)
+        return NSAttributedString(string: "\n", attributes: last.filter { $0.key == .paragraphStyle || $0.key == .font })
+    }
+
+    /// The last paragraph gives up its spacing, so the text ends where its last line does.
+    /// The copy can no longer change, so the queue and the main thread may both read it.
+    private static func closed(_ text: NSMutableAttributedString) -> NSAttributedString {
+        let range = (text.string as NSString).paragraphRange(for: NSRange(location: text.length - 1, length: 0))
+        let style = text.attribute(.paragraphStyle, at: range.location, effectiveRange: nil) as? NSParagraphStyle
+        if let last = style?.mutableCopy() as? NSMutableParagraphStyle {
+            last.paragraphSpacing = 0
+            text.addAttribute(.paragraphStyle, value: last, range: range)
+        }
+        return NSAttributedString(attributedString: text)
+    }
+
+    private func text(of block: MarkdownBlock) -> NSAttributedString {
+        switch block {
+        case let .paragraph(text):
+            return styled(inline.attributed(text), ReplyStyle.plain)
+        case let .heading(level, text):
+            return styled(inline.attributed(text, font: ReplyStyle.heading(level)), ReplyStyle.plain)
+        case let .list(items):
+            return list(items)
+        case let .quote(text):
+            let quote = inline.attributed(text, colour: .secondaryLabelColor)
+            quote.addAttribute(.replyQuote, value: true, range: NSRange(location: 0, length: quote.length))
+            return styled(quote, ReplyStyle.paragraph {
+                $0.firstLineHeadIndent = ReplyStyle.quoteIndent
+                $0.headIndent = ReplyStyle.quoteIndent
+            })
+        case .rule:
+            let rule = NSMutableAttributedString(string: "\u{00A0}", attributes: [.font: NSFont.systemFont(ofSize: 1), .replyRule: true])
+            return styled(rule, ReplyStyle.paragraph {
+                $0.minimumLineHeight = 5
+                $0.maximumLineHeight = 5
+                $0.lineSpacing = 0
+            })
+        case .code, .table:
+            return NSAttributedString()
+        }
+    }
+
+    private func styled(_ text: NSMutableAttributedString, _ style: NSParagraphStyle) -> NSAttributedString {
+        text.addAttribute(.paragraphStyle, value: style, range: NSRange(location: 0, length: text.length))
+        return text
+    }
+
+    /// Each item is a paragraph whose marker ends at one tab stop and whose text hangs from the next.
+    private func list(_ items: [MarkdownBlock.ListItem]) -> NSAttributedString {
+        let numbered = items.filter { $0.marker != "•" }.map { ceil(($0.marker as NSString).size(withAttributes: [.font: ReplyStyle.marker]).width) }
+        let markerWidth = max(ReplyStyle.markerWidth, numbered.max() ?? 0)
+        let result = NSMutableAttributedString()
+        for (index, item) in items.enumerated() {
+            let indent = CGFloat(item.depth) * ReplyStyle.listIndent
+            let hang = indent + markerWidth + ReplyStyle.markerGap
+            let line = NSMutableAttributedString(
+                string: "\t\(item.marker)\t",
+                attributes: [.font: ReplyStyle.marker, .foregroundColor: NSColor.secondaryLabelColor],
+            )
+            line.append(inline.attributed(item.text))
+            if index < items.count - 1 { line.append(NSAttributedString(string: "\n", attributes: [.font: ReplyStyle.body])) }
+            result.append(styled(line, ReplyStyle.paragraph(spacing: index < items.count - 1 ? 4 : ReplyStyle.blockSpacing) {
+                $0.firstLineHeadIndent = indent
+                $0.headIndent = hang
+                $0.tabStops = [NSTextTab(textAlignment: .right, location: indent + markerWidth), NSTextTab(textAlignment: .left, location: hang)]
+            }))
+        }
+        return result
+    }
+
+    /// One paragraph per row with a tab between cells, and a tab stop where each column starts, so a copy pastes as a table.
+    private func table(header: [String], rows: [[String]]) -> NSAttributedString {
+        let head = header.map { inline.attributed($0, font: ReplyStyle.tableHeader, labelled: false) }
+        let body = rows.map { row in row.map { inline.attributed($0, labelled: false) } }
+        var widths = Array(repeating: CGFloat(0), count: ([head] + body).map(\.count).max() ?? 0)
+        for line in [head] + body {
+            for (column, cell) in line.enumerated() { widths[column] = max(widths[column], ceil(cell.size().width)) }
+        }
+        var stops: [NSTextTab] = []
+        var edge: CGFloat = 0
+        for width in widths.dropLast() {
+            edge += width + ReplyStyle.columnGap
+            stops.append(NSTextTab(textAlignment: .left, location: edge))
+        }
+        let lines = [head] + body
+        let result = NSMutableAttributedString()
+        for (index, line) in lines.enumerated() {
+            let isLast = index == lines.count - 1 && index > 0
+            let row = NSMutableAttributedString()
+            for (column, cell) in line.enumerated() {
+                if column > 0 { row.append(NSAttributedString(string: "\t", attributes: Self.filler)) }
+                row.append(cell)
+            }
+            if !isLast { row.append(NSAttributedString(string: "\n", attributes: Self.filler)) }
+            result.append(styled(row, ReplyStyle.paragraph(spacing: isLast ? 0 : 6) {
+                $0.lineSpacing = 0
+                $0.tabStops = stops
+                $0.lineBreakMode = .byClipping
+            }))
+            if index == 0 { result.append(Self.tableRule(isLast: body.isEmpty)) }
+        }
+        return result
+    }
+
+    private static var filler: [NSAttributedString.Key: Any] { [.font: ReplyStyle.body] }
+
+    /// The line under a table's header, drawn by `ReplyLayoutManager` in a paragraph one point high.
+    private static func tableRule(isLast: Bool) -> NSAttributedString {
+        let rule = NSMutableAttributedString(string: isLast ? "\u{00A0}" : "\u{00A0}\n", attributes: [.font: NSFont.systemFont(ofSize: 1), .replyRule: true])
+        rule.addAttribute(.paragraphStyle, value: ReplyStyle.paragraph(spacing: isLast ? 0 : 6) {
+            $0.lineSpacing = 0
+            $0.minimumLineHeight = 1
+            $0.maximumLineHeight = 1
+        }, range: NSRange(location: 0, length: rule.length))
+        return rule
+    }
+}
