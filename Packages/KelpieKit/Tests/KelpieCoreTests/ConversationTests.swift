@@ -225,69 +225,12 @@ struct ConversationTests {
         #expect(items([output]).isEmpty)
     }
 
-    private func reply(
-        _ id: String, model: String = "claude-opus-5-5", input: Int, cached: Int = 0, output: Int, sidechain: Bool = false,
-    ) -> String {
-        let usage = #"{"input_tokens":\#(input),"cache_creation_input_tokens":0,"cache_read_input_tokens":\#(cached),"output_tokens":\#(output)}"#
-        let message = #"{"id":"\#(id)","model":"\#(model)","content":[{"type":"text","text":"ok"}],"usage":\#(usage)}"#
-        return #"{"type":"assistant","isSidechain":\#(sidechain),"message":\#(message)}"#
-    }
-
-    private func boundary(before tokens: Int, trigger: String = "manual", at timestamp: String = "2026-11-19T14:51:38Z") -> String {
-        let metadata = #"{"trigger":"\#(trigger)","preTokens":\#(tokens)}"#
-        let line = #"{"type":"system","subtype":"compact_boundary","uuid":"b1","timestamp":"\#(timestamp)","content":"Conversation compacted""#
-        return #"\#(line),"compactMetadata":\#(metadata)}"#
-    }
-
-    private func context(_ lines: [String]) -> ContextUsage? {
-        Conversation.context(from: lines.map { Data($0.utf8) })
-    }
-
-    @Test func theContextIsWhatTheLastReplySentAndAdded() {
-        let usage = context([user("Hi"), reply("m1", input: 10, cached: 20000, output: 500), reply("m2", input: 4, cached: 30000, output: 900)])
-
-        #expect(usage?.tokens == 30904)
-        #expect(usage?.parts == ContextParts(cached: 30000, new: 4, output: 900))
-        #expect(usage?.model == "claude-opus-5-5")
-        #expect(usage?.window == ContextUsage.standardWindow)
-        #expect(context([user("Hi")]) == nil)
-    }
-
-    @Test func subagentsAndSyntheticRepliesDoNotMeasureTheContext() {
-        let main = reply("m1", input: 4, cached: 50000, output: 100)
-        let usage = context([main, reply("s1", input: 1, cached: 900_000, output: 1, sidechain: true), reply("m2", model: "<synthetic>", input: 0, output: 0)])
-
-        #expect(usage?.tokens == 50104)
-        #expect(usage?.window == ContextUsage.standardWindow)
-    }
-
-    @Test func aCompactionForgetsTheCountUntilTheNextReplyButRemembersTheWindow() {
-        let before = reply("m1", input: 4, cached: 240_000, output: 100)
-
-        #expect(context([before, boundary(before: 249_857)])?.isCompacted == true)
-        let after = context([before, boundary(before: 249_857), reply("m2", input: 4, cached: 30000, output: 100)])
-        #expect(after?.tokens == 30104)
-        #expect(after?.window == ContextUsage.extendedWindow)
-    }
-
-    @Test func theLastCompactionKeepsItsTimeTriggerAndSize() throws {
-        let first = boundary(before: 120_000, trigger: "manual", at: "2026-11-19T10:00:00Z")
-        let last = boundary(before: 180_000, trigger: "auto", at: "2026-11-19T14:51:38Z")
-        let usage = context([first, reply("m1", input: 4, cached: 30000, output: 100), last, reply("m2", input: 4, cached: 20000, output: 100)])
-
-        let compaction = try #require(usage?.lastCompaction)
-        #expect(compaction.isAutomatic)
-        #expect(compaction.tokensBefore == 180_000)
-        #expect(try compaction.date == Date("2026-11-19T14:51:38Z", strategy: .iso8601))
-        #expect(context([reply("m1", input: 4, cached: 30000, output: 100)])?.lastCompaction == nil)
-    }
-
     @Test func aCompactionShowsAsADividerAndHidesItsSummary() {
         let summary = #"{"type":"user","isCompactSummary":true,"message":{"role":"user","content":"This session is being continued."}}"#
         let lines = [
             user("Status?"),
             text("m1", "All green."),
-            boundary(before: 120_000),
+            ContextLines.boundary(before: 120_000),
             summary,
             user("<local-command-caveat>Caveat: run directly</local-command-caveat>", meta: true),
             user("<command-name>/compact</command-name><command-message>compact</command-message><command-args></command-args>"),
