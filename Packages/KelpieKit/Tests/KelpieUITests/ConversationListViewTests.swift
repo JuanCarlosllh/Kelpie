@@ -60,6 +60,7 @@ struct ConversationListViewTests {
 
         #expect(distanceFromEnd == 0)
         #expect(list.replyViews["u60"] != nil)
+        #expect(!list.hasNewBelow)
     }
 
     @Test func aRowTheUserReadsStaysPutWhenRowsAboveItGetTheirRealHeight() throws {
@@ -83,9 +84,30 @@ struct ConversationListViewTests {
 
         show(entries + [ConversationEntry(id: "u60", item: .user("One more", nil))])
         #expect(abs(list.clip.bounds.minY - list.offsets[row]) < 0.5)
+        #expect(list.hasNewBelow)
 
         list.scrollToEnd()
         #expect(distanceFromEnd == 0)
+        #expect(!list.hasNewBelow)
+    }
+
+    @Test func aReplyGrowingBelowAScrolledListIsNewUntilTheUserScrollsToTheEnd() throws {
+        var entries = Self.entries(60)
+        show(entries)
+        let row = try #require(list.indexes["r30"])
+        scroll(to: list.offsets[row])
+        var reported: [Bool] = []
+        list.newBelowChanged = { reported.append($0) }
+
+        let longer = "Short at first, then a whole paragraph more while the orchestrator writes."
+        entries[entries.count - 1] = ConversationEntry(id: "r59", item: .reply(longer, nil), blocks: MarkdownBlocks.parse(longer))
+        show(entries)
+        #expect(abs(list.clip.bounds.minY - list.offsets[row]) < 0.5)
+        #expect(list.hasNewBelow)
+
+        scroll(to: list.document.frame.height - list.clip.bounds.height)
+        #expect(!list.hasNewBelow)
+        #expect(reported == [true, false])
     }
 
     @Test func unfoldingToolsGrowsTheirRowAndKeepsItOpenAfterItScrollsAway() throws {
