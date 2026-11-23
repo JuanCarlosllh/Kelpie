@@ -3,12 +3,33 @@ import Foundation
 import KelpieSession
 
 extension HostLoop {
+    static let foregroundPause: UInt64 = 50_000_000
+
     /// A program that prints nothing changes no group the reads can see, so the reap timer rescans.
     func checkForeground(rescan: Bool = false) {
         let group = exitCode == nil ? tcgetpgrp(device) : -1
         guard rescan || group != foregroundGroup else { return }
         foregroundGroup = group
         setForeground(group > 0 ? programName(in: group) : nil)
+    }
+
+    /// Asking the device for its group after every read took most of the host's time under heavy output. The first
+    /// read after a pause still asks at once, and a timer asks after the last read of a burst.
+    func checkForegroundAfterRead() {
+        let now = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
+        guard now - foregroundAsked < Self.foregroundPause else {
+            foregroundAsked = now
+            return checkForeground()
+        }
+        guard !foregroundTimerRuns else { return }
+        foregroundTimerRuns = true
+        queue.startTimer(Self.foregroundTimer, milliseconds: Int(Self.foregroundPause / 1_000_000))
+    }
+
+    func checkForegroundAfterPause() {
+        foregroundTimerRuns = false
+        foregroundAsked = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
+        checkForeground()
     }
 
     func setForeground(_ next: String?) {

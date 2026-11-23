@@ -106,6 +106,8 @@ final class TerminalStack: NSView {
     }
 
     private func arrange(takesFocus: Bool) {
+        let interval = Log.signposts.beginInterval("arrange")
+        defer { Log.signposts.endInterval("arrange", interval) }
         let regions = regions
         let frames = panes.frames(in: regions.panes)
         var shown = arrangeColumn(in: regions.column)
@@ -349,13 +351,6 @@ extension TerminalStack {
         let terminal = TerminalDrag.terminal(in: info.draggingPasteboard.data(forType: TerminalDrag.pasteboardType))
         guard model.canDrop(terminal, on: pane, side: side) else { return nil }
         return Drop(pane: pane, side: side, highlight: body.half(toward: side))
-    }
-}
-
-extension CGRect {
-    /// A strip below a split shares the gap above it.
-    func stripHeight(in bounds: CGRect) -> Double {
-        TerminalStack.stripHeight - (minY <= bounds.minY ? 0 : PaneLayout.gap / 2)
     }
 }
 

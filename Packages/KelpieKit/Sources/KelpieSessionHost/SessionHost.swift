@@ -74,6 +74,7 @@ final class HostLoop {
     static let reapTimer: UInt = 3
     static let submitTimer: UInt = 4
     static let panelTimer: UInt = 5
+    static let foregroundTimer: UInt = 6
 
     let options: SessionHostOptions
     let queue: KQueue
@@ -89,7 +90,10 @@ final class HostLoop {
     var agent: AgentStatus?
     var foreground: String?
     var foregroundGroup: pid_t = 0
+    var foregroundAsked: UInt64 = 0
+    var foregroundTimerRuns = false
     var pendingInput: [UInt8] = []
+    var watchesDeviceWrite = false
     var pendingSubmit: [UInt8]?
     /// A message held back while the agent panel switches back to the main agent.
     var pendingMessage: String?
@@ -165,6 +169,7 @@ final class HostLoop {
         case Self.killTimer: signalChildren(SIGKILL)
         case Self.submitTimer: submit()
         case Self.panelTimer: typeToMainAgent()
+        case Self.foregroundTimer: checkForegroundAfterPause()
         case Self.reapTimer:
             reapIfExited(buffer: &buffer)
             checkForeground(rescan: true)
@@ -178,18 +183,18 @@ final class HostLoop {
         case EVFILT_PROC where event.ident == UInt(child): childExited(buffer: &buffer)
         case EVFILT_PROC: agentExited(pid_t(event.ident))
         case EVFILT_TIMER: timerFired(event.ident, buffer: &buffer)
-        case EVFILT_READ: readable(Int32(event.ident), buffer: &buffer)
+        case EVFILT_READ: readable(Int32(event.ident), available: event.data, buffer: &buffer)
         case EVFILT_WRITE: writable(Int32(event.ident))
         default: break
         }
     }
 
-    private func readable(_ descriptor: Int32, buffer: inout [UInt8]) {
+    private func readable(_ descriptor: Int32, available: Int, buffer: inout [UInt8]) {
         switch descriptor {
         case listener: acceptClients()
         case device:
-            readDevice(buffer: &buffer)
-            checkForeground()
+            readDevice(buffer: &buffer, available: available)
+            checkForegroundAfterRead()
         default: if let client = clients[descriptor] { readClient(client, buffer: &buffer) }
         }
     }
@@ -202,8 +207,10 @@ final class HostLoop {
         }
     }
 
-    /// The device is always read, so the program never blocks on a slow or absent client.
-    private func readDevice(buffer: inout [UInt8]) {
+    /// The device is always read, so the program never blocks on a slow or absent client. `available` is what the event
+    /// counted, so the loop stops there and saves the read that would only find the device empty.
+    private func readDevice(buffer: inout [UInt8], available: Int = .max) {
+        var left = available
         for _ in 0 ..< 16 {
             let count = buffer.withUnsafeMutableBytes { read(device, $0.baseAddress, $0.count) }
             if count < 0, errno == EINTR { continue }
@@ -213,6 +220,8 @@ final class HostLoop {
             if let relay, let client = clients[relay] {
                 enqueue([SessionFrame.output(Array(buffer[..<count])).encoded], to: client)
             }
+            left -= count
+            if left <= 0 { return }
         }
     }
 
@@ -287,7 +296,9 @@ final class HostLoop {
         guard !pendingInput.isEmpty else { return }
         let written = (try? SessionSocket.write(device, pendingInput)) ?? pendingInput.count
         pendingInput.removeFirst(min(written, pendingInput.count))
-        queue.watchWrite(device, enabled: !pendingInput.isEmpty)
+        guard watchesDeviceWrite == pendingInput.isEmpty else { return }
+        watchesDeviceWrite = !pendingInput.isEmpty
+        queue.watchWrite(device, enabled: watchesDeviceWrite)
     }
 
     func beginEnd() {

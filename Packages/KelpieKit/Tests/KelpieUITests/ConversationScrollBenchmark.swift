@@ -21,16 +21,16 @@ struct ConversationScrollBenchmark {
         let entries = ConversationFixture.entries(scenario, turns: 150)
         let load = bench.busy { model.orchestratorConversation.state = .items(entries) }
         bench.settle()
-        print("BENCH \(scenario) entries=\(entries.count) load=\(Self.ms(load)) height=\(Int(bench.documentHeight))")
+        print("BENCH \(scenario) entries=\(entries.count) load=\(ScrollBench.ms(load)) height=\(Int(bench.documentHeight))")
 
         for (name, step) in [("fling-up", -90.0), ("fling-down", 90.0), ("slow-up", -12.0), ("slow-down", 12.0)] {
             let frames = bench.scroll(by: step, frames: step.magnitude > 50 ? 700 : 500)
-            print("BENCH \(scenario) \(name) \(Self.summary(of: frames)) \(bench.slowReport())")
+            print("BENCH \(scenario) \(name) \(ScrollBench.summary(of: frames)) \(bench.slowReport())")
         }
 
         let reread = ConversationFixture.entries(scenario, turns: 151)
         bench.scrollToEnd()
-        print("BENCH \(scenario) append=\(Self.ms(bench.busy { model.orchestratorConversation.state = .items(reread) }))")
+        print("BENCH \(scenario) append=\(ScrollBench.ms(bench.busy { model.orchestratorConversation.state = .items(reread) }))")
 
         if let seconds = environment["KELPIE_BENCH_HOLD"].flatMap(Double.init) {
             try? "\(ProcessInfo.processInfo.processIdentifier)".write(
@@ -61,24 +61,9 @@ struct ConversationScrollBenchmark {
             try png.write(to: URL(fileURLWithPath: "\(environment["KELPIE_BENCH_SHOTS"] ?? "")/\(scenario)-\(index).png"))
         }
     }
-
-    private static func ms(_ seconds: Double) -> String {
-        String(format: "%.1fms", seconds * 1000)
-    }
-
-    private static func summary(of frames: [Double]) -> String {
-        let sorted = frames.sorted()
-        func percentile(_ fraction: Double) -> String {
-            ms(sorted[min(sorted.count - 1, Int(Double(sorted.count) * fraction))])
-        }
-        let over8 = frames.count { $0 > ScrollBench.frame }
-        let over16 = frames.count { $0 > 2 * ScrollBench.frame }
-        return "frames=\(frames.count) total=\(ms(frames.reduce(0, +))) p50=\(percentile(0.5)) p95=\(percentile(0.95)) p99=\(percentile(0.99))"
-            + " max=\(ms(sorted.last ?? 0)) over8ms=\(over8) over16ms=\(over16)"
-    }
 }
 
-/// A window that shows the conversation as the app hosts it, and a run loop observer pair that times what the main thread does between waits.
+/// A window that shows a view as the app hosts it, and a run loop observer pair that times what the main thread does between waits.
 @MainActor
 final class ScrollBench {
     /// A frame of a 120 Hz display.
@@ -91,18 +76,39 @@ final class ScrollBench {
     private var phases: [String: Double] = [:]
     private var slow: [String: Double] = [:]
     private var slowFrames = 0
+    private var all: [String: Double] = [:]
+    private var cpu = 0.0
 
-    init(model: WorkspaceModel, size: NSSize = NSSize(width: 1100, height: 820)) {
-        _ = NSApplication.shared
-        window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
+    convenience init(model: WorkspaceModel) {
         let host = NSHostingView(rootView: ConversationView(model: model, session: model.orchestratorConversation, place: .orchestrator))
         host.sizingOptions = []
         host.safeAreaRegions = []
-        window.contentView = host
+        self.init(content: host)
+    }
+
+    init(content: NSView, size: NSSize = NSSize(width: 1100, height: 820)) {
+        _ = NSApplication.shared
+        window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = content
         window.orderBack(nil)
         observe()
         settle()
+    }
+
+    static func ms(_ seconds: Double) -> String {
+        String(format: "%.1fms", seconds * 1000)
+    }
+
+    static func summary(of frames: [Double]) -> String {
+        let sorted = frames.sorted()
+        func percentile(_ fraction: Double) -> String {
+            ms(sorted[min(sorted.count - 1, Int(Double(sorted.count) * fraction))])
+        }
+        let over8 = frames.count { $0 > frame }
+        let over16 = frames.count { $0 > 2 * frame }
+        return "frames=\(frames.count) total=\(ms(frames.reduce(0, +))) p50=\(percentile(0.5)) p95=\(percentile(0.95)) p99=\(percentile(0.99))"
+            + " max=\(ms(sorted.last ?? 0)) over8ms=\(over8) over16ms=\(over16)"
     }
 
     func close() {
@@ -151,13 +157,25 @@ final class ScrollBench {
         }
     }
 
-    /// Where the frames over 8 ms spent their time, in milliseconds, since the last report.
+    /// Where the frames over 8 ms spent their time, then where all frames did, in milliseconds, since the last report. `cpu` is the
+    /// main thread's processor time for the scroll, which a busy machine stretches far less than it stretches the frame times.
     func slowReport() -> String {
         defer {
             slow = [:]
+            all = [:]
             slowFrames = 0
+            cpu = 0
         }
-        return "slow=\(slowFrames)" + slow.keys.sorted().map { String(format: " %@=%.0f", $0, (slow[$0] ?? 0) * 1000) }.joined()
+        func parts(_ times: [String: Double]) -> String {
+            times.keys.sorted().map { String(format: " %@=%.0f", $0, (times[$0] ?? 0) * 1000) }.joined()
+        }
+        return "slow=\(slowFrames)" + parts(slow) + " all:" + parts(all) + String(format: " cpu=%.0f", cpu * 1000)
+    }
+
+    private static func processorTime() -> Double {
+        var time = timespec()
+        clock_gettime(CLOCK_THREAD_CPUTIME_ID, &time)
+        return Double(time.tv_sec) + Double(time.tv_nsec) / 1e9
     }
 
     private var scrollView: NSScrollView? {
@@ -187,6 +205,8 @@ final class ScrollBench {
         guard let scrollView, let document = scrollView.documentView else { return [] }
         let clip = scrollView.contentView
         var times: [Double] = []
+        let started = Self.processorTime()
+        defer { cpu += Self.processorTime() - started }
         for _ in 0 ..< frames {
             let limit = max(0, document.frame.height - clip.bounds.height)
             let target = min(max(clip.bounds.origin.y + (document.isFlipped ? step : -step), 0), limit)
@@ -196,6 +216,7 @@ final class ScrollBench {
                 scrollView.reflectScrolledClipView(clip)
             }
             times.append(time)
+            for (name, part) in phases { all[name, default: 0] += part }
             guard time > Self.frame else { continue }
             slowFrames += 1
             for (name, part) in phases { slow[name, default: 0] += part }

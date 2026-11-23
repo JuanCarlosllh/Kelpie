@@ -80,6 +80,41 @@ struct EditorViewTests {
         #expect(try String(contentsOfFile: "\(folder)/main.swift", encoding: .utf8) == "// top\nlet a = 1\n")
     }
 
+    // Catches: a colour request and a repaint of three screens on every scroll tick.
+    @Test func aScrollInsideTheColouredLinesAsksForNothingAndOnePastThemeColoursWhatScrollsIn() async throws {
+        let view = try editor((1 ... 2000).map { "let value\($0) = \($0)\n" }.joined())
+        await view.coloursSettled()
+        let line = try #require(view.textView.layoutManager).defaultLineHeight(for: view.style.font)
+
+        view.contentView.scroll(to: NSPoint(x: 0, y: 3 * line))
+        #expect(!view.isColouring)
+        let top = (view.textView.string as NSString).range(of: "let value1501 ").location
+        view.scroll(toCharacter: top)
+        #expect(view.isColouring)
+        await view.coloursSettled()
+        #expect(isColoured(top, as: .keyword, in: view))
+    }
+
+    // Catches: the gutter asking the layout for every change mark of the file on every scroll tick.
+    @Test func theGutterSkipsMarksOffScreenAndCutsALongMarkAtTheScreen() throws {
+        let view = try editor((1 ... 2000).map { "line \($0)\n" }.joined(), name: "notes.txt")
+        view.changeMarks = [
+            LineMark(kind: .added, line: 1, count: 2000, oldLines: []),
+            LineMark(kind: .changed, line: 1500, count: 2, oldLines: ["old"]),
+            LineMark(kind: .removed, line: 1800, count: 0, oldLines: ["gone"]),
+        ]
+        let ruler = try #require(view.verticalRulerView as? LineNumberRuler)
+        let shown = try #require(ruler.shownLines)
+
+        let onScreen = ruler.markRects(within: shown)
+        let all = ruler.markRects()
+
+        #expect(shown.upperBound < 1500)
+        #expect(all.count == 3)
+        #expect(onScreen.map(\.0) == [view.changeMarks[0]])
+        #expect(onScreen[0].1.intersection(ruler.bounds) == all[0].1.intersection(ruler.bounds))
+    }
+
     @Test func keywordsAreColouredOnScreenButNotInTheText() async throws {
         let view = try editor("let a = \"x\"\n")
         await view.coloursSettled()

@@ -8,3 +8,4 @@ build/
 Packages/KelpieKit/Frameworks/
 .env
 .mdkb/**
+local.mk

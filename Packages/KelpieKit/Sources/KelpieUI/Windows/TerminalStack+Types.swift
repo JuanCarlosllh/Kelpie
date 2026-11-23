@@ -29,3 +29,10 @@ extension TerminalStack {
         let direction: SplitDirection
     }
 }
+
+extension CGRect {
+    /// A strip below a split shares the gap above it.
+    func stripHeight(in bounds: CGRect) -> Double {
+        TerminalStack.stripHeight - (minY <= bounds.minY ? 0 : PaneLayout.gap / 2)
+    }
+}

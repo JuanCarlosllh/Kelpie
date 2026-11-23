@@ -16,7 +16,7 @@ extension MainWindow {
             refreshSourceControl(after: before?.state, of: id)
             foregrounds.apply(update, to: id)
             if let before, let after, after.differsOnlyInDetail(from: before) { return syncControlPanel() }
-            sync()
+            scheduleSync(.agent)
         }
     }
 

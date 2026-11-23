@@ -55,8 +55,8 @@ Each file in `docs/features/` describes one feature: its commands and arguments,
 
 | File | Covers | Types and paths |
 |---|---|---|
-| `window.md` | The window, title bar, toolbar, inspector and history | `MainWindow`, `MainView`, `WindowChrome`, `WindowToolbar`, `WindowDragArea`, `WindowTitle`, `DividerView`, `Inspector`, `HistoryStep` |
-| `sidebar.md` | The sidebar, projects, project order, sorting and grouping | `Sidebar*`, `SidebarSplit`, `ProjectDrag`, `ProjectPicker`, `WorktreeRow*`, `DetachedRowView` |
+| `window.md` | The window, title bar, toolbar, inspector and history | `MainWindow`, `WindowRefresh`, `MainView`, `WindowChrome`, `WindowToolbar`, `WindowDragArea`, `WindowTitle`, `DividerView`, `Inspector`, `HistoryStep` |
+| `sidebar.md` | The sidebar, projects, project order, sorting and grouping | `Sidebar*`, `SidebarSplit`, `FolderPresence`, `ProjectDrag`, `ProjectPicker`, `WorktreeRow*`, `DetachedRowView` |
 | `terminals.md` | Terminals, running programs, close alerts and panes | `TerminalStack`, `DropOverlay`, `PaneTabs`, `PaneLayout`, `CloseAlert`, KelpieTerminal |
 | `sessions-and-agents.md` | Session hosts, the relay, agent status, resume and quit | KelpieSession, KelpieSessionHost, KelpieSessionCLI, KelpiePTY, KelpieAgents, `MainWindow+Sessions`, `MainWindow+Agents` |
 | `settings.md` | The settings window, terminal and editor settings, themes and the app icon | `Settings*`, `BuiltInSettings`, KelpieThemes, `ThemeCatalog`, `scripts/editor-themes.sh`, `DockIcon`, `App/AppIcon.icon`, `scripts/app-icons.sh` |
@@ -92,6 +92,8 @@ Never run the whole suite for a small change.
 - `make check` runs all of them. Run it only when the user asks.
 - Live tests run only with a switch. `KELPIE_LIVE_CLAUDE=1` checks the flag tables in `ClaudeCode` against the installed claude. `KELPIE_LIVE_GITHUB=1` runs the live test in `GitHubPullRequestsTests`. `KELPIE_LIVE_JIRA=1` with `KELPIE_JIRA_SITE`, `KELPIE_JIRA_EMAIL`, `KELPIE_JIRA_TOKEN` and `KELPIE_JIRA_KEY` runs `JiraCloudLiveTests` against a real site.
 - `KELPIE_BENCH=1 make test FILTER=ConversationScrollBenchmark` scrolls a long conversation in a window behind the others and prints the main thread's busy time per frame. Run it before and after a change to `KelpieUI/Conversations` that touches the conversation's rows. `KELPIE_BENCH_SHOTS=<folder>` writes what the list shows as PNG files instead.
+- `KELPIE_BENCH=1 make test FILTER=EditorScrollBenchmark` scrolls a 20,000-line file the same way. Run it before and after a change to `EditorView`, `EditorTextView` or `LineNumberRuler`. Compare the `cpu` figure of each line, since a busy machine stretches the frame times by more than twice.
+- `KELPIE_BENCH=1 make test FILTER=SessionThroughputBenchmark` pushes 40 MB of output through a session host to a fast and a slow reader, and replays a snapshot to a second relay. Run it before and after a change to `SessionHost` or its clients, and compare `host-cpu`. `KELPIE_SESSION_EXECUTABLE=<path>` runs another build of `kelpie-session`, such as `.build/release/kelpie-session` from `swift build -c release --product kelpie-session`.
 
 ## Debugging
 
@@ -101,6 +103,8 @@ scripts/debug.sh bt                           lldb backtrace of all threads, the
 scripts/debug.sh sample [seconds]             sample the process, for hangs and exit-3 timeouts
 scripts/crash.sh [--since EPOCH] [--wait N]   summary of the newest Kelpie crash report
 ```
+
+While the window refreshes, `scripts/logs.sh --follow` prints one `window refreshes: runs N in M ms, terminal N, agent N` line a second, with the refreshes that ran, the main-thread time they took and how often each source asked. Instruments shows the intervals `refresh`, `arrange`, `sidebar rows` and `editor colours` under Points of Interest.
 
 `scripts/debug.sh` needs `sudo DevToolsSecurity -enable` once per machine. All scripts print JSON errors and exit 64 on bad arguments.
 
@@ -148,6 +152,7 @@ Every user action is a command in `CommandRegistry`. Menus, shortcuts and the so
 - `NSWindow(contentViewController:)` builds the SwiftUI body inside `MainWindow.init`, before `model.window` is set. Views call `WorkspaceModel` methods, never closures stored on the model, or a button keeps a stale action.
 - SwiftFormat removes `self.` inside `Logger` interpolations, and Swift 6 then fails to compile. Read the property into a local first.
 - Debug ad-hoc signatures carry `get-task-allow` but not the hardened-runtime flag. Recheck this when release signing lands.
+- macOS ties a Desktop, Documents or Downloads grant to the code signature. An ad-hoc signature changes with each build, so programs in the terminals bring the prompts back. Put `KELPIE_SIGN_IDENTITY = <name>` from `security find-identity -v -p codesigning` in the gitignored `local.mk`, and the build signs the app and its helpers with it.
 - Ghostty's own crash handler catches crashes, so `scripts/crash.sh` finds nothing. Files land in `~/.local/state/ghostty/crash/`. Attach lldb for a backtrace.
 - Ghostty keeps the keys it binds, so a menu key never fires from a terminal. `kelpie.ghostty` unbinds ⌘, and ⌘⇧, for Settings, and ⌘R and ⌥⌘I for the browser. Unbind a new menu key there too.
 - Ghostty reads `GHOSTTY_RESOURCES_DIR` once in `ghostty_init`. The app finds its themes through the bundled terminfo, but `swift test` has no bundle, so `make test` exports the variable. A bare `swift test` fails the named theme loads.

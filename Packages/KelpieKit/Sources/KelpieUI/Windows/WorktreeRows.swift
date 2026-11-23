@@ -28,7 +28,7 @@ struct WorktreeRow: Identifiable, Equatable {
         jiraIssues: (String) -> JiraRowIssue? = { _ in nil },
     ) {
         path = worktree.path
-        name = worktree.path.split(separator: "/").last.map(String.init) ?? "/"
+        name = worktree.path.utf8.split(separator: UInt8(ascii: "/")).last.flatMap { String($0) } ?? "/"
         detail = worktree.checkout
         self.isMissing = isMissing
         self.isDeleting = isDeleting

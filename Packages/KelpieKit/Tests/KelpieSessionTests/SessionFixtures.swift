@@ -5,7 +5,9 @@ import KelpieSession
 
 enum SessionExecutable {
     /// The built kelpie-session next to the test bundle, which SwiftPM places in the products folder.
+    /// `KELPIE_SESSION_EXECUTABLE` names another build, so a benchmark can time the optimised one.
     static let path: String = {
+        if let other = ProcessInfo.processInfo.environment["KELPIE_SESSION_EXECUTABLE"] { return other }
         let products = Bundle.allBundles.first { $0.bundlePath.hasSuffix(".xctest") }?.bundleURL.deletingLastPathComponent()
             ?? URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent(".build/debug")

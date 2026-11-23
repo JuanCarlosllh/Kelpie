@@ -15,7 +15,8 @@ struct Sidebar: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let highlighted = highlightedID
+        let rows = rows
+        let highlighted = highlightedID(in: rows)
         let marked = model.sidebarSelection.marked(in: rows)
         let shown = marked.isEmpty ? highlighted : nil
         let spaced = SidebarRow.spaced(in: rows, byProject: model.groupBy == .project)
@@ -54,8 +55,8 @@ struct Sidebar: View {
                                 .onTapGesture { tap(row) }
                                 .accessibilityAction { tap(row) }
                                 .accessibilityValue(row.accessibilityValue)
-                                .accessibilityActions { if !row.isDeleting { actions(for: row) } }
-                                .contextMenu { if !row.isDeleting { menu(for: row) } }
+                                .accessibilityActions { if !row.isDeleting { actions(for: row, marked: marked) } }
+                                .contextMenu { if !row.isDeleting { menu(for: row, marked: marked) } }
                                 .id(row.id)
                                 .transition(.opacity.combined(with: .move(edge: .top)))
                                 // Rows slide in from under their header, so the header keeps the hover.
@@ -139,7 +140,7 @@ struct Sidebar: View {
         SidebarRow.rows(for: model, collapsed: model.collapsed, openDetached: model.openDetached)
     }
 
-    private var highlightedID: String? {
+    private func highlightedID(in rows: [SidebarRow]) -> String? {
         model.isControlPanelShown ? SidebarRow.controlPanelID : SidebarRow.highlighted(model.selected, in: rows, model: model)
     }
 
@@ -181,7 +182,7 @@ struct Sidebar: View {
     }
 
     @ViewBuilder
-    private func menu(for row: SidebarRow) -> some View {
+    private func menu(for row: SidebarRow, marked: [String]) -> some View {
         switch row {
         case let .project(project, _), let .header(project, _, _):
             if movable(row) != nil {
@@ -196,7 +197,7 @@ struct Sidebar: View {
         case let .worktree(worktree):
             OpenJiraIssueButton(row: row, model: model)
             OpenPullRequestButton(row: row, model: model)
-            DeleteWorktreeButton(path: worktree.path, marked: model.sidebarSelection.marked(in: rows), model: model)
+            DeleteWorktreeButton(path: worktree.path, marked: marked, model: model)
         case .detached, .group:
             EmptyView()
         }
@@ -204,7 +205,7 @@ struct Sidebar: View {
 
     /// The hover buttons are hidden from VoiceOver, so a header offers them as actions, and a branch offers its pull request.
     @ViewBuilder
-    private func actions(for row: SidebarRow) -> some View {
+    private func actions(for row: SidebarRow, marked: [String]) -> some View {
         if case let .header(project, _, _) = row {
             ProjectButtons(project: project, model: model)
         }
@@ -221,7 +222,7 @@ struct Sidebar: View {
             Button(CommandDescriptor.previewPullRequest.title) { model.run(.previewPullRequest, ["space": space.argument]) }
         }
         if case let .worktree(worktree) = row {
-            DeleteWorktreeButton(path: worktree.path, marked: model.sidebarSelection.marked(in: rows), model: model)
+            DeleteWorktreeButton(path: worktree.path, marked: marked, model: model)
         }
     }
 
@@ -280,7 +281,9 @@ private extension Sidebar {
 
     /// A failed window command shows an alert, so a row without a pull request leaves Space alone.
     func previewPullRequest() -> KeyPress.Result {
-        guard rows.first(where: { $0.id == highlightedID })?.pullRequest != nil else { return .ignored }
+        let rows = rows
+        let highlighted = highlightedID(in: rows)
+        guard rows.first(where: { $0.id == highlighted })?.pullRequest != nil else { return .ignored }
         model.run(.previewPullRequest, ["space": model.selected.argument])
         return .handled
     }

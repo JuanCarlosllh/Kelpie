@@ -104,6 +104,7 @@ struct DiffViewTests {
         var files = try review()
         let view = view(files)
         await view.coloursSettled()
+        view.scroll(toFile: 2)
         let selected = NSRange(location: start(of: view.document.fileRows[2] + 5, in: view), length: 8)
         view.textView.setSelectedRange(selected)
         let text = (view.textView.string as NSString).substring(with: selected)
@@ -115,6 +116,21 @@ struct DiffViewTests {
         #expect(moved.location != selected.location)
         #expect((view.textView.string as NSString).substring(with: moved) == text)
         #expect(isColoured(start(of: view.document.fileRows[2] + 2, in: view), as: .keyword, in: view))
+    }
+
+    // Catches: a live refresh painting every unchanged file of a large review in one go, which stalled the app.
+    @Test func aReloadPaintsTheKeptColoursOfAFileOffScreenAMomentLater() async throws {
+        var files = try review()
+        let view = view(files)
+        await view.coloursSettled()
+        files[0] = try file("a.swift", "@@ -1 +1,2 @@\n let a1 = 1\n+let b = 2\n", old: Self.lines, new: "let a1 = 1\nlet b = 2\n")
+
+        view.show(DiffDocument(files: files, more: 0), files: files)
+
+        let offScreen = start(of: view.document.fileRows[2] + 2, in: view)
+        #expect(!isColoured(offScreen, as: .keyword, in: view))
+        await view.coloursSettled()
+        #expect(isColoured(offScreen, as: .keyword, in: view))
     }
 
     @Test func anEqualReviewIsNotShownAgain() async throws {

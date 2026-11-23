@@ -13,6 +13,8 @@ extension MainWindow {
     }
 
     public func snapshot() -> AppSnapshot {
+        refresh.flush()
+        folders.forget()
         let focused = workspace.focusedTerminal
         let spaces = allSpaces
         let windows = window.isVisible
@@ -121,10 +123,12 @@ extension MainWindow {
 
     /// Two projects of one repository can list the same worktree, and its space belongs to only one of them.
     func ownedWorktrees(of id: ProjectID) -> [Worktree] {
-        workspace.worktrees(of: id).filter { workspace.project(of: .worktree($0.path)) == id }
+        let owned = ownedWorktrees ?? workspace.ownedWorktrees()
+        ownedWorktrees = owned
+        return owned[id] ?? []
     }
 
     func isMissing(_ worktree: Worktree) -> Bool {
-        worktree.isPrunable || !Folder.exists(worktree.path)
+        worktree.isPrunable || !folders.exists(worktree.path)
     }
 }

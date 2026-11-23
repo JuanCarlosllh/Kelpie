@@ -16,5 +16,5 @@ built="$(cd Packages/KelpieKit && swift build -c "$configuration" --package-path
 [[ -x "$built" ]] || kelpie_fail embed "kelpie-session was not built at $built"
 
 cp -f "$built" "$target"
-codesign --force --sign - --identifier dev.kelpie.kelpie-session "$target" >/dev/null 2>&1 \
+codesign --force --sign "${EXPANDED_CODE_SIGN_IDENTITY:--}" --identifier dev.kelpie.kelpie-session "$target" >/dev/null 2>&1 \
     || kelpie_fail embed "codesign of $target failed"
