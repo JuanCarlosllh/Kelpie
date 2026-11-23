@@ -30,21 +30,21 @@ public struct AgentSteer: Codable, Equatable, Sendable {
         return AgentSteer(agentSession: status.agentSession, since: status.since, action: .send(text))
     }
 
-    /// Text typed while a prompt waits would answer it, so only a waiting orchestrator refuses it.
-    public static func type(_ text: String, to status: AgentStatus?) throws(CommandError) -> AgentSteer {
+    /// Text typed while a prompt waits would answer it, so only a waiting agent refuses it.
+    public static func type(_ text: String, to status: AgentStatus?, named who: String = "the orchestrator") throws(CommandError) -> AgentSteer {
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw .invalidArguments("text is required") }
-        guard let status else { throw .invalidArguments("the orchestrator has not started") }
+        guard let status else { throw .invalidArguments("\(who) has not started") }
         guard status.state != .waiting else {
-            throw .invalidArguments("the orchestrator waits on a prompt, so answer it first, or switch to its terminal")
+            throw .invalidArguments("\(who) waits on a prompt, so answer it first, or switch to its terminal")
         }
         return AgentSteer(agentSession: status.agentSession, since: status.since, action: .type(text))
     }
 
     /// Only between turns, so the compaction never queues behind a turn that keeps filling the context.
-    public static func compact(focus: String = "", to status: AgentStatus?) throws(CommandError) -> AgentSteer {
-        guard let status else { throw .invalidArguments("the orchestrator has not started") }
+    public static func compact(focus: String = "", to status: AgentStatus?, named who: String = "the orchestrator") throws(CommandError) -> AgentSteer {
+        guard let status else { throw .invalidArguments("\(who) has not started") }
         guard status.state == .idle || status.state == .done else {
-            throw .invalidArguments("the orchestrator is \(status.state.rawValue), so compact once its turn ends")
+            throw .invalidArguments("\(who) is \(status.state.rawValue), so compact once its turn ends")
         }
         let focus = focus.trimmingCharacters(in: .whitespacesAndNewlines)
         return AgentSteer(agentSession: status.agentSession, since: status.since, action: .type(focus.isEmpty ? "/compact" : "/compact \(focus)"))

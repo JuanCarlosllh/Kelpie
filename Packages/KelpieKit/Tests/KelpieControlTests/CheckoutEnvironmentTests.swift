@@ -22,6 +22,7 @@ struct CheckoutEnvironmentTests {
             "KELPIE_EXTENSIONS": base + "-extensions",
             "KELPIE_ORCHESTRATOR": base + "-orchestrator",
             "KELPIE_WORKERS": base + "-workers.json",
+            "KELPIE_CONVERSATION_IMAGES": base + "-conversation-images",
         ])
     }
 

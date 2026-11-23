@@ -14,6 +14,10 @@ A place in the sidebar that holds terminals: the base of a project, one of its w
 A coding agent program, such as Claude Code, running in a terminal, with a state of idle, running, waiting or done.
 _Avoid_: Bot, assistant
 
+**Conversation**:
+What the user and a Claude Code agent say to each other in one session: the user's messages, and the agent's replies and questions to the user. A tab that runs Claude Code shows either its conversation or its terminal.
+_Avoid_: Chat, log, UI mode
+
 ## Orchestration
 
 **Orchestrator**:
@@ -27,10 +31,6 @@ _Avoid_: Child, subagent, teammate
 **Stalled worker**:
 A worker whose turn ended and that the orchestrator has not moved on since: no message, step, approval or answer. Its agent is done, but its task is not.
 _Avoid_: Stuck, hung, done worker
-
-**Conversation**:
-What the user and the orchestrator say to each other: the user's requests, and the orchestrator's replies and questions to the user.
-_Avoid_: Chat, log
 
 **Activity**:
 The record of what happened to one worker, or to the orchestrator as a whole, and of what the orchestrator did about it.

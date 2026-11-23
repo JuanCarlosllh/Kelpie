@@ -97,6 +97,7 @@ extension MainWindow {
                 title: status?.title ?? saved?.title ?? "Terminal",
                 hasExited: status?.exitCode != nil,
                 agent: agents.resumable[id],
+                view: tabModes.choice(of: id) == .conversation ? .conversation : nil,
             )
         }
         layout.sidebarWidth = model.sidebarWidth
@@ -122,6 +123,8 @@ extension MainWindow {
     func end(_ id: TerminalID) {
         let session = workspace.session(of: id)
         forgetSession(id)
+        tabModes.forget(id)
+        model.conversations[id] = nil
         workspace.detach(id)
         saveLayout(now: true)
         if let session { orchestration?.remove(session, of: id, as: .ended) }

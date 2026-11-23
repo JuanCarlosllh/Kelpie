@@ -3,6 +3,8 @@ import KelpieCore
 
 /// Finds the session file as `ClaudeSessionFiles` does and reads only its tail, doubling the window until a reply shows.
 public struct ClaudeTranscripts: TranscriptReading {
+    /// Replaces `CLAUDE_CONFIG_DIR` where Kelpie reads transcripts, so `make smoke` never touches the user's own Claude Code folder.
+    public static let configOverrideKey = "KELPIE_CLAUDE_CONFIG"
     static let window = 256 << 10
     static let limit = 32 << 20
 
@@ -23,16 +25,16 @@ public struct ClaudeTranscripts: TranscriptReading {
 
     /// The last 8 MiB at most, which holds many hours of an orchestrator's conversation, without the line it cuts.
     /// The size it answers counts the subagents' files too, so a subagent's new step reads the conversation again.
-    public func conversation(of agentSession: String, after size: UInt64?) async -> ConversationRead {
+    public func conversation(of agentSession: String, after size: UInt64?, hidingKelpie: Bool) async -> ConversationRead {
         guard agentSession.wholeMatch(of: /[A-Za-z0-9-]{1,64}/) != nil else { return .missing }
         let root = await ClaudeSessionFiles.folder(environment: environment(), home: home)
         guard let file = ClaudeSessionFiles.sessionFiles(named: [agentSession], in: root)[agentSession] else { return .missing }
-        return Self.conversation(inFile: file.path, after: size)
+        return Self.conversation(inFile: file.path, after: size, hidingKelpie: hidingKelpie)
     }
 
     static let conversationWindow = 8 << 20
 
-    static func conversation(inFile path: String, after known: UInt64?) -> ConversationRead {
+    static func conversation(inFile path: String, after known: UInt64?, hidingKelpie: Bool = false) -> ConversationRead {
         guard let handle = FileHandle(forReadingAtPath: path) else { return .missing }
         defer { try? handle.close() }
         guard let size = try? handle.seekToEnd() else { return .missing }
@@ -42,7 +44,7 @@ public struct ClaudeTranscripts: TranscriptReading {
         guard (try? handle.seek(toOffset: start)) != nil, let data = try? handle.read(upToCount: Int(size - start)) else { return .missing }
         var lines = data.split(separator: UInt8(ascii: "\n")).map { Data($0) }
         if start > 0, !lines.isEmpty { lines.removeFirst() }
-        let items = Conversation.entries(from: lines)
+        let items = Conversation.entries(from: lines, hidingKelpie: hidingKelpie)
         let running = Set(items.subagentRuns.filter(\.isRunning).map(\.id))
         let entries = items.withProgress(steps: subagents.steps(of: running), finished: subagents.finished)
         return .read(entries, size: size + subagents.bytes, context: Conversation.context(from: lines))

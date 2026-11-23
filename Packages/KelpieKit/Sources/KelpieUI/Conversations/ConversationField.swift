@@ -6,7 +6,8 @@ struct ConversationField: NSViewRepresentable {
     let text: String
     let placeholder: String
     let isEnabled: Bool
-    /// A draft that starts with `!` runs in the orchestrator's shell, so its text turns orange.
+    let accessibilityLabel: String
+    /// A draft that starts with `!` runs in the agent's shell, so its text turns orange.
     var isShell = false
     var maxLines = 8
     /// Each new value takes the keyboard focus once, without fighting the user over it as a two-way binding would.
@@ -45,7 +46,7 @@ struct ConversationField: NSViewRepresentable {
         textView.autoresizingMask = [.width]
         textView.typingAttributes = DraftText.attributes
         textView.registerForDraggedTypes(DraftImage.pasteboardTypes)
-        textView.setAccessibilityLabel("Message the orchestrator")
+        textView.setAccessibilityLabel(accessibilityLabel)
         textView.textStorage?.setAttributedString(DraftText.attributed(text))
         context.coordinator.shown = text
 

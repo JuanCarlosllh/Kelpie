@@ -11,6 +11,7 @@ public enum AppCommands {
             try window.close(window: number)
         }
         registerTerminals(in: registry, window: window)
+        registerConversations(in: registry, window: window)
         registerFiles(in: registry, window: window)
         registerDiffs(in: registry, window: window)
         registerPanes(in: registry, window: window)

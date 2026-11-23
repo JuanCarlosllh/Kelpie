@@ -46,6 +46,7 @@ final class ConversationListView: NSView {
     static let nearby: CGFloat = 4000
 
     let model: WorkspaceModel
+    let tailSource: (session: ConversationSession, place: ConversationPlace)
     let scrollView = NSScrollView()
     let document = FlippedView()
     let expansion = RowExpansion()
@@ -88,14 +89,17 @@ final class ConversationListView: NSView {
     private var needsRelayout = false
     /// A row the user unfolds grows downwards, also at the end of the list, so what was clicked stays under the pointer.
     private var keepsTop = false
-    private(set) lazy var tail = NSHostingController(rootView: HostedTail(model: model) { [weak self] in self?.tailChanged(to: $0) })
+    private(set) lazy var tail = NSHostingController(rootView: HostedTail(model: model, session: tailSource.session, place: tailSource.place) { [weak self] in
+        self?.tailChanged(to: $0)
+    })
 
     var clip: NSClipView {
         scrollView.contentView
     }
 
-    init(model: WorkspaceModel) {
+    init(model: WorkspaceModel, session: ConversationSession, place: ConversationPlace) {
         self.model = model
+        tailSource = (session, place)
         super.init(frame: .zero)
         scrollView.drawsBackground = false
         scrollView.hasVerticalScroller = true

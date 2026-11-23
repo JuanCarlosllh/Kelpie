@@ -19,7 +19,7 @@ struct ConversationScrollBenchmark {
         defer { bench.close() }
 
         let entries = ConversationFixture.entries(scenario, turns: 150)
-        let load = bench.busy { model.conversation = .items(entries) }
+        let load = bench.busy { model.orchestratorConversation.state = .items(entries) }
         bench.settle()
         print("BENCH \(scenario) entries=\(entries.count) load=\(ScrollBench.ms(load)) height=\(Int(bench.documentHeight))")
 
@@ -30,7 +30,7 @@ struct ConversationScrollBenchmark {
 
         let reread = ConversationFixture.entries(scenario, turns: 151)
         bench.scrollToEnd()
-        print("BENCH \(scenario) append=\(ScrollBench.ms(bench.busy { model.conversation = .items(reread) }))")
+        print("BENCH \(scenario) append=\(ScrollBench.ms(bench.busy { model.orchestratorConversation.state = .items(reread) }))")
 
         if let seconds = environment["KELPIE_BENCH_HOLD"].flatMap(Double.init) {
             try? "\(ProcessInfo.processInfo.processIdentifier)".write(
@@ -52,7 +52,7 @@ struct ConversationScrollBenchmark {
         let bench = ScrollBench(model: model)
         defer { bench.close() }
         bench.window.appearance = NSAppearance(named: environment["KELPIE_BENCH_LIGHT"] == nil ? .darkAqua : .aqua)
-        model.conversation = .items(ConversationFixture.entries(scenario, turns: 12))
+        model.orchestratorConversation.state = .items(ConversationFixture.entries(scenario, turns: 12))
         bench.settle()
         for (index, step) in [0.0, -700, -1500, -2600, -3400, -4200].enumerated() {
             _ = bench.scroll(by: step, frames: 1)
@@ -80,7 +80,7 @@ final class ScrollBench {
     private var cpu = 0.0
 
     convenience init(model: WorkspaceModel) {
-        let host = NSHostingView(rootView: ConversationView(model: model))
+        let host = NSHostingView(rootView: ConversationView(model: model, session: model.orchestratorConversation, place: .orchestrator))
         host.sizingOptions = []
         host.safeAreaRegions = []
         self.init(content: host)

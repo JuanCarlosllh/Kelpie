@@ -15,6 +15,8 @@ struct TerminalTab: Identifiable, Equatable {
     var isPreview = false
     var foreground: String?
     var symbol: String?
+    /// The user's choice while Claude Code runs in the tab, so its menu offers the other one. Nil otherwise.
+    var mode: TabMode?
 }
 
 struct PaneStrip: Equatable {
@@ -49,9 +51,6 @@ public final class WorkspaceModel {
     var cloneRequests: [CloneRequest] = []
     var isOrchestratorRunning = false
     var orchestratorAgent: AgentState?
-    /// What the hooks report, which the sidebar shows too, so the tray never disagrees with it.
-    var orchestratorSubagents: [Subagent] = []
-    var orchestratorSince: Date?
     var workerCap = 4
     var isWorkerFormShown = false
     var workerForm = WorkerStartForm()
@@ -87,14 +86,10 @@ public final class WorkspaceModel {
     var previewedWorker: SessionID?
     var previewsOrchestrator = false
     var previewTab = PreviewRequest.Tab.activity
-    var orchestratorView = OrchestratorView.conversation
-    var conversation = ConversationState.notStarted
-    var conversationDraft = ""
-    var conversationImages: [DraftImage] = []
-    var outbox = Outbox()
-    var orchestratorPrompt: AgentPrompt?
-    var conversationFailure: String?
-    var orchestratorContext: ContextUsage?
+    var orchestratorView = TabMode.conversation
+    let orchestratorConversation = ConversationSession(owner: .orchestrator)
+    /// The conversations of terminals where Claude Code runs, kept while their terminal lives, so a draft survives a switch.
+    var conversations: [TerminalID: ConversationSession] = [:]
     var preview: ShownPreview?
     @ObservationIgnored var orchestratorActivitySeen: Date?
     var unseenOrchestratorActivity = 0

@@ -20,6 +20,8 @@ public struct RegistryCommands: Commands {
         CommandGroup(replacing: .newItem) {
             Button(CommandDescriptor.newTerminal.title) { window().run(.newTerminal) }
                 .keyboardShortcut("t")
+            Button(CommandDescriptor.newConversation.title) { window().run(.newConversation) }
+                .disabled(model.selected == .orchestrator)
             Button(CommandDescriptor.openBrowser.title) { window().run(.openBrowser) }
                 .keyboardShortcut("t", modifiers: [.command, .shift])
             Button(CommandDescriptor.focusBrowserURL.title) { window().browserFromMenu(.focusBrowserURL) }
@@ -61,6 +63,11 @@ public struct RegistryCommands: Commands {
             Button("Show \(CommandDescriptor.showControlPanel.title)") { window().run(.showControlPanel) }
                 .keyboardShortcut("a", modifiers: [.command, .shift])
             Button("Show \(CommandDescriptor.showClaudeUsage.title)") { window().run(.showClaudeUsage) }
+            Divider()
+            Button("Show Conversation") { window().showFocusedTab(.conversation) }
+                .keyboardShortcut("1", modifiers: [.command, .option])
+            Button("Show Terminal") { window().showFocusedTab(.terminal) }
+                .keyboardShortcut("2", modifiers: [.command, .option])
             Divider()
             Button(CommandDescriptor.reloadBrowser.title) { window().browserFromMenu(.reloadBrowser) }
                 .keyboardShortcut("r")

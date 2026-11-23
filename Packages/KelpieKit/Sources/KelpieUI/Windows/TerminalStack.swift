@@ -23,31 +23,13 @@ final class TerminalStack: NSView {
     private var reveal: Task<Void, Never>?
     /// The orchestrator's conversation covers its panes, whose surfaces then hide and take no keys.
     private var covers = false
-    private lazy var coverHost: NSHostingView<ConversationView> = {
-        let host = StillHostingView(rootView: ConversationView(model: model))
-        host.sizingOptions = []
-        host.safeAreaRegions = []
-        addSubview(host)
-        return host
-    }()
-
-    private lazy var columnHost: NSHostingView<WorkerColumnView> = {
-        let host = StillHostingView(rootView: WorkerColumnView(model: model, showsPreview: false, animation: nil))
-        host.sizingOptions = []
-        host.safeAreaRegions = []
-        addSubview(host)
-        return host
-    }()
-
+    /// The panes' selected tabs that show their conversation, each over its pane below the strip, as `docs/adr/0008` decides.
+    private var conversations: [TabID: ConversationSession] = [:]
+    private var conversationHosts: [TabID: NSHostingView<ConversationView>] = [:]
+    private lazy var coverHost = hosting(ConversationView(model: model, session: model.orchestratorConversation, place: .orchestrator))
+    private lazy var columnHost = hosting(WorkerColumnView(model: model, showsPreview: false, animation: nil))
     /// The question a previewed worker waits on, between the preview's header and its terminal.
-    private lazy var promptHost: NSHostingView<PreviewPromptSlot> = {
-        let host = StillHostingView(rootView: PreviewPromptSlot(prompt: nil, model: model))
-        host.sizingOptions = []
-        host.safeAreaRegions = []
-        addSubview(host)
-        return host
-    }()
-
+    private lazy var promptHost = hosting(PreviewPromptSlot(prompt: nil, model: model))
     private lazy var promptSizer = NSHostingController(rootView: PreviewPromptSlot(prompt: nil, model: model))
 
     /// Above the column's hosting views, so the drag works beside the worker's terminal too.
@@ -59,33 +41,6 @@ final class TerminalStack: NSView {
         addSubview(edge)
         return edge
     }()
-
-    /// The orchestrator's workers at one edge, with the preview of one of them when it shows.
-    struct Column {
-        var placement: WorkerPlacement
-        /// The saved width, which the stack keeps within the column's range.
-        var width: Double?
-        /// Nil while the column lists the workers.
-        var preview: Guest?
-    }
-
-    /// A terminal of another space shown in the worker column, such as a worker's in the orchestrator's space. It stays this stack's subview.
-    struct Guest {
-        static let headerHeight = 98.0
-
-        /// Nil while the preview shows something other than the terminal.
-        let surface: NSView?
-        var prompt: AgentPrompt?
-    }
-
-    private enum Page {
-        case list, preview
-    }
-
-    private struct DividerKey: Hashable {
-        let pane: PaneID
-        let direction: SplitDirection
-    }
 
     private var showsStrips = true
 
@@ -113,12 +68,16 @@ final class TerminalStack: NSView {
     }
 
     /// `strips` false, as in the orchestrator's space, draws its one terminal without a tab strip.
-    func show(_ layout: PaneLayout, views: [TabID: NSView], takesFocus: Bool, column: Column? = nil, covers: Bool = false, strips: Bool = true) {
+    func show(
+        _ layout: PaneLayout, views: [TabID: NSView], takesFocus: Bool, column: Column? = nil, covers: Bool = false, strips: Bool = true,
+        conversations: [TabID: ConversationSession] = [:],
+    ) {
         panes = layout
         self.views = views
         showPage(column.map { $0.preview == nil ? .list : .preview })
         self.column = column
         self.covers = covers
+        self.conversations = conversations
         showsStrips = strips
         arrange(takesFocus: takesFocus)
     }
@@ -152,25 +111,41 @@ final class TerminalStack: NSView {
         let regions = regions
         let frames = panes.frames(in: regions.panes)
         var shown = arrangeColumn(in: regions.column)
+        var conversationTabs: Set<TabID> = []
         arrangeCover(in: regions.panes)
         for pane in panes.panes where !covers {
             guard let rect = frames.panes[pane.id] else { continue }
             let (top, rest) = showsStrips ? split(rect) : (.zero, rect)
             if showsStrips { strip(for: pane.id).frame = backingAlignedRect(top, options: .alignAllEdgesNearest) }
+            if let session = conversations[pane.selected] {
+                let host = conversationHost(for: pane.selected, session: session)
+                host.frame = backingAlignedRect(rest, options: .alignAllEdgesNearest)
+                host.isHidden = false
+                conversationTabs.insert(pane.selected)
+                continue
+            }
             guard let view = views[pane.selected] else { continue }
             view.frame = backingAlignedRect(rest, options: .alignAllEdgesNearest)
             view.isHidden = false
             shown.append(view)
         }
+        hideConversations(except: conversationTabs)
         for (id, strip) in strips where covers || !showsStrips || frames.panes[id] == nil {
             strip.removeFromSuperview()
             strips[id] = nil
         }
         arrange(covers ? [] : frames.dividers)
-        let focused = covers ? nil : panes.focusedTerminal.flatMap { views[$0] }
+        let focusedTab = covers ? nil : panes.focusedTerminal
+        let focused = focusedTab.flatMap { conversationTabs.contains($0) ? conversationHosts[$0] : views[$0] }
         if focused !== selected {
             selected = focused
-            if let focused, takesFocus { window?.makeFirstResponder(focused) }
+            if let focused, takesFocus {
+                if let tab = focusedTab, let session = conversations[tab], conversationTabs.contains(tab) {
+                    session.focusRequest += 1
+                } else {
+                    window?.makeFirstResponder(focused)
+                }
+            }
         }
         for surface in surfaces.allObjects where !shown.contains(where: { $0 === surface }) {
             surface.isHidden = true
@@ -301,6 +276,36 @@ final class TerminalStack: NSView {
     }
 }
 
+private extension TerminalStack {
+    func hosting<Content: View>(_ root: Content) -> NSHostingView<Content> {
+        let host = StillHostingView(rootView: root)
+        host.sizingOptions = []
+        host.safeAreaRegions = []
+        addSubview(host)
+        return host
+    }
+
+    /// One hosting view per terminal, kept while its conversation lives, so the list keeps its scroll position across switches.
+    func conversationHost(for tab: TabID, session: ConversationSession) -> NSHostingView<ConversationView> {
+        if let host = conversationHosts[tab], host.rootView.session === session { return host }
+        conversationHosts[tab]?.removeFromSuperview()
+        let host = hosting(ConversationView(model: model, session: session, place: .tab))
+        conversationHosts[tab] = host
+        return host
+    }
+
+    func hideConversations(except shown: Set<TabID>) {
+        for (tab, host) in conversationHosts where !shown.contains(tab) {
+            if model.conversations[tab] == nil {
+                host.removeFromSuperview()
+                conversationHosts[tab] = nil
+            } else {
+                host.isHidden = true
+            }
+        }
+    }
+}
+
 extension TerminalStack {
     private struct Drop {
         let pane: PaneID
@@ -346,13 +351,6 @@ extension TerminalStack {
         let terminal = TerminalDrag.terminal(in: info.draggingPasteboard.data(forType: TerminalDrag.pasteboardType))
         guard model.canDrop(terminal, on: pane, side: side) else { return nil }
         return Drop(pane: pane, side: side, highlight: body.half(toward: side))
-    }
-}
-
-extension CGRect {
-    /// A strip below a split shares the gap above it.
-    func stripHeight(in bounds: CGRect) -> Double {
-        TerminalStack.stripHeight - (minY <= bounds.minY ? 0 : PaneLayout.gap / 2)
     }
 }
 

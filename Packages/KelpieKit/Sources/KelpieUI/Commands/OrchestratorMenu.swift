@@ -15,10 +15,6 @@ struct OrchestratorMenu: Commands {
                 .keyboardShortcut("n", modifiers: [.command, .option])
             Button(CommandDescriptor.newOrchestratorSession.title) { window().confirmNewOrchestratorSession() }
             Divider()
-            Button("Show Conversation") { window().run(.showOrchestratorView, ["view": OrchestratorView.conversation.rawValue]) }
-                .keyboardShortcut("1", modifiers: [.command, .option])
-            Button("Show Terminal") { window().run(.showOrchestratorView, ["view": OrchestratorView.terminal.rawValue]) }
-                .keyboardShortcut("2", modifiers: [.command, .option])
             Button(CommandDescriptor.interruptOrchestrator.title) {
                 let state = model.orchestratorAgent
                 guard model.selected == .orchestrator, state == .running || state == .waiting else { return NSSound.beep() }

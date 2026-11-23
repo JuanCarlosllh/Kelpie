@@ -14,6 +14,7 @@ extension MainWindow {
             isPreview: workspace.document(id)?.isPreview == true,
             foreground: foregrounds.names[id],
             symbol: look.symbol,
+            mode: TabModes.hasConversation(agents.live[id]) ? tabModes.choice(of: id) : nil,
         )
     }
 
@@ -31,8 +32,14 @@ extension MainWindow {
         model.sidebarFocusRequested = true
     }
 
+    /// A tab that shows its conversation gives the keys to its field, never to its hidden terminal.
     func focusTerminal() {
-        guard let view = workspace.focusedTerminal.flatMap(tabs.content(of:))?.focusTarget else { return }
+        guard let terminal = workspace.focusedTerminal else { return }
+        if workspace.selected != .orchestrator, shows(terminal) == .conversation {
+            conversation(of: terminal).focusRequest += 1
+            return
+        }
+        guard let view = tabs.content(of: terminal)?.focusTarget else { return }
         window.makeFirstResponder(view)
     }
 

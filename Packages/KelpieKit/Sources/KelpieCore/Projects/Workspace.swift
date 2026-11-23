@@ -335,7 +335,9 @@ public extension Workspace {
         let terminals = spaces.flatMap(\.layout.terminals).compactMap { id -> SavedTerminal? in
             guard let session = sessions[id] else { return nil }
             let detail = details(id)
-            return SavedTerminal(id: id, session: session, folder: detail.folder, title: detail.title, hasExited: detail.hasExited, agent: detail.agent)
+            return SavedTerminal(
+                id: id, session: session, folder: detail.folder, title: detail.title, hasExited: detail.hasExited, agent: detail.agent, view: detail.view,
+            )
         }
         let documents = spaces.flatMap(\.layout.terminals).compactMap { self.documents[$0] }
         return SavedLayout(lastTerminalID: lastTerminalID, lastPaneID: lastPaneID, spaces: spaces, terminals: terminals, documents: documents)

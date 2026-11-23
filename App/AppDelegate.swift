@@ -103,13 +103,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         AppCommands.register(in: registry, window: window, settings: settings)
-        window.useOrchestrator(
-            orchestrator,
-            workers: WorkerFile.resolve(environment: Self.environment, home: NSHomeDirectory(), variant: Self.variant.rawValue),
-            transcripts: ClaudeTranscripts { [terminals] in await terminals.shellEnvironment() },
-            events: workerEvents,
-            repositories: GitRepositories { [terminals] in await terminals.shellEnvironment() },
-        )
+        useAgents()
         window.apply(FileVisibility(values: savedSettings))
         window.apply(DiffLayout(values: savedSettings))
         window.apply(DiffOptions(values: savedSettings))
@@ -197,6 +191,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// `make smoke` points the transcripts at a folder of its own, so it never reads or writes the user's Claude Code folder.
+    private func makeTranscripts() -> ClaudeTranscripts {
+        let configOverride = Self.environment[ClaudeTranscripts.configOverrideKey].flatMap { $0.isEmpty ? nil : $0 }
+        return ClaudeTranscripts { [terminals] in
+            var environment = await terminals.shellEnvironment()
+            if let configOverride { environment["CLAUDE_CONFIG_DIR"] = configOverride }
+            return environment
+        }
+    }
+
+    private func useAgents() {
+        let transcripts = makeTranscripts()
+        window.useOrchestrator(
+            orchestrator,
+            workers: WorkerFile.resolve(environment: Self.environment, home: NSHomeDirectory(), variant: Self.variant.rawValue),
+            transcripts: transcripts,
+            events: workerEvents,
+            repositories: GitRepositories { [terminals] in await terminals.shellEnvironment() },
+        )
+        let images = ImageFolder.resolve(environment: Self.environment, home: NSHomeDirectory(), variant: Self.variant.rawValue)
+        window.useConversations(ConversationTools(
+            transcripts: transcripts,
+            command: { [settings] in
+                ClaudeCode.conversationCommand(
+                    program: Self.claude, images: images.path, skipsPermissions: ConversationPermissions.skipped(settings.model.values),
+                )
+            },
+            images: images,
+        ))
+    }
+
     /// Only orchestration commands answer here, so the orchestrator's terminal never reaches the rest of the registry.
     private func startOrchestratorServer() -> ControlServer? {
         guard let path = Self.orchestratorSocket else { return nil }
@@ -218,9 +243,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         (try? SocketPath.resolve(environment: environment, home: NSHomeDirectory(), variant: variant))?.orchestrator
     }
 
-    /// `make smoke` points this at a script, so the orchestrator and its workers need no Claude login there.
+    /// `make smoke` points this at a script, so the orchestrator, its workers and new conversations need no Claude login there.
     private static var claude: String {
-        environment[ClaudeCode.orchestratorProgramKey].flatMap { $0.isEmpty ? nil : $0 } ?? "claude"
+        environment[ClaudeCode.programKey].flatMap { $0.isEmpty ? nil : $0 } ?? "claude"
     }
 
     private static func resolveSessions() throws(SessionHostsError) -> SessionHosts {

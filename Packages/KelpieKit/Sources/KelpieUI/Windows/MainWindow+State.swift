@@ -65,7 +65,7 @@ extension MainWindow {
         let layout = workspace.layout(of: space)
         return layout.terminals.compactMap { id -> TerminalSnapshot? in
             guard let status = terminals.status(of: id) else { return nil }
-            return TerminalSnapshot(
+            var snapshot = TerminalSnapshot(
                 id: id,
                 project: workspace.project(of: space),
                 title: status.title,
@@ -79,6 +79,12 @@ extension MainWindow {
                 agent: agents.live[id],
                 foreground: foregrounds.names[id],
             )
+            snapshot.view = shows(id)
+            if snapshot.view == .conversation {
+                let conversation = orchestratorTerminals().contains(id) ? model.orchestratorConversation : model.conversations[id]
+                snapshot.conversationItems = conversation?.items?.count
+            }
+            return snapshot
         }
     }
 

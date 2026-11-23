@@ -69,9 +69,11 @@ enum LoginEnvironment {
             "KELPIE_EXTENSIONS",
             "KELPIE_BROWSER_STORE",
             "KELPIE_ORCHESTRATOR",
-            "KELPIE_ORCHESTRATOR_CLAUDE",
+            "KELPIE_CLAUDE",
             "KELPIE_WORKERS",
             "KELPIE_WORKFLOWS",
+            "KELPIE_CONVERSATION_IMAGES",
+            "KELPIE_CLAUDE_CONFIG",
         ] {
             environment[key] = ""
         }

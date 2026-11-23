@@ -72,7 +72,7 @@ struct ContextDetails: View {
     private var footer: some View {
         VStack(alignment: .leading, spacing: 8) {
             if !canCompact, !isCompacting {
-                Text("Compacting waits until the orchestrator's turn ends.")
+                Text("Compacting waits until the turn ends.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -122,7 +122,7 @@ private struct ContextComposition: View {
         [
             Part(id: "From cache", tokens: parts.cached, color: .blue, help: "What the last request read from the prompt cache"),
             Part(id: "New input", tokens: parts.new, color: .teal, help: "What the last request sent that the cache did not hold"),
-            Part(id: "Last reply", tokens: parts.output, color: .purple, help: "What the orchestrator wrote in its last reply"),
+            Part(id: "Last reply", tokens: parts.output, color: .purple, help: "What the agent wrote in its last reply"),
         ]
     }
 

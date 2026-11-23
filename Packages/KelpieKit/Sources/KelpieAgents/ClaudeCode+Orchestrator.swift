@@ -4,8 +4,6 @@ public extension ClaudeCode {
     static let orchestratorPluginFolder = "kelpie-orchestrator-plugin"
     static let orchestratorPromptFile = "system-prompt.md"
     static let workerPromptFile = "worker-prompt.md"
-    /// Stands in for `claude` in the orchestrator, so `make smoke` needs no Claude login.
-    static let orchestratorProgramKey = "KELPIE_ORCHESTRATOR_CLAUDE"
     /// The system prompt also forbids editing through the shell, which no tool list can stop.
     static let editingTools = ["Edit", "Write", "NotebookEdit"]
     /// Command-line settings outrank the user's `settings.local.json`, which may turn the sandbox on.

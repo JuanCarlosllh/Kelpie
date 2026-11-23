@@ -19,7 +19,7 @@ struct OrchestratorHeaderView: View {
             Text("Orchestrator").font(.headline).fixedSize()
             state(header)
             Picker("Show", selection: Binding(get: { model.orchestratorView }, set: { model.showOrchestrator($0) })) {
-                ForEach(OrchestratorView.allCases, id: \.self) { Text($0.title).tag($0) }
+                ForEach(TabMode.allCases, id: \.self) { Text($0.title).tag($0) }
             }
             .pickerStyle(.segmented)
             .labelsHidden()

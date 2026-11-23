@@ -25,14 +25,17 @@ public struct SavedTerminal: Codable, Equatable, Sendable {
     public var hasExited: Bool
     /// In a `LayoutRestore`, only a terminal that starts fresh keeps it, as the agent to resume.
     public var agent: SavedAgent?
+    /// Missing while the tab shows its terminal, so older builds read the file unchanged.
+    public var view: TabMode?
 
-    public init(id: TerminalID, session: SessionID, folder: String, title: String, hasExited: Bool, agent: SavedAgent? = nil) {
+    public init(id: TerminalID, session: SessionID, folder: String, title: String, hasExited: Bool, agent: SavedAgent? = nil, view: TabMode? = nil) {
         self.id = id
         self.session = session
         self.folder = folder
         self.title = title
         self.hasExited = hasExited
         self.agent = agent
+        self.view = view
     }
 }
 
@@ -42,12 +45,14 @@ public struct TerminalDetails: Equatable, Sendable {
     public var title: String
     public var hasExited: Bool
     public var agent: SavedAgent?
+    public var view: TabMode?
 
-    public init(folder: String, title: String, hasExited: Bool, agent: SavedAgent? = nil) {
+    public init(folder: String, title: String, hasExited: Bool, agent: SavedAgent? = nil, view: TabMode? = nil) {
         self.folder = folder
         self.title = title
         self.hasExited = hasExited
         self.agent = agent
+        self.view = view
     }
 }
 

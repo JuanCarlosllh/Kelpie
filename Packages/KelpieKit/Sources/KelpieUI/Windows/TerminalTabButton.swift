@@ -43,6 +43,18 @@ struct TerminalTabButton: View {
         .onHover(perform: hover)
         .onTapGesture { run(.selectTerminal) }
         .contextMenu { menu }
+        .accessibilityActions {
+            if let other = otherMode { Button("Show \(other.title)") { show(other) } }
+        }
+    }
+
+    /// The mode a Claude Code tab can switch to, nil while Claude Code does not run there.
+    private var otherMode: TabMode? {
+        tab.mode.map { $0 == .conversation ? .terminal : .conversation }
+    }
+
+    private func show(_ mode: TabMode) {
+        run(.showTabMode, ["view": mode.rawValue])
     }
 
     private var showsClose: Bool {
@@ -60,6 +72,10 @@ struct TerminalTabButton: View {
     }
 
     @ViewBuilder private var menu: some View {
+        if let other = otherMode {
+            Button("Show \(other.title)") { show(other) }
+            Divider()
+        }
         Button(CommandDescriptor.closeTerminal.title) { model.closeTab(tab.id) }
         Button(CommandDescriptor.closeOtherTerminals.title) { model.closeOtherTabs(tab.id) }
             .disabled(!hasSiblings)

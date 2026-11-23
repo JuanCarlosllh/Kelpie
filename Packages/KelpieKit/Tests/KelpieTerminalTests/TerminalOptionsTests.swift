@@ -24,7 +24,8 @@ struct TerminalOptionsTests {
         return try GhosttyConfig(user: userConfig, settings: fixture(TerminalOptions.file(for: values)), kelpie: #require(GhosttyConfig.bundled))
     }
 
-    static let samples: [Sample] = BuiltInSettings.all.filter { $0.section == .terminal }.flatMap { setting -> [Sample] in
+    /// The Claude Code group of the Terminal section starts conversations and writes no Ghostty line.
+    static let samples: [Sample] = BuiltInSettings.all.filter { $0.section == .terminal && $0 != .skipConversationPermissions }.flatMap { setting -> [Sample] in
         let texts: [String] = switch setting.kind {
         case .toggle: ["true", "false"]
         case let .number(range, _, _): [range.lowerBound, range.upperBound].map { String(Int($0)) }

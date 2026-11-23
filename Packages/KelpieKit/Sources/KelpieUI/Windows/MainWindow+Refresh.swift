@@ -23,9 +23,9 @@ extension MainWindow {
         let keepsSidebarFocus = model.sidebarHasFocus && workspace.selected != model.selected
         stack.show(
             layout, views: tabs.views(of: layout.terminals), takesFocus: !keepsSidebarFocus && !controlPanel.isShown, column: workerColumn(),
-            covers: coversOrchestrator, strips: workspace.selected != .orchestrator,
+            covers: coversOrchestrator, strips: workspace.selected != .orchestrator, conversations: paneConversations(in: layout),
         )
-        followConversation()
+        syncConversations()
         if !controlPanel.isShown { window.show(WindowTitle(of: workspace.selected, in: workspace)) }
         model.set(\.projects, to: workspace.projects)
         model.set(\.selected, to: workspace.selected)
