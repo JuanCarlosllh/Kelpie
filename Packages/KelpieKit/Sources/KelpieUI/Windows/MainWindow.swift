@@ -42,6 +42,8 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
     var lastSavedLayout: SavedLayout?
     var layoutSaveTask: Task<Void, Never>?
     var conversationTask: Task<Void, Never>?
+    var tabModes: TabModes
+    var conversationTools: ConversationTools?
     private(set) var sidebarSplit: SidebarSplit?
     private var keyObserver: NSObjectProtocol?
 
@@ -87,6 +89,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         let restore = Self.restoring(layoutStore.load(), sessions: sessions, projects: saved.projects, home: home, kinds: documentKinds)
         workspace = Workspace(saved: saved, layout: restore?.layout ?? SavedLayout())
         restoredTerminals = Dictionary((restore?.layout.terminals ?? []).map { ($0.id, $0) }) { first, _ in first }
+        tabModes = TabModes(saved: restore?.layout.terminals ?? [])
         model.restoreSidebar(from: restore?.layout)
         stack = TerminalStack(model: model)
         window = WindowChrome.window(hosting: MainView(model: model, stack: stack), toolbar: toolbar)
@@ -227,18 +230,6 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         Task { await refreshWorktrees() }
     }
 
-    func present(_ error: any Error, from descriptor: CommandDescriptor) {
-        guard let text = FailureText.of(error, from: descriptor) else { return }
-        let alert = NSAlert()
-        alert.messageText = text.message
-        alert.informativeText = text.details
-        if window.isVisible {
-            alert.beginSheetModal(for: window)
-        } else {
-            alert.runModal()
-        }
-    }
-
     /// A click in a terminal is a user action, so the focus change runs as a command.
     /// A click into the previewed worker types there, so it must not take the user to the worker's space.
     private func surfaceFocused(_ id: TerminalID) {
@@ -258,9 +249,9 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
         let keepsSidebarFocus = model.sidebarHasFocus && workspace.selected != model.selected
         stack.show(
             layout, views: tabs.views(of: layout.terminals), takesFocus: !keepsSidebarFocus && !controlPanel.isShown, column: workerColumn(),
-            covers: coversOrchestrator, strips: workspace.selected != .orchestrator,
+            covers: coversOrchestrator, strips: workspace.selected != .orchestrator, conversations: paneConversations(in: layout),
         )
-        followConversation()
+        syncConversations()
         if !controlPanel.isShown { window.show(WindowTitle(of: workspace.selected, in: workspace)) }
         model.set(\.projects, to: workspace.projects)
         model.set(\.selected, to: workspace.selected)
@@ -382,6 +373,18 @@ private extension MainWindow {
 }
 
 extension MainWindow {
+    func present(_ error: any Error, from descriptor: CommandDescriptor) {
+        guard let text = FailureText.of(error, from: descriptor) else { return }
+        let alert = NSAlert()
+        alert.messageText = text.message
+        alert.informativeText = text.details
+        if window.isVisible {
+            alert.beginSheetModal(for: window)
+        } else {
+            alert.runModal()
+        }
+    }
+
     /// A dry run of the same workspace change, so the drop highlight never promises what the command refuses.
     func canDrop(_ terminal: TerminalID, on pane: PaneID, side: Side?) -> Bool {
         var copy = workspace

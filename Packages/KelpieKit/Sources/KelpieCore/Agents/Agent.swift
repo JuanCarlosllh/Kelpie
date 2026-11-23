@@ -1,6 +1,8 @@
 import Foundation
 
 public struct AgentKind: RawRepresentable, Codable, Hashable, Sendable {
+    public static let claude = AgentKind(rawValue: "claude")
+
     public let rawValue: String
 
     public init(rawValue: String) {

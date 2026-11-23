@@ -45,6 +45,12 @@ struct WorkerPreviewView: View {
                         }
                         PreviewPromptSlot(prompt: worker.prompt, model: model)
                         ActivityTimeline(entries: worker.activity)
+                    } else if tab == .conversation {
+                        if let session = model.conversations[worker.terminal] {
+                            ConversationView(model: model, session: session, place: .preview)
+                        } else {
+                            ProgressView().controlSize(.small).frame(maxWidth: .infinity, maxHeight: .infinity)
+                        }
                     }
                 case let .orchestrator(entries):
                     orchestratorHeader
@@ -85,6 +91,7 @@ struct WorkerPreviewView: View {
                 .truncationMode(.middle)
             Picker("View", selection: Binding(get: { tab }, set: { model.previewWorker(preview.terminal, tab: $0) })) {
                 Text("Activity").tag(PreviewRequest.Tab.activity)
+                Text("Conversation").tag(PreviewRequest.Tab.conversation)
                 Text("Terminal").tag(PreviewRequest.Tab.terminal)
             }
             .pickerStyle(.segmented)

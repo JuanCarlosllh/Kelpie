@@ -57,10 +57,11 @@ public struct ConversationEntry: Equatable, Sendable, Identifiable {
     }
 }
 
-/// What the user and the orchestrator say to each other, read from the orchestrator's transcript, as `docs/adr/0006` decides.
+/// What the user and a Claude Code agent say to each other, read from its transcript, as `docs/adr/0006` and `docs/adr/0008` decide.
 public enum Conversation {
-    public static func entries(from lines: [Data]) -> [ConversationEntry] {
-        var builder = ConversationBuilder()
+    /// The orchestrator hides its `kelpie` calls, whose effects its activity records. Any other tab shows them as it shows every tool.
+    public static func entries(from lines: [Data], hidingKelpie: Bool = false) -> [ConversationEntry] {
+        var builder = ConversationBuilder(hidesKelpie: hidingKelpie)
         for data in lines {
             guard let line = try? JSONDecoder().decode(TranscriptEntry.self, from: data), line.isSidechain != true else { continue }
             switch line.type {
@@ -110,6 +111,7 @@ public enum Conversation {
 private struct ConversationBuilder {
     private static let agentTools: Set<String> = ["Agent", "Task"]
 
+    let hidesKelpie: Bool
     private var items: [ConversationEntry] = []
     private var ids: Set<String> = []
     private var tools: [ToolCall] = []
@@ -167,7 +169,7 @@ private struct ConversationBuilder {
                 append(.subagent(subagent), id: id)
             } else if block.type == "tool_use", let name = block.name {
                 let call = ToolCall(name: name, input: block.input ?? [:])
-                guard !call.isKelpie else { continue }
+                guard !hidesKelpie || !call.isKelpie else { continue }
                 if tools.isEmpty { toolsID = id }
                 tools.append(call)
             }

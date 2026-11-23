@@ -9,10 +9,12 @@ struct ConversationList: NSViewRepresentable {
     /// Whether the hooks say a subagent still runs, by the id of its row.
     let live: [String: Bool]
     let model: WorkspaceModel
+    let session: ConversationSession
+    let place: ConversationPlace
     let proxy: ConversationListProxy
 
     func makeNSView(context _: Context) -> ConversationListView {
-        let view = ConversationListView(model: model)
+        let view = ConversationListView(model: model, session: session, place: place)
         proxy.view = view
         view.newBelowChanged = { [weak proxy] in proxy?.hasNewBelow = $0 }
         return view
@@ -81,13 +83,15 @@ struct HostedRow: View {
     }
 }
 
-/// What closes the list: messages the transcript does not show yet, the thinking line and the orchestrator's prompt.
+/// What closes the list: messages the transcript does not show yet, the thinking line and the agent's prompt.
 struct HostedTail: View {
     let model: WorkspaceModel
+    let session: ConversationSession
+    let place: ConversationPlace
     let onHeight: (CGFloat) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: ConversationListView.spacing) { ConversationTail(model: model) }
+        VStack(alignment: .leading, spacing: ConversationListView.spacing) { ConversationTail(model: model, session: session, place: place) }
             .reportingHeight(onHeight)
     }
 }

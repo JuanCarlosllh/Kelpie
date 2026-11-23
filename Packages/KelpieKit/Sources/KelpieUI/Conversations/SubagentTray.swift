@@ -1,17 +1,17 @@
 import KelpieCore
 import SwiftUI
 
-/// The orchestrator's subagents that still work, pinned on top of the input. A finished one lingers a moment with a check mark.
+/// The agent's subagents that still work, pinned on top of the input. A finished one lingers a moment with a check mark.
 struct SubagentTray: View {
     private static let foldsAt = 3
     private static let linger: Duration = .seconds(4)
 
-    let model: WorkspaceModel
+    let session: ConversationSession
     @State private var finishing: [Subagent] = []
     @State private var isExpanded = false
 
     private var running: [Subagent] {
-        model.orchestratorSubagents.filter(\.isRunning)
+        session.subagents.filter(\.isRunning)
     }
 
     private var shown: [Subagent] {
@@ -32,7 +32,7 @@ struct SubagentTray: View {
             }
         }
         .onChange(of: running.map(\.id)) { before, after in
-            let ended = model.orchestratorSubagents.filter { before.contains($0.id) && !after.contains($0.id) }
+            let ended = session.subagents.filter { before.contains($0.id) && !after.contains($0.id) }
             guard !ended.isEmpty else { return }
             finishing += ended
             Task {
@@ -56,7 +56,7 @@ struct SubagentTray: View {
     }
 
     private func run(of subagent: Subagent) -> SubagentRun? {
-        guard case let .items(items) = model.conversation else { return nil }
+        guard let items = session.items else { return nil }
         return items.subagentRuns.last { $0.id == subagent.id }
     }
 }
@@ -98,7 +98,7 @@ private struct SubagentTrayRow: View {
     }
 }
 
-/// A subagent in the conversation, where the orchestrator launched it. It expands to the result it brought back.
+/// A subagent in the conversation, where the agent launched it. It expands to the result it brought back.
 struct SubagentRunRow: View {
     let run: SubagentRun
     /// Whether the hooks say it still runs, nil when they do not know it.

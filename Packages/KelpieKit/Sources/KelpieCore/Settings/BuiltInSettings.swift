@@ -108,7 +108,7 @@ public enum BuiltInSettings {
         .cursorStyle, .cursorBlink,
         .paddingX, .paddingY,
         .optionAsAlt, .copyOnSelect, .hideMouseWhileTyping,
-        .scrollbackSize,
+        .scrollbackSize, .skipConversationPermissions,
         .editorFontFamily, .editorFontSize, .editorLineHeight, .editorLigatures,
         .editorThemeLight, .editorThemeDark,
         .editorWrapLines, .editorLineNumbers, .editorHighlightLine, .editorInvisibles, .editorPageGuide,

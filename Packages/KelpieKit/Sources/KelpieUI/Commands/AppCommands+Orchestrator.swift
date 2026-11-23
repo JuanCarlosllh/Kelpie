@@ -66,7 +66,7 @@ extension AppCommands {
         }
         registry.register(.showOrchestratorView) { arguments in
             try arguments.rejectUnknown(allowing: "view")
-            guard let view = arguments["view"].flatMap(OrchestratorView.init(rawValue:)) else {
+            guard let view = arguments["view"].flatMap(TabMode.init(rawValue:)) else {
                 throw CommandError.invalidArguments("view must be conversation or terminal")
             }
             window.showOrchestratorView(view)

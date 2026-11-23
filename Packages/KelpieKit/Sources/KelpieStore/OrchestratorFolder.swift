@@ -128,26 +128,11 @@ public final class OrchestratorFolder: OrchestratorPreparing {
     }
 
     public func saveImage(_ data: Data, fileExtension: String) throws(OrchestratorError) -> String {
-        let images = URL(fileURLWithPath: folder).appending(path: "images")
-        let file = images.appending(path: "\(UUID().uuidString).\(fileExtension)")
         do {
-            try FileManager.default.createDirectory(at: images, withIntermediateDirectories: true)
-            Self.pruneImages(in: images, before: Date().addingTimeInterval(-Self.imageLifetime))
-            try data.write(to: file, options: .atomic)
+            return try ImageFolder(path: folder + "/images").save(data, fileExtension: fileExtension)
         } catch {
             Log.orchestrator.error("attached image not saved: \(String(describing: error), privacy: .private)")
             throw .folderNotWritable
-        }
-        return file.path
-    }
-
-    static let imageLifetime: TimeInterval = 30 * 24 * 3600
-
-    static func pruneImages(in images: URL, before cutoff: Date) {
-        let files = (try? FileManager.default.contentsOfDirectory(at: images, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
-        for file in files {
-            guard let modified = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate, modified < cutoff else { continue }
-            try? FileManager.default.removeItem(at: file)
         }
     }
 

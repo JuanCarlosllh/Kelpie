@@ -1,10 +1,10 @@
 import KelpieCore
 import SwiftUI
 
-/// What an agent in the orchestrator's space waits on, so the user answers it there instead of in its terminal.
+/// What an agent waits on, so the user answers it in its conversation or preview instead of in its terminal.
 struct AgentPrompt: Equatable {
     enum Asker: Equatable {
-        case orchestrator, worker
+        case orchestrator, worker, agent
     }
 
     let terminal: TerminalID
@@ -16,7 +16,11 @@ struct AgentPrompt: Equatable {
     }
 
     var title: String {
-        let who = asker == .orchestrator ? "The Orchestrator" : "The Worker"
+        let who = switch asker {
+        case .orchestrator: "The Orchestrator"
+        case .worker: "The Worker"
+        case .agent: "Claude Code"
+        }
         return isPermission ? "\(who) Asks for Permission" : "\(who) Asks"
     }
 }
@@ -75,6 +79,7 @@ struct AgentPromptCard: View {
         switch prompt.asker {
         case .orchestrator: model.showOrchestrator(.terminal)
         case .worker: model.previewWorker(prompt.terminal, tab: .terminal)
+        case .agent: model.show(.terminal, of: prompt.terminal)
         }
     }
 
@@ -103,5 +108,15 @@ private struct AnyPrimitiveButtonStyle: PrimitiveButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         make(configuration)
+    }
+}
+
+extension ConversationPlace {
+    var asker: AgentPrompt.Asker {
+        switch self {
+        case .orchestrator: .orchestrator
+        case .tab: .agent
+        case .preview: .worker
+        }
     }
 }

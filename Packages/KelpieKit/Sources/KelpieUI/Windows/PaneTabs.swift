@@ -104,6 +104,7 @@ private struct InsertionMarker: View {
 }
 
 /// A click opens a terminal as before. Holding the button or a right-click offers the other kinds of tab.
+/// The orchestrator's space offers no Claude Code conversation, which would start a second Claude Code in its folder.
 private struct NewTabButton: View {
     let model: WorkspaceModel
     let pane: PaneID
@@ -127,6 +128,9 @@ private struct NewTabButton: View {
 
     @ViewBuilder private var kinds: some View {
         Button(CommandDescriptor.newTerminal.title) { open(.newTerminal) }
+        if model.selected != .orchestrator {
+            Button(CommandDescriptor.newConversation.title) { open(.newConversation) }
+        }
         Button(CommandDescriptor.openBrowser.title) { open(.openBrowser) }
     }
 

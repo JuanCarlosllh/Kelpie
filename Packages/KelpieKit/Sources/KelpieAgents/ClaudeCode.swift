@@ -6,7 +6,7 @@ public struct ClaudeCode: AgentIntegration {
     public static let pluginFolder = "kelpie-claude-plugin"
     static let variable = "CLAUDE_CODE_PLUGIN_DIRS"
 
-    public let kind = AgentKind(rawValue: "claude")
+    public let kind = AgentKind.claude
 
     public init() {}
 

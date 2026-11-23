@@ -11,6 +11,10 @@ public struct TerminalSnapshot: Codable, Sendable, Equatable {
     public let session: SessionID?
     public let agent: AgentStatus?
     public let foreground: String?
+    /// What the tab shows now, its conversation only while Claude Code runs there.
+    public var view: TabMode?
+    /// How many items the conversation holds while it shows, so a script sees a reply arrive.
+    public var conversationItems: Int?
 
     public init(
         id: TerminalID,

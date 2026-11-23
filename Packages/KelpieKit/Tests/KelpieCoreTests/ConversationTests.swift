@@ -19,8 +19,8 @@ struct ConversationTests {
 
     private let result = #"{"type":"user","message":{"role":"user","content":[{"type":"tool_result","content":"ok"}]}}"#
 
-    private func items(_ lines: [String]) -> [String] {
-        Conversation.entries(from: lines.map { Data($0.utf8) }).map { entry in
+    private func items(_ lines: [String], hidingKelpie: Bool = true) -> [String] {
+        Conversation.entries(from: lines.map { Data($0.utf8) }, hidingKelpie: hidingKelpie).map { entry in
             switch entry.item {
             case let .user(text, _): "you: \(text)"
             case let .reply(text, _): "orchestrator: \(text)"
@@ -85,6 +85,16 @@ struct ConversationTests {
         ]
 
         #expect(items(lines).isEmpty)
+    }
+
+    @Test func aTabOutsideTheOrchestratorShowsItsKelpieCallsLikeAnyToolButNotItsWakeUps() {
+        let lines = [
+            user("<task-notification>\n<task-id>1</task-id>\n</task-notification>"),
+            tool("m1", "Bash", #"{"command":"kelpie state"}"#),
+            result,
+        ]
+
+        #expect(items(lines, hidingKelpie: false) == ["tools: Bash · kelpie state"])
     }
 
     @Test func aReplyAfterAWakeUpStillShows() {

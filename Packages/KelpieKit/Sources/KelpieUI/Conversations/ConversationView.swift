@@ -2,10 +2,7 @@ import AppKit
 import KelpieCore
 import SwiftUI
 
-/// What the middle of the orchestrator's space shows: the conversation drawn over its terminal, or the terminal itself.
-enum OrchestratorView: String, CaseIterable, Sendable {
-    case conversation, terminal
-
+extension TabMode {
     var title: String {
         switch self {
         case .conversation: "Conversation"
@@ -14,45 +11,37 @@ enum OrchestratorView: String, CaseIterable, Sendable {
     }
 }
 
-enum ConversationState: Equatable {
-    case notStarted
-    case loading
-    case items([ConversationEntry])
-    case unreadable
-}
-
-/// The orchestrator's conversation, drawn from its transcript, as `docs/adr/0006` decides. Activity lives in the preview instead.
+/// A conversation drawn from its transcript, as `docs/adr/0006` and `docs/adr/0008` decide. The orchestrator's activity lives in the preview.
 struct ConversationView: View {
     /// Lines past this width get hard to follow, so a wide window centres the conversation instead of stretching it.
     static let readingWidth: CGFloat = 760
 
     let model: WorkspaceModel
+    let session: ConversationSession
+    let place: ConversationPlace
     @State private var proxy = ConversationListProxy()
 
     var body: some View {
         VStack(spacing: 0) {
             content.frame(maxWidth: .infinity, maxHeight: .infinity)
             if listedItems == nil, hasTail {
-                VStack(alignment: .leading, spacing: 14) { ConversationTail(model: model) }.readingColumn().padding(.bottom, 8)
+                VStack(alignment: .leading, spacing: 14) { ConversationTail(model: model, session: session, place: place) }
+                    .readingColumn().padding(.bottom, 8)
             }
-            ConversationInput(model: model)
+            ConversationInput(model: model, session: session, place: place)
         }
         .background(Color.conversation)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Conversation")
-    }
-
-    private var isThinking: Bool {
-        model.orchestratorAgent == .running
+        .accessibilityLabel(place == .orchestrator ? "Conversation" : "Claude Code conversation")
     }
 
     private var hasTail: Bool {
-        !model.outbox.messages.isEmpty || isThinking || model.orchestratorPrompt != nil
+        !session.outbox.messages.isEmpty || session.agent == .running || session.waiting != nil
     }
 
     /// Nil while the view shows a message instead of a list.
     private var listedItems: [ConversationEntry]? {
-        guard case let .items(items) = model.conversation, !items.isEmpty || hasTail else { return nil }
+        guard let items = session.items, !items.isEmpty || hasTail else { return nil }
         return items
     }
 
@@ -60,42 +49,56 @@ struct ConversationView: View {
         if let items = listedItems {
             list(items)
         } else {
-            switch model.conversation {
+            switch session.state {
             case .notStarted:
-                ContentUnavailableView(
-                    "The Orchestrator Has Not Started", systemImage: "point.3.connected.trianglepath.dotted",
-                    description: Text("It starts when you open this space."),
-                )
+                if place == .orchestrator {
+                    ContentUnavailableView(
+                        "The Orchestrator Has Not Started", systemImage: "point.3.connected.trianglepath.dotted",
+                        description: Text("It starts when you open this space."),
+                    )
+                } else {
+                    ContentUnavailableView(
+                        "Claude Code Is Not Running", systemImage: "text.bubble",
+                        description: Text("The conversation shows while Claude Code runs in this terminal."),
+                    )
+                }
             case .loading:
                 ProgressView().controlSize(.small)
             case .unreadable:
                 ContentUnavailableView {
                     Label("No Conversation to Show", systemImage: "text.bubble")
                 } description: {
-                    Text("Kelpie cannot read the orchestrator's transcript yet. The terminal still shows everything.")
+                    Text("Kelpie cannot read the transcript of \(place.speaker) yet. The terminal still shows everything.")
                 } actions: {
-                    Button("Show Terminal") { model.showOrchestrator(.terminal) }
+                    Button("Show Terminal") { model.showTerminal(of: session, in: place) }
                 }
             case .items:
-                ContentUnavailableView(
-                    "Ask the Orchestrator",
-                    systemImage: "text.bubble",
-                    description: Text("Hand it an issue, or ask how your workers are doing."),
-                )
+                if place == .orchestrator {
+                    ContentUnavailableView(
+                        "Ask the Orchestrator", systemImage: "text.bubble",
+                        description: Text("Hand it an issue, or ask how your workers are doing."),
+                    )
+                } else {
+                    ContentUnavailableView(
+                        "Ask Claude Code", systemImage: "text.bubble",
+                        description: Text("Type a message, / for a command or ! for the shell."),
+                    )
+                }
             }
         }
     }
 
     /// The list follows its end only while the user reads there. A message the user sends brings it back.
     private func list(_ entries: [ConversationEntry]) -> some View {
-        let live = Dictionary(model.orchestratorSubagents.map { ($0.id, $0.isRunning) }) { _, last in last }
-        return ConversationList(entries: entries, context: model.replyContext, live: live, model: model, proxy: proxy)
+        let live = Dictionary(session.subagents.map { ($0.id, $0.isRunning) }) { _, last in last }
+        let context = place == .orchestrator ? model.replyContext : ReplyContext()
+        return ConversationList(entries: entries, context: context, live: live, model: model, session: session, place: place, proxy: proxy)
             .overlay(alignment: .bottom) { NewMessagesButton(proxy: proxy) }
-            .onChange(of: model.outbox.messages.last?.id) { _, sent in
+            .onChange(of: session.outbox.messages.last?.id) { _, sent in
                 if sent != nil { proxy.scrollToEnd() }
             }
-            .onChange(of: model.orchestratorPrompt) { _, prompt in
-                if prompt != nil { proxy.noteNewBelow() }
+            .onChange(of: session.waiting) { _, waiting in
+                if waiting != nil { proxy.noteNewBelow() }
             }
     }
 }
@@ -118,20 +121,24 @@ private struct NewMessagesButton: View {
     }
 }
 
-/// What closes the conversation: messages the transcript does not show yet, the thinking line and the orchestrator's prompt.
+/// What closes the conversation: messages the transcript does not show yet, the thinking line and the prompt the agent waits on.
 struct ConversationTail: View {
     let model: WorkspaceModel
+    let session: ConversationSession
+    let place: ConversationPlace
 
     var body: some View {
-        ForEach(model.outbox.messages) { message in
+        ForEach(session.outbox.messages) { message in
             if Conversation.isShell(message.text) {
-                PendingShell(command: message.text, isQueued: message.isQueued)
+                PendingShell(command: message.text, isQueued: message.isQueued, place: place)
             } else {
-                UserBubble(text: message.text, pending: message.isQueued ? .queued : .sending)
+                UserBubble(text: message.text, pending: message.isQueued ? .queued : .sending, speaker: place.speaker)
             }
         }
-        if model.orchestratorAgent == .running, let since = model.orchestratorSince { ThinkingRow(since: since) }
-        if let prompt = model.orchestratorPrompt { AgentPromptCard(prompt: prompt, model: model) }
+        if session.agent == .running, let since = session.since { ThinkingRow(since: since, speaker: place.speakerTitle) }
+        if let waiting = session.waiting {
+            AgentPromptCard(prompt: AgentPrompt(terminal: waiting.terminal, detail: waiting.detail, asker: place.asker), model: model)
+        }
     }
 }
 
@@ -143,6 +150,7 @@ private struct UserBubble: View {
 
     let text: String
     var pending: Pending?
+    var speaker = "Claude Code"
 
     var body: some View {
         let message = MessageImages.split(text)
@@ -169,7 +177,7 @@ private struct UserBubble: View {
                 }
             }
             if let pending {
-                Text(pending == .queued ? "Queued until the orchestrator ends its turn" : "Sending")
+                Text(pending == .queued ? "Queued until \(speaker) ends its turn" : "Sending")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -188,6 +196,7 @@ private struct UserBubble: View {
 private struct PendingShell: View {
     let command: String
     let isQueued: Bool
+    let place: ConversationPlace
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 3) {
@@ -195,14 +204,14 @@ private struct PendingShell: View {
                 Spacer(minLength: 60)
                 ShellBubble(command: command.dropFirst().trimmingCharacters(in: .whitespaces)).opacity(0.7)
             }
-            Text(isQueued ? "Queued until the orchestrator ends its turn" : "Sending to the orchestrator's shell")
+            Text(isQueued ? "Queued until \(place.speaker) ends its turn" : "Sending to \(place.shell)")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
     }
 }
 
-/// An image the user sent, read from the orchestrator's folder. A file that is gone shows a placeholder.
+/// An image the user sent, read from the folder it was saved in. A file that is gone shows a placeholder.
 private struct SentImage: View {
     let path: String
     @State private var image: NSImage?
@@ -229,9 +238,10 @@ private struct SentImage: View {
     }
 }
 
-/// A spinner and the time the turn has run, so the user sees that the orchestrator works between replies.
+/// A spinner and the time the turn has run, so the user sees that the agent works between replies.
 private struct ThinkingRow: View {
     let since: Date
+    let speaker: String
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
@@ -243,12 +253,12 @@ private struct ThinkingRow: View {
             .font(.callout.weight(.medium))
             .foregroundStyle(.secondary)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("The orchestrator is thinking")
+            .accessibilityLabel("\(speaker) is thinking")
         }
     }
 }
 
-/// The orchestrator keeps only a summary of what came before this line.
+/// The agent keeps only a summary of what came before this line.
 private struct CompactedRow: View {
     var body: some View {
         HStack(spacing: 8) {
@@ -313,7 +323,20 @@ extension View {
 }
 
 extension WorkspaceModel {
-    func showOrchestrator(_ view: OrchestratorView) {
+    func showOrchestrator(_ view: TabMode) {
         run(.showOrchestratorView, ["view": view.rawValue])
+    }
+
+    func show(_ mode: TabMode, of terminal: TerminalID) {
+        run(.showTabMode, ["terminal": String(terminal.rawValue), "view": mode.rawValue])
+    }
+
+    /// The orchestrator flips its whole space. A tab flips itself, and the preview turns to the worker's terminal page.
+    func showTerminal(of session: ConversationSession, in place: ConversationPlace) {
+        switch place {
+        case .orchestrator: showOrchestrator(.terminal)
+        case .tab: if let terminal = session.terminal { show(.terminal, of: terminal) }
+        case .preview: if let terminal = session.terminal { previewWorker(terminal, tab: .terminal) }
+        }
     }
 }

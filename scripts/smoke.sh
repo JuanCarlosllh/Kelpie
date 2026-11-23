@@ -27,11 +27,16 @@ KELPIE_EXTENSIONS="$(dirname "$KELPIE_SESSIONS")/extensions"
 export KELPIE_EXTENSIONS
 KELPIE_ORCHESTRATOR="$(dirname "$KELPIE_SESSIONS")/orchestrator"
 export KELPIE_ORCHESTRATOR
-# A script stands in for Claude Code in the orchestrator, so the smoke needs no Claude login.
-KELPIE_ORCHESTRATOR_CLAUDE="$(dirname "$KELPIE_SESSIONS")/orchestrator-claude.sh"
-export KELPIE_ORCHESTRATOR_CLAUDE
+# A script stands in for Claude Code wherever Kelpie starts it, so the smoke needs no Claude login.
+KELPIE_CLAUDE="$(dirname "$KELPIE_SESSIONS")/orchestrator-claude.sh"
+export KELPIE_CLAUDE
 KELPIE_WORKERS="$(dirname "$KELPIE_SESSIONS")/workers.json"
 export KELPIE_WORKERS
+KELPIE_CONVERSATION_IMAGES="$(dirname "$KELPIE_SESSIONS")/conversation-images"
+export KELPIE_CONVERSATION_IMAGES
+# Kelpie reads transcripts here, where the stand-in writes them, never in the user's own Claude Code folder.
+KELPIE_CLAUDE_CONFIG="$(dirname "$KELPIE_SESSIONS")/claude"
+export KELPIE_CLAUDE_CONFIG
 KELPIE_WORKFLOWS="$(dirname "$KELPIE_SESSIONS")/workflows"
 export KELPIE_WORKFLOWS
 # One fixed store for every run, so smoke never touches the user's cookies and leaves one store behind.
@@ -894,13 +899,19 @@ mkdir "$crew"
 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -C "$crew" init -q -b main
 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -c user.name=Kelpie -c user.email=kelpie@example.invalid -C "$crew" commit -q --allow-empty -m first
 bin/kelpie invoke project.add "path=$crew" >/dev/null || fail "project.add of the workers' repository failed"
-# The stand-in serves the orchestrator and its workers. Only the orchestrator finds kelpie and a socket.
-# A worker reports like Claude Code's hooks and prints each line typed into it. A line that ends in finish ends its turn.
-cat > "$KELPIE_ORCHESTRATOR_CLAUDE" <<'CLAUDE'
-#!/bin/sh
+# The stand-in serves the orchestrator, its workers and new conversations. Only the orchestrator finds kelpie and a socket.
+# A worker reports like Claude Code's hooks and prints each typed line. A line ending in finish ends its turn.
+# A conversation, started with --add-dir, writes each line and a reply to its transcript. Restart ends its session until a file appears.
+transcripts="$KELPIE_CLAUDE_CONFIG/projects/smoke"
+mkdir -p "$transcripts"
+{
+printf '#!/bin/sh\ntranscripts=%q\n' "$transcripts"
+cat <<'CLAUDE'
 printf "orchestrator=%s=end\n" "$*"
 printf "socket=[%s]\n" "$KELPIE_SOCKET"
-report() { printf '{"session_id":"%s","hook_event_name":"%s"}' "${2:-smoke-worker}" "$1" | "$KELPIE_SESSION_TOOL" report claude $$; }
+session=smoke-worker
+case " $* " in *" --add-dir "*) session=smoke-conversation ;; esac
+report() { printf '{"session_id":"%s","hook_event_name":"%s"}' "${2:-$session}" "$1" | "$KELPIE_SESSION_TOOL" report claude $$; }
 [ -z "$KELPIE_SOCKET" ] || {
     [ ! -e smoke-agent ] || report SessionStart smoke-orchestrator
     printf "workers=%s=listed\n" "$(kelpie worker list 2>&1)"
@@ -908,16 +919,70 @@ report() { printf '{"session_id":"%s","hook_event_name":"%s"}' "${2:-smoke-worke
 }
 report SessionStart
 ask='{"session_id":"smoke-worker","hook_event_name":"PreToolUse","tool_name":"AskUserQuestion","tool_use_id":"ask-1","tool_input":{"questions":[{"question":"Which colour?","options":[{"label":"Red"},{"label":"Blue"}]}]}}'
+turn=0
 while IFS= read -r line; do
     printf "got[%s]\n" "$line"
     report UserPromptSubmit
-    case "$line" in *finish) report Stop ;; *ask) printf '%s' "$ask" | "$KELPIE_SESSION_TOOL" report claude $$ ;; esac
+    if [ "$session" != smoke-worker ]; then
+        turn=$((turn + 1))
+        printf '{"type":"user","uuid":"u%s","timestamp":"2026-11-23T10:00:00Z","message":{"role":"user","content":"%s"}}\n' "$turn" "$line" >>"$transcripts/$session.jsonl"
+        printf '{"type":"assistant","uuid":"a%s","timestamp":"2026-11-23T10:00:01Z","message":{"id":"m%s","content":[{"type":"text","text":"Heard %s"}]}}\n' \
+            "$turn" "$turn" "$line" >>"$transcripts/$session.jsonl"
+    fi
+    case "$line" in
+        *finish) report Stop ;;
+        *ask) printf '%s' "$ask" | "$KELPIE_SESSION_TOOL" report claude $$ ;;
+        *restart)
+            report SessionEnd
+            until [ -e "$transcripts/restart" ]; do sleep 0.1; done
+            session=smoke-conversation-2
+            report SessionStart
+            ;;
+    esac
 done
 CLAUDE
-chmod +x "$KELPIE_ORCHESTRATOR_CLAUDE"
+} >"$KELPIE_CLAUDE"
+chmod +x "$KELPIE_CLAUDE"
+
+# New Claude Code Conversation starts the stand-in with Kelpie's images folder, and the tab shows its conversation.
+bin/kelpie invoke space.select space=scratchpad >/dev/null || fail "space.select of the Scratchpad before a conversation failed"
+bin/kelpie invoke conversation.new >/dev/null || fail "conversation.new failed"
+conversation_tab="$(newest)"
+wait_text "$conversation_tab" "orchestrator=--add-dir $KELPIE_CONVERSATION_IMAGES=end"
+conversation_field() { terminal "$conversation_tab" "$1"; }
+wait_state ".terminals[] | select(.id == $conversation_tab) | .view" conversation "a new conversation did not show its conversation"
+wait_state ".terminals[] | select(.id == $conversation_tab) | .conversationItems" 0 "a conversation without a transcript was not empty"
+bin/kelpie invoke conversation.send "terminal=$conversation_tab" text=hello >/dev/null || fail "conversation.send failed"
+wait_text "$conversation_tab" "got[hello]"
+wait_state ".terminals[] | select(.id == $conversation_tab) | .conversationItems" 2 "the conversation did not show the message and its reply"
+bin/kelpie invoke terminal.view "terminal=$conversation_tab" view=terminal >/dev/null || fail "terminal.view to the terminal failed"
+[[ "$(conversation_field .view)" == terminal && "$(conversation_field .conversationItems)" == null ]] || fail "terminal.view did not show the terminal"
+bin/kelpie invoke terminal.view "terminal=$conversation_tab" view=conversation >/dev/null || fail "terminal.view to the conversation failed"
+[[ "$(conversation_field .view)" == conversation ]] || fail "terminal.view did not show the conversation again"
+plain_shell="$(open_terminal)"
+fails_with "Claude Code is not running" terminal.view "terminal=$plain_shell" view=conversation
+fails_with "Claude Code is not running" conversation.send "terminal=$plain_shell" text=hello
+bin/kelpie invoke terminal.close "terminal=$plain_shell" force=true >/dev/null || fail "terminal.close of the plain shell failed"
+bin/kelpie invoke settings.set key=terminal.skip-conversation-permissions value=true >/dev/null || fail "settings.set of the conversation permissions failed"
+bin/kelpie invoke conversation.new >/dev/null || fail "conversation.new that skips permissions failed"
+skipping="$(newest)"
+wait_text "$skipping" "orchestrator=--dangerously-skip-permissions --settings {\"sandbox\":{\"enabled\":false}} --add-dir $KELPIE_CONVERSATION_IMAGES=end"
+bin/kelpie invoke terminal.close "terminal=$skipping" force=true >/dev/null || fail "terminal.close of the skipping conversation failed"
+bin/kelpie invoke settings.reset key=terminal.skip-conversation-permissions >/dev/null || fail "settings.reset of the conversation permissions failed"
+conversation_session="$(session_of "$conversation_tab")"
+scripts/stop.sh "$app" >/dev/null
+launch
+conversation_tab="$(state ".terminals[] | select(.session == \"$conversation_session\") | .id")"
+wait_state ".terminals[] | select(.id == $conversation_tab) | .view" conversation "the conversation did not survive a relaunch"
+bin/kelpie invoke conversation.send "terminal=$conversation_tab" text=restart >/dev/null || fail "conversation.send of restart failed"
+wait_state ".terminals[] | select(.id == $conversation_tab) | .view" terminal "the tab kept its conversation after Claude Code left"
+touch "$transcripts/restart"
+wait_state ".terminals[] | select(.id == $conversation_tab) | .view" conversation "the conversation did not come back with Claude Code"
+bin/kelpie invoke terminal.close "terminal=$conversation_tab" force=true >/dev/null || fail "terminal.close of the conversation failed"
 bin/kelpie invoke space.select space=orchestrator >/dev/null || fail "space.select of the orchestrator failed"
 wait_state '.orchestrator.terminals | length' 1 "opening the orchestrator did not start it"
 orchestrator_terminal="$(state '.orchestrator.terminals[0]')"
+fails_with "starts no Claude Code conversation" conversation.new
 [[ "$(state '.orchestrator.isSelected')" == true && "$(state '.windows[0].title')" == Orchestrator ]] || fail "the orchestrator is not the selected space"
 wait_text "$orchestrator_terminal" "/Contents/Resources/kelpie-orchestrator-plugin --plugin-dir $KELPIE_ORCHESTRATOR/.kelpie/workflows-plugin --append-system-prompt-file "
 wait_text "$orchestrator_terminal" "/kelpie-orchestrator-plugin/system-prompt.md --disallowedTools Edit,Write,NotebookEdit=end"

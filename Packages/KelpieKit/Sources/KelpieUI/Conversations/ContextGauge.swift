@@ -40,8 +40,8 @@ struct ContextGauge: View {
                 },
             )
         }
-        .help("\(summary) in the orchestrator's context. Click for details.")
-        .accessibilityLabel("Orchestrator context")
+        .help("\(summary) in the context. Click for details.")
+        .accessibilityLabel("Context")
         .accessibilityValue(summary)
         .accessibilityHint("Shows the context's details and the button that compacts it")
     }

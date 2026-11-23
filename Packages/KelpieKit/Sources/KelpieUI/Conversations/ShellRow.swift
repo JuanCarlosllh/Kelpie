@@ -2,7 +2,7 @@ import AppKit
 import KelpieCore
 import SwiftUI
 
-/// A `!` command the user ran in the orchestrator's shell, on the user's side, with its output folded below it.
+/// A `!` command the user ran in the agent's shell, on the user's side, with its output folded below it.
 struct ShellRow: View {
     private static let shownCharacters = 20000
     private static let silent = "(Bash completed with no output)"
@@ -29,7 +29,7 @@ struct ShellRow: View {
                     Text(Self.summary(of: output)).font(.caption).foregroundStyle(.secondary)
                 }
             } else {
-                Text(output == nil ? "Running in the orchestrator's shell" : "No output")
+                Text(output == nil ? "Running in the shell" : "No output")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .trailing)
@@ -52,7 +52,7 @@ struct ShellRow: View {
     }
 }
 
-/// Orange like the input that holds a `!` draft, so a shell command never reads as a message to the orchestrator.
+/// Orange like the input that holds a `!` draft, so a shell command never reads as a message to the agent.
 struct ShellBubble: View {
     let command: String
 

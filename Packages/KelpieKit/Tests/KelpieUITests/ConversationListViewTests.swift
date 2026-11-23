@@ -7,7 +7,7 @@ import Testing
 @MainActor
 struct ConversationListViewTests {
     private let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 700, height: 500), styleMask: [.borderless], backing: .buffered, defer: false)
-    private let list = ConversationListView(model: WorkspaceModel())
+    private let list = ConversationListView(model: WorkspaceModel(), session: ConversationSession(owner: .orchestrator), place: .orchestrator)
 
     init() {
         window.isReleasedWhenClosed = false

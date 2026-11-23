@@ -109,12 +109,10 @@ extension MainWindow {
         if model.cloneRequests != clones { model.cloneRequests = clones }
         let running = hasOrchestratorAgent()
         if model.isOrchestratorRunning != running { model.isOrchestratorRunning = running }
-        let status = orchestratorTerminals().lazy.compactMap { self.agents.live[$0] }.first
+        let terminal = orchestratorTerminals().first { agents.live[$0] != nil }
+        let status = terminal.flatMap { agents.live[$0] }
         model.set(\.orchestratorAgent, to: status?.state)
-        model.set(\.orchestratorSince, to: status?.since)
-        model.set(\.orchestratorSubagents, to: status?.detail.subagents ?? [])
-        let waiting = orchestratorTerminals().lazy.compactMap { id in self.agents.live[id]?.waitingOn.map { (id, $0) } }.first
-        model.set(\.orchestratorPrompt, to: waiting.map { AgentPrompt(terminal: $0.0, detail: $0.1, asker: .orchestrator) })
+        model.orchestratorConversation.follow(status, terminal: terminal)
         syncWaiting()
     }
 
