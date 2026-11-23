@@ -233,9 +233,10 @@ struct ConversationTests {
         return #"{"type":"assistant","isSidechain":\#(sidechain),"message":\#(message)}"#
     }
 
-    private func boundary(before tokens: Int) -> String {
-        let metadata = #"{"trigger":"manual","preTokens":\#(tokens)}"#
-        return #"{"type":"system","subtype":"compact_boundary","uuid":"b1","content":"Conversation compacted","compactMetadata":\#(metadata)}"#
+    private func boundary(before tokens: Int, trigger: String = "manual", at timestamp: String = "2026-11-19T14:51:38Z") -> String {
+        let metadata = #"{"trigger":"\#(trigger)","preTokens":\#(tokens)}"#
+        let line = #"{"type":"system","subtype":"compact_boundary","uuid":"b1","timestamp":"\#(timestamp)","content":"Conversation compacted""#
+        return #"\#(line),"compactMetadata":\#(metadata)}"#
     }
 
     private func context(_ lines: [String]) -> ContextUsage? {
@@ -246,6 +247,8 @@ struct ConversationTests {
         let usage = context([user("Hi"), reply("m1", input: 10, cached: 20000, output: 500), reply("m2", input: 4, cached: 30000, output: 900)])
 
         #expect(usage?.tokens == 30904)
+        #expect(usage?.parts == ContextParts(cached: 30000, new: 4, output: 900))
+        #expect(usage?.model == "claude-opus-5-5")
         #expect(usage?.window == ContextUsage.standardWindow)
         #expect(context([user("Hi")]) == nil)
     }
@@ -265,6 +268,18 @@ struct ConversationTests {
         let after = context([before, boundary(before: 249_857), reply("m2", input: 4, cached: 30000, output: 100)])
         #expect(after?.tokens == 30104)
         #expect(after?.window == ContextUsage.extendedWindow)
+    }
+
+    @Test func theLastCompactionKeepsItsTimeTriggerAndSize() throws {
+        let first = boundary(before: 120_000, trigger: "manual", at: "2026-11-19T10:00:00Z")
+        let last = boundary(before: 180_000, trigger: "auto", at: "2026-11-19T14:51:38Z")
+        let usage = context([first, reply("m1", input: 4, cached: 30000, output: 100), last, reply("m2", input: 4, cached: 20000, output: 100)])
+
+        let compaction = try #require(usage?.lastCompaction)
+        #expect(compaction.isAutomatic)
+        #expect(compaction.tokensBefore == 180_000)
+        #expect(try compaction.date == Date("2026-11-19T14:51:38Z", strategy: .iso8601))
+        #expect(context([reply("m1", input: 4, cached: 30000, output: 100)])?.lastCompaction == nil)
     }
 
     @Test func aCompactionShowsAsADividerAndHidesItsSummary() {

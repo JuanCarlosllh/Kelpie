@@ -74,29 +74,6 @@ public enum Conversation {
         return builder.finished()
     }
 
-    private static let usageMarker = Data(#""usage""#.utf8)
-    private static let boundaryMarker = Data(#""compact_boundary""#.utf8)
-
-    /// Nil until the main agent replied or compacted. Only lines that may carry either are decoded.
-    public static func context(from lines: [Data]) -> ContextUsage? {
-        var tokens: Int?
-        var peak = 0
-        var isKnown = false
-        for data in lines where data.range(of: usageMarker) != nil || data.range(of: boundaryMarker) != nil {
-            guard let line = try? JSONDecoder().decode(ContextLine.self, from: data), line.isSidechain != true else { continue }
-            if line.isCompactBoundary {
-                tokens = nil
-                peak = max(peak, line.compactMetadata?.preTokens ?? 0)
-                isKnown = true
-            } else if line.type == "assistant", let message = line.message, message.model != "<synthetic>", let usage = message.usage {
-                tokens = usage.total
-                peak = max(peak, usage.total)
-                isKnown = true
-            }
-        }
-        return isKnown ? ContextUsage(tokens: tokens, peak: peak) : nil
-    }
-
     /// A wake-up, a caveat or a reminder is the harness's, not the user's. A typed slash command is the user's.
     static func userText(_ raw: String?) -> String? {
         guard let raw = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else { return nil }
@@ -258,46 +235,6 @@ private struct TranscriptEntry: Decodable {
 
     var date: Date? {
         timestamp.flatMap { try? Date($0, strategy: .iso8601) }
-    }
-}
-
-private struct ContextLine: Decodable {
-    let type: String?
-    let subtype: String?
-    let isSidechain: Bool?
-    let message: Message?
-    let compactMetadata: CompactMetadata?
-
-    var isCompactBoundary: Bool {
-        type == "system" && subtype == "compact_boundary"
-    }
-
-    struct Message: Decodable {
-        let model: String?
-        let usage: ReplyUsage?
-    }
-
-    struct CompactMetadata: Decodable {
-        let preTokens: Int?
-    }
-}
-
-/// Everything the request sent plus what the reply added, which is what the next request starts from.
-private struct ReplyUsage: Decodable {
-    let inputTokens: Int?
-    let cacheCreationInputTokens: Int?
-    let cacheReadInputTokens: Int?
-    let outputTokens: Int?
-
-    var total: Int {
-        (inputTokens ?? 0) + (cacheCreationInputTokens ?? 0) + (cacheReadInputTokens ?? 0) + (outputTokens ?? 0)
-    }
-
-    private enum CodingKeys: String, CodingKey {
-        case inputTokens = "input_tokens"
-        case cacheCreationInputTokens = "cache_creation_input_tokens"
-        case cacheReadInputTokens = "cache_read_input_tokens"
-        case outputTokens = "output_tokens"
     }
 }
 
