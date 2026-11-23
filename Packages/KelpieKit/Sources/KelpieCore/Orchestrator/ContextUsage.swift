@@ -4,6 +4,7 @@ import Foundation
 public struct ContextUsage: Equatable, Sendable {
     public static let standardWindow = 200_000
     public static let extendedWindow = 1_000_000
+    public static let historyLimit = 240
 
     /// Nil once a compaction ended the context that the last reply measured, until the next reply.
     public let parts: ContextParts?
@@ -12,20 +13,23 @@ public struct ContextUsage: Equatable, Sendable {
     public let window: Int
     public let model: String?
     public let lastCompaction: Compaction?
+    public let history: [ContextSample]
 
     public init(
-        parts: ContextParts?, peak: Int, model: String? = nil, lastCompaction: Compaction? = nil, launchOptions: [String] = [],
+        parts: ContextParts?, peak: Int, model: String? = nil, lastCompaction: Compaction? = nil, history: [ContextSample] = [],
+        launchOptions: [String] = [],
     ) {
         self.parts = parts
         self.peak = max(peak, parts?.total ?? 0)
         self.model = model
         self.lastCompaction = lastCompaction
+        self.history = history
         let extended = launchOptions.contains { $0.contains("[1m]") } || self.peak > Self.standardWindow
         window = extended ? Self.extendedWindow : Self.standardWindow
     }
 
     public func launched(with options: [String]) -> ContextUsage {
-        ContextUsage(parts: parts, peak: peak, model: model, lastCompaction: lastCompaction, launchOptions: options)
+        ContextUsage(parts: parts, peak: peak, model: model, lastCompaction: lastCompaction, history: history, launchOptions: options)
     }
 
     public var tokens: Int? {
@@ -66,6 +70,17 @@ public struct ContextParts: Equatable, Sendable {
     }
 }
 
+/// The context after one reply. A compaction starts a new run, so a chart does not join the drop.
+public struct ContextSample: Equatable, Sendable {
+    public let tokens: Int
+    public let run: Int
+
+    public init(tokens: Int, run: Int) {
+        self.tokens = tokens
+        self.run = run
+    }
+}
+
 public struct Compaction: Equatable, Sendable {
     public let date: Date?
     public let tokensBefore: Int?
@@ -88,6 +103,9 @@ public extension Conversation {
         var peak = 0
         var model: String?
         var compaction: Compaction?
+        var history: [ContextSample] = []
+        var lastReply: String?
+        var compactions = 0
         var isKnown = false
         for data in lines where data.range(of: usageMarker) != nil || data.range(of: boundaryMarker) != nil {
             guard let line = try? JSONDecoder().decode(ContextLine.self, from: data), line.isSidechain != true else { continue }
@@ -95,15 +113,21 @@ public extension Conversation {
                 parts = nil
                 peak = max(peak, line.compactMetadata?.preTokens ?? 0)
                 compaction = line.compaction
+                compactions += 1
+                lastReply = nil
                 isKnown = true
             } else if line.type == "assistant", let message = line.message, message.model != "<synthetic>", let usage = message.usage {
                 parts = usage.parts
                 peak = max(peak, usage.parts.total)
                 model = message.model ?? model
+                let sample = ContextSample(tokens: usage.parts.total, run: compactions)
+                if message.id != nil, message.id == lastReply { history[history.count - 1] = sample } else { history.append(sample) }
+                lastReply = message.id
                 isKnown = true
             }
         }
-        return isKnown ? ContextUsage(parts: parts, peak: peak, model: model, lastCompaction: compaction) : nil
+        let recent = Array(history.suffix(ContextUsage.historyLimit))
+        return isKnown ? ContextUsage(parts: parts, peak: peak, model: model, lastCompaction: compaction, history: recent) : nil
     }
 }
 
@@ -128,6 +152,7 @@ private struct ContextLine: Decodable {
     }
 
     struct Message: Decodable {
+        let id: String?
         let model: String?
         let usage: ReplyUsage?
     }
