@@ -14,6 +14,7 @@ struct ConversationList: NSViewRepresentable {
     func makeNSView(context _: Context) -> ConversationListView {
         let view = ConversationListView(model: model)
         proxy.view = view
+        view.newBelowChanged = { [weak proxy] in proxy?.hasNewBelow = $0 }
         return view
     }
 
@@ -28,11 +29,18 @@ struct ConversationList: NSViewRepresentable {
 }
 
 @MainActor
+@Observable
 final class ConversationListProxy {
-    fileprivate weak var view: ConversationListView?
+    @ObservationIgnored fileprivate weak var view: ConversationListView?
+    /// Something arrived below the screen since the user scrolled away from the end.
+    fileprivate(set) var hasNewBelow = false
 
     func scrollToEnd() {
         view?.scrollToEnd()
+    }
+
+    func noteNewBelow() {
+        view?.noteNewBelow()
     }
 }
 

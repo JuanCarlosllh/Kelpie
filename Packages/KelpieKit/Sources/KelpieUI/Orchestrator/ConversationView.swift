@@ -86,14 +86,35 @@ struct ConversationView: View {
         }
     }
 
-    /// The list follows its end, so a new line, a sent message, the thinking line or a prompt each bring it back there.
+    /// The list follows its end only while the user reads there. A message the user sends brings it back.
     private func list(_ entries: [ConversationEntry]) -> some View {
         let live = Dictionary(model.orchestratorSubagents.map { ($0.id, $0.isRunning) }) { _, last in last }
         return ConversationList(entries: entries, context: model.replyContext, live: live, model: model, proxy: proxy)
-            .onChange(of: entries.count) { proxy.scrollToEnd() }
-            .onChange(of: model.outbox) { proxy.scrollToEnd() }
-            .onChange(of: isThinking) { proxy.scrollToEnd() }
-            .onChange(of: model.orchestratorPrompt) { proxy.scrollToEnd() }
+            .overlay(alignment: .bottom) { NewMessagesButton(proxy: proxy) }
+            .onChange(of: model.outbox.messages.last?.id) { _, sent in
+                if sent != nil { proxy.scrollToEnd() }
+            }
+            .onChange(of: model.orchestratorPrompt) { _, prompt in
+                if prompt != nil { proxy.noteNewBelow() }
+            }
+    }
+}
+
+/// Shows while something arrived below a conversation the user scrolled away from, and takes them there.
+private struct NewMessagesButton: View {
+    let proxy: ConversationListProxy
+
+    var body: some View {
+        ZStack {
+            if proxy.hasNewBelow {
+                Button("New Messages", systemImage: "arrow.down") { proxy.scrollToEnd() }
+                    .buttonStyle(.glassProminent)
+                    .help("Scroll to the end of the conversation")
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .padding(.bottom, 12)
+        .animation(.snappy, value: proxy.hasNewBelow)
     }
 }
 

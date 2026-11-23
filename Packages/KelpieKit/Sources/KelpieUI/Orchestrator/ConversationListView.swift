@@ -75,7 +75,15 @@ final class ConversationListView: NSView {
     /// When the width last changed. An animated width changes every frame, and each change makes all measuring start over.
     var widthChanged: CFAbsoluteTime = 0
     /// The list follows its end until the user scrolls away from it.
-    private var isPinned = true
+    private var isPinned = true {
+        didSet { if isPinned { hasNewBelow = false } }
+    }
+
+    private(set) var hasNewBelow = false {
+        didSet { if hasNewBelow != oldValue { newBelowChanged(hasNewBelow) } }
+    }
+
+    var newBelowChanged: (Bool) -> Void = { _ in }
     private var isAdjusting = false
     private var needsRelayout = false
     /// A row the user unfolds grows downwards, also at the end of the list, so what was clicked stays under the pointer.
@@ -111,6 +119,7 @@ final class ConversationListView: NSView {
     func show(_ entries: [ConversationEntry], context: ReplyContext, live: [String: Bool]) {
         let contextChanged = context != self.context
         guard contextChanged || live != self.live || entries != self.entries else { return }
+        if entries.last != self.entries.last { noteNewBelow() }
         let kept = anchor
         if contextChanged { replies.forgetAll() }
         let old = (rows: rows, heights: heights, exact: exact, indexes: indexes)
@@ -136,11 +145,6 @@ final class ConversationListView: NSView {
         self.live = live
         indexes = Dictionary(rows.enumerated().map { ($1.entry.id, $0) }) { first, _ in first }
         relayout(keeping: kept)
-    }
-
-    func scrollToEnd() {
-        isPinned = true
-        relayout(keeping: .end)
     }
 
     override func layout() {
@@ -285,6 +289,17 @@ final class ConversationListView: NSView {
     private func relayoutSoon() {
         needsRelayout = true
         needsLayout = true
+    }
+}
+
+extension ConversationListView {
+    func scrollToEnd() {
+        isPinned = true
+        relayout(keeping: .end)
+    }
+
+    func noteNewBelow() {
+        if !isPinned { hasNewBelow = true }
     }
 }
 
