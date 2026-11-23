@@ -8,15 +8,16 @@ public final class DiffView: NSScrollView, DragHosting, NSTextViewDelegate {
     /// The header's height and gap at the 13 pt default, scaled with the font size.
     static let headerHeight = 30.0
     private static let headerGap = 18.0
+    static let repaintPause: Duration = .milliseconds(1)
 
     public let textView: NSTextView
     public private(set) var style = EditorStyle()
-    private let rowsView: DiffTextView
+    let rowsView: DiffTextView
     private(set) var document = DiffDocument(files: [], more: 0)
     private(set) var files: [FileDiff] = []
-    private var colouring: Task<Void, Never>?
+    var colouring: Task<Void, Never>?
     /// Each file's colours from its file row, kept while the file stays the same.
-    private var colours: [String: (file: FileDiff, highlights: [Highlight])] = [:]
+    var colours: [String: (file: FileDiff, highlights: [Highlight])] = [:]
 
     public private(set) var topFile: Int?
     public var onTopFileChange: ((Int?) -> Void)?
@@ -150,7 +151,7 @@ public final class DiffView: NSScrollView, DragHosting, NSTextViewDelegate {
         return NSRange(location: range.location - start(of: file, in: document) + start(of: moved, in: next), length: range.length)
     }
 
-    private func start(of file: Int, in document: DiffDocument) -> Int {
+    func start(of file: Int, in document: DiffDocument) -> Int {
         document.starts[document.fileRows[file]]
     }
 
@@ -204,67 +205,6 @@ public final class DiffView: NSScrollView, DragHosting, NSTextViewDelegate {
         let removed = "−\(deletions)".utf16.count
         storage.addAttribute(.foregroundColor, value: style.colours.added, range: NSRange(location: NSMaxRange(range) - removed - 1 - added, length: added))
         storage.addAttribute(.foregroundColor, value: style.colours.removed, range: NSRange(location: NSMaxRange(range) - removed, length: removed))
-    }
-
-    /// Unchanged files paint their kept colours at once. The others colour one by one, from the file on screen down.
-    func colour() {
-        colouring?.cancel()
-        let document = document
-        let files = files
-        var kept: [String: (file: FileDiff, highlights: [Highlight])] = [:]
-        var queue: [Int] = []
-        for (index, file) in files.enumerated() {
-            guard case .hunks = file.body else { continue }
-            if let cached = colours[file.change.path], cached.file == file {
-                kept[file.change.path] = cached
-                paint(cached.highlights, from: start(of: index, in: document))
-            } else {
-                queue.append(index)
-            }
-        }
-        colours = kept
-        let top = topFile ?? 0
-        queue.sort { ($0 < top ? 1 : 0, $0) < ($1 < top ? 1 : 0, $1) }
-        colouring = Task { [weak self] in
-            for index in queue {
-                guard !Task.isCancelled, let self else { return }
-                let file = files[index]
-                let size = max(file.oldText?.utf16.count ?? 0, file.newText?.utf16.count ?? 0)
-                guard size <= EditorView.highlightLimit,
-                      let grammar = Grammar.id(forPath: file.change.path, text: file.newText ?? file.oldText ?? "")
-                else { continue }
-                let highlights = await Self.highlights(of: file, at: index, in: document, grammar: grammar)
-                guard !Task.isCancelled, self.document == document else { return }
-                colours[file.change.path] = (file, highlights)
-                paint(highlights, from: start(of: index, in: document))
-            }
-        }
-    }
-
-    /// Each side is highlighted whole off the main thread, then laid onto the file's rows, counted from its file row.
-    private nonisolated static func highlights(of file: FileDiff, at index: Int, in document: DiffDocument, grammar: String) async -> [Highlight] {
-        await Task.detached {
-            guard let loaded = Grammar(id: grammar) else { return [] }
-            let old = file.oldText.map { Highlighter(grammar: loaded, text: $0).highlights(in: NSRange(location: 0, length: ($0 as NSString).length)) }
-            let new = file.newText.map { Highlighter(grammar: loaded, text: $0).highlights(in: NSRange(location: 0, length: ($0 as NSString).length)) }
-            let start = document.starts[document.fileRows[index]]
-            return DiffColours.highlights(
-                for: document,
-                file: index,
-                old: DiffColours.ColouredText(highlights: old ?? [], text: file.oldText),
-                new: DiffColours.ColouredText(highlights: new ?? [], text: file.newText),
-            ).map { Highlight(range: NSRange(location: $0.range.location - start, length: $0.range.length), kind: $0.kind) }
-        }.value
-    }
-
-    private func paint(_ highlights: [Highlight], from start: Int) {
-        guard let lower = highlights.map(\.range.location).min(), let upper = highlights.map({ NSMaxRange($0.range) }).max() else { return }
-        rowsView.paintColours(over: NSRange(location: start + lower, length: upper - lower)) { layout in
-            for highlight in highlights {
-                let range = NSRange(location: highlight.range.location + start, length: highlight.range.length)
-                layout.addTemporaryAttribute(.foregroundColor, value: style.colours.color(for: highlight.kind), forCharacterRange: range)
-            }
-        }
     }
 
     private func configure() {

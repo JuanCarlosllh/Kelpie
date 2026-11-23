@@ -147,6 +147,8 @@ final class TerminalStack: NSView {
     }
 
     private func arrange(takesFocus: Bool) {
+        let interval = Log.signposts.beginInterval("arrange")
+        defer { Log.signposts.endInterval("arrange", interval) }
         let regions = regions
         let frames = panes.frames(in: regions.panes)
         var shown = arrangeColumn(in: regions.column)

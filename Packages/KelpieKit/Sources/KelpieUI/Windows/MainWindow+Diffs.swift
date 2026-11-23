@@ -71,7 +71,7 @@ extension MainWindow {
 
     private func openDiffTab(at location: String, in space: Space, preview: Bool) throws -> DiffContent {
         guard let kind = documentKinds.first(where: { $0.kind == .diff }) else { throw CommandError.invalidArguments("this build cannot show diffs") }
-        guard let content = try kind.open(location, lookChanged: { [weak self] in self?.sync() }) as? DiffContent else {
+        guard let content = try kind.open(location, lookChanged: { [weak self] in self?.scheduleSync(.tab) }) as? DiffContent else {
             throw CommandError.invalidArguments("\(location) is not a diff")
         }
         content.apply(model.editorStyle)

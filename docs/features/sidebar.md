@@ -23,3 +23,4 @@ Search: a search field sits at the top of the sidebar, above the Control Panel r
 - A sidebar focus request during the hide animation lands, then the collapse takes it away. `make smoke` waits after a hide. Showing the sidebar without animation is worse: the finished hide hides it again.
 - SwiftUI builds no accessibility tree without an assistive client, so tests cannot read the sidebar's VoiceOver contract. Check it with VoiceOver or Accessibility Inspector.
 - `ImageRenderer` draws neither a `ScrollView` nor an AppKit-backed `Button` on macOS, so an offscreen render of the sidebar is blank or shows placeholders. Render the row views on their own.
+- `FolderPresence` remembers for 2 s which project and worktree folders exist, so a refresh after an event checks no disk. A command, `state`, a worktree listing and window activation check again. A folder that goes away while the app is in front can show as present for up to 2 s after the next event.

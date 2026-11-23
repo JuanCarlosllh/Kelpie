@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 public struct JiraIssueKey: Hashable, Comparable, Sendable, Codable, CustomStringConvertible {
     public let rawValue: String
@@ -31,12 +32,22 @@ public struct JiraIssueKey: Hashable, Comparable, Sendable, Codable, CustomStrin
         lhs.rawValue < rhs.rawValue
     }
 
+    private static let knownLimit = 4096
+    private static let known = Mutex<[String: [JiraIssueKey]]>([:])
+
+    /// Remembered per branch: a window refresh asks for every branch several times, and the regex took a quarter of it.
     public static func candidates(in branch: String) -> [JiraIssueKey] {
+        if let keys = known.withLock({ $0[branch] }) { return keys }
         var seen = Set<JiraIssueKey>()
-        return branch.matches(of: inBranch).compactMap { match in
+        let keys = branch.matches(of: inBranch).compactMap { match -> JiraIssueKey? in
             guard let key = JiraIssueKey(String(match.output.1)), seen.insert(key).inserted else { return nil }
             return key
         }
+        known.withLock { known in
+            if known.count >= knownLimit { known = [:] }
+            known[branch] = keys
+        }
+        return keys
     }
 
     public init(link: String, site: String) throws(CommandError) {

@@ -3,25 +3,56 @@ import Foundation
 import KelpieCore
 import KelpieSession
 
+/// The frames a client has not taken yet. A reader that falls behind queues thousands of small frames, so the queue keeps a
+/// running size and steps past a sent frame, where summing and shifting the whole queue per frame cost the square of its length.
 final class Client {
     let fd: Int32
     var role: SessionFrame.Role?
     var decoder = SessionFrameDecoder()
-    var frames: [[UInt8]] = []
+    private var frames: [[UInt8]] = []
+    private var first = 0
+    private var queued = 0
     var sent = 0
     var closeWhenFlushed = false
+    var watchesWrite = false
 
     init(fd: Int32) {
         self.fd = fd
     }
 
     var backlog: Int {
-        frames.reduce(0) { $0 + $1.count } - sent
+        queued - sent
+    }
+
+    var next: [UInt8]? {
+        first < frames.count ? frames[first] : nil
+    }
+
+    func append(_ more: [[UInt8]]) {
+        frames += more
+        queued += more.reduce(0) { $0 + $1.count }
+    }
+
+    func finishNext() {
+        queued -= frames[first].count
+        frames[first] = []
+        first += 1
+        sent = 0
+        guard first == frames.count else { return }
+        frames.removeAll(keepingCapacity: true)
+        first = 0
     }
 
     /// Drops every frame not yet started, so the stream stays whole, and continues with a fresh snapshot.
     func replaceBacklog(with snapshot: [[UInt8]]) {
-        frames = (sent > 0 ? Array(frames.prefix(1)) : []) + snapshot
+        frames = (sent > 0 ? [frames[first]] : []) + snapshot
+        first = 0
+        queued = frames.reduce(0) { $0 + $1.count }
+    }
+
+    func start(with snapshot: [[UInt8]]) {
+        sent = 0
+        replaceBacklog(with: snapshot)
     }
 }
 
@@ -104,15 +135,14 @@ extension HostLoop {
         }
         relay = client.fd
         resize(cols: cols, rows: rows)
-        client.frames = snapshotFrames()
-        client.sent = 0
+        client.start(with: snapshotFrames())
         flush(client)
         reportExit()
     }
 
     /// Over the limit, the backlog is replaced by a fresh snapshot, so a stalled relay catches up in one go.
     func enqueue(_ frames: [[UInt8]], to client: Client) {
-        client.frames += frames
+        client.append(frames)
         if client.backlog > SessionHost.clientBufferLimit, client.fd == relay {
             client.replaceBacklog(with: snapshotFrames())
         }
@@ -120,21 +150,24 @@ extension HostLoop {
     }
 
     func flush(_ client: Client) {
-        while let frame = client.frames.first {
+        while let frame = client.next {
             do {
                 client.sent = try SessionSocket.write(client.fd, frame, from: client.sent)
             } catch {
                 return drop(client)
             }
-            guard client.sent == frame.count else {
-                queue.watchWrite(client.fd, enabled: true)
-                return
-            }
-            client.frames.removeFirst()
-            client.sent = 0
+            guard client.sent == frame.count else { return watchWrite(of: client, true) }
+            client.finishNext()
         }
-        queue.watchWrite(client.fd, enabled: false)
+        watchWrite(of: client, false)
         if client.closeWhenFlushed { drop(client) }
+    }
+
+    /// Nearly every frame goes out whole, so the watch changes only when it must and not once per frame.
+    private func watchWrite(of client: Client, _ enabled: Bool) {
+        guard client.watchesWrite != enabled else { return }
+        client.watchesWrite = enabled
+        queue.watchWrite(client.fd, enabled: enabled)
     }
 
     /// Frames that arrived with a dropped client are still handled, so a drop can come twice.

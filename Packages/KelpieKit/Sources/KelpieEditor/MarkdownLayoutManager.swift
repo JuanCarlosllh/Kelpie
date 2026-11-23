@@ -3,6 +3,22 @@ import AppKit
 /// A background colour fills the whole line, so the inline code of wrapped lines would join into one band.
 /// This tint is as high as the code's text, and draws before the selection so the selection shows over it.
 final class MarkdownLayoutManager: NSLayoutManager {
+    private var holdsDisplay = false
+
+    /// Each temporary attribute makes AppKit work out the rectangle to redraw, which took 0.35 ms per colour in a long
+    /// code fence, so a batch of colours skips that and redraws its range once.
+    func paintColours(over range: NSRange, _ paint: () -> Void) {
+        holdsDisplay = true
+        paint()
+        holdsDisplay = false
+        invalidateDisplay(forCharacterRange: range)
+    }
+
+    override func invalidateDisplay(forCharacterRange charRange: NSRange) {
+        guard !holdsDisplay else { return }
+        super.invalidateDisplay(forCharacterRange: charRange)
+    }
+
     override func drawBackground(forGlyphRange glyphsToShow: NSRange, at origin: NSPoint) {
         tintInlineCode(in: glyphsToShow, at: origin)
         super.drawBackground(forGlyphRange: glyphsToShow, at: origin)

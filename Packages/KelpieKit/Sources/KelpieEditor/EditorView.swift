@@ -23,8 +23,10 @@ public final class EditorView: NSScrollView, DragHosting {
     private var saved: NSString
     private var worker: HighlightWorker?
     private var edits: [TextEdit] = []
-    private var isColouring = false
+    private(set) var isColouring = false
     private var needsColours = false
+    /// What the last paint coloured, so a scroll inside it asks for nothing.
+    private var coloured: NSRange?
     private var colouring: Task<Void, Never>?
     private var needsPlain = false
     private(set) var isPlain = false
@@ -157,11 +159,11 @@ public final class EditorView: NSScrollView, DragHosting {
     override public func tile() {
         super.tile()
         textView.minSize = NSSize(width: contentSize.width, height: textView.minSize.height)
-        requestColours()
+        colourWhatScrolledIn()
     }
 
     @objc private func scrolled(_: Notification) {
-        requestColours()
+        colourWhatScrolledIn()
         verticalRulerView?.needsDisplay = true
     }
 
@@ -187,6 +189,7 @@ public final class EditorView: NSScrollView, DragHosting {
     /// A result still on its way belongs to the dropped worker, and `received` ignores it.
     private func dropColouring() {
         worker = nil
+        coloured = nil
         edits = []
         isColouring = false
         needsColours = false
@@ -230,11 +233,23 @@ public final class EditorView: NSScrollView, DragHosting {
 
     /// The lines on screen and one screen above and below, so a scroll rarely shows text before its colours arrive.
     private var colourRange: NSRange {
+        (textView.string as NSString).lineRange(for: characters(within: 1))
+    }
+
+    /// The characters on screen and `screens` of a screen above and below.
+    private func characters(within screens: CGFloat) -> NSRange {
         guard let layout = textView.layoutManager, let container = textView.textContainer else { return NSRange(location: 0, length: 0) }
         let visible = textView.visibleRect
-        let glyphs = layout.glyphRange(forBoundingRect: visible.insetBy(dx: 0, dy: -visible.height), in: container)
-        let characters = layout.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
-        return (textView.string as NSString).lineRange(for: characters)
+        let glyphs = layout.glyphRange(forBoundingRect: visible.insetBy(dx: 0, dy: -visible.height * screens), in: container)
+        return layout.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
+    }
+
+    /// Each paint redraws its whole range, so a scroll asks again only once it comes within half a screen of uncoloured text.
+    private func colourWhatScrolledIn() {
+        guard worker != nil else { return }
+        let near = characters(within: 0.5)
+        if let coloured, edits.isEmpty, coloured.location <= near.location, NSMaxRange(near) <= NSMaxRange(coloured) { return }
+        requestColours()
     }
 
     /// One request at a time, so the worker gets the edits in order, and those typed meanwhile go together in the next one.
@@ -267,6 +282,7 @@ public final class EditorView: NSScrollView, DragHosting {
     /// Lines away from the screen are coloured when they scroll in, so an edit recolours only around what is on screen.
     private func textChanged() {
         if needsPlain { turnPlain() }
+        coloured = nil
         requestColours()
         (verticalRulerView as? LineNumberRuler)?.updateThickness()
         verticalRulerView?.needsDisplay = true
@@ -315,6 +331,9 @@ private extension EditorView {
         guard let text = textView as? EditorTextView else { return }
         let range = NSIntersectionRange(range, NSRange(location: 0, length: (textView.string as NSString).length))
         guard range.length > 0 else { return }
+        let interval = Log.signposts.beginInterval("editor colours")
+        defer { Log.signposts.endInterval("editor colours", interval) }
+        coloured = range
         text.paintColours(over: range) { layout in
             layout.removeTemporaryAttribute(.foregroundColor, forCharacterRange: range)
             for highlight in highlights {

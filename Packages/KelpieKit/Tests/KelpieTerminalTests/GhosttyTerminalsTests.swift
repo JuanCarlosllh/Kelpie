@@ -42,6 +42,24 @@ struct GhosttyTerminalsTests {
         }
     }
 
+    @Test func aTitleOrFolderThatDidNotChangeReportsNothingButAFinishedCommandAlwaysDoes() async throws {
+        var changes = 0
+        terminals.onChange = { _ in changes += 1 }
+        let id = TerminalID(rawValue: 8)
+        _ = try await terminals.open(TerminalLaunch(command: "sleep 30", workingDirectory: "/", environment: [:]), id: id)
+
+        terminals.handle(.title("vim"), from: id)
+        terminals.handle(.title("vim"), from: id)
+        terminals.handle(.workingDirectory("/tmp"), from: id)
+        terminals.handle(.workingDirectory("/tmp"), from: id)
+        #expect(changes == 2)
+        terminals.handle(.commandFinished(0), from: id)
+        terminals.handle(.commandFinished(0), from: id)
+        #expect(changes == 4)
+        #expect(terminals.status(of: id)?.title == "vim")
+        terminals.shutdown()
+    }
+
     @Test func focusingATerminalViewReportsItsIDSoAClickCanSelectThePane() async throws {
         var focused: [TerminalID] = []
         terminals.onFocus = { focused.append($0) }
