@@ -54,8 +54,8 @@ final class WorktreeTasks {
         try await worktrees.deletion(of: path, in: project.folder)
     }
 
-    func delete(at path: String, in project: Project, branches: [String]) async throws(WorktreeError) {
-        try await worktrees.delete(at: path, in: project.folder, branches: branches)
+    func delete(at path: String, in project: Project, branches: [String], unlocking: Bool) async throws(WorktreeError) {
+        try await worktrees.delete(at: path, in: project.folder, branches: branches, unlocking: unlocking)
     }
 
     func fetchMain(of project: Project) async -> Bool {

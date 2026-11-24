@@ -246,12 +246,12 @@ struct GitWorktreesTests {
         #expect(try await git.deletion(of: path, in: repo) == WorktreeDeletion(path: path, isListed: false, mainBranch: "main", branches: [], isDirty: false))
     }
 
-    @Test func aLockedWorktreeIsNotDeleted() async throws {
+    @Test func aLockedWorktreeIsCheckedAndReportedLocked() async throws {
         let repo = try repository()
         let path = try await worktree("x", in: repo)
-        try run("worktree", "lock", path, in: repo)
+        try run("worktree", "lock", "--reason", "initializing", path, in: repo)
 
-        await #expect(throws: WorktreeError.locked) { try await git.deletion(of: path, in: repo) }
+        #expect(try await git.deletion(of: path, in: repo).isLocked)
     }
 
     @Test func aDetachedCommitThatNoBranchHoldsIsLostWork() async throws {
@@ -293,7 +293,7 @@ struct GitWorktreesTests {
         try commit("open.txt", on: "feat-b", in: path)
         try Data("note".utf8).write(to: URL(fileURLWithPath: "\(path)/note.txt"))
 
-        try await git.delete(at: path, in: repo, branches: ["feat-b"])
+        try await git.delete(at: path, in: repo, branches: ["feat-b"], unlocking: false)
 
         #expect(!FileManager.default.fileExists(atPath: path))
         #expect(try await git.list(in: repo).map(\.path) == [repo])
@@ -305,7 +305,7 @@ struct GitWorktreesTests {
         let path = try await worktree("x", in: repo)
         try run("worktree", "add", "-q", "-b", "held", "\(folder)/workspaces/app/y", "main", in: repo)
 
-        await #expect(throws: WorktreeError.branchesKept) { try await git.delete(at: path, in: repo, branches: ["held"]) }
+        await #expect(throws: WorktreeError.branchesKept) { try await git.delete(at: path, in: repo, branches: ["held"], unlocking: false) }
 
         #expect(!FileManager.default.fileExists(atPath: path))
         #expect(try branches(in: repo) == ["held", "main"])

@@ -51,7 +51,7 @@ struct GitWorktreeRemovalTests {
 
     // Catches: a deleted worktree's files left behind beside the other worktrees
     @Test func theFilesOfADeletedWorktreeAreErasedSoonAfter() async throws {
-        try await git.delete(at: path, in: repo, branches: [])
+        try await git.delete(at: path, in: repo, branches: [], unlocking: false)
 
         #expect(!FileManager.default.fileExists(atPath: path))
         let deadline = ContinuousClock.now + .seconds(5)
@@ -65,9 +65,20 @@ struct GitWorktreeRemovalTests {
     @Test func aWorktreeGitRefusesToRemoveKeepsItsFolder() async throws {
         try Self.run("worktree", "lock", path, in: repo)
 
-        await #expect(throws: WorktreeError.gitFailed) { try await git.delete(at: path, in: repo, branches: []) }
+        await #expect(throws: WorktreeError.gitFailed) { try await git.delete(at: path, in: repo, branches: [], unlocking: false) }
 
         #expect(FileManager.default.fileExists(atPath: "\(path)/output.bin"))
         #expect(try siblings == ["x"])
+        #expect(try await git.list(in: repo).first { $0.path == path }?.isLocked == true)
+    }
+
+    // Catches: a locked worktree that the confirmed deletion still leaves behind
+    @Test func anUnlockingDeleteRemovesALockedWorktree() async throws {
+        try Self.run("worktree", "lock", "--reason", "initializing", path, in: repo)
+
+        try await git.delete(at: path, in: repo, branches: [], unlocking: true)
+
+        #expect(!FileManager.default.fileExists(atPath: path))
+        #expect(try await git.list(in: repo).map(\.path) == [repo])
     }
 }

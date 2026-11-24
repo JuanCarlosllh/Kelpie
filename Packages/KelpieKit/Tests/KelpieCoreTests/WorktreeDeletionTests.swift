@@ -94,6 +94,14 @@ struct WorktreeDeletionTests {
         #expect(try WorktreeDeletionRequest(arguments: deletion([]).arguments).branches == [])
     }
 
+    @Test func aLockIsNoLostWorkButTheConfirmationForcesItsRemoval() {
+        let locked = WorktreeDeletion(path: path, isListed: true, mainBranch: "main", branches: [merged], isDirty: false, isLocked: true)
+
+        #expect(!locked.losesWork(deleting: [merged]))
+        #expect(locked.arguments["force"] == "true")
+        #expect(deletion([merged]).arguments["force"] == nil)
+    }
+
     @Test func aDeleteRequestNamesTheWorktreeByThePathGitReports() throws {
         #expect(try WorktreeDeletionRequest(arguments: ["worktree": "/tmp"]) == WorktreeDeletionRequest(path: "/private/tmp", branches: nil, force: false))
         #expect(try WorktreeDeletionRequest(arguments: ["worktree": path, "branches": "a  b", "force": "false"]).branches == ["a", "b"])

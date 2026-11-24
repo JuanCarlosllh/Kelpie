@@ -81,6 +81,7 @@ extension MainWindow {
                 let deletion = try await worktreeTasks.deletion(of: request.path, in: project)
                 let branches = try deletion.branches(named: request.branches)
                 guard request.force || !deletion.losesWork(deleting: branches) else { throw WorktreeError.losesWork }
+                guard request.force || !deletion.isLocked else { throw WorktreeError.locked }
                 let ending = workspace.terminals(in: .worktree(request.path))
                 try requireSafeToEnd(ending, force: request.force)
                 for terminal in ending {
@@ -88,7 +89,7 @@ extension MainWindow {
                 }
                 sync()
                 guard deletion.isListed else { return }
-                try await worktreeTasks.delete(at: request.path, in: project, branches: branches.map(\.name))
+                try await worktreeTasks.delete(at: request.path, in: project, branches: branches.map(\.name), unlocking: deletion.isLocked)
             }
         } catch {
             await refreshWorktrees(of: listing)
