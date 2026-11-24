@@ -34,13 +34,19 @@ public struct WorkerRow: Equatable, Sendable, Identifiable {
     public let waitingOn: AgentDetail?
     /// When the worker stalled, as `WorkerStall` decides.
     public let stalled: Date?
+    /// The pull requests of the worker's task with what their chips show, by number.
+    public let pullRequests: [PullRequest]
 
-    public init(worker: WorkerSnapshot, since: Date?, approval: PendingApproval? = nil, waitingOn: AgentDetail? = nil, stalled: Date? = nil) {
+    public init(
+        worker: WorkerSnapshot, since: Date?, approval: PendingApproval? = nil, waitingOn: AgentDetail? = nil, stalled: Date? = nil,
+        pullRequests: [PullRequest] = [],
+    ) {
         self.worker = worker
         self.since = since
         self.approval = approval
         self.waitingOn = waitingOn
         self.stalled = stalled
+        self.pullRequests = pullRequests
     }
 
     public var id: TerminalID {

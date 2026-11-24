@@ -65,7 +65,7 @@ extension MainWindow {
     func snapshot(of worker: OwnedWorker) -> WorkerSnapshot? {
         guard let terminal = workspace.terminal(holding: worker.session) else { return nil }
         let project = workspace.projects.first { $0.folder == worker.project }?.name ?? (worker.project as NSString).lastPathComponent
-        let branch = workspace.worktree(of: .worktree(worker.worktree))?.branch ?? worker.branch
+        let branch = branch(of: worker)
         let status = agents.live[terminal]
         return WorkerSnapshot(
             terminal: terminal, project: project, worktree: worker.worktree, branch: branch, agent: status?.state,
@@ -73,8 +73,17 @@ extension MainWindow {
             lastMessageLine: worker.lastMessage?.split(whereSeparator: \.isNewline).lazy
                 .map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty },
             approval: worker.approval?.summary, pullRequest: model.pullRequest(of: .worktree(worker.worktree)).map(WorkerPullRequest.init),
-            stalled: stall(of: worker, in: terminal) != nil,
+            pullRequests: pullRequests(of: worker).map(WorkerPullRequest.init), stalled: stall(of: worker, in: terminal) != nil,
         )
+    }
+
+    func branch(of worker: OwnedWorker) -> String {
+        workspace.worktree(of: .worktree(worker.worktree))?.branch ?? worker.branch
+    }
+
+    func pullRequests(of worker: OwnedWorker) -> [PullRequest] {
+        guard let project = workspace.projects.first(where: { $0.folder == worker.project }) else { return [] }
+        return IssuePullRequests.of(branch: branch(of: worker), in: pullRequestTasks.pullRequests(of: project.id))
     }
 
     func stall(of worker: OwnedWorker, in terminal: TerminalID, now: Date = Date()) -> Date? {
@@ -95,7 +104,7 @@ extension MainWindow {
                 let status = agents.live[snapshot.terminal]
                 return WorkerRow(
                     worker: snapshot, since: status?.since, approval: worker.approval, waitingOn: status?.waitingOn,
-                    stalled: stall(of: worker, in: snapshot.terminal),
+                    stalled: stall(of: worker, in: snapshot.terminal), pullRequests: pullRequests(of: worker),
                 )
             }
         }
@@ -119,15 +128,21 @@ extension MainWindow {
     }
 
     /// A pull request that opens is recorded, and one that turns merged also wakes the orchestrator.
+    /// Each is told once: a relaunch looks every pull request up again, as does a search that missed one for a while.
     private func noteWorkerChanges(from before: [WorkerSnapshot], to after: [WorkerSnapshot]) {
         guard let orchestration else { return }
         for worker in after {
-            guard let number = worker.pullRequest?.number, let session = workspace.session(of: worker.terminal),
-                  let earlier = before.first(where: { $0.terminal == worker.terminal }), earlier.pullRequest?.number != number else { continue }
-            orchestration.note(session, .pullRequestOpened(number, at: Date()))
+            guard let session = workspace.session(of: worker.terminal), let earlier = before.first(where: { $0.terminal == worker.terminal })
+            else { continue }
+            let known = Set(earlier.everyPullRequest.map(\.number))
+            for pullRequest in worker.everyPullRequest where !known.contains(pullRequest.number) {
+                let entry = ActivityEntry.pullRequestOpened(pullRequest.number, at: Date())
+                if !orchestration.hasNoted(entry, for: session) { orchestration.note(session, entry) }
+            }
         }
         for event in WorkerEvent.merges(from: before, to: after) {
-            guard let terminal = event.terminal, let session = workspace.session(of: terminal) else { continue }
+            guard let terminal = event.terminal, let session = workspace.session(of: terminal),
+                  let entry = ActivityEntry.event(event, lastMessage: nil, at: Date()), !orchestration.hasNoted(entry, for: session) else { continue }
             orchestration.raise(event, for: session)
         }
     }

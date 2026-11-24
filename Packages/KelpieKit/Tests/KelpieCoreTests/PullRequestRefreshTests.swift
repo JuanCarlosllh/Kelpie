@@ -42,6 +42,14 @@ struct PullRequestRefreshTests {
         #expect(refresh.isDue(branches: ["main", "feature"], now: start + .seconds(1)))
     }
 
+    @Test func aNewWorkerPrefixIsDueAtOnce() {
+        var refresh = PullRequestRefresh()
+        _ = refresh.apply([:], branches: ["main"], prefixes: ["ACME-7/"], at: start)
+
+        #expect(!refresh.isDue(branches: ["main"], prefixes: ["ACME-7/"], now: start + .seconds(1)))
+        #expect(refresh.isDue(branches: ["main"], prefixes: ["ACME-7/", "ACME-8/"], now: start + .seconds(1)))
+    }
+
     @Test func onlyPullRequestsThatReadThreadsAskForThem() {
         var refresh = PullRequestRefresh()
 

@@ -3,6 +3,8 @@ import KelpieCore
 struct PullRequestRequest {
     let project: Project
     let branches: Set<String>
+    /// The issue prefixes of the project's workers, whose other branches may hold more pull requests of their task.
+    var headPrefixes: Set<String> = []
 }
 
 @MainActor
@@ -49,13 +51,15 @@ final class PullRequestTasks {
 
     private func refresh(_ request: PullRequestRequest) async {
         let id = request.project.id
-        guard !asking.contains(id), refreshes[id, default: PullRequestRefresh()].isDue(branches: request.branches, now: .now) else { return }
+        let prefixes = request.headPrefixes
+        guard !asking.contains(id), refreshes[id, default: PullRequestRefresh()].isDue(branches: request.branches, prefixes: prefixes, now: .now)
+        else { return }
         asking.insert(id)
         defer { asking.remove(id) }
         let finder = finder
         do throws(PullRequestError) {
-            let found = try await finder.pullRequests(for: request.branches.sorted(), in: request.project.folder)
-            let needing = refreshes[id, default: PullRequestRefresh()].apply(found, branches: request.branches, at: .now)
+            let found = try await finder.pullRequests(for: request.branches.sorted(), headPrefixes: prefixes.sorted(), in: request.project.folder)
+            let needing = refreshes[id, default: PullRequestRefresh()].apply(found, branches: request.branches, prefixes: prefixes, at: .now)
             activities.keep(only: Set(refreshes.values.flatMap { $0.pullRequests.values.map(\.id) }))
             onChange?()
             guard !needing.isEmpty else { return }
@@ -63,7 +67,7 @@ final class PullRequestTasks {
             refreshes[id]?.apply(threads: threads, at: .now)
             onChange?()
         } catch {
-            let isNew = refreshes[id, default: PullRequestRefresh()].fail(error, branches: request.branches, at: .now)
+            let isNew = refreshes[id, default: PullRequestRefresh()].fail(error, branches: request.branches, prefixes: prefixes, at: .now)
             onChange?()
             guard isNew else { return }
             Log.git.error("pull requests of project \(id.rawValue, privacy: .public) not read: \(error.description, privacy: .public)")

@@ -15,6 +15,7 @@ public struct WorkerDetails: Codable, Sendable, Equatable {
     public let step: String?
     public let approval: String?
     public let pullRequest: WorkerPullRequest?
+    public let pullRequests: [WorkerPullRequest]?
     public let stalled: Bool?
 
     public init(worker: WorkerSnapshot, status: AgentStatus?, owned: OwnedWorker, now: Date) {
@@ -31,6 +32,7 @@ public struct WorkerDetails: Codable, Sendable, Equatable {
         step = owned.step
         approval = owned.approval?.summary
         pullRequest = worker.pullRequest
+        pullRequests = worker.pullRequests
         stalled = worker.stalled
     }
 

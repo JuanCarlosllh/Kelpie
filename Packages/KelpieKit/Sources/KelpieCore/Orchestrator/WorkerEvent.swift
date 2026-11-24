@@ -31,13 +31,14 @@ public struct WorkerEvent: Codable, Equatable, Sendable {
         return ([kind.rawValue] + fields).joined(separator: " ")
     }
 
-    /// A worker seen before whose pull request turns merged, also when the first lookup after a launch finds it merged.
+    /// Each pull request of a worker seen before that turns merged, also when the first lookup after a launch finds it merged.
     public static func merges(from before: [WorkerSnapshot], to after: [WorkerSnapshot]) -> [WorkerEvent] {
-        after.compactMap { worker in
-            guard let pullRequest = worker.pullRequest, pullRequest.state == WorkerPullRequest.merged,
-                  let earlier = before.first(where: { $0.terminal == worker.terminal }),
-                  earlier.pullRequest?.state != WorkerPullRequest.merged else { return nil }
-            return WorkerEvent(.merged, terminal: worker.terminal, details: ["number": String(pullRequest.number)])
+        after.flatMap { worker -> [WorkerEvent] in
+            guard let earlier = before.first(where: { $0.terminal == worker.terminal }) else { return [] }
+            let mergedBefore = Set(earlier.everyPullRequest.filter { $0.state == WorkerPullRequest.merged }.map(\.number))
+            return worker.everyPullRequest.filter { $0.state == WorkerPullRequest.merged && !mergedBefore.contains($0.number) }.map {
+                WorkerEvent(.merged, terminal: worker.terminal, details: ["number": String($0.number)])
+            }
         }
     }
 

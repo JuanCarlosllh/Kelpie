@@ -2,10 +2,17 @@ import Foundation
 import KelpieCore
 
 enum PullRequestResponse {
-    static func decode(_ output: String, branches: [String]) throws(PullRequestError) -> [String: PullRequest] {
-        let envelope: Envelope<RepositoryData> = try parse(output)
-        guard let repository = envelope.data?.repository else { throw .failed }
+    /// A branch asked by name keeps the answer of its own field, and a search finds only heads that start with its prefix.
+    static func decode(_ output: String, branches: [String], headPrefixes: [String] = []) throws(PullRequestError) -> [String: PullRequest] {
+        let envelope: Envelope<QueryData> = try parse(output)
+        guard let data = envelope.data, let repository = data.repository else { throw .failed }
         var found: [String: PullRequest] = [:]
+        for (index, prefix) in headPrefixes.enumerated() {
+            let hits = (data.searches["s\(index)"]?.nodes ?? []).compactMap(\.found).filter { $0.head.hasPrefix(prefix) }
+            for (head, members) in Dictionary(grouping: hits, by: \.head) {
+                found[head] = PullRequest.current(of: members.map(\.pullRequest))
+            }
+        }
         for (index, branch) in branches.enumerated() {
             let candidates = repository["b\(index)"]?.nodes.compactMap(\.pullRequest) ?? []
             found[branch] = PullRequest.current(of: candidates)
@@ -52,8 +59,49 @@ struct Nodes<Node: Decodable>: Decodable {
     let nodes: [Node]
 }
 
-private struct RepositoryData: Decodable {
+private struct QueryData: Decodable {
     let repository: [String: Nodes<PullRequestNode>]?
+    let searches: [String: Nodes<SearchHit>]
+
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: FieldKey.self)
+        repository = try container.decodeIfPresent([String: Nodes<PullRequestNode>].self, forKey: FieldKey("repository"))
+        searches = container.allKeys.filter { $0.stringValue != "repository" }.reduce(into: [:]) { searches, key in
+            searches[key.stringValue] = try? container.decode(Nodes<SearchHit>.self, forKey: key)
+        }
+    }
+}
+
+private struct FieldKey: CodingKey {
+    let stringValue: String
+    let intValue: Int? = nil
+
+    init(_ stringValue: String) {
+        self.stringValue = stringValue
+    }
+
+    init?(stringValue: String) {
+        self.init(stringValue)
+    }
+
+    init?(intValue _: Int) {
+        nil
+    }
+}
+
+/// A search may answer a node of another type, which decodes as nothing instead of failing the whole reply.
+private struct SearchHit: Decodable {
+    let found: (head: String, pullRequest: PullRequest)?
+
+    private enum CodingKeys: String, CodingKey {
+        case headRefName
+    }
+
+    init(from decoder: any Decoder) throws {
+        let head = try? decoder.container(keyedBy: CodingKeys.self).decode(String.self, forKey: .headRefName)
+        let pullRequest = (try? PullRequestNode(from: decoder))?.pullRequest
+        found = if let head, let pullRequest { (head, pullRequest) } else { nil }
+    }
 }
 
 /// Raw strings, so a value GitHub adds later takes a fallback that never reads as shipped or ready.

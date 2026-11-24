@@ -30,7 +30,7 @@ Each line is the event's kind, then `terminal=<N>` for a worker's event, then de
 | `question terminal=N options=K wait=W` | The worker waits on a question with K options. The user sees it too. | `kelpie worker questions`, then answer with `--wait W` if the choice is clear, else leave it to the user. |
 | `approval terminal=N decision=granted` | The user granted the approval, maybe with a `note`. | Send the worker its next step, with the note. |
 | `approval terminal=N decision=refused` | The user refused it, maybe with a `note` that says why. | Tell the worker what to change, or ask the user. Ask for the approval again when it is ready. |
-| `merged terminal=N number=P` | Pull request P of the worker's branch is merged. | Send the worker its next pull request if its task has more. Once its whole task is merged, `kelpie worker remove N` and move its issue to done. |
+| `merged terminal=N number=P` | Pull request P of the worker's task is merged. | Send the worker its next pull request if its task has more. Once its whole task is merged, `kelpie worker remove N` and move its issue to done. |
 | `handover terminal=N workflow=W` | The user started worker N from Kelpie's form and handed it to you. It already runs its starting prompt. | Load the `workflows:W` skill, record the step the worker is in, and take it through the workflow. Without `workflow`, follow the worker and tell the user when its task is done. |
 | `clone decision=granted project=P url=U` | The user cloned the repository as project P. | Start the worker that needed it in project P. |
 | `clone decision=refused url=U` | The user does not want the repository cloned. | Ask the user how to go on with the task that needed it. |
@@ -61,6 +61,7 @@ kelpie worker show <terminal>
 - **`waiting`** means the worker asks something. You may answer a question with options. Everything else, permission prompts included, is the user's to answer in Kelpie's Control Panel or the worker's terminal.
 - **`lastMessage`** is what the worker said at the end of its last finished turn, at `finished`. An interrupted turn leaves the message of the turn before.
 - **`pullRequest`** is the pull request of the worker's branch as Kelpie last saw it. Its `state` is `open`, `merged` or `closed`. Its `checks` are `success`, `pending`, `failure`, `error` or `expected`, and missing without CI.
+- **`pullRequests`** lists every pull request of the task, the branch's included: those whose branch starts with the same issue key, such as `ACME-12/`.
 - **`approval`** is the summary of an approval that still waits for the user.
 - **`stalled`** is `true` while the worker's turn ended and nothing you did moved it on. The user sees it under Needs You.
 

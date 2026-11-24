@@ -12,13 +12,15 @@ public struct WorkerSnapshot: Codable, Sendable, Equatable {
     public let lastMessageLine: String?
     public let approval: String?
     public let pullRequest: WorkerPullRequest?
+    /// Every pull request of the worker's task, as `IssuePullRequests` finds them, and missing while it has none.
+    public let pullRequests: [WorkerPullRequest]?
     /// True while the worker is stalled, and missing otherwise.
     public let stalled: Bool?
 
     public init(
         terminal: TerminalID, project: String, worktree: String, branch: String, agent: AgentState?, since: String? = nil,
         workflow: String? = nil, step: String? = nil, lastMessageLine: String? = nil, approval: String? = nil,
-        pullRequest: WorkerPullRequest? = nil, stalled: Bool? = nil,
+        pullRequest: WorkerPullRequest? = nil, pullRequests: [WorkerPullRequest] = [], stalled: Bool? = nil,
     ) {
         self.terminal = terminal
         self.project = project
@@ -31,7 +33,13 @@ public struct WorkerSnapshot: Codable, Sendable, Equatable {
         self.lastMessageLine = lastMessageLine
         self.approval = approval
         self.pullRequest = pullRequest
+        self.pullRequests = pullRequests.isEmpty ? nil : pullRequests
         self.stalled = stalled == true ? true : nil
+    }
+
+    /// A snapshot made before the task's other pull requests were known still counts its branch's.
+    public var everyPullRequest: [WorkerPullRequest] {
+        pullRequests ?? pullRequest.map { [$0] } ?? []
     }
 }
 

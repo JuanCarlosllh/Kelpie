@@ -181,7 +181,7 @@ public enum AppCommands {
         }
         registry.register(.openPullRequest) { arguments in
             let target = try PullRequestItem.target(in: arguments)
-            try window.openPullRequest(of: target.space, item: target.item)
+            try window.openPullRequest(of: target.space, number: target.number, item: target.item)
         }
         registry.register(.previewPullRequest) { arguments in
             try window.togglePullRequestCard(of: arguments.isEmpty ? nil : Space.target(in: arguments))

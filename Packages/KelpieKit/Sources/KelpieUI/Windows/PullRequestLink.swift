@@ -4,16 +4,22 @@ import KelpieEditor
 
 enum PullRequestLink {
     /// A check, thread or comment opens only from the activity Kelpie fetched, so the socket never opens a URL it was handed.
+    /// A number opens only a pull request of the space's task, as `IssuePullRequests` finds them.
     static func url(
         of space: Space,
+        number: Int? = nil,
         item: PullRequestItem = .page,
         in workspace: Workspace,
         activities: PullRequestActivityRefresh = PullRequestActivityRefresh(),
         pullRequests: (ProjectID) -> [String: PullRequest],
     ) throws(CommandError) -> URL {
-        guard let project = workspace.project(of: space), let branch = workspace.worktree(of: space)?.branch,
-              let pullRequest = pullRequests(project)[branch], let url = pullRequest.webURL
+        guard let project = workspace.project(of: space), let branch = workspace.worktree(of: space)?.branch
         else { throw .invalidArguments("no pull request for this space") }
+        let known = pullRequests(project)
+        let found = number.map { number in IssuePullRequests.of(branch: branch, in: known).first { $0.number == number } } ?? known[branch]
+        guard let pullRequest = found, let url = pullRequest.webURL else {
+            throw .invalidArguments(number.map { "no pull request #\($0) for this space" } ?? "no pull request for this space")
+        }
         let activity = activities.activities[pullRequest.id]
         switch item {
         case .page:

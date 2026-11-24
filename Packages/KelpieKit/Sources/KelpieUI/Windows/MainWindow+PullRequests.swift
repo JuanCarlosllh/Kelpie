@@ -3,10 +3,13 @@ import KelpieCore
 
 extension MainWindow {
     /// Asks for the branch of each project's base and worktrees. A detached checkout has no pull request.
+    /// A worker's task may open more pull requests from other branches, so its issue prefix is searched too.
     func refreshPullRequests(of ids: [ProjectID]? = nil) async {
+        let workers = orchestration?.roster.workers ?? []
         let requests = workspace.projects.filter { ids?.contains($0.id) ?? true }.map { project in
             let checkouts = (workspace.base(of: project.id).map { [$0] } ?? []) + ownedWorktrees(of: project.id)
-            return PullRequestRequest(project: project, branches: Set(checkouts.compactMap(\.branch)))
+            let prefixes = workers.filter { $0.project == project.folder }.compactMap { IssuePullRequests.prefix(of: branch(of: $0)) }
+            return PullRequestRequest(project: project, branches: Set(checkouts.compactMap(\.branch)), headPrefixes: Set(prefixes))
         }
         await pullRequestTasks.refresh(requests)
     }
@@ -37,9 +40,10 @@ extension MainWindow {
         try model.pullRequestCard.toggle(space ?? workspace.selected)
     }
 
-    func openPullRequest(of space: Space?, item: PullRequestItem) throws(CommandError) {
+    func openPullRequest(of space: Space?, number: Int? = nil, item: PullRequestItem) throws(CommandError) {
         let url = try PullRequestLink.url(
             of: space ?? workspace.selected,
+            number: number,
             item: item,
             in: workspace,
             activities: pullRequestTasks.activities,
