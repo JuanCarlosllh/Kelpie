@@ -10,8 +10,11 @@ struct WorktreeDeletionText: Equatable {
     init(_ deletion: WorktreeDeletion, terminals: Int, running: [CloseRisk] = []) {
         name = deletion.path.split(separator: "/").last.map(String.init) ?? deletion.path
         message = "Delete the worktree “\(name)”?"
-        defaultsToCancel = deletion.losesWork(deleting: deletion.branches)
+        defaultsToCancel = deletion.isLocked || deletion.losesWork(deleting: deletion.branches)
         var details = [Self.deleted(deletion)]
+        if deletion.isLocked {
+            details.append("Git has locked this worktree. Kelpie unlocks it before it deletes it.")
+        }
         let unmerged = deletion.branches.filter { !$0.isMerged }.map(\.name)
         if !unmerged.isEmpty {
             let (verb, owner) = unmerged.count == 1 ? ("is", "Its") : ("are", "Their")

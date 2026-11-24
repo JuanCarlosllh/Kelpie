@@ -108,10 +108,12 @@ extension MainWindow {
                 )
             }
         }
-        noteWorkerChanges(from: model.workerRows.map(\.worker), to: rows.map(\.worker))
+        let before = model.workerRows.map(\.worker)
+        // Noting a change saves, and the save syncs again, so the new rows must be in place first.
+        if model.workerRows != rows { model.workerRows = rows }
+        noteWorkerChanges(from: before, to: rows.map(\.worker))
         raiseStalls(in: rows)
         watchStalls()
-        if model.workerRows != rows { model.workerRows = rows }
         forgetGonePreview()
         syncOrchestratorActivity()
         let clones = orchestration?.cloneRequests ?? []

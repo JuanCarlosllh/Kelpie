@@ -66,7 +66,6 @@ public final class GitWorktrees: WorktreeManaging {
         guard let worktree = try await list(in: folder).first(where: { $0.path == path }) else {
             return WorktreeDeletion(path: path, isListed: false, mainBranch: main, branches: [], isDirty: false)
         }
-        guard !worktree.isLocked else { throw .locked }
         let exists = Folder.exists(path)
         let local = try await localBranches(in: folder)
         let names = try await WorktreeBranches.used(
@@ -83,11 +82,18 @@ public final class GitWorktrees: WorktreeManaging {
         }
         let isDirty = exists ? try await !read(["-C", path, "status", "--porcelain"]).isEmpty : false
         let hasDetachedWork = worktree.branch == nil ? try await holdsLoneWork(worktree.head, besides: names, bases: bases, in: folder) : false
-        return WorktreeDeletion(path: path, isListed: true, mainBranch: main, branches: branches, isDirty: isDirty, hasDetachedWork: hasDetachedWork)
+        return WorktreeDeletion(
+            path: path, isListed: true, mainBranch: main, branches: branches, isDirty: isDirty, hasDetachedWork: hasDetachedWork, isLocked: worktree.isLocked,
+        )
     }
 
     /// A killed remove leaves a half deleted folder, so it has no timeout. A branch is deleted only once its worktree is gone.
-    public func delete(at path: String, in folder: String, branches: [String]) async throws(WorktreeError) {
+    /// Git finds the worktree to unlock by its folder, so the unlock runs before the folder moves aside.
+    public func delete(at path: String, in folder: String, branches: [String], unlocking: Bool) async throws(WorktreeError) {
+        if unlocking {
+            let unlocked = try await git(["-C", folder, "worktree", "unlock", "--", path], timeout: Self.readTimeout)
+            guard unlocked.status == 0 else { throw .gitFailed }
+        }
         let aside = Self.movedAside(path)
         do throws(WorktreeError) {
             let removed = try await git(["-C", folder, "worktree", "remove", "--force", "--", path], timeout: nil)

@@ -3,7 +3,7 @@ public protocol WorktreeManaging: Sendable {
     /// A start on origin is fetched first. A failed fetch starts at the last fetched commit.
     func add(at path: String, start: WorktreeStart, checkout: WorktreeCheckout, in folder: String) async throws(WorktreeError) -> WorktreeAddition
     func deletion(of path: String, in folder: String) async throws(WorktreeError) -> WorktreeDeletion
-    func delete(at path: String, in folder: String, branches: [String]) async throws(WorktreeError)
+    func delete(at path: String, in folder: String, branches: [String], unlocking: Bool) async throws(WorktreeError)
     /// Brings origin's main up to date, so a pull request merged on the remote counts as merged. Returns false when it could not.
     func fetchMain(in folder: String) async -> Bool
     func fetch(_ branch: String, in folder: String) async -> Bool
@@ -43,7 +43,7 @@ public enum WorktreeError: Error, Equatable, CustomStringConvertible {
         case .busy: "git is changing the worktrees of this project"
         case .gitFailed: "git failed, see scripts/logs.sh"
         case .timedOut: "git did not answer in time, see scripts/logs.sh"
-        case .locked: "the worktree is locked, run git worktree unlock first"
+        case .locked: "the worktree is locked, pass force=true to unlock and delete it"
         case .losesWork: "the worktree has uncommitted changes or unmerged branches, pass force=true to delete them"
         case .branchesKept: "the worktree was deleted, but git kept a branch, see scripts/logs.sh"
         case .invalidBranch: "the name is not a valid git branch name"

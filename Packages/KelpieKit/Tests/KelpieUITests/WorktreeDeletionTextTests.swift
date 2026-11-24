@@ -11,6 +11,7 @@ struct WorktreeDeletionTextTests {
         isDirty: Bool = false,
         isListed: Bool = true,
         hasDetachedWork: Bool = false,
+        isLocked: Bool = false,
         terminals: Int = 0,
         running: [CloseRisk] = [],
     ) -> WorktreeDeletionText {
@@ -22,6 +23,7 @@ struct WorktreeDeletionTextTests {
                 branches: branches,
                 isDirty: isDirty,
                 hasDetachedWork: hasDetachedWork,
+                isLocked: isLocked,
             ),
             terminals: terminals,
             running: running,
@@ -73,6 +75,17 @@ struct WorktreeDeletionTextTests {
             "Kelpie deletes its folder and 1 branch: feat-a.",
             "Its detached HEAD holds commits that are not in master. They will be lost.",
         ])
+    }
+
+    @Test func aLockedWorktreeWarnsThatKelpieUnlocksItAndReturnCancels() {
+        let locked = text([merged], isLocked: true, terminals: 1)
+
+        #expect(locked.details == [
+            "Kelpie deletes its folder and 1 branch: feat-a.",
+            "Git has locked this worktree. Kelpie unlocks it before it deletes it.",
+            "Its terminal will close.",
+        ])
+        #expect(locked.defaultsToCancel)
     }
 
     @Test func returnCancelsExactlyWhenWorkWouldBeLost() {
