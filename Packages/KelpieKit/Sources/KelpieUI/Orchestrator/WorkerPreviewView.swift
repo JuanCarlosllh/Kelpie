@@ -44,7 +44,7 @@ struct WorkerPreviewView: View {
                                 .id(approval.raised)
                         }
                         PreviewPromptSlot(prompt: worker.prompt, model: model)
-                        ActivityTimeline(entries: worker.activity)
+                        ActivityTimeline(entries: worker.activity).id(worker.terminal)
                     } else if tab == .conversation {
                         if let session = model.conversations[worker.terminal] {
                             ConversationView(model: model, session: session, place: .preview)
@@ -159,7 +159,7 @@ struct PreviewPromptSlot: View {
     }
 }
 
-/// Newest at the bottom, as a conversation reads, with each actor in a colour of its own.
+/// Newest at the top, under a mark for each day, with each actor in a colour of its own.
 struct ActivityTimeline: View {
     let entries: [ActivityEntry]
 
@@ -170,27 +170,59 @@ struct ActivityTimeline: View {
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 0) {
-                        ForEach(Array(entries.enumerated()), id: \.offset) { index, entry in
-                            row(entry, isLast: index == entries.count - 1).id(index)
+            let days = entries.newestFirstByDay(in: .current)
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    ForEach(days, id: \.start) { day in
+                        VStack(alignment: .leading, spacing: 0) {
+                            dayMark(day.start, isFirst: day.start == days.first?.start)
+                            ForEach(Array(day.entries.enumerated()), id: \.offset) { index, entry in
+                                row(entry, isLast: day.start == days.last?.start && index == day.entries.count - 1)
+                            }
                         }
                     }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 12)
                 }
-                .onAppear { proxy.scrollTo(entries.count - 1, anchor: .bottom) }
-                .onChange(of: entries.count) { proxy.scrollTo(entries.count - 1, anchor: .bottom) }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 12)
             }
         }
+    }
+
+    private func dayMark(_ day: Date, isFirst: Bool) -> some View {
+        HStack(spacing: 10) {
+            VStack(spacing: 0) {
+                rail.opacity(isFirst ? 0 : 1)
+                Circle().strokeBorder(Color.secondary, lineWidth: 1.5).frame(width: 10, height: 10)
+                rail
+            }
+            .frame(width: 10)
+            Text(Self.title(of: day))
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .padding(.vertical, 8)
+            Rectangle().fill(Color.primary.opacity(0.12)).frame(height: 1)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    private static func title(of day: Date) -> String {
+        let calendar = Calendar.current
+        if calendar.isDateInToday(day) { return "Today" }
+        if calendar.isDateInYesterday(day) { return "Yesterday" }
+        let date = Date.FormatStyle.dateTime.weekday(.wide).day().month(.wide)
+        return day.formatted(calendar.isDate(day, equalTo: .now, toGranularity: .year) ? date : date.year())
+    }
+
+    private var rail: some View {
+        Rectangle().fill(Color.primary.opacity(0.12)).frame(width: 1).frame(maxHeight: .infinity)
     }
 
     private func row(_ entry: ActivityEntry, isLast: Bool) -> some View {
         HStack(alignment: .top, spacing: 10) {
             VStack(spacing: 0) {
                 Circle().fill(entry.actor.tint).frame(width: 8, height: 8).padding(.top, 4)
-                if !isLast { Rectangle().fill(Color.primary.opacity(0.12)).frame(width: 1).frame(maxHeight: .infinity) }
+                if !isLast { rail }
             }
             .frame(width: 10)
             VStack(alignment: .leading, spacing: 2) {
