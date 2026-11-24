@@ -121,9 +121,29 @@ public struct ActivityEntry: Codable, Equatable, Sendable {
     }
 }
 
+/// The entries of one calendar day, newest first.
+public struct ActivityDay: Equatable, Sendable {
+    public let start: Date
+    public internal(set) var entries: [ActivityEntry]
+}
+
 public extension [ActivityEntry] {
     mutating func append(_ entry: ActivityEntry, keepingAtMost limit: Int) {
         append(entry)
         if count > limit { removeFirst(count - limit) }
+    }
+
+    /// Entries are appended as they happen, so reversing them puts the newest first.
+    func newestFirstByDay(in calendar: Calendar) -> [ActivityDay] {
+        var days: [ActivityDay] = []
+        for entry in reversed() {
+            let start = calendar.startOfDay(for: entry.time)
+            if days.last?.start == start {
+                days[days.count - 1].entries.append(entry)
+            } else {
+                days.append(ActivityDay(start: start, entries: [entry]))
+            }
+        }
+        return days
     }
 }

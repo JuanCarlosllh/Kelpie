@@ -22,6 +22,23 @@ struct ActivityEntryTests {
         #expect(entries.last?.line == "\(ActivityEntry.limit + 4)")
     }
 
+    @Test func theNewestDayComesFirstWithItsNewestEntryOnTop() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        let morning = Date(timeIntervalSince1970: 1_762_850_000)
+        let nextDay = morning.addingTimeInterval(24 * 3600)
+        let entries = [
+            ActivityEntry(actor: .worker, line: "a", at: morning),
+            ActivityEntry(actor: .worker, line: "b", at: morning.addingTimeInterval(12 * 3600)),
+            ActivityEntry(actor: .worker, line: "c", at: nextDay),
+        ]
+
+        let days = entries.newestFirstByDay(in: calendar)
+
+        #expect(days.map { $0.entries.map(\.line) } == [["c"], ["b", "a"]])
+        #expect(days.map(\.start) == [calendar.startOfDay(for: nextDay), calendar.startOfDay(for: morning)])
+    }
+
     @Test func aFinishedTurnKeepsTheFirstLineOfTheLastMessage() {
         #expect(entry(WorkerEvent(.turnFinished, terminal: terminal), lastMessage: "\n  Plan ready.\nMore") == ["worker", "Finished its turn", "Plan ready."])
         #expect(entry(WorkerEvent(.turnFinished, terminal: terminal)) == ["worker", "Finished its turn", "-"])
