@@ -21,6 +21,29 @@ struct WorkerEventsTests {
         #expect(WorkerEvent.merges(from: after, to: after).isEmpty)
     }
 
+    @Test func eachPullRequestOfATaskThatTurnsMergedWakesTheOrchestrator() {
+        func task(_ states: [Int: String]) -> WorkerSnapshot {
+            let pullRequests = states.keys.sorted().map { WorkerPullRequest(
+                number: $0,
+                url: "https://github.com/acme/app/pull/\($0)",
+                state: states[$0]!,
+                checks: nil,
+            ) }
+            return WorkerSnapshot(
+                terminal: TerminalID(rawValue: 3),
+                project: "app",
+                worktree: "/w",
+                branch: "ACME-7/a",
+                agent: .done,
+                pullRequests: pullRequests,
+            )
+        }
+        let before = task([1: "merged", 2: "open", 3: "open"])
+        let after = task([1: "merged", 2: "merged", 3: "open", 4: "merged"])
+
+        #expect(WorkerEvent.merges(from: [before], to: [after]).map(\.line) == ["merged terminal=3 number=2", "merged terminal=3 number=4"])
+    }
+
     /// A wait that just returned is about to wake the orchestrator, so its turn may end until it starts the next one.
     @Test func aRunningWaitOrOneThatJustAnsweredListens() async {
         let events = WorkerEvents()

@@ -65,7 +65,7 @@ struct WorkerRowView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             opener
-            WorkerChips(space: space, model: model)
+            WorkerChips(space: space, pullRequests: row.pullRequests, model: model)
             if let waitingOn = row.waitingOn {
                 WaitingLine(.question(waitingOn)) { model.previewWorker(row.id, tab: .activity) }
             }

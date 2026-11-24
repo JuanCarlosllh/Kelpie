@@ -11,8 +11,11 @@ struct WorkerRowMenuTests {
         key: JiraIssueKey("ACME-7")!, summary: "Fix login", typeName: "Bug", typeIcon: nil, status: "In Progress", category: .inProgress,
     )
 
-    private func worker() -> WorkerSnapshot {
-        WorkerSnapshot(terminal: TerminalID(rawValue: 3), project: "app", worktree: checkout.path, branch: "ACME-7-fix-login", agent: .running)
+    private func worker(pullRequests: [Int] = []) -> WorkerSnapshot {
+        let found = pullRequests.map { WorkerPullRequest(number: $0, url: "https://github.com/acme/app/pull/\($0)", state: "open", checks: nil) }
+        return WorkerSnapshot(
+            terminal: TerminalID(rawValue: 3), project: "app", worktree: checkout.path, branch: "ACME-7-fix-login", agent: .running, pullRequests: found,
+        )
     }
 
     @Test func aWorkerWithAnIssueAndAPullRequestOffersThemAll() {
@@ -23,13 +26,24 @@ struct WorkerRowMenuTests {
         model.repositories = [ProjectID(rawValue: 1): RepositoryRows(base: base, worktrees: [row])]
         let space = Space.worktree(checkout.path).argument
 
-        #expect(model.menu(for: worker()) == [
+        #expect(model.menu(for: worker(pullRequests: [42])) == [
             WorkerRowMenuItem(title: "Copy Branch", action: .copy("ACME-7-fix-login")),
             WorkerRowMenuItem(title: "Copy Issue Key", action: .copy("ACME-7")),
             WorkerRowMenuItem(title: "Open Jira Issue ACME-7", action: .run(.openJiraIssue, ["space": space])),
-            WorkerRowMenuItem(title: "Open Pull Request #42", action: .run(.openPullRequest, ["space": space])),
+            WorkerRowMenuItem(title: "Open Pull Request #42", action: .run(.openPullRequest, ["space": space, "number": "42"])),
             WorkerRowMenuItem(title: "Show Worktree", action: .run(.selectTerminal, ["terminal": "3"])),
         ])
+    }
+
+    @Test func aWorkerWhoseTaskOpenedSeveralPullRequestsOffersEachOne() {
+        let model = WorkspaceModel()
+        model.repositories = [ProjectID(rawValue: 1): RepositoryRows(base: base, worktrees: [WorktreeRow(checkout, isMissing: false)])]
+        let space = Space.worktree(checkout.path).argument
+
+        #expect(model.menu(for: worker(pullRequests: [42, 43])).map(\.title) == [
+            "Copy Branch", "Open Pull Request #42", "Open Pull Request #43", "Show Worktree",
+        ])
+        #expect(model.menu(for: worker(pullRequests: [42, 43]))[2].action == .run(.openPullRequest, ["space": space, "number": "43"]))
     }
 
     @Test func aWorkerWithoutAnIssueOrAPullRequestCopiesItsBranchAndShowsItsWorktree() {

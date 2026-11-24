@@ -83,6 +83,34 @@ struct GitHubWireTests {
         #expect(arguments.contains("owner=acme") && arguments.contains("name=widget"))
     }
 
+    @Test func aHeadPrefixTravelsAsASearchVariable() throws {
+        let arguments = PullRequestQuery.arguments(repository: GitHubRepository(owner: "acme", name: "widget"), branches: ["x"], headPrefixes: ["ACME-7/"])
+        let document = try #require(arguments.first { $0.hasPrefix("query=") })
+
+        #expect(document.contains("s0: search(query: $s0, type: ISSUE, first: 50)"))
+        #expect(document.contains("... on PullRequest { headRefName "))
+        #expect(!document.contains("ACME-7"))
+        #expect(Array(arguments.suffix(4)) == ["-f", "b0=x", "-f", "s0=repo:acme/widget is:pr head:ACME-7/ sort:created-desc"])
+    }
+
+    @Test func aSearchFindsTheHeadsThatStartWithItsPrefixAndTheBranchesKeepTheirOwnAnswer() throws {
+        func hit(_ head: String, _ node: String) -> String {
+            #"{"headRefName":"\#(head)",\#(node.dropFirst())"#
+        }
+        let hits = [
+            hit("ACME-7/fix", Self.node(id: "PR_99", number: 99)),
+            hit("ACME-7/revert", Self.node(id: "PR_13", number: 13, state: "MERGED")),
+            hit("ACME-70/other", Self.node(id: "PR_20", number: 20)),
+            "{}",
+        ]
+        let response = #"{"data":{"repository":{"b0":{"nodes":[\#(Self.node(id: "PR_12", number: 12))]}},"s0":{"nodes":[\#(hits.joined(separator: ","))]}}}"#
+
+        let found = try PullRequestResponse.decode(response, branches: ["ACME-7/fix"], headPrefixes: ["ACME-7/"])
+
+        #expect(found.mapValues(\.number) == ["ACME-7/fix": 12, "ACME-7/revert": 13])
+        #expect(found["ACME-7/revert"]?.status == .merged)
+    }
+
     @Test func threadIDsTravelAsAnArrayVariable() {
         let arguments = PullRequestQuery.threadArguments(ids: ["PR_1", "PR_2"])
 

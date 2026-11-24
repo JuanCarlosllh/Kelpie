@@ -29,6 +29,16 @@ struct PullRequestLinkTests {
         #expect(url.absoluteString == "https://github.com/acme/app/pull/7")
     }
 
+    @Test func aNumberOpensAnotherPullRequestOfTheTask() throws {
+        let found = ["ACME-1/feature": pullRequest(7), "ACME-1/revert": pullRequest(8), "ACME-2/other": pullRequest(9)]
+        let url = try PullRequestLink.url(of: .worktree(feature), number: 8, in: workspace) { $0 == app ? found : [:] }
+
+        #expect(url.absoluteString == "https://github.com/acme/app/pull/8")
+        #expect(throws: CommandError.invalidArguments("no pull request #9 for this space")) {
+            try PullRequestLink.url(of: .worktree(feature), number: 9, in: workspace) { $0 == app ? found : [:] }
+        }
+    }
+
     @Test func aProjectOpensThePullRequestOfItsBaseBranch() throws {
         let url = try link(.project(app), found: ["main": pullRequest(1)])
 

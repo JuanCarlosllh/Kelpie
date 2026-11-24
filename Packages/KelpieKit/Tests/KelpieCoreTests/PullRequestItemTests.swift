@@ -45,6 +45,18 @@ struct PullRequestItemTests {
         #expect(throws: CommandError.invalidArguments("link needs a URL")) { try PullRequestItem.target(in: ["comment": "IC_1", "link": ""]) }
     }
 
+    @Test func aNumberPicksAnotherPullRequestOfTheTask() throws {
+        let target = try PullRequestItem.target(in: ["space": "scratchpad", "number": "2129"])
+
+        #expect(target.number == 2129 && target.item == .page)
+        #expect(try PullRequestItem.target(in: [:]).number == nil)
+    }
+
+    @Test(arguments: ["", "0", "-3", "#12", "twelve"])
+    func aNumberThatIsNoPullRequestNumberFails(number: String) {
+        #expect(throws: CommandError.invalidArguments("number needs a pull request number")) { try PullRequestItem.target(in: ["number": number]) }
+    }
+
     @Test func anUnknownArgumentFails() {
         #expect(throws: CommandError.invalidArguments("unknown argument url")) {
             try PullRequestItem.target(in: ["url": "https://example.com"])

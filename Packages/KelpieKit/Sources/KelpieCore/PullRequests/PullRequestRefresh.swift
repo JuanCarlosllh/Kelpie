@@ -5,7 +5,7 @@ public struct PullRequestRefresh: Sendable {
     public static let threadAge: Duration = .seconds(300)
 
     public private(set) var pullRequests: [String: PullRequest] = [:]
-    private var asked: (branches: Set<String>, at: ContinuousClock.Instant)?
+    private var asked: Asked?
     private var threadsRead: [String: ContinuousClock.Instant] = [:]
     private var error: PullRequestError?
 
@@ -19,13 +19,15 @@ public struct PullRequestRefresh: Sendable {
         asked?.branches.contains(branch) ?? false
     }
 
-    public func isDue(branches: Set<String>, now: ContinuousClock.Instant) -> Bool {
+    public func isDue(branches: Set<String>, prefixes: Set<String> = [], now: ContinuousClock.Instant) -> Bool {
         guard let asked else { return true }
-        return asked.branches != branches || now - asked.at >= Self.minimumAge
+        return asked.branches != branches || asked.prefixes != prefixes || now - asked.time >= Self.minimumAge
     }
 
     /// Returns the IDs whose review threads must be read, sorted.
-    public mutating func apply(_ found: [String: PullRequest], branches: Set<String>, at now: ContinuousClock.Instant) -> [String] {
+    public mutating func apply(
+        _ found: [String: PullRequest], branches: Set<String>, prefixes: Set<String> = [], at now: ContinuousClock.Instant,
+    ) -> [String] {
         var next = found
         var needing: [String] = []
         for (branch, pullRequest) in found where pullRequest.needsThreads {
@@ -38,7 +40,7 @@ public struct PullRequestRefresh: Sendable {
         let ids = Set(next.values.map(\.id))
         threadsRead = threadsRead.filter { ids.contains($0.key) }
         pullRequests = next
-        asked = (branches, now)
+        asked = Asked(branches: branches, prefixes: prefixes, time: now)
         error = nil
         return needing.sorted()
     }
@@ -52,10 +54,16 @@ public struct PullRequestRefresh: Sendable {
     }
 
     /// Keeps the last results. Returns true when the error is new, so it is logged once.
-    public mutating func fail(_ error: PullRequestError, branches: Set<String>, at now: ContinuousClock.Instant) -> Bool {
-        asked = (branches, now)
+    public mutating func fail(_ error: PullRequestError, branches: Set<String>, prefixes: Set<String> = [], at now: ContinuousClock.Instant) -> Bool {
+        asked = Asked(branches: branches, prefixes: prefixes, time: now)
         defer { self.error = error }
         return self.error != error
+    }
+
+    private struct Asked {
+        let branches: Set<String>
+        let prefixes: Set<String>
+        let time: ContinuousClock.Instant
     }
 
     private func carriedThreads(of pullRequest: PullRequest, previous: PullRequest?, now: ContinuousClock.Instant) -> ReviewThreadTally? {

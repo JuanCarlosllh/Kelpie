@@ -75,6 +75,10 @@ final class Orchestration {
         if roster.note(session, entry) { saved() }
     }
 
+    func hasNoted(_ entry: ActivityEntry, for session: SessionID) -> Bool {
+        roster.worker(session)?.activity?.contains { $0.actor == entry.actor && $0.line == entry.line } ?? false
+    }
+
     func noteOrchestrator(_ entry: ActivityEntry) {
         activity.append(entry, keepingAtMost: ActivityEntry.limit)
         store.saveActivity(activity)

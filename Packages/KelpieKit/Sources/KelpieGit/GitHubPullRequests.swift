@@ -17,10 +17,12 @@ public final class GitHubPullRequests: PullRequestFinding {
         self.environment = environment
     }
 
-    public func pullRequests(for branches: [String], in folder: String) async throws(PullRequestError) -> [String: PullRequest] {
+    public func pullRequests(
+        for branches: [String], headPrefixes: [String], in folder: String,
+    ) async throws(PullRequestError) -> [String: PullRequest] {
         guard !branches.isEmpty, let repository = try await origin(of: folder) else { return [:] }
-        let output = try await gh(PullRequestQuery.arguments(repository: repository, branches: branches))
-        return try PullRequestResponse.decode(output, branches: branches)
+        let output = try await gh(PullRequestQuery.arguments(repository: repository, branches: branches, headPrefixes: headPrefixes))
+        return try PullRequestResponse.decode(output, branches: branches, headPrefixes: headPrefixes)
     }
 
     public func threads(of ids: [String]) async throws(PullRequestError) -> [String: ReviewThreadTally] {
