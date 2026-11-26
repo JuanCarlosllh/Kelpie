@@ -183,6 +183,19 @@ struct ReplyLayoutTests {
         #expect(layouts.layout(of: Self.reply("r2", "Nothing linked here."), width: 500, context: after, isOpen: false) !== kept)
     }
 
+    @Test func toolsShowTheSymbolsOfTheirKindsFoldedAndOneBeforeEachLineOpen() throws {
+        let calls = ["Bash", "Read", "Bash", "Edit", "Grep"].map { ToolCall(name: $0, input: ["command": "make test"]) }
+
+        let folded = ToolsBox(calls, isOpen: false, width: 500)
+        let open = ToolsBox(calls, isOpen: true, width: 500)
+
+        #expect(folded.symbols == ["terminal", "doc.text", "pencil"])
+        let lines = try #require(open.lines)
+        let text = try #require(lines.view(of: lines.pages[0]).textStorage)
+        #expect((text.attribute(.replyChip, at: 0, effectiveRange: nil) as? ReplyChip)?.symbol == "terminal")
+        #expect(text.string.hasPrefix("\u{202F}Bash  make test\n"))
+    }
+
     @Test func aReplyPreparedInTheBackgroundReportsItsHeightAndIsKeptWhenNear() async {
         let layouts = ReplyLayouts()
         let text = "A reply.\n\n- with\n- a list"

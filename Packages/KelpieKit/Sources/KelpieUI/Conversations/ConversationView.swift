@@ -135,7 +135,9 @@ struct ConversationTail: View {
                 UserBubble(text: message.text, pending: message.isQueued ? .queued : .sending, speaker: place.speaker)
             }
         }
-        if session.agent == .running, let since = session.since { ThinkingRow(since: since, speaker: place.speakerTitle) }
+        if session.agent == .running, let since = session.since {
+            ThinkingRow(since: since, speaker: place.speakerTitle, tool: Conversation.runningTool(in: session.items ?? []))
+        }
         if let waiting = session.waiting {
             AgentPromptCard(prompt: AgentPrompt(terminal: waiting.terminal, detail: waiting.detail, asker: place.asker), model: model)
         }
@@ -240,22 +242,30 @@ private struct SentImage: View {
     }
 }
 
-/// A spinner and the time the turn has run, so the user sees that the agent works between replies.
+/// A spinner, what the turn runs now, and the time it has run, so the user sees what the agent does between replies.
 private struct ThinkingRow: View {
     let since: Date
     let speaker: String
+    /// Nil before the turn has run a tool.
+    let tool: ToolCall?
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             HStack(spacing: 6) {
                 ProgressView().controlSize(.mini)
-                Text("Thinking…")
+                if let tool {
+                    Image(systemName: tool.kind.symbol)
+                    Text(tool.title)
+                    if let subject = tool.subject { Text(subject).font(.callout.monospaced()).lineLimit(1).truncationMode(.middle) }
+                } else {
+                    Text("Thinking…")
+                }
                 Text(AgentBoard.age(from: since, to: context.date)).foregroundStyle(.secondary).monospacedDigit()
             }
             .font(.callout.weight(.medium))
             .foregroundStyle(.secondary)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(speaker) is thinking")
+            .accessibilityLabel(tool.map { "\(speaker) is running \($0.label)" } ?? "\(speaker) is thinking")
         }
     }
 }

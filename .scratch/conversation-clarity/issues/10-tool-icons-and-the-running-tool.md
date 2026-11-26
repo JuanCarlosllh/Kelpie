@@ -4,9 +4,9 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] A tool call knows its kind: shell, read, edit, search, web, skill, MCP or other
-- [ ] The folded line shows up to three kind icons before its summary
-- [ ] The conversation reports the running tool only for a tool group after the last reply
-- [ ] The thinking line shows its label, or "Thinking…"
+- [x] A tool call knows its kind: shell, read, edit, search, web, skill, MCP or other
+- [x] The folded line shows up to three kind icons before its summary
+- [x] The conversation reports the running tool only for a tool group after the last reply
+- [x] The thinking line shows its label, or "Thinking…"

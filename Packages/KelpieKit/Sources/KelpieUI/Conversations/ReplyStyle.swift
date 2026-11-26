@@ -56,14 +56,31 @@ extension IssueStatusCategory {
 final class ReplyChip: NSObject, @unchecked Sendable {
     let fill: NSColor
     let symbol: String?
+    let symbolColour: NSColor
     let image: NSImage?
     let card: ReplyCard?
 
-    init(fill: NSColor, symbol: String? = nil, image: NSImage? = nil, card: ReplyCard? = nil) {
+    init(fill: NSColor, symbol: String? = nil, symbolColour: NSColor = .controlAccentColor, image: NSImage? = nil, card: ReplyCard? = nil) {
         self.fill = fill
         self.symbol = symbol
+        self.symbolColour = symbolColour
         self.image = image
         self.card = card
+    }
+}
+
+extension ToolKind {
+    var symbol: String {
+        switch self {
+        case .shell: "terminal"
+        case .read: "doc.text"
+        case .edit: "pencil"
+        case .search: "magnifyingglass"
+        case .web: "globe"
+        case .skill: "sparkles"
+        case .mcp: "puzzlepiece.extension"
+        case .other: "wrench.and.screwdriver"
+        }
     }
 }
 

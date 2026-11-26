@@ -68,7 +68,7 @@ private extension ReplyLayoutManager {
             if let image = chip.image {
                 Self.draw(image, in: first)
             } else if let symbol = chip.symbol {
-                Self.draw(symbol, in: first)
+                Self.draw(symbol, colour: chip.symbolColour, in: first)
             }
         }
     }
@@ -101,9 +101,9 @@ private extension ReplyLayoutManager {
     }
 
     /// In the room the chip's widened opening space makes, in the colour of its title.
-    static func draw(_ symbol: String, in pill: NSRect) {
+    static func draw(_ symbol: String, colour: NSColor, in pill: NSRect) {
         let configuration = NSImage.SymbolConfiguration(pointSize: ReplyStyle.chipIconSize - 1, weight: .semibold)
-            .applying(.init(hierarchicalColor: .controlAccentColor))
+            .applying(.init(hierarchicalColor: colour))
         guard let image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?.withSymbolConfiguration(configuration) else { return }
         draw(image, in: pill)
     }

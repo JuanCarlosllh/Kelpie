@@ -121,6 +121,8 @@ final class ToolsBox {
     static let gap: CGFloat = 4
 
     let title: String
+    /// The symbols of the kinds of tool the calls use, at most three, in the order they first ran.
+    let symbols: [String]
     let isOpen: Bool
     /// Nil while the row is folded.
     let lines: TextStack?
@@ -129,17 +131,10 @@ final class ToolsBox {
 
     init(_ calls: [ToolCall], isOpen: Bool, width: CGFloat) {
         title = Self.summary(of: calls)
+        symbols = Array(calls.map(\.kind.symbol).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }.prefix(3))
         self.isOpen = isOpen
         if isOpen {
-            let style = ReplyStyle.paragraph(spacing: 3) {
-                $0.lineSpacing = 0
-                $0.lineBreakMode = .byTruncatingMiddle
-            }
-            let text = NSMutableAttributedString(
-                string: calls.map(\.label).joined(separator: "\n"),
-                attributes: [.font: ReplyStyle.caption, .foregroundColor: NSColor.secondaryLabelColor, .paragraphStyle: style],
-            )
-            let lines = TextStack(text, wrappingAt: max(40, width - Self.indent))
+            let lines = TextStack(Self.lines(of: calls), wrappingAt: max(40, width - Self.indent))
             self.lines = lines
             height = Self.header + Self.gap + lines.size.height
         } else {
@@ -153,6 +148,32 @@ final class ToolsBox {
         let view = ToolsView(self, width: width)
         shown = view
         return view
+    }
+
+    /// One line per call: its kind's symbol, drawn where the opening space makes room, its name, and what it worked on in monospace.
+    private static func lines(of calls: [ToolCall]) -> NSAttributedString {
+        let style = ReplyStyle.paragraph(spacing: 3) {
+            $0.lineSpacing = 0
+            $0.lineBreakMode = .byTruncatingMiddle
+        }
+        let name: [NSAttributedString.Key: Any] = [
+            .font: NSFont.preferredFont(forTextStyle: .caption1), .foregroundColor: NSColor.secondaryLabelColor, .paragraphStyle: style,
+        ]
+        let text = NSMutableAttributedString()
+        for (index, call) in calls.enumerated() {
+            if index > 0 { text.append(NSAttributedString(string: "\n", attributes: name)) }
+            let marker = ReplyChip(fill: .clear, symbol: call.kind.symbol, symbolColour: .secondaryLabelColor)
+            text.append(NSAttributedString(string: "\u{202F}", attributes: name.merging([.replyChip: marker, .kern: ReplyStyle.chipIconRoom]) { $1 }))
+            text.append(NSAttributedString(string: call.title, attributes: name))
+            if let subject = call.subject {
+                text.append(NSAttributedString(string: "  ", attributes: name))
+                text.append(NSAttributedString(
+                    string: subject,
+                    attributes: name.merging([.font: ReplyStyle.caption, .foregroundColor: NSColor.labelColor]) { $1 },
+                ))
+            }
+        }
+        return text
     }
 
     /// Such as "Used 3 tools · Atlassian, Bash".
@@ -180,6 +201,16 @@ final class ToolsView: FlippedView, PagedPart {
         chevron.contentTintColor = .labelColor
         chevron.frame = NSRect(x: 0, y: 0, width: 9, height: ToolsBox.header)
         addSubview(chevron)
+        var leading = ToolsBox.indent
+        for name in box.symbols {
+            let image = NSImage(systemSymbolName: name, accessibilityDescription: nil) ?? NSImage()
+            let icon = NSImageView(image: image.withSymbolConfiguration(.init(pointSize: 10, weight: .medium)) ?? image)
+            icon.contentTintColor = .secondaryLabelColor
+            icon.frame = NSRect(x: leading, y: 0, width: 13, height: ToolsBox.header)
+            addSubview(icon)
+            leading += 16
+        }
+        if !box.symbols.isEmpty { leading += 2 }
         let label = NSTextField(labelWithString: box.title)
         label.font = NSFont.preferredFont(forTextStyle: .caption1)
         label.textColor = .secondaryLabelColor
@@ -187,8 +218,8 @@ final class ToolsView: FlippedView, PagedPart {
         label.sizeToFit()
         let inset = label.cell?.titleRect(forBounds: label.bounds).minX ?? 0
         label.frame = NSRect(
-            x: ToolsBox.indent - inset, y: ((ToolsBox.header - label.frame.height) / 2).rounded(),
-            width: min(label.frame.width, width - ToolsBox.indent), height: label.frame.height,
+            x: leading - inset, y: ((ToolsBox.header - label.frame.height) / 2).rounded(),
+            width: min(label.frame.width, width - leading), height: label.frame.height,
         )
         addSubview(label)
         setAccessibilityElement(true)

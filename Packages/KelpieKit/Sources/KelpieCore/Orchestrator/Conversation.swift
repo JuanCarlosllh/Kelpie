@@ -1,38 +1,5 @@
 import Foundation
 
-/// One tool call of the orchestrator that did not go through Kelpie, so it shows in the conversation instead of the activity.
-public struct ToolCall: Equatable, Sendable {
-    public let name: String
-    public let input: [String: String]
-
-    public init(name: String, input: [String: String]) {
-        self.name = name
-        self.input = input
-    }
-
-    /// Such as "Bash · gh pr view 412" or "Atlassian · transitionJiraIssue".
-    public var label: String {
-        let segments = name.components(separatedBy: "__")
-        if segments.first == "mcp", segments.count >= 3, let tool = segments.last {
-            return "\(Self.server(segments[1])) · \(tool)"
-        }
-        let subject = input["command"] ?? input["file_path"].map { ($0 as NSString).lastPathComponent } ?? input["skill"] ?? input["pattern"] ?? input["url"]
-        guard let subject, !subject.isEmpty else { return name }
-        let line = subject.split(whereSeparator: \.isNewline).first.map(String.init) ?? subject
-        return "\(name) · \(line.count > 60 ? line.prefix(59) + "…" : line)"
-    }
-
-    /// `claude_ai_Atlassian` reads as Atlassian.
-    private static func server(_ raw: String) -> String {
-        let trimmed = raw.replacing(/^claude_ai_/, with: "").replacing(/^plugin_[^_]+_/, with: "")
-        return trimmed.isEmpty ? raw : trimmed.replacing("_", with: " ")
-    }
-
-    var isKelpie: Bool {
-        name == "Bash" && (input["command"]?.trimmingCharacters(in: .whitespaces)).map { $0 == "kelpie" || $0.hasPrefix("kelpie ") } == true
-    }
-}
-
 public enum ConversationItem: Equatable, Sendable {
     case user(String, Date?)
     case reply(String, Date?)
@@ -86,6 +53,12 @@ public enum Conversation {
     }
 
     /// Claude Code runs a draft that starts with `!` in its shell instead of sending it to the agent.
+    /// The call a running turn works on: the last of a tool group that closes the conversation. Nil once a reply or a message follows.
+    public static func runningTool(in entries: [ConversationEntry]) -> ToolCall? {
+        guard case let .tools(calls) = entries.last?.item else { return nil }
+        return calls.last
+    }
+
     public static func isShell(_ draft: String) -> Bool {
         draft.hasPrefix("!")
     }
