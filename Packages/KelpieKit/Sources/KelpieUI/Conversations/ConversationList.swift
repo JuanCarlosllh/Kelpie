@@ -74,10 +74,11 @@ struct HostedRow: View {
     let entry: ConversationEntry
     let liveIsRunning: Bool?
     let expansion: RowExpansion
+    var speaker = "Claude Code"
     var onHeight: (CGFloat) -> Void = { _ in }
 
     var body: some View {
-        ConversationRow(entry: entry, liveIsRunning: liveIsRunning, expansion: expansion)
+        ConversationRow(entry: entry, liveIsRunning: liveIsRunning, expansion: expansion, speaker: speaker)
             .reportingHeight(onHeight)
             .id(entry.id)
     }

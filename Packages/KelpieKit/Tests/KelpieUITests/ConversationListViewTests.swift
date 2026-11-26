@@ -42,6 +42,16 @@ struct ConversationListViewTests {
         list.layoutSubtreeIfNeeded()
     }
 
+    @Test func aMessageOfTheUserStandsFurtherFromTheTurnBeforeIt() {
+        show(Self.entries(2))
+
+        func gap(_ index: Int) -> CGFloat {
+            list.offsets[index] - list.offsets[index - 1] - list.heights[index - 1]
+        }
+        #expect(gap(1) == ConversationListView.spacing)
+        #expect(gap(3) == ConversationListView.spacing + ConversationListView.turnGap)
+    }
+
     @Test func itOpensAtItsEndAndBuildsOnlyTheRowsNearTheScreen() {
         show(Self.entries(60))
 

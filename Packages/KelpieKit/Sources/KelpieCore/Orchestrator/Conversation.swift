@@ -9,6 +9,23 @@ public enum ConversationItem: Equatable, Sendable {
     /// A command the user ran with `!` in Claude Code's shell mode, and its output once it ended.
     case shell(String, output: String?, Date?)
     case compacted(Date?)
+
+    /// A reply, a tool group or a subagent: what the agent does in its turn.
+    public var isAgents: Bool {
+        switch self {
+        case .reply, .tools, .subagent: true
+        case .user, .shell, .compacted: false
+        }
+    }
+
+    /// When it was said or started. A tool group keeps no time.
+    public var date: Date? {
+        switch self {
+        case let .user(_, date), let .reply(_, date), let .shell(_, _, date), let .compacted(date): date
+        case let .subagent(run): run.started
+        case .tools: nil
+        }
+    }
 }
 
 /// An item with an id that survives the read window sliding past earlier lines, and a reply's blocks parsed once off the main actor.
@@ -16,6 +33,8 @@ public struct ConversationEntry: Equatable, Sendable, Identifiable {
     public let id: String
     public internal(set) var item: ConversationItem
     public let blocks: [MarkdownBlock]
+    /// The first reply, tool group or subagent after the user spoke, where the agent's turn begins.
+    public var opensTurn = false
 
     public init(id: String, item: ConversationItem, blocks: [MarkdownBlock] = []) {
         self.id = id
@@ -39,7 +58,18 @@ public enum Conversation {
             default: continue
             }
         }
-        return builder.finished()
+        return markingTurns(builder.finished())
+    }
+
+    /// Marks each entry of the agent that follows one of the user, or that opens the conversation.
+    public static func markingTurns(_ entries: [ConversationEntry]) -> [ConversationEntry] {
+        var isAgents = false
+        return entries.map { entry in
+            var marked = entry
+            marked.opensTurn = entry.item.isAgents && !isAgents
+            isAgents = entry.item.isAgents
+            return marked
+        }
     }
 
     /// A wake-up, a caveat or a reminder is the harness's, not the user's. A typed slash command is the user's.
@@ -52,13 +82,13 @@ public enum Conversation {
         return raw.hasPrefix("<") ? nil : raw
     }
 
-    /// Claude Code runs a draft that starts with `!` in its shell instead of sending it to the agent.
     /// The call a running turn works on: the last of a tool group that closes the conversation. Nil once a reply or a message follows.
     public static func runningTool(in entries: [ConversationEntry]) -> ToolCall? {
         guard case let .tools(calls) = entries.last?.item else { return nil }
         return calls.last
     }
 
+    /// Claude Code runs a draft that starts with `!` in its shell instead of sending it to the agent.
     public static func isShell(_ draft: String) -> Bool {
         draft.hasPrefix("!")
     }

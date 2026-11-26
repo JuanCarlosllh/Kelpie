@@ -263,8 +263,8 @@ enum ConversationFixture {
     """.split(separator: " ").map(String.init)
 
     static func entries(_ scenario: String, turns: Int) -> [ConversationEntry] {
-        if scenario == "gallery" { return gallery }
-        return (0 ..< turns).flatMap { scenario == "text" ? longText($0) : complex($0) }
+        if scenario == "gallery" { return Conversation.markingTurns(gallery) }
+        return Conversation.markingTurns((0 ..< turns).flatMap { scenario == "text" ? longText($0) : complex($0) })
     }
 
     static let jira = ConversationJira(site: "acme.atlassian.net", issues: [

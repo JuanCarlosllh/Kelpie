@@ -139,10 +139,35 @@ final class ReplyLayout {
         height = bottom
     }
 
-    init(_ part: Part, height: CGFloat, width: CGFloat) {
+    nonisolated init(_ part: Part, height: CGFloat, width: CGFloat) {
         self.width = width
         self.height = height
         parts = [Placed(part: part, top: 0, height: height)]
+    }
+
+    nonisolated static let headerGap: CGFloat = 4
+
+    /// The body's parts below a header line, which a row that opens the agent's turn starts with.
+    nonisolated init(header: NSAttributedString, above body: ReplyLayout) {
+        let stack = TextStack(header, wrappingAt: body.width)
+        let shift = stack.size.height + Self.headerGap
+        parts = stack.pages.map { Placed(part: .page(stack, $0), top: $0.top, height: $0.height) }
+            + body.parts.map { Placed(part: $0.part, top: $0.top + shift, height: $0.height) }
+        width = body.width
+        height = body.height + shift
+    }
+
+    /// Such as "Claude Code · 10:42", the name in the weight of a label.
+    nonisolated static func turnHeader(speaker: String, date: Date?) -> NSAttributedString {
+        let font = NSFont.preferredFont(forTextStyle: .caption1)
+        let header = NSMutableAttributedString(string: speaker, attributes: [
+            .font: NSFont.systemFont(ofSize: font.pointSize, weight: .semibold), .foregroundColor: NSColor.secondaryLabelColor,
+        ])
+        if let date {
+            let time = date.formatted(date: .omitted, time: .shortened)
+            header.append(NSAttributedString(string: " · \(time)", attributes: [.font: font, .foregroundColor: NSColor.tertiaryLabelColor]))
+        }
+        return header
     }
 }
 
@@ -174,7 +199,7 @@ final class ReplyLayouts {
         clock += 1
         if let known = layouts[entry.id], known.width == width { return known }
         pending[entry.id] = nil
-        let layout: ReplyLayout
+        var layout: ReplyLayout
         switch entry.item {
         case let .user(text, _):
             let message = MessageImages.split(text).text
@@ -186,6 +211,7 @@ final class ReplyLayouts {
         default:
             layout = ReplyLayout(segments(of: entry, context: context), width: width)
         }
+        if entry.opensTurn { layout = ReplyLayout(header: ReplyLayout.turnHeader(speaker: context.speaker, date: entry.item.date), above: layout) }
         layouts[entry.id] = layout
         return layout
     }
@@ -215,10 +241,12 @@ final class ReplyLayouts {
         pending[id] = request
         let known = texts[id]?.segments
         let blocks = entry.blocks
+        let header = entry.opensTurn ? ReplyLayout.turnHeader(speaker: context.speaker, date: entry.item.date) : nil
         queue.addOperation { [weak self] in
             let inline = ReplyInline(context: context)
             let segments = known ?? ReplyComposer(inline: inline).segments(of: blocks)
-            let layout = ReplyLayout(segments, width: width)
+            let body = ReplyLayout(segments, width: width)
+            let layout = header.map { ReplyLayout(header: $0, above: body) } ?? body
             let links = known == nil ? inline.links : nil
             RunLoop.main.perform(inModes: [.common]) {
                 MainActor.assumeIsolated { self?.adopt(layout, segments, links: links, of: id, request: request) }

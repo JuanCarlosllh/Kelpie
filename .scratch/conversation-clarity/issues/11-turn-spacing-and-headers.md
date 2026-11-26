@@ -4,8 +4,8 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The conversation marks the entry that opens each agent turn
-- [ ] A native or SwiftUI row that opens a turn draws the header line
-- [ ] A user message has a larger gap above it
+- [x] The conversation marks the entry that opens each agent turn
+- [x] A native or SwiftUI row that opens a turn draws the header line
+- [x] A user message has a larger gap above it

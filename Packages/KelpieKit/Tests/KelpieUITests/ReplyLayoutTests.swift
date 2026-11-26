@@ -183,6 +183,26 @@ struct ReplyLayoutTests {
         #expect(layouts.layout(of: Self.reply("r2", "Nothing linked here."), width: 500, context: after, isOpen: false) !== kept)
     }
 
+    @Test func aRowThatOpensATurnStartsWithTheAgentsNameAndTime() {
+        let layouts = ReplyLayouts()
+        var context = ReplyContext()
+        context.speaker = "Orchestrator"
+        var opening = ConversationEntry(id: "r1", item: .reply("Done.", Date(timeIntervalSince1970: 1_795_168_800)), blocks: MarkdownBlocks.parse("Done."))
+        opening.opensTurn = true
+        var tools = ConversationEntry(id: "t1", item: .tools([ToolCall(name: "Bash", input: [:])]))
+        tools.opensTurn = true
+
+        let layout = layouts.layout(of: opening, width: 500, context: context, isOpen: false)
+        let plain = layouts.layout(of: Self.reply("r2", "Done."), width: 500, context: context, isOpen: false)
+        let toolLayout = layouts.layout(of: tools, width: 500, context: context, isOpen: false)
+
+        #expect(Self.text(of: layout).hasPrefix("Orchestrator · "))
+        #expect(Self.text(of: layout).hasSuffix("Done."))
+        #expect(layout.height > plain.height)
+        #expect(Self.text(of: toolLayout) == "Orchestrator")
+        #expect(toolLayout.parts.last?.top ?? 0 > 0)
+    }
+
     @Test func toolsShowTheSymbolsOfTheirKindsFoldedAndOneBeforeEachLineOpen() throws {
         let calls = ["Bash", "Read", "Bash", "Edit", "Grep"].map { ToolCall(name: $0, input: ["command": "make test"]) }
 

@@ -54,6 +54,20 @@ struct ConversationTests {
         ])
     }
 
+    @Test func theFirstEntryOfTheAgentAfterTheUserOpensATurn() {
+        let lines = [
+            user("Go"),
+            tool("m1", "Bash", #"{"command":"make test"}"#),
+            result,
+            text("m2", "Done."),
+            user("More"),
+            text("m3", "Sure."),
+            tool("m4", "Read", #"{"file_path":"/a/b.swift"}"#),
+        ]
+
+        #expect(Conversation.entries(from: lines.map { Data($0.utf8) }).map(\.opensTurn) == [false, true, false, false, true, false])
+    }
+
     @Test func theRunningToolIsTheLastCallOfAToolGroupThatEndsTheConversation() {
         let lines = [
             user("Go"),

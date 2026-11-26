@@ -37,6 +37,8 @@ struct ReplyContext: Equatable, Sendable {
         case jiraProject(String)
     }
 
+    /// Who the agent is, as the header of each of its turns names it.
+    var speaker = "Claude Code"
     var names: [Name] = []
     var workers: [TerminalID: Worker] = [:]
     var pullRequests: [KnownPullRequest] = []
@@ -61,7 +63,7 @@ struct ReplyContext: Equatable, Sendable {
 
     /// The links whose data differs from `old`, or nil when the workers changed, which can change any reply.
     func changedLinks(from old: ReplyContext) -> Set<LinkKey>? {
-        guard names == old.names, workers == old.workers, jiraSite == old.jiraSite else { return nil }
+        guard names == old.names, workers == old.workers, jiraSite == old.jiraSite, speaker == old.speaker else { return nil }
         var changed = Set(Set(pullRequests).symmetricDifference(old.pullRequests).map { LinkKey.pullRequest($0.path) })
         for key in Set(jiraIssues.keys).union(old.jiraIssues.keys) where jiraIssues[key] != old.jiraIssues[key] {
             changed.insert(.jira(key))

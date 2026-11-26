@@ -48,7 +48,7 @@ extension ConversationListView {
         } else if building || hostedRows[row.entry.id] != nil {
             height = fit(hostedSlot(for: row).controller)
         } else {
-            let root = HostedRow(entry: row.entry, liveIsRunning: row.liveIsRunning, expansion: expansion)
+            let root = HostedRow(entry: row.entry, liveIsRunning: row.liveIsRunning, expansion: expansion, speaker: context.speaker)
             let sizer = sizer ?? NSHostingController(rootView: root)
             sizer.rootView = root
             self.sizer = sizer
@@ -62,7 +62,9 @@ extension ConversationListView {
 
     private func hostedSlot(for row: Row) -> HostedSlot {
         let id = row.entry.id
-        let root = HostedRow(entry: row.entry, liveIsRunning: row.liveIsRunning, expansion: expansion) { [weak self] in self?.heightChanged(of: id, to: $0) }
+        let root = HostedRow(entry: row.entry, liveIsRunning: row.liveIsRunning, expansion: expansion, speaker: context.speaker) { [weak self] in
+            self?.heightChanged(of: id, to: $0)
+        }
         if let slot = hostedRows[id] {
             slot.show(root)
             return slot

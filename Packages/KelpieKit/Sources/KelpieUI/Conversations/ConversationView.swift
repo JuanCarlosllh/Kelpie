@@ -91,7 +91,8 @@ struct ConversationView: View {
     /// The list follows its end only while the user reads there. A message the user sends brings it back.
     private func list(_ entries: [ConversationEntry]) -> some View {
         let live = Dictionary(session.subagents.map { ($0.id, $0.isRunning) }) { _, last in last }
-        let context = place == .orchestrator ? model.replyContext : model.replyContext.withoutWorkers
+        var context = place == .orchestrator ? model.replyContext : model.replyContext.withoutWorkers
+        context.speaker = place.speakerName
         return ConversationList(entries: entries, context: context, live: live, model: model, session: session, place: place, proxy: proxy)
             .overlay(alignment: .bottom) { NewMessagesButton(proxy: proxy) }
             .onChange(of: session.outbox.messages.last?.id) { _, sent in
@@ -270,6 +271,22 @@ private struct ThinkingRow: View {
     }
 }
 
+/// The agent's name and the time its turn began, as `ReplyLayout` draws it over the rows AppKit draws.
+private struct TurnHeader: View {
+    let speaker: String
+    let date: Date?
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Text(speaker).fontWeight(.semibold).foregroundStyle(.secondary)
+            if let date { Text(" · \(date.formatted(date: .omitted, time: .shortened))").foregroundStyle(.tertiary) }
+        }
+        .font(.caption)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
 /// The agent keeps only a summary of what came before this line.
 private struct CompactedRow: View {
     var body: some View {
@@ -291,6 +308,7 @@ struct ConversationRow: View {
     let entry: ConversationEntry
     let liveIsRunning: Bool?
     let expansion: RowExpansion
+    var speaker = "Claude Code"
 
     var body: some View {
         switch entry.item {
@@ -299,7 +317,10 @@ struct ConversationRow: View {
         case .reply, .tools:
             EmptyView()
         case let .subagent(run):
-            SubagentRunRow(run: run, liveIsRunning: liveIsRunning, isExpanded: expansion.binding(for: entry.id))
+            VStack(alignment: .leading, spacing: ReplyLayout.headerGap) {
+                if entry.opensTurn { TurnHeader(speaker: speaker, date: run.started) }
+                SubagentRunRow(run: run, liveIsRunning: liveIsRunning, isExpanded: expansion.binding(for: entry.id))
+            }
         case let .shell(command, output, _):
             ShellRow(command: command, output: output, isExpanded: expansion.binding(for: entry.id))
         case .compacted:

@@ -38,6 +38,8 @@ final class ConversationListView: NSView {
     }
 
     static let spacing: CGFloat = 14
+    /// More room above each of the user's messages, so each turn reads as a unit.
+    static let turnGap: CGFloat = 12
     static let padding: CGFloat = 16
     static let gutter: CGFloat = 20
     /// Rows this far past the screen are built ahead, and rows three times as far are let go.
@@ -233,7 +235,8 @@ final class ConversationListView: NSView {
     private func stack() {
         var top = Self.padding
         offsets.removeAll(keepingCapacity: true)
-        for height in heights {
+        for (index, height) in heights.enumerated() {
+            if index > 0, rows[index].isUsers { top += Self.turnGap }
             offsets.append(top)
             top += height + Self.spacing
         }
@@ -332,5 +335,15 @@ extension ConversationListView: ReplyRowHost {
     func selectionBegan(in view: ReplyTextView) {
         if selected !== view { selected?.setSelectedRange(NSRange(location: 0, length: 0)) }
         selected = view
+    }
+}
+
+extension ConversationListView.Row {
+    /// A message or a shell command of the user, which opens the user's turn.
+    var isUsers: Bool {
+        switch entry.item {
+        case .user, .shell: true
+        case .reply, .tools, .subagent, .compacted: false
+        }
     }
 }
