@@ -51,6 +51,7 @@ public struct ClaudeCode: AgentIntegration {
         var reason: String?
         /// Set on the events of a subagent, which share the session of the agent that started it.
         var agentId: String?
+        var agentType: String?
         var toolResponse: ClaudeToolResponse?
         var lastAssistantMessage: String?
     }
@@ -115,7 +116,7 @@ public struct ClaudeCode: AgentIntegration {
         case "UserPromptSubmit": .running
         case "PreToolUse": hook.toolName == "AskUserQuestion" ? .waiting : .working
         case "PostToolUse", "PostToolUseFailure": .working
-        case "SubagentStop": hook.agentId == nil ? nil : .background
+        case "SubagentStart", "SubagentStop": hook.agentId == nil ? nil : .background
         case "Notification": ["permission_prompt": .waiting, "elicitation_dialog": .waiting, "idle_prompt": .settled][hook.notificationType ?? ""]
         case "Stop", "StopFailure": .done
         case "SessionEnd": ["clear", "resume"].contains(hook.reason) ? nil : .ended
@@ -162,6 +163,12 @@ public struct ClaudeCode: AgentIntegration {
             return .launched(call: call, agent: agent)
         case let ("PostToolUseFailure", call?) where spawns:
             return .finished(call: call)
+        case let ("PostToolUse", call?) where hook.toolName == "Skill":
+            guard hook.toolResponse?.status == "forked", let agent = hook.toolResponse?.agentId else { return nil }
+            let task = Subagent.skillTask(hook.toolInput?.skill, arguments: hook.toolInput?.args)
+            return .started(Subagent(id: call, type: Subagent.skillType, task: task, agent: agent))
+        case ("SubagentStart", _):
+            return hook.agentId.map { .spawned(Subagent(id: $0, type: hook.agentType, agent: $0)) }
         case ("SubagentStop", _):
             return hook.agentId.map { .stopped(agent: $0) }
         default:
@@ -201,6 +208,8 @@ struct ClaudeToolInput: Decodable {
     var query: String?
     var description: String?
     var subagentType: String?
+    var skill: String?
+    var args: String?
     var question: String?
     /// The option labels when the input asks exactly one single-choice question.
     var options: [String]?
@@ -217,6 +226,8 @@ struct ClaudeToolInput: Decodable {
         query = text(.query)
         description = text(.description)
         subagentType = text(.subagentType)
+        skill = text(.skill)
+        args = text(.args)
         let questions = (try? fields?.decodeIfPresent([Question].self, forKey: .questions)) ?? nil
         question = questions?.first?.question
         if let only = questions?.first, questions?.count == 1, only.multiSelect != true {
@@ -225,7 +236,7 @@ struct ClaudeToolInput: Decodable {
     }
 
     private enum Keys: String, CodingKey {
-        case filePath, command, pattern, url, query, description, subagentType, questions
+        case filePath, command, pattern, url, query, description, subagentType, skill, args, questions
     }
 
     private struct Question: Decodable {

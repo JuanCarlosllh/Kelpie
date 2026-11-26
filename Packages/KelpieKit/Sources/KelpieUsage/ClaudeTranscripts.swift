@@ -45,7 +45,7 @@ public struct ClaudeTranscripts: TranscriptReading {
         var lines = data.split(separator: UInt8(ascii: "\n")).map { Data($0) }
         if start > 0, !lines.isEmpty { lines.removeFirst() }
         let items = Conversation.entries(from: lines, hidingKelpie: hidingKelpie)
-        let running = Set(items.subagentRuns.filter(\.isRunning).map(\.id))
+        let running = Set(items.subagentRuns.filter(\.isRunning).flatMap(\.keys))
         let entries = items.withProgress(steps: subagents.steps(of: running), finished: subagents.finished)
         return .read(entries, size: size + subagents.bytes, context: Conversation.context(from: lines))
     }

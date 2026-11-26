@@ -44,6 +44,37 @@ struct SubagentTests {
         #expect(stopped?.detail.subagents.map(\.isRunning) == [false])
     }
 
+    private let fork = Subagent(id: "a5", type: "general-purpose", agent: "a5")
+
+    /// A slash command that forks starts its subagent with no tool call, and the worker is idle while it works.
+    @Test func aSubagentThatStartsOnItsOwnRunsUntilItStops() {
+        let started = after(report(.background, .spawned(fork)), status(.idle))
+        let stopped = after(report(.background, .stopped(agent: "a5")), started)
+        let resumed = after(report(.background, .spawned(fork)), stopped)
+
+        #expect(started?.detail.subagents == [fork])
+        #expect(started?.shownState == .running)
+        #expect(stopped?.detail.subagents.map(\.isRunning) == [false])
+        #expect(resumed?.detail.subagents == [fork])
+    }
+
+    /// Every subagent reports its start, so one that a call already listed must not show twice.
+    @Test func aStartOfASubagentThatACallListedAddsNothing() {
+        let background = Subagent(id: "t1", type: "Explore", task: "Find callers", agent: "a9")
+        let other = Subagent(id: "a9", type: "Explore", agent: "a9")
+
+        #expect(after(report(.background, .spawned(other)), status(.running, [explore]))?.detail.subagents == [explore])
+        #expect(after(report(.background, .spawned(other)), status(.running, [background]))?.detail.subagents == [background])
+    }
+
+    @Test func aSkillThatForksReplacesTheSubagentItsStartListed() {
+        let skill = Subagent(id: "t5", type: "skill", task: "/kit:analyze", agent: "a5")
+
+        let named = after(report(.working, .started(skill)), status(.running, [exploreDone, fork]))
+
+        #expect(named?.detail.subagents == [exploreDone, skill])
+    }
+
     @Test func aTurnThatEndsEndsItsForegroundSubagents() {
         #expect(after(report(.done), status(.running, [explore]))?.detail.subagents.map(\.isRunning) == [false])
         #expect(status(.running, [explore]).afterInput([0x1B], now: now).detail.subagents.map(\.isRunning) == [false])
@@ -98,11 +129,13 @@ struct SubagentTests {
     }
 
     @Test func aReportCarriesItsSubagentChangeThroughJSON() throws {
-        let sent = report(.background, .launched(call: "t1", agent: "a9"))
+        for change in [SubagentChange.launched(call: "t1", agent: "a9"), .spawned(fork)] {
+            let sent = report(.background, change)
 
-        let read = try JSONDecoder().decode(AgentReport.self, from: JSONEncoder().encode(sent))
+            let read = try JSONDecoder().decode(AgentReport.self, from: JSONEncoder().encode(sent))
 
-        #expect(read == sent)
+            #expect(read == sent)
+        }
     }
 
     /// The user still waits on an agent whose background subagents work, so the board never files it as finished.

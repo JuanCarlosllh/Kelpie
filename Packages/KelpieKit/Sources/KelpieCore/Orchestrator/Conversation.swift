@@ -115,9 +115,10 @@ private struct ConversationBuilder {
     private var items: [ConversationEntry] = []
     private var ids: Set<String> = []
     private var tools: [ToolCall] = []
+    private var toolUses: [String?] = []
     private var toolsID: String?
     private var lastShell: Int?
-    /// Where each subagent sits in `items`, by the id of its tool call.
+    /// Where each subagent sits in `items`, by the id of its tool call, and by its agent for a forked skill.
     private var subagents: [String: Int] = [:]
 
     mutating func add(user line: TranscriptEntry) {
@@ -147,10 +148,31 @@ private struct ConversationBuilder {
     }
 
     mutating func add(system line: TranscriptEntry) {
+        if line.subtype == "local_command", let launch = ForkedSkillLaunch(in: line.content?.string) {
+            let title = AgentDetail.clipped(launch.description) ?? Subagent.skillTask(launch.skillName, arguments: nil)
+            appendFork(id: launch.agentId, agent: launch.agentId, title: title, at: line.date)
+        }
         guard line.subtype == "compact_boundary" else { return }
         flushTools()
         lastShell = nil
         append(.compacted(line.date), id: line.uuid)
+    }
+
+    /// The Skill tool says only in its result that the skill forked, so the call leaves the tools it waited among.
+    private mutating func startFork(of call: String, as agent: String, at date: Date?) {
+        guard let index = toolUses.firstIndex(of: call) else { return }
+        let input = tools.remove(at: index).input
+        toolUses.remove(at: index)
+        let title = AgentDetail.clipped(Subagent.skillTask(input["skill"], arguments: input["args"])) ?? ""
+        appendFork(id: call, agent: agent, title: title, at: date)
+    }
+
+    private mutating func appendFork(id: String, agent: String, title: String, at date: Date?) {
+        flushTools()
+        subagents[id] = items.count
+        subagents[agent] = items.count
+        let run = SubagentRun(id: id, description: title, kind: Subagent.skillType, started: date, agent: agent)
+        append(.subagent(run), id: id)
     }
 
     mutating func add(assistant line: TranscriptEntry) {
@@ -172,6 +194,7 @@ private struct ConversationBuilder {
                 guard !hidesKelpie || !call.isKelpie else { continue }
                 if tools.isEmpty { toolsID = id }
                 tools.append(call)
+                toolUses.append(block.id)
             }
         }
     }
@@ -180,6 +203,10 @@ private struct ConversationBuilder {
     private mutating func endSubagents(in content: TranscriptContent, of line: TranscriptEntry) {
         for block in content.blocks where block.type == "tool_result" {
             guard let id = block.toolUseID, line.toolUseResult?.status != "async_launched" else { continue }
+            if line.toolUseResult?.status == "forked" {
+                if let agent = line.toolUseResult?.agentId { startFork(of: id, as: agent, at: line.date) }
+                continue
+            }
             let result = block.content?.text
             let state: SubagentRun.State = block.isError != true ? .finished : result?.contains("interrupted") == true ? .stopped : .failed
             update(id) { $0.end(state, at: line.date, result: result) }
@@ -189,7 +216,8 @@ private struct ConversationBuilder {
 
     private mutating func endSubagents(noticedIn text: String, at date: Date?) {
         for notice in SubagentRun.notices(in: text) {
-            update(notice.toolUse) { $0.end(notice.state, at: date, result: notice.result) }
+            guard let known = [notice.toolUse, notice.agent].compactMap(\.self).first(where: { subagents[$0] != nil }) else { continue }
+            update(known) { $0.end(notice.state, at: date, result: notice.result) }
         }
     }
 
@@ -213,6 +241,7 @@ private struct ConversationBuilder {
     private mutating func flushTools() {
         if !tools.isEmpty { append(.tools(tools), id: toolsID) }
         tools = []
+        toolUses = []
         toolsID = nil
     }
 
@@ -234,6 +263,7 @@ private struct TranscriptEntry: Decodable {
     let message: TranscriptMessage?
     let attachment: TranscriptAttachment?
     let toolUseResult: ToolUseResult?
+    let content: LooseString?
 
     var date: Date? {
         timestamp.flatMap { try? Date($0, strategy: .iso8601) }
@@ -243,13 +273,31 @@ private struct TranscriptEntry: Decodable {
 /// Claude Code's record of a tool's outcome, which is text for some tools and an object for the Agent tool.
 private struct ToolUseResult: Decodable {
     let status: String?
+    let agentId: String?
 
     init(from decoder: any Decoder) throws {
-        status = try? decoder.container(keyedBy: CodingKeys.self).decodeIfPresent(String.self, forKey: .status)
+        let fields = try? decoder.container(keyedBy: CodingKeys.self)
+        status = try? fields?.decodeIfPresent(String.self, forKey: .status)
+        agentId = try? fields?.decodeIfPresent(String.self, forKey: .agentId)
     }
 
     private enum CodingKeys: String, CodingKey {
-        case status
+        case status, agentId
+    }
+}
+
+/// Claude Code records a slash command whose skill forks as its output and this tag, with no tool call.
+private struct ForkedSkillLaunch: Decodable {
+    let agentId: String
+    let skillName: String?
+    let description: String?
+
+    init?(in content: String?) {
+        guard let json = content.flatMap({ Conversation.tag("forked-skill-launch", in: $0) }),
+              let launch = try? JSONDecoder().decode(Self.self, from: Data(json.utf8)) else { return nil }
+        agentId = launch.agentId
+        skillName = launch.skillName
+        description = launch.description?.replacing("&lt;", with: "<").replacing("&gt;", with: ">").replacing("&amp;", with: "&")
     }
 }
 

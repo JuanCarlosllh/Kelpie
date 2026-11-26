@@ -10,17 +10,25 @@ public struct SubagentRun: Equatable, Sendable, Identifiable {
     public let description: String
     public let kind: String
     public let started: Date?
+    /// Set for a forked skill, whose files and later notices name only its agent.
+    public let agent: String?
     public internal(set) var state = State.running
     public internal(set) var ended: Date?
     public internal(set) var result: String?
     /// The tool the subagent runs now, such as "Read · WorkerFile.swift", read from its own transcript.
     public var step: String?
 
-    public init(id: String, description: String, kind: String, started: Date?) {
+    public init(id: String, description: String, kind: String, started: Date?, agent: String? = nil) {
         self.id = id
         self.description = description
         self.kind = kind
         self.started = started
+        self.agent = agent
+    }
+
+    /// The names its own files may know it by.
+    public var keys: [String] {
+        [id] + [agent].compactMap(\.self)
     }
 
     public var isRunning: Bool {
@@ -36,20 +44,22 @@ public struct SubagentRun: Equatable, Sendable, Identifiable {
 
     /// Claude Code tells the orchestrator in a user line that a background subagent ended.
     struct Notice: Equatable {
-        let toolUse: String
+        let toolUse: String?
+        let agent: String?
         let state: State
         let result: String?
     }
 
     static func notices(in text: String) -> [Notice] {
         text.components(separatedBy: "<task-notification>").dropFirst().compactMap { part in
-            guard let toolUse = tag("tool-use-id", in: part), let status = tag("status", in: part) else { return nil }
+            let toolUse = tag("tool-use-id", in: part), agent = tag("task-id", in: part)
+            guard toolUse != nil || agent != nil, let status = tag("status", in: part) else { return nil }
             let state: State = switch status {
             case "completed": .finished
             case "failed": .failed
             default: .stopped
             }
-            return Notice(toolUse: toolUse, state: state, result: tag("result", in: part))
+            return Notice(toolUse: toolUse, agent: agent, state: state, result: tag("result", in: part))
         }
     }
 
@@ -71,10 +81,10 @@ public extension [ConversationEntry] {
     func withProgress(steps: [String: String], finished: Set<String>) -> [ConversationEntry] {
         map { entry in
             guard case var .subagent(subagent) = entry.item, subagent.isRunning else { return entry }
-            if finished.contains(subagent.id) {
+            if subagent.keys.contains(where: finished.contains) {
                 subagent.end(.finished, at: nil, result: nil)
             } else {
-                subagent.step = steps[subagent.id]
+                subagent.step = subagent.keys.lazy.compactMap { steps[$0] }.first
             }
             var entry = entry
             entry.item = .subagent(subagent)
