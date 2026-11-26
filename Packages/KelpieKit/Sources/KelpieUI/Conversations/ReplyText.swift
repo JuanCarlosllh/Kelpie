@@ -1,5 +1,7 @@
 import AppKit
 import KelpieCore
+import enum KelpieEditor.EditorPalette
+import enum KelpieEditor.FenceHighlights
 
 /// Inline markdown, then the spans `ReplyLinks` finds restyled as chips. Code spans keep their text.
 /// It records the links it met, so new data for one of them lays out only the texts that hold it.
@@ -136,10 +138,7 @@ struct ReplyComposer {
             switch block {
             case let .code(language, code):
                 flush()
-                segments.append(.code(
-                    language: language,
-                    NSAttributedString(string: code, attributes: [.font: ReplyStyle.code, .foregroundColor: NSColor.labelColor]),
-                ))
+                segments.append(.code(language: language, Self.coloured(code, language: language)))
             case let .table(header, rows):
                 flush()
                 segments.append(.table(NSAttributedString(attributedString: table(header: header, rows: rows))))
@@ -150,6 +149,37 @@ struct ReplyComposer {
         }
         flush()
         return segments
+    }
+
+    /// A known language takes the editor's colours. A diff colours its added and removed lines instead, since no grammar reads it.
+    private static func coloured(_ code: String, language: String?) -> NSAttributedString {
+        let text = NSMutableAttributedString(string: code, attributes: [.font: ReplyStyle.code, .foregroundColor: NSColor.labelColor])
+        guard let language else { return text }
+        if language.lowercased() == "diff" {
+            colourDiff(text)
+        } else if let highlights = FenceHighlights.of(code, fence: language) {
+            for highlight in highlights {
+                text.addAttribute(.foregroundColor, value: EditorPalette.color(for: highlight.kind), range: highlight.range)
+            }
+        }
+        return text
+    }
+
+    private static func colourDiff(_ text: NSMutableAttributedString) {
+        let string = text.string as NSString
+        string.enumerateSubstrings(in: NSRange(location: 0, length: string.length), options: .byLines) { line, range, _, _ in
+            guard let line else { return }
+            let colour: NSColor? = if line.hasPrefix("+++") || line.hasPrefix("---") || line.hasPrefix("@@") {
+                .secondaryLabelColor
+            } else if line.hasPrefix("+") {
+                .systemGreen
+            } else if line.hasPrefix("-") {
+                .systemRed
+            } else {
+                nil
+            }
+            if let colour { text.addAttribute(.foregroundColor, value: colour, range: range) }
+        }
     }
 
     /// The break between two blocks belongs to the first, so it carries that block's paragraph style and nothing else.

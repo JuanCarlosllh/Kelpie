@@ -4,10 +4,10 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] A keyword in a Swift fence gets the palette's keyword colour
-- [ ] Aliases and extensions such as `shell`, `js` and `golang` find their grammar
-- [ ] An unknown language and a block over the budget stay plain
-- [ ] A diff fence colours lines by their first character
-- [ ] The scroll benchmark shows no regression
+- [x] A keyword in a Swift fence gets the palette's keyword colour
+- [x] Aliases and extensions such as `shell`, `js` and `golang` find their grammar
+- [x] An unknown language and a block over the budget stay plain
+- [x] A diff fence colours lines by their first character
+- [x] The scroll benchmark shows no regression

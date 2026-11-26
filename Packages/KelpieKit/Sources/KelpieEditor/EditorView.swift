@@ -4,8 +4,8 @@ import KelpieCore
 /// A plain-text editor on TextKit 1. Colours are temporary attributes, so they reach the screen but never the text, undo or a save.
 @MainActor
 public final class EditorView: NSScrollView, DragHosting {
-    static let highlightLimit = 2 << 20
-    static let longLine = 10000
+    nonisolated static let highlightLimit = 2 << 20
+    nonisolated static let longLine = 10000
     private static let unbounded = CGFloat(Float.greatestFiniteMagnitude)
 
     public let textView: NSTextView = EditorTextView(usingTextLayoutManager: false)
