@@ -72,8 +72,10 @@ extension MainWindow {
             since: status?.since.formatted(.iso8601), workflow: worker.workflow, step: worker.step,
             lastMessageLine: worker.lastMessage?.split(whereSeparator: \.isNewline).lazy
                 .map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty },
-            approval: worker.approval?.summary, pullRequest: model.pullRequest(of: .worktree(worker.worktree)).map(WorkerPullRequest.init),
-            pullRequests: pullRequests(of: worker).map(WorkerPullRequest.init), stalled: stall(of: worker, in: terminal) != nil,
+            approval: worker.approval?.summary, pullRequest: model.pullRequest(of: .worktree(worker.worktree)).map { WorkerPullRequest($0) },
+            pullRequests: pullRequests(of: worker).map { WorkerPullRequest($0) }
+                + companionPullRequests(of: worker).map { WorkerPullRequest($0.pullRequest, project: $0.project) },
+            stalled: stall(of: worker, in: terminal) != nil, companions: workerCompanions(of: worker),
         )
     }
 
@@ -84,6 +86,40 @@ extension MainWindow {
     func pullRequests(of worker: OwnedWorker) -> [PullRequest] {
         guard let project = workspace.projects.first(where: { $0.folder == worker.project }) else { return [] }
         return IssuePullRequests.of(branch: branch(of: worker), in: pullRequestTasks.pullRequests(of: project.id))
+    }
+
+    /// The companions of the worker's worktree that a project holds, with the branch they have checked out.
+    func projectCompanions(of worker: OwnedWorker) -> [ProjectCompanion] {
+        workspace.companions(of: .worktree(worker.worktree)).compactMap { link in
+            guard let space = workspace.space(atFolder: link.folder), let id = workspace.project(of: space), let project = workspace.project(id),
+                  let branch = workspace.worktree(of: space)?.branch else { return nil }
+            return ProjectCompanion(project: project, space: space, branch: branch)
+        }
+    }
+
+    /// The pull requests that the companions' branches opened, found as the worker's own are. A companion in the worker's
+    /// own project shares its numbers, so its pull requests carry no project.
+    func companionPullRequests(of worker: OwnedWorker) -> [CompanionPullRequest] {
+        var seen = Set(pullRequests(of: worker).map(\.id))
+        return projectCompanions(of: worker).flatMap { companion in
+            IssuePullRequests.of(branch: companion.branch, in: pullRequestTasks.pullRequests(of: companion.project.id)).map { pullRequest in
+                let project = companion.project.folder == worker.project ? nil : companion.project.name
+                return CompanionPullRequest(pullRequest: pullRequest, project: project, space: companion.space)
+            }
+        }.filter { seen.insert($0.pullRequest.id).inserted }
+    }
+
+    func workerCompanions(of worker: OwnedWorker) -> [WorkerCompanion] {
+        workspace.companions(of: .worktree(worker.worktree)).map { link in
+            let space = workspace.space(atFolder: link.folder)
+            let project = space.flatMap(workspace.project(of:)).flatMap(workspace.project)
+            let branch = space.flatMap(workspace.worktree(of:))?.branch
+            let pullRequest = project.flatMap { project in branch.flatMap { pullRequestTasks.pullRequests(of: project.id)[$0] } }
+            return WorkerCompanion(
+                project: project?.name ?? (link.folder as NSString).lastPathComponent, folder: link.folder, branch: branch,
+                pullRequest: pullRequest.map { WorkerPullRequest($0, project: project?.folder == worker.project ? nil : project?.name) },
+            )
+        }
     }
 
     func stall(of worker: OwnedWorker, in terminal: TerminalID, now: Date = Date()) -> Date? {
@@ -102,9 +138,11 @@ extension MainWindow {
         let rows = (orchestration?.roster.workers ?? []).compactMap { worker in
             snapshot(of: worker).map { snapshot in
                 let status = agents.live[snapshot.terminal]
+                let companions = companionPullRequests(of: worker)
                 return WorkerRow(
                     worker: snapshot, since: status?.since, approval: worker.approval, waitingOn: status?.waitingOn,
-                    stalled: stall(of: worker, in: snapshot.terminal), pullRequests: pullRequests(of: worker),
+                    stalled: stall(of: worker, in: snapshot.terminal), pullRequests: pullRequests(of: worker) + companions.map(\.pullRequest),
+                    pullRequestSpaces: Dictionary(companions.map { ($0.pullRequest.id, $0.space) }) { first, _ in first },
                 )
             }
         }
@@ -134,9 +172,9 @@ extension MainWindow {
         for worker in after {
             guard let session = workspace.session(of: worker.terminal), let earlier = before.first(where: { $0.terminal == worker.terminal })
             else { continue }
-            let known = Set(earlier.everyPullRequest.map(\.number))
-            for pullRequest in worker.everyPullRequest where !known.contains(pullRequest.number) {
-                let entry = ActivityEntry.pullRequestOpened(pullRequest.number, at: Date())
+            let known = Set(earlier.everyPullRequest.map(\.key))
+            for pullRequest in worker.everyPullRequest where !known.contains(pullRequest.key) {
+                let entry = ActivityEntry.pullRequestOpened(pullRequest.number, of: pullRequest.project, at: Date())
                 if !orchestration.hasNoted(entry, for: session) { orchestration.note(session, entry) }
             }
         }
@@ -182,6 +220,18 @@ extension MainWindow {
         orchestration?.note(session, .step(step.name, at: Date()))
         Log.orchestrator.info("recorded a step of the worker in terminal \(step.terminal.rawValue, privacy: .public)")
     }
+}
+
+struct ProjectCompanion {
+    let project: Project
+    let space: Space
+    let branch: String
+}
+
+struct CompanionPullRequest {
+    let pullRequest: PullRequest
+    let project: String?
+    let space: Space
 }
 
 extension MainWindow: WorkerPlacementConfiguring {

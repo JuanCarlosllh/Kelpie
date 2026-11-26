@@ -41,6 +41,10 @@ public final class WorkspaceModel {
     var groupBy = SidebarGrouping.project
     var agents: [Space: [AgentLine]] = [:]
     var agentsCollapsed: Set<Space> = []
+    var companions: [Space: [CompanionLine]] = [:]
+    var companionHomes: [Space: [CompanionHome]] = [:]
+    /// By the folder of the home, as the layout file keeps it.
+    var closedCompanions: Set<String> = []
     var controlPanel = ControlPanelBoard() {
         didSet { if isControlPanelShown != controlPanel.isShown { isControlPanelShown = controlPanel.isShown } }
     }
@@ -118,6 +122,7 @@ public final class WorkspaceModel {
         previewedWorker = layout?.previewedWorker
         projectOrder = layout?.projectOrder ?? .manual
         groupBy = layout?.groupBy ?? .project
+        closedCompanions = Set(layout?.closedCompanions ?? [])
     }
 
     func run(_ descriptor: CommandDescriptor, _ arguments: [String: String] = [:]) {
@@ -251,6 +256,7 @@ public final class WorkspaceModel {
         switch fold {
         case let .project(project): toggle(project)
         case let .detached(project): toggleDetached(project)
+        case let .companions(home): toggleCompanions(home)
         }
     }
 

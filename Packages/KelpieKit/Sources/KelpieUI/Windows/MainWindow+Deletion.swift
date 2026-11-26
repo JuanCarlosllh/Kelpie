@@ -10,10 +10,12 @@ extension MainWindow {
         show()
         Task {
             do {
-                let planned = try await checking(paths)
-                let text = planned.count == 1 ? planned[0].text : WorktreeDeletionText(many: planned.map(\.text))
-                guard await WorktreeDeletionAlert.confirm(text, in: window) else { return }
+                let targets = try await checking(paths)
+                let companions = await checkingCompanions(of: paths)
+                let text = targets.count == 1 ? targets[0].text : WorktreeDeletionText(many: targets.map(\.text))
+                guard let chosen = await WorktreeDeletionAlert.confirm(text, companions: companions.map(\.text), in: window) else { return }
                 model.sidebarSelection.clear()
+                let planned = targets + chosen.map { companions[$0] }
                 guard planned.count > 1 else { return run(.deleteWorktree, planned[0].arguments) }
                 let failures = await deleteAll(planned)
                 if !failures.isEmpty { WorktreeDeletionAlert.report(failures, in: window) }
@@ -33,6 +35,21 @@ extension MainWindow {
             try await planned.append(check.value)
         }
         return planned
+    }
+
+    /// Each box starts unchecked, so a companion goes only when the user asks. One that git cannot check is left out.
+    private func checkingCompanions(of paths: [String]) async -> [(text: WorktreeDeletionText, arguments: [String: String])] {
+        let candidates = workspace.removableCompanions(of: paths.map(Space.worktree), sparing: workerWorktrees()).filter { !paths.contains($0) }
+        let checks = candidates.map { path in Task { try? await plannedDeletion(of: path) } }
+        var planned: [(text: WorktreeDeletionText, arguments: [String: String])] = []
+        for check in checks {
+            if let found = await check.value { planned.append(found) }
+        }
+        return planned
+    }
+
+    func workerWorktrees() -> Set<String> {
+        Set(orchestration?.roster.workers.map { Folder.realPath($0.worktree) ?? $0.worktree } ?? [])
     }
 
     /// Programs in the worktree's terminals stop with a confirmed deletion, so the request forces them.
@@ -95,6 +112,9 @@ extension MainWindow {
             await refreshWorktrees(of: listing)
             throw error
         }
+        var cleared = workspace
+        cleared.forgetCompanions(at: [request.path])
+        save(cleared)
         await refreshWorktrees(of: listing)
     }
 }

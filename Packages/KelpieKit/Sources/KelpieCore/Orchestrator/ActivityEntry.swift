@@ -57,7 +57,7 @@ public struct ActivityEntry: Codable, Equatable, Sendable {
             let line = details["decision"] == "granted" ? "Granted the approval" : "Refused the approval"
             return Self(actor: .you, line: line, detail: details["note"], at: time)
         case .merged:
-            return Self(actor: .kelpie, line: "Pull request #\(details["number"] ?? "?") merged", at: time)
+            return Self(actor: .kelpie, line: "Pull request #\(details["number"] ?? "?")\(details["project"].map { " of \($0)" } ?? "") merged", at: time)
         case .handover:
             return Self(actor: .you, line: "Handed it over from New Worker", detail: details["workflow"], at: time)
         case .clone:
@@ -65,6 +65,13 @@ public struct ActivityEntry: Codable, Equatable, Sendable {
             return Self(actor: .you, line: "\(verb) the clone of \(details["url"] ?? "a repository")", detail: details["project"], at: time)
         case .stalled:
             return Self(actor: .kelpie, line: "Stalled", detail: "Nothing moved it on after its turn ended", at: time)
+        case .companion:
+            return Self(
+                actor: .kelpie,
+                line: "Edited files in \(details["project"] ?? "another checkout")",
+                detail: details["branch"] ?? details["folder"],
+                at: time,
+            )
         case .ended, .stopped, .removed:
             return nil
         }
@@ -104,8 +111,8 @@ public struct ActivityEntry: Codable, Equatable, Sendable {
         Self(actor: .orchestrator, line: "Answered the question with option \(option)", at: time)
     }
 
-    public static func pullRequestOpened(_ number: Int, at time: Date) -> Self {
-        Self(actor: .kelpie, line: "Pull request #\(number) opened", at: time)
+    public static func pullRequestOpened(_ number: Int, of project: String? = nil, at time: Date) -> Self {
+        Self(actor: .kelpie, line: "Pull request #\(number)\(project.map { " of \($0)" } ?? "") opened", at: time)
     }
 
     public static func cloneRequested(_ url: String, reason: String, at time: Date) -> Self {

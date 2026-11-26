@@ -112,6 +112,7 @@ public extension AgentDetail {
             asking: asking,
             toolAt: toolAt,
             subagents: subagents,
+            edited: edited,
         )
     }
 }

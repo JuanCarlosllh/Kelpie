@@ -48,9 +48,15 @@ extension MainWindow {
         try requireResting(target.terminal)
         let path = Folder.realPath(worker.worktree) ?? worker.worktree
         let project = try workspace.deletionTarget(of: path)
-        let fetched = await worktreeTasks.fetchMain(of: project)
+        let companions = workspace.removableCompanions(of: [.worktree(path)], sparing: workerWorktrees().subtracting([path]))
+        var fetched = await worktreeTasks.fetchMain(of: project)
         let deletion = try await worktreeTasks.deletion(of: path, in: project)
-        let work = deletion.lostWork(deleting: deletion.branches)
+        var work = deletion.lostWork(deleting: deletion.branches)
+        for companion in companions {
+            let (lost, isFetched) = try await companionWork(at: companion)
+            work += lost
+            fetched = fetched && isFetched
+        }
         guard work.isEmpty else { throw WorkerError.keepsWork(target.terminal, work, fetched: fetched) }
         try requireSafeToEnd(workspace.terminals(in: .worktree(path)).filter { $0 != target.terminal }, force: false)
         try requireResting(target.terminal)
@@ -61,9 +67,21 @@ extension MainWindow {
             orchestration?.removing.remove(session)
         }
         try await endAgent(in: target.terminal, of: session)
+        for companion in companions {
+            try await deleteWorktree(WorktreeDeletionRequest(path: companion, branches: nil, force: false))
+        }
         try await deleteWorktree(WorktreeDeletionRequest(path: path, branches: nil, force: false))
         orchestration?.remove(session, of: target.terminal, as: .removed)
         Log.orchestrator.info("removed the worker in terminal \(target.terminal.rawValue, privacy: .public) and its worktree")
+    }
+
+    /// What deleting a companion would lose, each named with the companion, after a fetch of its project's main branch.
+    private func companionWork(at path: String) async throws -> ([String], fetched: Bool) {
+        let project = try workspace.deletionTarget(of: path)
+        let fetched = await worktreeTasks.fetchMain(of: project)
+        let deletion = try await worktreeTasks.deletion(of: path, in: project)
+        let name = (path as NSString).lastPathComponent
+        return (deletion.lostWork(deleting: deletion.branches).map { "companion \(name): \($0)" }, fetched)
     }
 
     /// A worker that runs or waits may be starting the next pull request of the same task, which git cannot see yet.

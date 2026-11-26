@@ -79,13 +79,14 @@ extension WorkspaceModel {
     func searchTexts(of row: SidebarRow) -> [String] {
         let pullRequest = row.pullRequest.map { ["#\($0.number)", $0.title, $0.status.label] } ?? []
         let issue = row.jiraIssue.map { [$0.issue.key.rawValue, $0.issue.summary] } ?? []
+        let companions = row.space.flatMap { companions[$0] }?.flatMap { [$0.project, $0.checkout].compactMap(\.self) } ?? []
         switch row {
         case let .project(project, _), let .header(project, _, _):
             return [project.name]
         case let .base(project, label, _, _):
-            return [project.name, label] + pullRequest + issue
+            return [project.name, label] + pullRequest + issue + companions
         case let .worktree(worktree):
-            return [projectName(of: .worktree(worktree.path)), worktree.name, worktree.detail].compactMap(\.self) + pullRequest + issue
+            return [projectName(of: .worktree(worktree.path)), worktree.name, worktree.detail].compactMap(\.self) + pullRequest + issue + companions
         case .detached, .group:
             return []
         }

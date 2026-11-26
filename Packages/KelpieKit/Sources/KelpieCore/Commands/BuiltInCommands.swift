@@ -17,6 +17,7 @@ public extension CommandDescriptor {
     static let selectSpace = CommandDescriptor(id: "space.select", title: "Select Space")
     static let createWorktree = CommandDescriptor(id: "worktree.create", title: "New Worktree…")
     static let deleteWorktree = CommandDescriptor(id: "worktree.delete", title: "Delete Worktree…")
+    static let unlinkCompanion = CommandDescriptor(id: "companion.unlink", title: "Unlink")
     static let openPullRequest = CommandDescriptor(id: "pullRequest.open", title: "Open Pull Request")
     static let previewPullRequest = CommandDescriptor(id: "pullRequest.preview", title: "Show Pull Request Details")
     static let openJiraIssue = CommandDescriptor(id: "jiraIssue.open", title: "Open Jira Issue")

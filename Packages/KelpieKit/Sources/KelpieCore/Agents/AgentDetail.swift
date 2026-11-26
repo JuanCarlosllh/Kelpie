@@ -15,6 +15,8 @@ public struct AgentDetail: Codable, Equatable, Sendable {
     public let asking: String?
     public let toolAt: Date?
     public let subagents: [Subagent]
+    /// The file that the last tool call changed, until the next tool starts.
+    public let edited: String?
 
     public init(
         prompt: String? = nil,
@@ -26,6 +28,7 @@ public struct AgentDetail: Codable, Equatable, Sendable {
         asking: String? = nil,
         toolAt: Date? = nil,
         subagents: [Subagent] = [],
+        edited: String? = nil,
     ) {
         self.prompt = Self.clipped(prompt)
         self.tool = Self.clipped(tool)
@@ -36,6 +39,7 @@ public struct AgentDetail: Codable, Equatable, Sendable {
         self.asking = asking
         self.toolAt = toolAt
         self.subagents = subagents
+        self.edited = edited
     }
 
     /// A host of an older build sends no subagents.
@@ -51,6 +55,7 @@ public struct AgentDetail: Codable, Equatable, Sendable {
             asking: container.decodeIfPresent(String.self, forKey: .asking),
             toolAt: container.decodeIfPresent(Date.self, forKey: .toolAt),
             subagents: container.decodeIfPresent([Subagent].self, forKey: .subagents) ?? [],
+            edited: container.decodeIfPresent(String.self, forKey: .edited),
         )
     }
 
@@ -106,7 +111,23 @@ public extension AgentDetail {
     func kept(in state: AgentState) -> AgentDetail {
         let subagents = subagents(in: state)
         guard state != .waiting, question != nil || choices != nil || asking != nil else { return with(subagents: subagents) }
-        return AgentDetail(prompt: prompt, tool: tool, target: target, toolUse: toolUse, toolAt: toolAt, subagents: subagents)
+        return AgentDetail(prompt: prompt, tool: tool, target: target, toolUse: toolUse, toolAt: toolAt, subagents: subagents, edited: edited)
+    }
+
+    func editing(_ path: String?) -> AgentDetail {
+        guard let path else { return self }
+        return AgentDetail(
+            prompt: prompt,
+            tool: tool,
+            target: target,
+            question: question,
+            choices: choices,
+            toolUse: toolUse,
+            asking: asking,
+            toolAt: toolAt,
+            subagents: subagents,
+            edited: path,
+        )
     }
 }
 

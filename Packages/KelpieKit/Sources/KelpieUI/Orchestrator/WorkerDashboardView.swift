@@ -65,7 +65,7 @@ struct WorkerRowView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             opener
-            WorkerChips(space: space, pullRequests: row.pullRequests, model: model)
+            WorkerChips(space: space, pullRequests: row.pullRequests, spaces: row.pullRequestSpaces, model: model)
             if let waitingOn = row.waitingOn {
                 WaitingLine(.question(waitingOn)) { model.previewWorker(row.id, tab: .activity) }
             }
@@ -116,6 +116,13 @@ struct WorkerRowView: View {
                 }
                 .font(.callout)
                 .foregroundStyle(.secondary)
+                if let companions = worker.companions {
+                    Text("Also in \(companions.map { [$0.project, $0.branch].compactMap(\.self).joined(separator: " ") }.formatted(.list(type: .and)))")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
                 if let progress { tag(progress) }
                 if row.waitingOn == nil {
                     Text(worker.lastMessageLine ?? "No finished turn yet")

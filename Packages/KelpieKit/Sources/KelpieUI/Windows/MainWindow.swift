@@ -34,6 +34,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
     var ownedWorktrees: [ProjectID: [Worktree]]?
     var activity = TerminalActivity()
     var agents = TerminalAgents()
+    var outsideCheckouts = OutsideCheckouts()
     var controlPanel = ControlPanelBoard()
     var orchestration: Orchestration?
     let sessionTokens = SessionTokenTasks()
@@ -265,6 +266,7 @@ public extension MainWindow {
         await worktreeTasks.refresh(workspace.projects.filter { ids?.contains($0.id) ?? true }) { id, list in
             var next = workspace
             next.update(list, of: id)
+            next.pruneCompanions { self.folders.exists($0) }
             save(next)
             folders.forget()
             scheduleSync(.worktrees)

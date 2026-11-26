@@ -105,6 +105,8 @@ extension MainWindow {
         layout.previewedWorker = model.previewedWorker
         layout.projectOrder = model.projectOrder
         layout.groupBy = model.groupBy
+        let closed = model.closedCompanions.filter { home in workspace.companionLinks.contains { $0.home == home } }
+        layout.closedCompanions = closed.isEmpty ? nil : closed.sorted()
         return layout
     }
 

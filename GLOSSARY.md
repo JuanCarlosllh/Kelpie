@@ -10,6 +10,13 @@ A folder the user added to Kelpie, usually the base checkout of a git repository
 **Space**:
 A place in the sidebar that holds terminals: the base of a project, one of its worktrees, or the scratchpad.
 
+**Worktree**:
+A second checkout of a project's repository in a folder of its own, usually on a branch of its own. Each one is a space under its project.
+
+**Companion worktree**:
+A worktree or base, of another project or the same one, where an agent of a different space also edits files. The link belongs to the space the agent runs in, so it outlives the agent.
+_Avoid_: Linked worktree, child, secondary
+
 **Agent**:
 A coding agent program, such as Claude Code, running in a terminal, with a state of idle, running, waiting or done.
 _Avoid_: Bot, assistant

@@ -15,6 +15,8 @@ public struct AppSnapshot: Codable, Sendable, Equatable {
     public var extensionPopup: ExtensionPopupSnapshot?
     public var claudeUsage: ClaudeUsageSnapshot?
     public var orchestrator: OrchestratorSnapshot?
+    /// Missing while no space has a companion.
+    public var companions: [CompanionSnapshot]?
 
     public init(
         version: String,

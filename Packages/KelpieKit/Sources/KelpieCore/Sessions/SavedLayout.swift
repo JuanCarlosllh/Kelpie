@@ -71,9 +71,12 @@ public struct SavedLayout: Codable, Equatable, Sendable {
     public var projectOrder: ProjectOrder
     public var groupBy: SidebarGrouping
     public var documents: [SavedDocument]
+    /// The folders of the spaces whose companions the user folded away. Each fold starts open.
+    public var closedCompanions: [String]?
 
     private enum CodingKeys: String, CodingKey {
         case version, lastTerminalID, lastPaneID, spaces, terminals, sidebarWidth, workerColumnWidth, previewedWorker, projectOrder, groupBy, documents
+        case closedCompanions
     }
 
     private struct Skipped: Decodable {
@@ -120,6 +123,7 @@ public struct SavedLayout: Codable, Equatable, Sendable {
             documents: container.contains(.documents) ? Self.lenient(container, .documents) : [],
         )
         previewedWorker = try? container.decodeIfPresent(SessionID.self, forKey: .previewedWorker)
+        closedCompanions = try? container.decodeIfPresent([String].self, forKey: .closedCompanions)
     }
 
     /// A value from a newer build reads as the default instead of throwing, which would move the whole layout aside.

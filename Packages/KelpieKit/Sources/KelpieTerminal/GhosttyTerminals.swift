@@ -25,6 +25,7 @@ public final class GhosttyTerminals {
     private var views: [TerminalID: SurfaceView] = [:]
     private var statuses: [TerminalID: Status] = [:]
     private var commandExits: [TerminalID: UInt32] = [:]
+    private var blankWatches: [TerminalID: Task<Void, Never>] = [:]
     private var inheritedSettings: [SettingKey: InheritedSetting] = [:]
     private var terminating = false
 
@@ -88,13 +89,44 @@ public final class GhosttyTerminals {
         view.attach(surface)
         views[id] = view
         statuses[id] = Status(title: title, workingDirectory: launch.workingDirectory, exitCode: nil)
+        watchFirstText(of: id)
         return view
+    }
+
+    /// Terminals that have shown no text since they opened, such as one where Claude Code still loads.
+    public var blankTerminals: Set<TerminalID> {
+        Set(blankWatches.keys)
+    }
+
+    /// Ghostty reports no output, so the screen is read until it holds text. A program that stays silent stops counting after `blankLimit`.
+    private func watchFirstText(of id: TerminalID) {
+        blankWatches[id] = Task { [weak self] in
+            let deadline = ContinuousClock.now + Self.blankLimit
+            while ContinuousClock.now < deadline {
+                guard await (try? Task.sleep(for: Self.blankCheck)) != nil, let self else { return }
+                if views[id]?.readText().map(Self.showsOutput) != false { break }
+            }
+            guard !Task.isCancelled, let self else { return }
+            blankWatches[id] = nil
+            onChange?(id)
+        }
+    }
+
+    static let blankCheck: Duration = .milliseconds(100)
+    static let blankLimit: Duration = .seconds(30)
+
+    /// `/usr/bin/login` prints its banner before the relay attaches, and the snapshot of the session host then clears it.
+    static func showsOutput(_ text: String) -> Bool {
+        text.split(whereSeparator: \.isNewline).contains { line in
+            line.contains { !$0.isWhitespace } && !line.hasPrefix("Last login:")
+        }
     }
 
     public func close(_ id: TerminalID) throws(TerminalError) {
         guard let view = views.removeValue(forKey: id) else { throw .unknown(id) }
         statuses[id] = nil
         commandExits[id] = nil
+        blankWatches.removeValue(forKey: id)?.cancel()
         view.removeFromSuperview()
         view.detach()
     }

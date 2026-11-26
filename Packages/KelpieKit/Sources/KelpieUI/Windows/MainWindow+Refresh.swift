@@ -24,6 +24,7 @@ extension MainWindow {
         stack.show(
             layout, views: tabs.views(of: layout.terminals), takesFocus: !keepsSidebarFocus && !controlPanel.isShown, column: workerColumn(),
             covers: coversOrchestrator, strips: workspace.selected != .orchestrator, conversations: paneConversations(in: layout),
+            starting: terminals.blankTerminals,
         )
         syncConversations()
         if !controlPanel.isShown { window.show(WindowTitle(of: workspace.selected, in: workspace)) }
@@ -31,6 +32,8 @@ extension MainWindow {
         model.set(\.selected, to: workspace.selected)
         model.set(\.missing, to: Set(workspace.projects.filter { !folders.exists($0.folder) }.map(\.id)))
         model.set(\.repositories, to: repositoryRows())
+        model.set(\.companions, to: companionLines())
+        model.set(\.companionHomes, to: companionHomes())
         updatePullRequestPanel()
         updateSourceControlPanel()
         updateIssuePanel()

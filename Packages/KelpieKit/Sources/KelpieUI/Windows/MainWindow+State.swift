@@ -58,6 +58,8 @@ extension MainWindow {
         snapshot.extensionPopup = host?.popup?.snapshot
         snapshot.claudeUsage = claudeUsage.snapshot(popover: usagePopover.window)
         snapshot.orchestrator = orchestratorSnapshot()
+        let companions = workspace.companionSnapshots()
+        snapshot.companions = companions.isEmpty ? nil : companions
         return snapshot
     }
 

@@ -60,6 +60,33 @@ struct GhosttyTerminalsTests {
         terminals.shutdown()
     }
 
+    @Test func aTerminalCountsAsBlankUntilItsProgramPrintsAndThenReportsAChange() async throws {
+        var changes: [TerminalID] = []
+        terminals.onChange = { changes.append($0) }
+        let silent = TerminalID(rawValue: 5)
+        let printing = TerminalID(rawValue: 6)
+        _ = try await terminals.open(TerminalLaunch(command: "sleep 30", workingDirectory: "/", environment: [:]), id: silent)
+        _ = try await terminals.open(TerminalLaunch(command: "sleep 0.3; echo ready; sleep 30", workingDirectory: "/", environment: [:]), id: printing)
+        #expect(terminals.blankTerminals == [silent, printing])
+
+        for _ in 0 ..< 100 where terminals.blankTerminals.contains(printing) {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+
+        #expect(terminals.blankTerminals == [silent])
+        #expect(changes == [printing])
+        try terminals.close(silent)
+        #expect(terminals.blankTerminals.isEmpty)
+        terminals.shutdown()
+    }
+
+    @Test func theBannerOfLoginIsNoOutputBecauseTheSessionSnapshotClearsIt() {
+        #expect(!GhosttyTerminals.showsOutput(""))
+        #expect(!GhosttyTerminals.showsOutput("Last login: Tue Nov 24 16:22:07 on ttys001\n\n   "))
+        #expect(GhosttyTerminals.showsOutput("Last login: Tue Nov 24 16:22:07 on ttys001\n╭─ Claude Code"))
+        #expect(GhosttyTerminals.showsOutput("~ ❯"))
+    }
+
     @Test func focusingATerminalViewReportsItsIDSoAClickCanSelectThePane() async throws {
         var focused: [TerminalID] = []
         terminals.onFocus = { focused.append($0) }

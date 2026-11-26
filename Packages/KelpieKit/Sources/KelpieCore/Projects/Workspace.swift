@@ -135,6 +135,7 @@ public struct Workspace: Sendable, Equatable {
     public mutating func remove(_ id: ProjectID?) throws(CommandError) -> [TerminalID] {
         let target = try targetProject(id).id
         let spaces = [Space.project(target)] + worktrees(of: target).map { Space.worktree($0.path) }.filter { project(of: $0) == target }
+        forgetCompanions(at: Set(spaces.compactMap(folder(of:))))
         saved.projects.removeAll { $0.id == target }
         lists[target] = nil
         if saved.selectedProject == target {

@@ -42,6 +42,14 @@ public final class GitWorktrees: WorktreeManaging {
         }, in: folder)
     }
 
+    public func checkout(holding file: String) async -> String? {
+        let folder = (file as NSString).deletingLastPathComponent
+        guard Folder.exists(folder), let result = try? await git(["-C", folder, "rev-parse", "--show-toplevel"], timeout: Self.readTimeout),
+              result.status == 0 else { return nil }
+        let top = result.output.trimmingCharacters(in: .newlines)
+        return top.isEmpty ? nil : Folder.realPath(top) ?? top
+    }
+
     /// A killed checkout leaves a locked half worktree behind, so the add has no timeout.
     /// The branch starts at a commit, not a ref of origin, so git gives it no upstream.
     @discardableResult

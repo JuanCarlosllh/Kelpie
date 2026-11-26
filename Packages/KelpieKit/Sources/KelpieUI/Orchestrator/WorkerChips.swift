@@ -6,6 +6,8 @@ import SwiftUI
 struct WorkerChips: View {
     let space: Space
     let pullRequests: [PullRequest]
+    /// A companion's pull request opens from the companion's space.
+    var spaces: [String: Space] = [:]
     let model: WorkspaceModel
 
     var body: some View {
@@ -21,9 +23,9 @@ struct WorkerChips: View {
     @ViewBuilder private func chips(_ jira: JiraRowIssue?) -> some View {
         if let jira { jiraChip(jira) }
         if pullRequests.count > 1 {
-            PullRequestsChip(pullRequests: pullRequests, space: space, model: model)
+            PullRequestsChip(pullRequests: pullRequests, space: space, spaces: spaces, model: model)
         } else if let pullRequest = pullRequests.first {
-            PullRequestChip(pullRequest: pullRequest, space: space, model: model)
+            PullRequestChip(pullRequest: pullRequest, space: spaces[pullRequest.id] ?? space, model: model)
         }
     }
 
@@ -73,6 +75,7 @@ private struct PullRequestChip: View {
 private struct PullRequestsChip: View {
     let pullRequests: [PullRequest]
     let space: Space
+    let spaces: [String: Space]
     let model: WorkspaceModel
     @State private var isListing = false
     @Environment(\.colorScheme) private var colorScheme
@@ -96,7 +99,7 @@ private struct PullRequestsChip: View {
         .popover(isPresented: $isListing, arrowEdge: .bottom) {
             PullRequestList(pullRequests: pullRequests) { pullRequest in
                 isListing = false
-                model.run(.openPullRequest, pullRequest.target(in: space))
+                model.run(.openPullRequest, pullRequest.target(in: spaces[pullRequest.id] ?? space))
             }
         }
         .help("\(spoken(tally)). Click to list them.")

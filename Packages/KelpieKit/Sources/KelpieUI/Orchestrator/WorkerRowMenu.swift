@@ -27,8 +27,8 @@ extension WorkspaceModel {
         let target = ["space": space.argument]
         let pullRequests = worker.everyPullRequest.map { pullRequest in
             WorkerRowMenuItem(
-                title: "\(CommandDescriptor.openPullRequest.title) #\(pullRequest.number)",
-                action: .run(.openPullRequest, target.merging(["number": String(pullRequest.number)]) { $1 }),
+                title: "\(CommandDescriptor.openPullRequest.title) #\(pullRequest.number)\(pullRequest.project.map { " of \($0)" } ?? "")",
+                action: .run(.openPullRequest, ["space": worker.space(of: pullRequest).argument, "number": String(pullRequest.number)]),
             )
         }
         return [

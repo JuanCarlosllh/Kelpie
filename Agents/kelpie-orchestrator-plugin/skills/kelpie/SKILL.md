@@ -30,7 +30,8 @@ Each line is the event's kind, then `terminal=<N>` for a worker's event, then de
 | `question terminal=N options=K wait=W` | The worker waits on a question with K options. The user sees it too. | `kelpie worker questions`, then answer with `--wait W` if the choice is clear, else leave it to the user. |
 | `approval terminal=N decision=granted` | The user granted the approval, maybe with a `note`. | Send the worker its next step, with the note. |
 | `approval terminal=N decision=refused` | The user refused it, maybe with a `note` that says why. | Tell the worker what to change, or ask the user. Ask for the approval again when it is ready. |
-| `merged terminal=N number=P` | Pull request P of the worker's task is merged. | Send the worker its next pull request if its task has more. Once its whole task is merged, `kelpie worker remove N` and move its issue to done. |
+| `merged terminal=N number=P` | Pull request P of the worker's task is merged. A `project` names the companion whose repository it belongs to. | Send the worker its next pull request if its task has more. Once its whole task is merged, `kelpie worker remove N` and move its issue to done. |
+| `companion terminal=N project=P folder=F` | The worker edited files outside its worktree for the first time, in a checkout of project P, with its `branch` when it has one. | Its task spans that checkout too. Count the companion's pull requests before you call the task merged. |
 | `handover terminal=N workflow=W` | The user started worker N from Kelpie's form and handed it to you. It already runs its starting prompt. | Load the `workflows:W` skill, record the step the worker is in, and take it through the workflow. Without `workflow`, follow the worker and tell the user when its task is done. |
 | `clone decision=granted project=P url=U` | The user cloned the repository as project P. | Start the worker that needed it in project P. |
 | `clone decision=refused url=U` | The user does not want the repository cloned. | Ask the user how to go on with the task that needed it. |
@@ -61,7 +62,8 @@ kelpie worker show <terminal>
 - **`waiting`** means the worker asks something. You may answer a question with options. Everything else, permission prompts included, is the user's to answer in Kelpie's Control Panel or the worker's terminal.
 - **`lastMessage`** is what the worker said at the end of its last finished turn, at `finished`. An interrupted turn leaves the message of the turn before.
 - **`pullRequest`** is the pull request of the worker's branch as Kelpie last saw it. Its `state` is `open`, `merged` or `closed`. Its `checks` are `success`, `pending`, `failure`, `error` or `expected`, and missing without CI.
-- **`pullRequests`** lists every pull request of the task, the branch's included: those whose branch starts with the same issue key, such as `ACME-12/`.
+- **`pullRequests`** lists every pull request of the task, the branch's included: those whose branch starts with the same issue key, such as `ACME-12/`. A pull request of a companion in another project carries that `project`, since its number counts in another repository.
+- **`companions`** lists the checkouts where the worker also edited files, each with its `project`, `folder`, `branch` and `pullRequest`. It is missing while there are none.
 - **`approval`** is the summary of an approval that still waits for the user.
 - **`stalled`** is `true` while the worker's turn ended and nothing you did moved it on. The user sees it under Needs You.
 
@@ -184,12 +186,12 @@ kelpie worker remove <terminal>
 kelpie worker stop <terminal>
 ```
 
-`remove` is how a finished task ends. Kelpie fetches `main` from `origin`, ends the worker's Claude Code, closes its terminals, and deletes its worktree folder and local branches. Remote branches stay.
+`remove` is how a finished task ends. Kelpie fetches `main` from `origin`, ends the worker's Claude Code, closes its terminals, and deletes its worktree folder and local branches. It deletes the worker's companion worktrees the same way, unless one is a base, holds tabs of its own, belongs to another worker or is shared with another space. Those only lose their link. Remote branches stay.
 
 - **Remove a worker only when its whole task is over.** It has opened every pull request its task needs, all of them are merged, and the checks your workflow asks for passed.
 - **One merge does not end a task.** A task may take several pull requests from the same worktree, one after another. It is over when its workflow has reached its end, or the worker's last message says it has no more pull requests to open. When you are not sure, ask the user.
 - **Kelpie refuses a worker that is `running` or `waiting`**, since it may be starting its next pull request. Wait for it. Never interrupt a worker just to remove it.
-- **Kelpie removes only merged work.** Uncommitted changes, a branch that is not merged into `main`, or a program in another terminal of the worktree make the command fail and change nothing. Tell the user what the error says is left, and leave it there.
+- **Kelpie removes only merged work.** Uncommitted changes, a branch that is not merged into `main`, or a program in another terminal of the worktree make the command fail and change nothing. The same holds for each companion it would delete, and the error names the companion. Tell the user what the error says is left, and leave it there.
 
 `stop` ends the worker's Claude Code and gives the worker up. Its terminal and worktree stay for the user, and you cannot start it again. Use it for a task the user drops before its work is merged.
 

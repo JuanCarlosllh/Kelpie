@@ -1,9 +1,10 @@
 import KelpieCore
 
-/// What Left and Right open or close: a project, or the Detached row at its end.
+/// What Left and Right open or close: a project, the Detached row at its end, or a space's companions.
 enum SidebarFold: Equatable {
     case project(ProjectID)
     case detached(ProjectID)
+    case companions(Space)
 }
 
 struct ProjectRail: Equatable {
@@ -170,19 +171,26 @@ extension SidebarRow {
         return target == selected ? nil : target
     }
 
-    /// Left closes the open Detached row of a shown detached worktree, and the project otherwise.
+    /// Left closes the open companions of the selected space, then the open Detached row of a shown detached worktree,
+    /// and the project otherwise.
     @MainActor
     static func collapsing(_ selected: Space, in rows: [SidebarRow], model: WorkspaceModel) -> SidebarFold? {
+        if model.isCompanionFoldOpen(of: selected), shows(selected, in: rows) { return .companions(selected) }
         if case let .detached(project, _, true)? = detachedRow(holding: selected, in: rows) { return .detached(project.id) }
         return header(of: selected, in: rows, model: model)?.expansion.flatMap { $0.isExpanded ? .project($0.project) : nil }
     }
 
-    /// Right opens a closed project first, then the Detached row that still hides the selection.
+    /// Right opens a closed project first, then the Detached row that still hides the selection, then its companions.
     @MainActor
     static func expanding(_ selected: Space, in rows: [SidebarRow], model: WorkspaceModel) -> SidebarFold? {
         if let expansion = header(of: selected, in: rows, model: model)?.expansion, !expansion.isExpanded { return .project(expansion.project) }
         if case let .detached(project, _, false)? = detachedRow(holding: selected, in: rows) { return .detached(project.id) }
+        if model.companions[selected] != nil, !model.isCompanionFoldOpen(of: selected) { return .companions(selected) }
         return nil
+    }
+
+    private static func shows(_ space: Space, in rows: [SidebarRow]) -> Bool {
+        rows.contains { $0.space == space }
     }
 
     /// A project tree leaves a gap before each later project, and a grouped list only before each later group.

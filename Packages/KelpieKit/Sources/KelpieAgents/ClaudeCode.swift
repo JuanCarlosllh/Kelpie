@@ -35,6 +35,7 @@ public struct ClaudeCode: AgentIntegration {
             toolUse: event.toolUseId,
             subagent: Self.subagent(of: event),
             lastMessage: event.hookEventName == "Stop" ? event.lastAssistantMessage : nil,
+            edited: Self.edited(by: event),
         )
     }
 
@@ -125,6 +126,15 @@ public struct ClaudeCode: AgentIntegration {
     }
 
     static let toolEvents: Set<String> = ["PreToolUse", "PostToolUse", "PostToolUseFailure"]
+    static let editTools: Set<String> = ["Edit", "MultiEdit", "Write", "NotebookEdit"]
+
+    /// Only an edit that went through counts, so a denied or failed one links no companion.
+    static func edited(by hook: Hook) -> String? {
+        guard hook.hookEventName == "PostToolUse", let tool = hook.toolName, editTools.contains(tool),
+              let path = hook.toolInput?.filePath ?? hook.toolInput?.notebookPath, path.hasPrefix("/"), path.utf8.count <= Int(PATH_MAX)
+        else { return nil }
+        return URL(fileURLWithPath: path).standardized.path
+    }
 
     static func detail(of hook: Hook) -> AgentDetail? {
         switch hook.hookEventName {
@@ -202,6 +212,7 @@ public struct ClaudeCode: AgentIntegration {
 /// Tool input has a shape per tool, so a field of another type reads as missing instead of failing the hook.
 struct ClaudeToolInput: Decodable {
     var filePath: String?
+    var notebookPath: String?
     var command: String?
     var pattern: String?
     var url: String?
@@ -220,6 +231,7 @@ struct ClaudeToolInput: Decodable {
             (try? fields?.decodeIfPresent(String.self, forKey: key)) ?? nil
         }
         filePath = text(.filePath)
+        notebookPath = text(.notebookPath)
         command = text(.command)
         pattern = text(.pattern)
         url = text(.url)
@@ -236,7 +248,7 @@ struct ClaudeToolInput: Decodable {
     }
 
     private enum Keys: String, CodingKey {
-        case filePath, command, pattern, url, query, description, subagentType, skill, args, questions
+        case filePath, notebookPath, command, pattern, url, query, description, subagentType, skill, args, questions
     }
 
     private struct Question: Decodable {
