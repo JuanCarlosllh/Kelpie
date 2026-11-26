@@ -18,6 +18,27 @@ final class ReplyLozenge: NSObject, @unchecked Sendable {
     }
 }
 
+extension GitHubItem {
+    var stateLabel: String {
+        switch state {
+        case .open: "Open"
+        case .draft: "Draft"
+        case .merged: "Merged"
+        case .closed: "Closed"
+        }
+    }
+
+    /// GitHub's colours: green while open, grey for a draft, purple once merged or a closed issue, red for a closed pull request.
+    var stateTint: StatusTint {
+        switch state {
+        case .open: .green
+        case .draft: .gray
+        case .merged: .purple
+        case .closed: kind == .issue ? .purple : .red
+        }
+    }
+}
+
 extension IssueStatusCategory {
     /// Jira's colours for its categories: grey for to do, blue for in progress, green for done.
     var statusTint: StatusTint {

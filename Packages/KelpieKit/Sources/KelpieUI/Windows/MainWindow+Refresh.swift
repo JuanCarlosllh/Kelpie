@@ -35,6 +35,7 @@ extension MainWindow {
         model.set(\.companions, to: companionLines())
         model.set(\.companionHomes, to: companionHomes())
         model.set(\.conversationJira, to: conversationJira)
+        model.set(\.conversationGitHub, to: pullRequestTasks.links.items)
         updatePullRequestPanel()
         updateSourceControlPanel()
         updateIssuePanel()

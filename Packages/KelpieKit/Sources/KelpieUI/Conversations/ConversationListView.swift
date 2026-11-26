@@ -73,8 +73,8 @@ final class ConversationListView: NSView {
     var sizer: NSHostingController<HostedRow>?
     weak var selected: ReplyTextView?
     var isMeasuringScheduled = false
-    /// The Jira keys of the rows near the screen, as the list last told the model.
-    var reportedJiraKeys: Set<JiraIssueKey> = []
+    /// The links of the rows near the screen, as the list last told the model.
+    var reportedLinks = ConversationLinks()
     /// When the width last changed. An animated width changes every frame, and each change makes all measuring start over.
     var widthChanged: CFAbsoluteTime = 0
     /// The list follows its end until the user scrolls away from it.
@@ -192,7 +192,7 @@ final class ConversationListView: NSView {
         if window == nil {
             NSObject.cancelPreviousPerformRequests(withTarget: self)
             isMeasuringScheduled = false
-            reportJiraKeys(of: 0 ..< 0)
+            reportLinks(of: 0 ..< 0)
         } else {
             scheduleMeasuring()
         }
@@ -275,7 +275,7 @@ final class ConversationListView: NSView {
             heights[index] = height
             relayoutSoon()
         }
-        reportJiraKeys()
+        reportLinks()
         return rows(within: Self.nearby).contains(index)
     }
 

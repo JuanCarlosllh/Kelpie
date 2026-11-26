@@ -254,6 +254,18 @@ struct GitHubPullRequestsTests {
     }
 
     @Test(.enabled(if: isLive && ghInstalled))
+    func aLiveLinkReadsItsMergedPullRequestAndLeavesOutARepositoryThatIsNotThere() async throws {
+        let merged = GitHubNumber(owner: "acme", repository: "status-tray", number: 1)
+        let missing = GitHubNumber(owner: "acme", repository: "kelpie-no-such-repository", number: 1)
+
+        let items = try await Self.adapter().items([merged, missing])
+
+        #expect(items[merged]?.kind == .pullRequest)
+        #expect(items[merged]?.state == .merged)
+        #expect(items[missing] == nil)
+    }
+
+    @Test(.enabled(if: isLive && ghInstalled))
     func aLiveBranchReadsItsMergedPullRequest() async throws {
         let repo = try repository(origin: "https://github.com/acme/status-tray.git")
         let adapter = Self.adapter()

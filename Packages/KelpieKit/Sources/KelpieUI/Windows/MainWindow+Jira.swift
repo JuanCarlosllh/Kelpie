@@ -27,11 +27,6 @@ extension MainWindow: JiraConfiguring {
         await jiraTasks.refresh(branches: checkouts.compactMap(\.branch), mentioned: jiraTasks.mentioned)
     }
 
-    func mentionJiraKeys(_ keys: Set<JiraIssueKey>, from list: ObjectIdentifier) {
-        guard jiraTasks.mention(keys, from: list) else { return }
-        Task { await refreshJiraIssues() }
-    }
-
     var conversationJira: ConversationJira {
         ConversationJira(site: jiraTasks.account?.site, issues: jiraTasks.issues.mapValues { issue in
             .init(summary: issue.summary, status: issue.status, category: issue.category, icon: jiraTasks.icon(for: issue))

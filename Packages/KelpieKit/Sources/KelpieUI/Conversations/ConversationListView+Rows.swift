@@ -109,17 +109,24 @@ extension ConversationListView {
         if tail.view.frame != frame { tail.view.frame = frame }
         let nearby = rows(within: Self.nearby)
         if replies.layoutCount > max(256, 2 * nearby.count) { replies.keepLayouts(of: Set(nearby.map { rows[$0].entry.id })) }
-        reportJiraKeys()
+        reportLinks()
     }
 
-    /// The window asks Jira for the issues the rows near the screen link to, so their chips can show them.
-    func reportJiraKeys(of shown: Range<Int>? = nil) {
-        let keys = (shown ?? rows(within: Self.nearby)).reduce(into: Set<JiraIssueKey>()) { keys, index in
-            for case let .jira(key) in replies.links(of: rows[index].entry.id) { keys.insert(key) }
+    /// The window asks Jira and GitHub about what the rows near the screen link to, so their chips can show it.
+    func reportLinks(of shown: Range<Int>? = nil) {
+        var links = ConversationLinks()
+        for index in shown ?? rows(within: Self.nearby) {
+            for key in replies.links(of: rows[index].entry.id) {
+                switch key {
+                case let .jira(issue): links.jira.insert(issue)
+                case let .gitHub(number): links.gitHub.insert(number)
+                case .pullRequest: break
+                }
+            }
         }
-        guard keys != reportedJiraKeys else { return }
-        reportedJiraKeys = keys
-        model.mentionJiraKeys(keys, from: ObjectIdentifier(self))
+        guard links != reportedLinks else { return }
+        reportedLinks = links
+        model.mentionLinks(links, from: ObjectIdentifier(self))
     }
 
     private func replyView(for row: Row) -> ReplyRowView {

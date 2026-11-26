@@ -53,6 +53,7 @@ public final class WorkspaceModel {
     private(set) var isControlPanelShown = false
     var workerRows: [WorkerRow] = []
     var conversationJira = ConversationJira()
+    var conversationGitHub: [GitHubNumber: GitHubItem] = [:]
     var cloneRequests: [CloneRequest] = []
     var isOrchestratorRunning = false
     var orchestratorAgent: AgentState?

@@ -130,6 +130,37 @@ struct ReplyTextTests {
         #expect(text.string == "See \u{202F}KEL-12\u{2009} now")
     }
 
+    private static func gitHubContext() -> ReplyContext {
+        var context = ReplyContext()
+        context.gitHubItems = [
+            GitHubNumber(owner: "acme", repository: "kelpie", number: 412): .init(
+                kind: .pullRequest, title: "Add link chips", state: .merged, author: "alice", updated: nil, checks: .passed,
+            ),
+            GitHubNumber(owner: "acme", repository: "kelpie", number: 7): .init(
+                kind: .issue, title: "Chips look flat", state: .open, author: "bob", updated: nil, checks: nil,
+            ),
+        ]
+        return context
+    }
+
+    @Test(arguments: [
+        ("https://github.com/acme/kelpie/pull/412", "kelpie#412 Add link chips", "Merged", StatusTint.purple),
+        ("https://github.com/Acme/Kelpie/issues/7", "Kelpie#7 Chips look flat", "Open", .green),
+    ])
+    func aGitHubChipShowsItsTitleAndAStateColouredAsGitHubColoursIt(link: String, title: String, state: String, tint: StatusTint) {
+        let text = inline("See \(link) now", context: Self.gitHubContext())
+
+        #expect(text.string == "See \u{202F}\(title)\u{2009}\u{2009}\(state)\u{2009}\u{2009} now")
+        let label = (text.string as NSString).range(of: state)
+        #expect((text.attribute(.replyLozenge, at: label.location, effectiveRange: nil) as? ReplyLozenge)?.tint == tint)
+    }
+
+    @Test func aLinkToAnotherGitHubHostStaysOffline() {
+        let text = inline("See https://github.acme.com/acme/kelpie/pull/412 now", context: Self.gitHubContext())
+
+        #expect(text.string == "See \u{202F}kelpie#412\u{2009} now")
+    }
+
     @Test func aChipMovesToTheNextLineWhole() throws {
         let text =
             NSMutableAttributedString(

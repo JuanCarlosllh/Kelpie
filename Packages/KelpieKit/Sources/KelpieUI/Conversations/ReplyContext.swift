@@ -32,6 +32,7 @@ struct ReplyContext: Equatable, Sendable {
     enum LinkKey: Hashable, Sendable {
         case pullRequest(String)
         case jira(JiraIssueKey)
+        case gitHub(GitHubNumber)
     }
 
     var names: [Name] = []
@@ -40,6 +41,8 @@ struct ReplyContext: Equatable, Sendable {
     /// Only links on this site get the issues' data, since only its issues are asked for.
     var jiraSite: String?
     var jiraIssues: [JiraIssueKey: JiraChip] = [:]
+    /// Only links on github.com get these, since only they are asked for.
+    var gitHubItems: [GitHubNumber: GitHubItem] = [:]
 
     /// The same links without the workers, for a conversation other than the orchestrator's.
     var withoutWorkers: ReplyContext {
@@ -56,6 +59,9 @@ struct ReplyContext: Equatable, Sendable {
         for key in Set(jiraIssues.keys).union(old.jiraIssues.keys) where jiraIssues[key] != old.jiraIssues[key] {
             changed.insert(.jira(key))
         }
+        for number in Set(gitHubItems.keys).union(old.gitHubItems.keys) where gitHubItems[number] != old.gitHubItems[number] {
+            changed.insert(.gitHub(number))
+        }
         return changed
     }
 }
@@ -66,10 +72,16 @@ struct ConversationJira: Equatable {
     var issues: [JiraIssueKey: ReplyContext.JiraChip] = [:]
 }
 
+/// The links of a conversation list's rows near the screen whose data the window can ask for.
+struct ConversationLinks: Equatable {
+    var jira: Set<JiraIssueKey> = []
+    var gitHub: Set<GitHubNumber> = []
+}
+
 extension WorkspaceModel {
-    /// The list's keys replace those it reported before. An empty set takes the list's keys away.
-    func mentionJiraKeys(_ keys: Set<JiraIssueKey>, from list: ObjectIdentifier) {
-        window?.mentionJiraKeys(keys, from: list)
+    /// The list's links replace those it reported before. No links take the list's away.
+    func mentionLinks(_ links: ConversationLinks, from list: ObjectIdentifier) {
+        window?.mentionLinks(links, from: list)
     }
 
     var replyContext: ReplyContext {
@@ -85,6 +97,7 @@ extension WorkspaceModel {
         }
         context.jiraSite = conversationJira.site
         context.jiraIssues = conversationJira.issues
+        context.gitHubItems = conversationGitHub
         return context
     }
 }

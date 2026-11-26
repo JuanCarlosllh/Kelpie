@@ -4,6 +4,8 @@ public protocol PullRequestFinding: Sendable {
     func threads(of ids: [String]) async throws(PullRequestError) -> [String: ReviewThreadTally]
     /// Fails when GitHub no longer shows the pull request.
     func activity(of id: String) async throws(PullRequestError) -> PullRequestActivity
+    /// The pull requests and issues that conversations link to. One GitHub cannot show is left out.
+    func items(_ numbers: [GitHubNumber]) async throws(PullRequestError) -> [GitHubNumber: GitHubItem]
 }
 
 public extension PullRequestFinding {

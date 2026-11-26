@@ -21,6 +21,7 @@ extension MainWindow {
         pullRequestTasks.startPolling { [weak self] in
             guard let self, NSApp.isActive, window.isVisible else { return }
             await refreshPullRequests()
+            await pullRequestTasks.links.refresh()
         }
     }
 
