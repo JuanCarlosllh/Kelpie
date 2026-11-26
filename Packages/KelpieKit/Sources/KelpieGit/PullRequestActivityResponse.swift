@@ -258,7 +258,7 @@ private struct ThreadNode: Decodable {
             author: comment?.author?.login,
             excerpt: comment.map { Self.firstLine(of: $0.bodyText) } ?? "",
             isOutdated: isOutdated,
-            isByBot: comment?.author?.login == PullRequestQuery.botLogin,
+            isByBot: comment?.author?.isBot == true,
             url: comment.flatMap { URL(string: $0.url) },
         )
     }
@@ -271,7 +271,7 @@ private struct ThreadNode: Decodable {
 }
 
 private struct ThreadComment: Decodable {
-    let author: Login?
+    let author: ThreadAuthor?
     let bodyText: String
     let url: String
 }

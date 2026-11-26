@@ -7,7 +7,7 @@ enum PullRequestActivityQuery {
     private static let reviewers = "requestedReviewer { __typename ... on User { login } ... on Team { slug } "
         + "... on Bot { login } ... on Mannequin { login } ... on EnterpriseTeam { slug } }"
     private static let threads = "reviewThreads(first: 100) { totalCount nodes { id isResolved isOutdated path line originalLine "
-        + "subjectType comments(first: 1) { nodes { author { login } bodyText url } } } }"
+        + "subjectType comments(first: 1) { nodes { author { __typename login } bodyText url } } } }"
     private static let author = "author { __typename login avatarUrl(size: 48) }"
     private static let comments = "comments(last: 50) { totalCount nodes { id \(author) body createdAt url isMinimized } } "
         + "reviews(last: 50) { nodes { id \(author) body state submittedAt url isMinimized } }"

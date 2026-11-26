@@ -309,7 +309,7 @@ struct PullRequestSectionContentTests {
         ]).threads
 
         #expect(rows.map(\.text) == [
-            "Sidebar.swift:42 · Octo",
+            "Sidebar.swift:42 · ana · bot",
             "Sidebar.swift:42 · ana · outdated",
             "README.md · ana · file",
             "Sidebar.swift:42 · ghost",

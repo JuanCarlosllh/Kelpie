@@ -57,7 +57,8 @@ struct PullRequestCardContent: Equatable {
     private static func threads(_ tally: ReviewThreadTally) -> Line? {
         guard tally.unresolved > 0 else { return nil }
         let count = "\(tally.unresolved) unresolved \(tally.unresolved == 1 ? "comment" : "comments")"
-        let text = tally.unresolvedByBots > 0 ? "\(count), \(tally.unresolvedByBots) by Octo" : count
+        let byBots = tally.unresolvedByBots == 1 ? "1 by a bot" : "\(tally.unresolvedByBots) by bots"
+        let text = tally.unresolvedByBots > 0 ? "\(count), \(byBots)" : count
         return Line(symbol: "text.bubble", text: text, tint: .orange)
     }
 }

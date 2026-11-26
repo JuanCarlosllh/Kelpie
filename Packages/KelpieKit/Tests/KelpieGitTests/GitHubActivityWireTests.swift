@@ -30,18 +30,20 @@ enum ActivityFixture {
     {"requestedReviewer":{"__typename":"User","login":"dara"}},{"requestedReviewer":null}]},
     "reviewThreads":{"totalCount":5,"nodes":[
     {"id":"PRRT_1","isResolved":false,"isOutdated":false,"path":"Sources/App/Catalog.swift","line":41,"originalLine":41,"subjectType":"LINE",
-    "comments":{"nodes":[{"author":{"login":"octo-reviewer"},"bodyText":"Consider extracting this into a helper.",
+    "comments":{"nodes":[{"author":{"__typename":"Bot","login":"octo-reviewer"},"bodyText":"Consider extracting this into a helper.",
     "url":"https://github.com/acme/app/pull/50#discussion_r1"}]}},
     {"id":"PRRT_2","isResolved":false,"isOutdated":true,"path":"Sources/App/Loader.swift","line":null,"originalLine":82,"subjectType":"LINE",
-    "comments":{"nodes":[{"author":{"login":"octo-reviewer"},"bodyText":"\n\nThis retry never stops.\nIt also hides the error.",
+    "comments":{"nodes":[{"author":{"__typename":"Bot","login":"octo-reviewer"},"bodyText":"\n\nThis retry never stops.\nIt also hides the error.",
     "url":"https://github.com/acme/app/pull/50#discussion_r2"}]}},
     {"id":"PRRT_3","isResolved":false,"isOutdated":false,"path":"README.md","line":null,"originalLine":null,"subjectType":"FILE",
-    "comments":{"nodes":[{"author":{"login":"octo-reviewer"},"bodyText":"Document the new flag.",
+    "comments":{"nodes":[{"author":{"__typename":"Bot","login":"octo-reviewer"},"bodyText":"Document the new flag.",
     "url":"https://github.com/acme/app/pull/50#discussion_r3"}]}},
     {"id":"PRRT_4","isResolved":false,"isOutdated":false,"path":"Sources/App/Catalog.swift","line":44,"originalLine":44,"subjectType":"LINE",
-    "comments":{"nodes":[{"author":{"login":"ana"},"bodyText":"Why not reuse the cache?","url":"https://github.com/acme/app/pull/50#discussion_r4"}]}},
+    "comments":{"nodes":[{"author":{"__typename":"User","login":"ana"},"bodyText":"Why not reuse the cache?",
+    "url":"https://github.com/acme/app/pull/50#discussion_r4"}]}},
     {"id":"PRRT_5","isResolved":true,"isOutdated":false,"path":"Sources/App/Old.swift","line":44,"originalLine":44,"subjectType":"LINE",
-    "comments":{"nodes":[{"author":{"login":"octo-reviewer"},"bodyText":"Fixed.","url":"https://github.com/acme/app/pull/50#discussion_r5"}]}}]},
+    "comments":{"nodes":[{"author":{"__typename":"Bot","login":"octo-reviewer"},"bodyText":"Fixed.",
+    "url":"https://github.com/acme/app/pull/50#discussion_r5"}]}}]},
     "comments":{"totalCount":4,"nodes":[
     {"id":"IC_1","author":{"__typename":"Bot","login":"octo-reviewer","avatarUrl":"https://avatars.githubusercontent.com/in/1?s=48&v=4"},
     "body":"## Walkthrough\n\nThis change adds a `cache`.","createdAt":"2026-10-30T12:18:07Z",
@@ -229,6 +231,10 @@ struct GitHubActivityWireTests {
 
         #expect(document.contains("comments(last: 50) { totalCount nodes { id author { __typename login avatarUrl(size: 48) }"))
         #expect(document.contains("reviews(last: 50) { nodes { id author { __typename login avatarUrl(size: 48) } body state submittedAt"))
+    }
+
+    @Test func theQueryAsksForTheAccountTypeOfWhoOpenedAThread() {
+        #expect(PullRequestActivityQuery.document.contains("comments(first: 1) { nodes { author { __typename login } bodyText url } }"))
     }
 
     @Test func aReplyWithDataAndErrorsUsesTheData() throws {
