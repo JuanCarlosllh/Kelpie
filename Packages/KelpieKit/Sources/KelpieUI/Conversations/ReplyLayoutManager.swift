@@ -108,9 +108,7 @@ private extension ReplyLayoutManager {
 
     /// In the room the chip's widened opening space makes, in the colour of its title.
     static func draw(_ symbol: String, colour: NSColor, in pill: NSRect) {
-        let configuration = NSImage.SymbolConfiguration(pointSize: ReplyStyle.chipIconSize - 1, weight: .semibold)
-            .applying(.init(hierarchicalColor: colour))
-        guard let image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?.withSymbolConfiguration(configuration) else { return }
+        guard let image = SymbolImages.shared.image(symbol, colour: colour) else { return }
         draw(image, in: pill)
     }
 
@@ -130,5 +128,25 @@ extension ReplyLayoutManager: NSLayoutManagerDelegate {
               let chip = storage.attribute(.replyChip, at: index, effectiveRange: nil) as? ReplyChip
         else { return true }
         return storage.attribute(.replyChip, at: index - 1, effectiveRange: nil) as? ReplyChip !== chip
+    }
+}
+
+/// A chip's symbol made once per name and colour, since a page draws every chip again on each redraw.
+/// Nothing ties a layout manager to the main thread, so a lock guards the images.
+private final class SymbolImages: @unchecked Sendable {
+    static let shared = SymbolImages()
+    private let lock = NSLock()
+    private var images: [String: NSImage] = [:]
+
+    func image(_ name: String, colour: NSColor) -> NSImage? {
+        let key = "\(name) \(colour.description)"
+        lock.lock()
+        defer { lock.unlock() }
+        if let known = images[key] { return known }
+        let configuration = NSImage.SymbolConfiguration(pointSize: ReplyStyle.chipIconSize - 1, weight: .semibold)
+            .applying(.init(hierarchicalColor: colour))
+        let image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(configuration)
+        images[key] = image
+        return image
     }
 }
