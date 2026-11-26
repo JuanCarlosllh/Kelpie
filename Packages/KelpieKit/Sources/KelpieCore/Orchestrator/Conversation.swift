@@ -10,7 +10,6 @@ public enum ConversationItem: Equatable, Sendable {
     case shell(String, output: String?, Date?)
     case compacted(Date?)
 
-    /// A reply, a tool group or a subagent: what the agent does in its turn.
     public var isAgents: Bool {
         switch self {
         case .reply, .tools, .subagent: true

@@ -126,6 +126,13 @@ struct ReplyTextTests {
         #expect(colour(of: "let", in: code) == .labelColor)
     }
 
+    @Test func codeLongerThanTheEditorsBudgetStaysPlain() throws {
+        let code = try code("```swift\n" + String(repeating: "let value = 1\n", count: 170_000) + "```")
+
+        #expect(code.length > 2 << 20)
+        #expect(colour(of: "let", in: code) == .labelColor)
+    }
+
     @Test func aDiffColoursAddedAndRemovedLines() throws {
         let code = try code("```diff\n-let old = 1\n+let new = 2\n unchanged\n```")
 
@@ -174,15 +181,13 @@ struct ReplyTextTests {
         #expect(style(of: "Body")?.lineSpacing ?? 0 > 2)
     }
 
-    @Test func aTableMarksItsHeaderAndTheLinesBetweenItsRows() throws {
+    @Test func aTableMarksTheLinesBetweenItsRows() throws {
         guard case let .table(table) = try #require(segments("| Issue | State |\n|---|---|\n| KEL-1 | Open |\n| KEL-2 | Done |").first) else {
             Issue.record("expected a table")
             return
         }
         let string = table.string as NSString
 
-        #expect(table.attribute(.replyTableHeader, at: 0, effectiveRange: nil) != nil)
-        #expect(table.attribute(.replyTableHeader, at: string.range(of: "KEL-1").location, effectiveRange: nil) == nil)
         #expect(table.attribute(.replyRowRule, at: NSMaxRange(string.range(of: "Open")), effectiveRange: nil) != nil)
         #expect(table.attribute(.replyRowRule, at: string.range(of: "Done").location, effectiveRange: nil) == nil)
     }

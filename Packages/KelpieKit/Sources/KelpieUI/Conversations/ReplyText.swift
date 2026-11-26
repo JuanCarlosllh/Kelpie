@@ -202,7 +202,6 @@ struct ReplyComposer {
                 let ruled = index > 0 && index < lines.count - 1
                 row.append(NSAttributedString(string: "\n", attributes: ruled ? Self.filler.merging([.replyRowRule: true]) { $1 } : Self.filler))
             }
-            if index == 0 { row.addAttribute(.replyTableHeader, value: true, range: NSRange(location: 0, length: row.length)) }
             result.append(styled(row, ReplyStyle.paragraph(spacing: isLast ? 0 : ReplyStyle.rowSpacing) {
                 $0.lineSpacing = 0
                 $0.tabStops = stops

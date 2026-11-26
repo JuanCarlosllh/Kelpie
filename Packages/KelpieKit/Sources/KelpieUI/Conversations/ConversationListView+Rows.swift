@@ -162,8 +162,8 @@ extension ConversationListView {
 
     /// A reply near the screen whose layout was let go gets it back before it shows.
     private func prepareNearby() {
-        for index in rows(within: Self.nearby) where exact[index] && rows[index].isReply {
-            replies.prepare(rows[index].entry, width: columnWidth, context: context, unfolded: expansion.unfolded(of: rows[index].entry.id))
+        for index in rows(within: Self.nearby) where exact[index] && rows[index].isComposedAhead {
+            prepare(rows[index])
         }
     }
 
@@ -176,8 +176,8 @@ extension ConversationListView {
         var isWaiting = false
         for distance in 0 ..< rows.count {
             for index in Set([middle - distance, middle + distance]) where rows.indices.contains(index) && !exact[index] {
-                if rows[index].isReply {
-                    replies.prepare(rows[index].entry, width: columnWidth, context: context, unfolded: expansion.unfolded(of: rows[index].entry.id))
+                if rows[index].isComposedAhead {
+                    prepare(rows[index])
                 } else if CFAbsoluteTimeGetCurrent() < deadline {
                     changed = measure(index, building: false) || changed
                 } else {
@@ -218,5 +218,12 @@ extension ConversationListView {
         case .shell: 58
         case .tools, .subagent, .compacted: 16
         }
+    }
+}
+
+extension ConversationListView {
+    func prepare(_ row: Row) {
+        let id = row.entry.id
+        replies.prepare(row.entry, width: columnWidth, context: context, isOpen: expansion.isOpen(id), unfolded: expansion.unfolded(of: id))
     }
 }

@@ -9,7 +9,8 @@ final class ConversationListView: NSView {
     struct Row {
         let entry: ConversationEntry
         let liveIsRunning: Bool?
-        let isReply: Bool
+        /// Composed and laid out on the background queue ahead of the screen: a reply, or a message that AppKit draws.
+        let isComposedAhead: Bool
         /// AppKit draws the rows a conversation is mostly made of. SwiftUI draws the rest, which costs more per row.
         let isNative: Bool
 
@@ -18,14 +19,15 @@ final class ConversationListView: NSView {
             self.liveIsRunning = liveIsRunning
             switch entry.item {
             case .reply:
-                (isReply, isNative) = (true, true)
+                (isComposedAhead, isNative) = (true, true)
             case .tools:
-                (isReply, isNative) = (false, true)
+                (isComposedAhead, isNative) = (false, true)
             case let .user(text, _):
                 let message = MessageImages.split(text)
-                (isReply, isNative) = (false, message.images.isEmpty && !message.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                let drawsNatively = message.images.isEmpty && !message.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                (isComposedAhead, isNative) = (drawsNatively, drawsNatively)
             case .subagent, .shell, .compacted:
-                (isReply, isNative) = (false, false)
+                (isComposedAhead, isNative) = (false, false)
             }
         }
     }
@@ -341,7 +343,6 @@ extension ConversationListView: ReplyRowHost {
 }
 
 extension ConversationListView.Row {
-    /// A message or a shell command of the user, which opens the user's turn.
     var isUsers: Bool {
         switch entry.item {
         case .user, .shell: true

@@ -86,7 +86,7 @@ struct ConversationTests {
     @Test(arguments: [
         ("Bash", ToolKind.shell), ("Read", .read), ("Edit", .edit), ("Write", .edit), ("MultiEdit", .edit), ("Grep", .search),
         ("Glob", .search), ("WebFetch", .web), ("WebSearch", .web), ("Skill", .skill),
-        ("mcp__claude_ai_Atlassian__getJiraIssue", .mcp("Atlassian")), ("TodoWrite", .other),
+        ("mcp__claude_ai_Atlassian__getJiraIssue", .mcp), ("TodoWrite", .other),
     ])
     func aToolCallKnowsItsKind(name: String, kind: ToolKind) {
         #expect(ToolCall(name: name, input: [:]).kind == kind)

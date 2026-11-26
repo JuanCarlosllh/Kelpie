@@ -137,7 +137,8 @@ struct ConversationTail: View {
             }
         }
         if session.agent == .running, let since = session.since {
-            ThinkingRow(since: since, speaker: place.speakerTitle, tool: Conversation.runningTool(in: session.items ?? []))
+            let tool = session.outbox.messages.isEmpty ? Conversation.runningTool(in: session.items ?? []) : nil
+            ThinkingRow(since: since, speaker: place.speakerTitle, tool: tool)
         }
         if let waiting = session.waiting {
             AgentPromptCard(prompt: AgentPrompt(terminal: waiting.terminal, detail: waiting.detail, asker: place.asker), model: model)

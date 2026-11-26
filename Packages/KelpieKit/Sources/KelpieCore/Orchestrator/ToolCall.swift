@@ -32,7 +32,7 @@ public struct ToolCall: Equatable, Sendable {
     }
 
     public var kind: ToolKind {
-        if case let segments = name.components(separatedBy: "__"), segments.first == "mcp", segments.count >= 3 { return .mcp(title) }
+        if case let segments = name.components(separatedBy: "__"), segments.first == "mcp", segments.count >= 3 { return .mcp }
         return switch name {
         case "Bash", "BashOutput", "KillShell": .shell
         case "Read", "NotebookRead": .read
@@ -57,7 +57,5 @@ public struct ToolCall: Equatable, Sendable {
 
 /// What a tool does, which a conversation shows with a symbol of its own.
 public enum ToolKind: Equatable, Sendable {
-    case shell, read, edit, search, web, skill, other
-    /// A tool of an MCP server, by the server's name.
-    case mcp(String)
+    case shell, read, edit, search, web, skill, mcp, other
 }

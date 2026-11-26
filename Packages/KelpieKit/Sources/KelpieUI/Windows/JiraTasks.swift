@@ -15,7 +15,6 @@ final class JiraTasks {
     private var askingGeneration: Int?
     /// The keys a refresh asked for while another request ran, which the running one asks for once it ends.
     private var waitingKeys: Set<JiraIssueKey>?
-    /// The issue keys each conversation list shows near the screen, on the site.
     private var mentions: [ObjectIdentifier: Set<JiraIssueKey>] = [:]
     private var detailCache: [JiraIssueKey: (details: IssueDetails, read: ContinuousClock.Instant)] = [:]
     private var icons: [URL: NSImage] = [:]
@@ -140,7 +139,7 @@ final class JiraTasks {
         refresh.hasAsked(key)
     }
 
-    /// The details of one issue for the Issue section. The field catalog is read once per account and token.
+    /// The details of one issue for the Issue section and a chip's card. The field catalog is read once per account and token.
     func readDetails(of key: JiraIssueKey) async throws(IssueError) -> IssueDetails {
         let started = generation
         guard let credentials = await credentials(), started == generation else {

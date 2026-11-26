@@ -284,19 +284,26 @@ final class ReplyLayouts {
     }
 
     /// Composes and lays out a reply off the main thread, then hands its height to `prepared`.
-    func prepare(_ entry: ConversationEntry, width: CGFloat, context: ReplyContext, unfolded: Set<Int> = []) {
+    func prepare(_ entry: ConversationEntry, width: CGFloat, context: ReplyContext, isOpen: Bool = false, unfolded: Set<Int> = []) {
         let id = entry.id
         guard pending[id] == nil, !hasLayout(of: id, width: width) else { return }
         clock += 1
         let request = clock
         pending[id] = request
         let known = texts[id]?.segments
-        let blocks = entry.blocks
+        let blocks = Self.blocks(of: entry)
+        let message: String? = if case let .user(text, _) = entry.item { MessageImages.split(text).text } else { nil }
         let header = entry.opensTurn ? ReplyLayout.turnHeader(speaker: context.speaker, date: entry.item.date) : nil
         queue.addOperation { [weak self] in
             let inline = ReplyInline(context: context)
             let segments = known ?? ReplyComposer(inline: inline).segments(of: blocks)
-            let body = ReplyLayout(segments, width: width, unfolded: unfolded)
+            let body: ReplyLayout
+            if let message {
+                let card = MessageCard(segments, spoken: message, width: width, isOpen: isOpen, unfolded: unfolded)
+                body = ReplyLayout(.message(card), height: card.frame.height, width: width)
+            } else {
+                body = ReplyLayout(segments, width: width, unfolded: unfolded)
+            }
             let layout = header.map { ReplyLayout(header: $0, above: body) } ?? body
             let links = known == nil ? inline.links : nil
             RunLoop.main.perform(inModes: [.common]) {

@@ -106,7 +106,7 @@ public enum ReplyLinks {
         let host = url.host?.lowercased() ?? ""
         if host.contains("github"), let reference = gitHub(url) { return .gitHub(url, reference) }
         if host.hasSuffix(".atlassian.net") {
-            if url.path.hasPrefix("/wiki/") { return .confluence(url, title: confluenceTitle(url)) }
+            if url.path.hasPrefix("/wiki/spaces/") { return .confluence(url, title: confluenceTitle(url)) }
             if let link = URLComponents(url: url, resolvingAgainstBaseURL: false), let key = JiraIssueKey.named(by: link) { return .jiraIssue(url, key) }
         }
         return .web(url)

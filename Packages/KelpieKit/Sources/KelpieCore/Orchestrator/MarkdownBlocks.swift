@@ -29,7 +29,7 @@ public enum MarkdownBlock: Equatable, Sendable {
     case rule
 }
 
-public enum CalloutKind: String, CaseIterable, Sendable {
+public enum CalloutKind: String, Sendable {
     case note, tip, important, warning, caution
 }
 

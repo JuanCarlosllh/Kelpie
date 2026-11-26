@@ -54,6 +54,7 @@ struct ReplyRowViewTests {
     @Test func copyIsAnActionVoiceOverOffers() {
         let row = row(copied: "A reply.", date: nil)
 
+        #expect(row.isAccessibilityElement())
         #expect(row.accessibilityCustomActions()?.map(\.name) == ["Copy"])
     }
 }

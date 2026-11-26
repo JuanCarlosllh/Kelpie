@@ -170,10 +170,10 @@ struct ChipCardView: View {
         case .jira:
             if model.isLoading {
                 GridRow { ProgressView().controlSize(.small).gridCellColumns(2) }
-            } else {
-                row("person", "Assignee", model.details?.assignee?.name ?? "Unassigned")
-                if let priority = model.details?.priority { row("flag", "Priority", priority) }
-                if let updated = model.details?.updated { row("clock", "Updated", updated.formatted(.relative(presentation: .named))) }
+            } else if let details = model.details {
+                row("person", "Assignee", details.assignee?.name ?? "Unassigned")
+                if let priority = details.priority { row("flag", "Priority", priority) }
+                if let updated = details.updated { row("clock", "Updated", updated.formatted(.relative(presentation: .named))) }
             }
         case let .gitHub(_, item):
             if let author = item.author { row("person", "Author", author) }

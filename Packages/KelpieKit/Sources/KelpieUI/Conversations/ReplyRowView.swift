@@ -41,11 +41,13 @@ final class ReplyRowView: FlippedView {
         self.id = id
         self.copied = copied
         self.date = date
-        setAccessibilityCustomActions(copied == nil || !showsHoverBar ? [] : [NSAccessibilityCustomAction(
-            name: "Copy",
-            target: self,
-            selector: #selector(copyAction),
-        )])
+        let offersCopy = copied != nil && showsHoverBar
+        if offersCopy != isAccessibilityElement() {
+            setAccessibilityElement(offersCopy)
+            setAccessibilityRole(offersCopy ? .group : nil)
+            setAccessibilityLabel(offersCopy ? "Message" : nil)
+            setAccessibilityCustomActions(offersCopy ? [NSAccessibilityCustomAction(name: "Copy", target: self, selector: #selector(copyAction))] : [])
+        }
         guard layout !== self.layout else { return }
         clear()
         self.layout = layout

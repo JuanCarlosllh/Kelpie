@@ -167,7 +167,7 @@ Reading gets easier: more room before each user message, a small line with the a
 - `ReplyLinks` classifies each link into a kind: a Jira issue with its key, a GitHub reference, a Confluence page with its title, or a web link. The current pull request kind becomes one case of the GitHub reference.
 - A GitHub reference holds the owner, the repository and one of pull request with its number, issue with its number, commit with its hash, or file with its path and optional line.
 - A Jira issue link is a link to `/browse/KEY`, or a link with `selectedIssue=KEY`, on any host under `atlassian.net`, read the way `worktree.create` reads an issue link. Only links on the configured site get live data.
-- A Confluence page is a link under `/wiki/spaces/` on an `atlassian.net` host. Its title comes from the last part of the path, with dashes and plus signs read as spaces.
+- A Confluence page is a link under `/wiki/spaces/` on an `atlassian.net` host. Its title comes from the last part of the path, with plus signs read as spaces. Dashes stay, since a title can hold one.
 - A bare Jira key is found outside links as a whole word of the form an uppercase project, a dash and a number. Scanning finds the candidates. A candidate becomes a chip only when the context holds Jira's issue for it. A worker's name still wins over a candidate with the same text.
 - The title of each kind is decided in KelpieCore, so the field and the conversation title a link the same way.
 
@@ -233,7 +233,7 @@ Reading gets easier: more room before each user message, a small line with the a
 - The space before a user message is larger than the block spacing inside a reply.
 - `ReplyStyle` adds space before headings, widens the step between heading sizes, and raises line spacing a little.
 - Inline code keeps its code attribute, and `ReplyLayoutManager` draws a rounded tint behind it instead of the text background.
-- Tables keep one paragraph per row with tabs between cells. The layout manager draws the header fill and the lines between rows from attributes, and the tab stops add padding to each cell.
+- Tables keep one paragraph per row with tabs between cells. The box tints the header row as a layer as tall as its first line, the layout manager draws the lines between rows from attributes, and the tab stops add padding to each cell.
 - A checklist item shows an empty or checked box symbol in place of its marker. It cannot be clicked.
 - A callout draws like a quote with a bar and a fill in its kind's colour, and a first line with its icon and title.
 

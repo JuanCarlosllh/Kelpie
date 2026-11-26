@@ -7,7 +7,6 @@ extension NSAttributedString.Key {
     static let replyRule = NSAttributedString.Key("kelpie.reply.rule")
     static let replyChip = NSAttributedString.Key("kelpie.reply.chip")
     static let replyLozenge = NSAttributedString.Key("kelpie.reply.lozenge")
-    static let replyTableHeader = NSAttributedString.Key("kelpie.reply.tableHeader")
     static let replyRowRule = NSAttributedString.Key("kelpie.reply.rowRule")
 }
 
@@ -170,7 +169,6 @@ enum ReplyStyle {
     static let chipFill = tint(0.07)
     static let attentionChipFill = NSColor.systemOrange.withAlphaComponent(0.16)
     static let codeBoxFill = tint(0.05)
-    /// Behind the user's messages: a shade apart from the background, so the user's turns read as cards, not as bubbles.
     static let messageFill = tint(0.07)
     static let tableBoxFill = tint(0.03)
     static let tableHeaderFill = tint(0.04)
@@ -184,27 +182,24 @@ enum ReplyStyle {
 
     /// The measured `StatusPalette` colour of a status, dark enough to read in both appearances.
     static func ink(_ tint: StatusTint) -> NSColor {
-        NSColor(name: nil) { appearance in
-            let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            let rgb = StatusPalette.foreground(tint, isDark: isDark, increasedContrast: NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast)
-            return NSColor(srgbRed: rgb.red, green: rgb.green, blue: rgb.blue, alpha: 1)
-        }
+        status(tint, dark: 1, light: 1, followsContrast: true)
     }
 
     /// Lighter than a status's pill, since a callout's fill sits behind whole lines of text.
     static func calloutFill(_ tint: StatusTint) -> NSColor {
-        NSColor(name: nil) { appearance in
-            let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            let rgb = StatusPalette.foreground(tint, isDark: isDark, increasedContrast: false)
-            return NSColor(srgbRed: rgb.red, green: rgb.green, blue: rgb.blue, alpha: isDark ? 0.16 : 0.07)
-        }
+        status(tint, dark: 0.16, light: 0.07)
     }
 
     static func lozengeFill(_ tint: StatusTint) -> NSColor {
+        status(tint, dark: 0.3, light: 0.14)
+    }
+
+    private static func status(_ tint: StatusTint, dark: CGFloat, light: CGFloat, followsContrast: Bool = false) -> NSColor {
         NSColor(name: nil) { appearance in
             let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            let rgb = StatusPalette.foreground(tint, isDark: isDark, increasedContrast: false)
-            return NSColor(srgbRed: rgb.red, green: rgb.green, blue: rgb.blue, alpha: isDark ? 0.3 : 0.14)
+            let contrast = followsContrast && NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
+            let rgb = StatusPalette.foreground(tint, isDark: isDark, increasedContrast: contrast)
+            return NSColor(srgbRed: rgb.red, green: rgb.green, blue: rgb.blue, alpha: isDark ? dark : light)
         }
     }
 

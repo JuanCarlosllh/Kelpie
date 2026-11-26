@@ -44,14 +44,14 @@ final class PageSet {
 /// The user's message: its text and code composed as a reply's are, on a card that hugs them at the row's trailing edge.
 @MainActor
 final class MessageCard {
-    static let padding = NSSize(width: 14, height: 10)
+    nonisolated static let padding = NSSize(width: 14, height: 10)
     /// The room a card leaves at the leading edge, so the two sides of the conversation tell apart.
-    static let lead: CGFloat = 60
+    nonisolated static let lead: CGFloat = 60
     static let radius: CGFloat = 14
 
     /// A message taller than this many lines of text folds, and shows `foldedLines` of them until its row opens.
-    static let foldsAfter: CGFloat = 12
-    static let foldedLines: CGFloat = 8
+    nonisolated static let foldsAfter: CGFloat = 12
+    nonisolated static let foldedLines: CGFloat = 8
     nonisolated(unsafe) static let line = ceil(NSLayoutManager().defaultLineHeight(for: ReplyStyle.body)) + ReplyStyle.lineSpacing
 
     let content: ReplyLayout
@@ -64,7 +64,7 @@ final class MessageCard {
     private var shown: MessageCardView?
 
     /// A code box or a table spans the card's widest, since it scrolls sideways. Text alone lets the card hug its longest line.
-    init(_ segments: [ReplySegment], spoken message: String, width: CGFloat, isOpen: Bool = false, unfolded: Set<Int> = []) {
+    nonisolated init(_ segments: [ReplySegment], spoken message: String, width: CGFloat, isOpen: Bool = false, unfolded: Set<Int> = []) {
         let inner = max(40, width - Self.lead - 2 * Self.padding.width)
         content = ReplyLayout(segments, width: inner, unfolded: unfolded)
         let used = content.parts.map { placed -> CGFloat in
