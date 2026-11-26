@@ -325,6 +325,10 @@ extension ConversationListView: ReplyRowHost {
         isPinned = isAtEnd
     }
 
+    func jiraDetails(of key: JiraIssueKey) async -> IssueDetails? {
+        await model.jiraDetails(of: key)
+    }
+
     func selectionBegan(in view: ReplyTextView) {
         if selected !== view { selected?.setSelectedRange(NSRange(location: 0, length: 0)) }
         selected = view

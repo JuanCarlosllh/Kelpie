@@ -8,6 +8,8 @@ protocol ReplyRowHost: AnyObject {
     func toggleRow(_ id: String)
     /// Only one text holds a selection, as in a single text view.
     func selectionBegan(in view: ReplyTextView)
+    /// The details of an issue that a chip's card shows, or nil when Jira cannot answer.
+    func jiraDetails(of key: JiraIssueKey) async -> IssueDetails?
 }
 
 /// A drag that starts on the conversation selects text or does nothing. It never moves the window.
@@ -139,11 +141,51 @@ final class ReplyTextView: NSTextView {
         return NSRect(x: columns.minX, y: 0, width: columns.width, height: bounds.height).intersection(bounds)
     }
 
-    override func becomeFirstResponder() -> Bool {
+    /// The row this page belongs to. A page inside a message card answers to the card's own row.
+    var row: ReplyRowView? {
         var view = superview
         while let current = view, !(current is ReplyRowView) { view = current.superview }
-        (view as? ReplyRowView)?.host?.selectionBegan(in: self)
+        return view as? ReplyRowView
+    }
+
+    override func becomeFirstResponder() -> Bool {
+        row?.host?.selectionBegan(in: self)
         return super.becomeFirstResponder()
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if !trackingAreas.contains(where: { $0.owner === self && $0.options.contains(.mouseMoved) }) {
+            addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self))
+        }
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        super.mouseMoved(with: event)
+        ChipCards.shared.pointer(at: chipCard(at: convert(event.locationInWindow, from: nil)), in: self)
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        super.mouseExited(with: event)
+        ChipCards.shared.pointer(at: nil, in: self)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        ChipCards.shared.close()
+        super.mouseDown(with: event)
+    }
+
+    /// The card of the chip under the point, and where the chip is, in this page's coordinates.
+    private func chipCard(at point: NSPoint) -> (card: ReplyCard, rect: NSRect)? {
+        guard let layout = layoutManager, let container = textContainer, let storage = textStorage, storage.length > 0 else { return nil }
+        let inner = NSPoint(x: point.x - textContainerOrigin.x, y: point.y - textContainerOrigin.y)
+        let glyph = layout.glyphIndex(for: inner, in: container)
+        guard layout.boundingRect(forGlyphRange: NSRange(location: glyph, length: 1), in: container).contains(inner) else { return nil }
+        var range = NSRange()
+        let index = layout.characterIndexForGlyph(at: glyph)
+        guard index < storage.length, let card = (storage.attribute(.replyChip, at: index, effectiveRange: &range) as? ReplyChip)?.card else { return nil }
+        let glyphs = layout.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
+        return (card, layout.boundingRect(forGlyphRange: glyphs, in: container).offsetBy(dx: textContainerOrigin.x, dy: textContainerOrigin.y))
     }
 
     override func resignFirstResponder() -> Bool {

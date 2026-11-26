@@ -155,6 +155,34 @@ struct ReplyTextTests {
         #expect((text.attribute(.replyLozenge, at: label.location, effectiveRange: nil) as? ReplyLozenge)?.tint == tint)
     }
 
+    @Test func aChipWithLiveDataCarriesTheCardItsHoverShowsAndAnOfflineChipNone() throws {
+        var context = Self.gitHubContext()
+        context.jiraSite = "acme.atlassian.net"
+        context.jiraIssues = Self.jiraContext().jiraIssues
+        let text = inline(
+            "https://acme.atlassian.net/browse/KEL-12 https://github.com/acme/kelpie/pull/412 https://github.com/acme/kelpie/pull/9",
+            context: context,
+        )
+        func card(at word: String) -> ReplyCard? {
+            let location = (text.string as NSString).range(of: word).location
+            return (text.attribute(.replyChip, at: location, effectiveRange: nil) as? ReplyChip)?.card
+        }
+
+        guard case let .jira(key, issue) = try #require(card(at: "KEL-12")) else {
+            Issue.record("expected a Jira card")
+            return
+        }
+        #expect(key.rawValue == "KEL-12")
+        #expect(issue.summary == "Fix login timeout")
+        guard case let .gitHub(reference, item) = try #require(card(at: "kelpie#412")) else {
+            Issue.record("expected a GitHub card")
+            return
+        }
+        #expect(reference == "acme/kelpie#412")
+        #expect(item.title == "Add link chips")
+        #expect(card(at: "kelpie#9") == nil)
+    }
+
     @Test func aLinkToAnotherGitHubHostStaysOffline() {
         let text = inline("See https://github.acme.com/acme/kelpie/pull/412 now", context: Self.gitHubContext())
 

@@ -111,6 +111,7 @@ final class ReplyInline {
             fill: ReplyStyle.chipFill,
             symbol: symbol,
             image: issue.icon,
+            card: .jira(key, issue),
         )
         chip.addAttribute(.font, value: ReplyStyle.font(font, .stronglyEmphasized), range: NSRange(location: 1, length: (key.rawValue as NSString).length))
         appendLozenge(issue.status, tint: issue.category.statusTint, to: chip)
@@ -142,7 +143,15 @@ final class ReplyInline {
         let isGitHub = url.host?.lowercased() == "github.com"
         if isGitHub { links.insert(.gitHub(number)) }
         let item = isGitHub ? context.gitHubItems[number] : nil
-        let chip = link(url, title: item.map { "\(title) \(Self.shortened($0.title))" } ?? title, font: font, fill: ReplyStyle.chipFill, symbol: kind.symbol)
+        let card = item.map { ReplyCard.gitHub("\(reference.owner)/\(reference.repository)#\(number.number)", $0) }
+        let chip = link(
+            url,
+            title: item.map { "\(title) \(Self.shortened($0.title))" } ?? title,
+            font: font,
+            fill: ReplyStyle.chipFill,
+            symbol: kind.symbol,
+            card: card,
+        )
         let strong = ReplyStyle.font(font, .stronglyEmphasized)
         chip.addAttribute(.font, value: strong, range: NSRange(location: 1, length: (title as NSString).length))
         if let item { appendLozenge(item.stateLabel, tint: item.stateTint, to: chip) }
@@ -159,10 +168,12 @@ final class ReplyInline {
 
     /// The space that opens a chip never breaks, so a chip at the start of a line leaves no tinted gap on the line before.
     /// It widens to make room for the chip's symbol, which the layout manager draws there, so a copy holds no picture.
-    private func link(_ url: URL, title: String, font: NSFont, fill: NSColor, symbol: String? = nil, image: NSImage? = nil) -> NSMutableAttributedString {
+    private func link(
+        _ url: URL, title: String, font: NSFont, fill: NSColor, symbol: String? = nil, image: NSImage? = nil, card: ReplyCard? = nil,
+    ) -> NSMutableAttributedString {
         let chip = NSMutableAttributedString(
             string: "\u{202F}\(title)\u{2009}",
-            attributes: [.font: font, .link: url, .replyChip: ReplyChip(fill: fill, symbol: symbol, image: image)],
+            attributes: [.font: font, .link: url, .replyChip: ReplyChip(fill: fill, symbol: symbol, image: image, card: card)],
         )
         if symbol != nil || image != nil { chip.addAttribute(.kern, value: ReplyStyle.chipIconRoom, range: NSRange(location: 0, length: 1)) }
         return chip

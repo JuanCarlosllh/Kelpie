@@ -52,16 +52,26 @@ extension IssueStatusCategory {
 
 /// The pill behind a chip and the symbol before its title. Each chip has its own, so two chips side by side stay two pills.
 /// An image, such as Jira's icon for the issue's type, takes the symbol's place.
+/// A chip with live data carries the card that hovering it shows.
 final class ReplyChip: NSObject, @unchecked Sendable {
     let fill: NSColor
     let symbol: String?
     let image: NSImage?
+    let card: ReplyCard?
 
-    init(fill: NSColor, symbol: String? = nil, image: NSImage? = nil) {
+    init(fill: NSColor, symbol: String? = nil, image: NSImage? = nil, card: ReplyCard? = nil) {
         self.fill = fill
         self.symbol = symbol
         self.image = image
+        self.card = card
     }
+}
+
+/// What the card over a chip shows: what the chip knows, and for a Jira issue the details it reads on the first hover.
+enum ReplyCard: Equatable, Sendable {
+    case jira(JiraIssueKey, ReplyContext.JiraChip)
+    /// The reference names the owner too, such as `acme/kelpie#412`.
+    case gitHub(String, GitHubItem)
 }
 
 extension ReplyLink.Kind {

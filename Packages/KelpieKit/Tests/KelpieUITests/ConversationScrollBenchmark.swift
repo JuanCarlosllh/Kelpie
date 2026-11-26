@@ -64,6 +64,32 @@ struct ConversationScrollBenchmark {
             let png = try await WindowRender.png(of: bench.window)
             try png.write(to: URL(fileURLWithPath: "\(environment["KELPIE_BENCH_SHOTS"] ?? "")/\(scenario)-\(index).png"))
         }
+        if scenario == "gallery" { try await cardShots(appearance: bench.window.appearance) }
+    }
+
+    private func cardShots(appearance: NSAppearance?) async throws {
+        let key = JiraIssueKey("KEL-12")!
+        var details = IssueDetails(summary: IssueSummary(
+            key: "KEL-12", title: "Fix the login timeout", status: IssueStatus(name: "In Progress", category: .inProgress),
+            typeName: "Bug", typeIcon: nil, url: nil,
+        ))
+        details.assignee = IssuePerson(name: "Alice Doe", avatarURL: nil)
+        details.priority = "High"
+        details.updated = Date(timeIntervalSinceNow: -7200)
+        let jira = ChipCardModel(card: .jira(key, ConversationFixture.jira.issues[key]!))
+        jira.details = details
+        jira.isLoading = false
+        let number = GitHubNumber(owner: "acme", repository: "kelpie", number: 412)
+        let gitHub = ChipCardModel(card: .gitHub("acme/kelpie#412", ConversationFixture.gitHub[number]!))
+        for (name, model) in [("card-jira", jira), ("card-github", gitHub)] {
+            let host = NSHostingView(rootView: ChipCardView(model: model) { _ in }.background(Color(nsColor: .windowBackgroundColor)))
+            let bench = ScrollBench(content: host, size: host.fittingSize)
+            defer { bench.close() }
+            bench.window.appearance = appearance
+            bench.settle()
+            let png = try await WindowRender.png(of: bench.window)
+            try png.write(to: URL(fileURLWithPath: "\(environment["KELPIE_BENCH_SHOTS"] ?? "")/\(name).png"))
+        }
     }
 }
 

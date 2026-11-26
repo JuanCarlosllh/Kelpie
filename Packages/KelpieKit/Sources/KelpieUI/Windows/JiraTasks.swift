@@ -17,6 +17,7 @@ final class JiraTasks {
     private var waitingKeys: Set<JiraIssueKey>?
     /// The issue keys each conversation list shows near the screen, on the site.
     private var mentions: [ObjectIdentifier: Set<JiraIssueKey>] = [:]
+    private var detailCache: [JiraIssueKey: (details: IssueDetails, read: ContinuousClock.Instant)] = [:]
     private var icons: [URL: NSImage] = [:]
     private var iconsAsked: Set<URL> = []
     private var loggedIconFailure = false
@@ -183,6 +184,7 @@ final class JiraTasks {
     private func reset() {
         refresh = JiraRefresh()
         waitingKeys = nil
+        detailCache = [:]
         tokenRead = nil
         lacksToken = false
         fieldRead = nil
@@ -294,6 +296,14 @@ extension JiraTasks {
 
     var mentioned: Set<JiraIssueKey> {
         mentions.values.reduce(into: []) { $0.formUnion($1) }
+    }
+
+    /// The details a chip's card shows, read once and kept as long as an issue is.
+    func cachedDetails(of key: JiraIssueKey) async -> IssueDetails? {
+        if let known = detailCache[key], .now - known.read < JiraRefresh.maximumAge { return known.details }
+        guard let details = try? await readDetails(of: key) else { return nil }
+        detailCache[key] = (details, .now)
+        return details
     }
 
     /// True when the list shows a key not asked for yet, which is worth a refresh now.

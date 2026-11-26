@@ -84,6 +84,10 @@ extension WorkspaceModel {
         window?.mentionLinks(links, from: list)
     }
 
+    func jiraDetails(of key: JiraIssueKey) async -> IssueDetails? {
+        await window?.jiraTasks.cachedDetails(of: key)
+    }
+
     var replyContext: ReplyContext {
         var context = ReplyContext()
         for row in workerRows {
