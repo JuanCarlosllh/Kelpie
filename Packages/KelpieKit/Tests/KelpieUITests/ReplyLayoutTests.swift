@@ -63,6 +63,38 @@ struct ReplyLayoutTests {
         #expect(ReplyBox(Self.text(lines: 2), title: "swift").headerBand == nil)
     }
 
+    @Test func aLongCodeBoxFoldsToItsFirstLinesAndStillCopiesThemAll() {
+        let code = Self.text(lines: 45)
+
+        let folded = ReplyBox(code, title: "swift")
+        let open = ReplyBox(code, title: "swift", isOpen: true)
+        let short = ReplyBox(Self.text(lines: 30), title: "swift")
+
+        #expect(folded.fold?.lines == 45)
+        #expect(folded.fold?.isOpen == false)
+        #expect(open.fold?.isOpen == true)
+        #expect(short.fold == nil)
+        #expect(folded.height < open.height)
+        #expect(folded.height > ReplyBox(Self.text(lines: 19), title: "swift").height)
+        #expect(folded.height < ReplyBox(Self.text(lines: 22), title: "swift").height + ReplyBox.footer)
+        #expect(folded.copied == code.string)
+    }
+
+    @Test func aLongMessageFoldsAndOpensWhenItsRowIsOpen() throws {
+        let text = (1 ... 40).map { "line \($0) of a pasted log" }.joined(separator: "\n")
+        let entry = ConversationEntry(id: "u", item: .user(text, nil))
+        let layouts = ReplyLayouts()
+
+        guard case let .message(folded) = try #require(layouts.layout(of: entry, width: 600, context: ReplyContext(), isOpen: false).parts.first).part,
+              case let .message(open) = try #require(ReplyLayouts().layout(of: entry, width: 600, context: ReplyContext(), isOpen: true).parts.first).part
+        else { return }
+
+        #expect(folded.isFolded)
+        #expect(!open.isFolded)
+        #expect(folded.frame.height < open.frame.height / 2)
+        #expect(try !Self.card("Short.").isFoldable)
+    }
+
     @Test func codeGetsAHeaderAndATableNone() {
         let code = ReplyBox(Self.text(lines: 2), title: "swift")
         let table = ReplyBox(Self.text(lines: 2), title: nil)

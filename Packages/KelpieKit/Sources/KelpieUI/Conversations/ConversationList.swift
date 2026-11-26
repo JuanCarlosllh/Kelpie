@@ -60,6 +60,12 @@ final class RowExpansion {
         if open.remove(id) == nil { open.insert(id) }
     }
 
+    /// The segments of a reply whose long code the user opened, kept as `<row>#<segment>`.
+    func unfolded(of row: String) -> Set<Int> {
+        let prefix = "\(row)#"
+        return Set(open.compactMap { $0.hasPrefix(prefix) ? Int($0.dropFirst(prefix.count)) : nil })
+    }
+
     func binding(for id: String) -> Binding<Bool> {
         Binding {
             self.open.contains(id)

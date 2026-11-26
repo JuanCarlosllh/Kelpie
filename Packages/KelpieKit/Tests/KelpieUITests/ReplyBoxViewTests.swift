@@ -9,9 +9,10 @@ struct ReplyBoxViewTests {
 
     private static let codeTop = ReplyStyle.boxHeader + 1 + ReplyStyle.boxPadding
 
+    /// Open, so a box long enough to fold still shows all its pages.
     private static func box(columns: Int, lines: Int = 3, title: String? = "bash") -> ReplyBox {
         let text = Array(repeating: String(repeating: "W", count: columns), count: lines).joined(separator: "\n")
-        return ReplyBox(NSAttributedString(string: text, attributes: [.font: ReplyStyle.code, .foregroundColor: NSColor.white]), title: title)
+        return ReplyBox(NSAttributedString(string: text, attributes: [.font: ReplyStyle.code, .foregroundColor: NSColor.white]), title: title, isOpen: true)
     }
 
     private static func bench(showing box: ReplyBox, revealing shown: ClosedRange<CGFloat>? = nil) -> (ScrollBench, SidewaysScrollView?) {

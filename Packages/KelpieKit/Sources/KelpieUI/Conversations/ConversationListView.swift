@@ -319,9 +319,11 @@ extension ConversationListView: ReplyRowHost {
         model.previewWorker(terminal)
     }
 
-    func toggleRow(_ id: String) {
+    /// `key` is a row's id, or `<row>#<segment>` for a fold inside it.
+    func toggleRow(_ key: String) {
+        let id = key.split(separator: "#").first.map(String.init) ?? key
         guard let index = indexes[id] else { return }
-        expansion.toggle(id)
+        expansion.toggle(key)
         replies.forget(id)
         exact[index] = false
         relayout(keeping: rowAtTop)

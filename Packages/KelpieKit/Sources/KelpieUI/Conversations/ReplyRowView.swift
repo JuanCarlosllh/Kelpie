@@ -77,11 +77,19 @@ final class ReplyRowView: FlippedView {
         case let .box(box):
             let boxView = box.view(width: width)
             boxView.pageDelegate = self
+            boxView.toggleFold = { [weak self] in
+                guard let self else { return }
+                host?.toggleRow("\(id)#\(box.segment)")
+            }
             view = boxView
         case let .message(card):
             let cardView = card.view()
             cardView.content.host = host
             cardView.content.show(card.content, id: id, copied: copied)
+            cardView.toggleFold = { [weak self] in
+                guard let self else { return }
+                host?.toggleRow(id)
+            }
             leading = card.frame.minX
             view = cardView
         case let .tools(tools):
@@ -230,6 +238,7 @@ final class ReplyBoxView: FlippedView, PagedPart {
     private let top: CGFloat
     private var copyButton: NSButton?
     private let band = CALayer()
+    var toggleFold: () -> Void = {}
 
     init(box: ReplyBox, width: CGFloat) {
         self.box = box
@@ -247,10 +256,14 @@ final class ReplyBoxView: FlippedView, PagedPart {
         }
         let inset = 2 * ReplyStyle.boxPadding
         content.frame = NSRect(x: 0, y: top, width: box.text.size.width + inset, height: box.text.size.height + inset)
-        if content.frame.width <= width {
+        if content.frame.width <= width, box.fold?.isOpen != false {
             addSubview(content)
         } else {
-            let scroll = SidewaysScrollView(frame: NSRect(x: 0, y: top, width: width, height: content.frame.height))
+            let scroll = SidewaysScrollView(frame: NSRect(x: 0, y: top, width: width, height: box.visibleHeight))
+            if box.fold?.isOpen == false {
+                scroll.wantsLayer = true
+                scroll.layer?.mask = FoldFade.mask(for: NSRect(x: 0, y: 0, width: width, height: box.visibleHeight))
+            }
             scroll.drawsBackground = false
             scroll.hasHorizontalScroller = true
             scroll.scrollerStyle = .overlay
@@ -260,6 +273,12 @@ final class ReplyBoxView: FlippedView, PagedPart {
             addSubview(scroll)
         }
         if let title = box.title { addHeader(title) }
+        if let fold = box.fold {
+            let title = fold.isOpen ? "Show fewer lines" : "Show all \(fold.lines) lines"
+            let button = FoldFade.button(title, target: self, action: #selector(foldCode))
+            button.setFrameOrigin(NSPoint(x: ReplyStyle.boxPadding - 2, y: top + box.visibleHeight + 1))
+            addSubview(button)
+        }
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
     }
@@ -312,6 +331,10 @@ final class ReplyBoxView: FlippedView, PagedPart {
     private static func symbol(_ name: String) -> NSImage {
         let image = NSImage(systemSymbolName: name, accessibilityDescription: nil) ?? NSImage()
         return image.withSymbolConfiguration(.init(pointSize: 11, weight: .regular)) ?? image
+    }
+
+    @objc private func foldCode() {
+        toggleFold()
     }
 
     @objc private func copyCode() {

@@ -137,6 +137,23 @@ struct ConversationListViewTests {
         #expect(list.replyViews["t59"] != nil)
     }
 
+    @Test func unfoldingALongCodeBlockGrowsItsReplyAndKeepsItOpenAfterItScrollsAway() throws {
+        let code = (1 ... 45).map { "let value\($0) = \($0)" }.joined(separator: "\n")
+        let reply = "Intro.\n\n```swift\n\(code)\n```"
+        show(Self.entries(60) + [ConversationEntry(id: "code", item: .reply(reply, nil), blocks: MarkdownBlocks.parse(reply))])
+        let row = try #require(list.indexes["code"])
+        let folded = list.heights[row]
+
+        list.toggleRow("code#1")
+        #expect(list.heights[row] > folded)
+        let unfolded = list.heights[row]
+
+        scroll(to: 0)
+        list.scrollToEnd()
+        list.layoutSubtreeIfNeeded()
+        #expect(list.heights[row] == unfolded)
+    }
+
     @Test func aNarrowerListWrapsAgainAndStaysAtItsEnd() {
         show(Self.entries(20))
         let wide = list.document.frame.height

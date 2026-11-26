@@ -144,7 +144,9 @@ extension ConversationListView {
     }
 
     private func layout(of row: Row) -> ReplyLayout {
-        replies.layout(of: row.entry, width: columnWidth, context: context, isOpen: expansion.isOpen(row.entry.id))
+        replies.layout(
+            of: row.entry, width: columnWidth, context: context, isOpen: expansion.isOpen(row.entry.id), unfolded: expansion.unfolded(of: row.entry.id),
+        )
     }
 
     /// Replies go to the background queue, nearest first. The other rows are measured here a few milliseconds at a time,
@@ -161,7 +163,7 @@ extension ConversationListView {
     /// A reply near the screen whose layout was let go gets it back before it shows.
     private func prepareNearby() {
         for index in rows(within: Self.nearby) where exact[index] && rows[index].isReply {
-            replies.prepare(rows[index].entry, width: columnWidth, context: context)
+            replies.prepare(rows[index].entry, width: columnWidth, context: context, unfolded: expansion.unfolded(of: rows[index].entry.id))
         }
     }
 
@@ -175,7 +177,7 @@ extension ConversationListView {
         for distance in 0 ..< rows.count {
             for index in Set([middle - distance, middle + distance]) where rows.indices.contains(index) && !exact[index] {
                 if rows[index].isReply {
-                    replies.prepare(rows[index].entry, width: columnWidth, context: context)
+                    replies.prepare(rows[index].entry, width: columnWidth, context: context, unfolded: expansion.unfolded(of: rows[index].entry.id))
                 } else if CFAbsoluteTimeGetCurrent() < deadline {
                     changed = measure(index, building: false) || changed
                 } else {

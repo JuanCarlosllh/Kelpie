@@ -49,20 +49,36 @@ final class MessageCard {
     static let lead: CGFloat = 60
     static let radius: CGFloat = 14
 
+    /// A message taller than this many lines of text folds, and shows `foldedLines` of them until its row opens.
+    static let foldsAfter: CGFloat = 12
+    static let foldedLines: CGFloat = 8
+    nonisolated(unsafe) static let line = ceil(NSLayoutManager().defaultLineHeight(for: ReplyStyle.body)) + ReplyStyle.lineSpacing
+
     let content: ReplyLayout
     let frame: NSRect
     let spoken: String
+    let isFoldable: Bool
+    let isFolded: Bool
+    /// How much of the content shows: all of it, or the first lines of a folded message.
+    let visibleHeight: CGFloat
     private var shown: MessageCardView?
 
     /// A code box or a table spans the card's widest, since it scrolls sideways. Text alone lets the card hug its longest line.
-    init(_ segments: [ReplySegment], spoken message: String, width: CGFloat) {
+    init(_ segments: [ReplySegment], spoken message: String, width: CGFloat, isOpen: Bool = false, unfolded: Set<Int> = []) {
         let inner = max(40, width - Self.lead - 2 * Self.padding.width)
-        content = ReplyLayout(segments, width: inner)
+        content = ReplyLayout(segments, width: inner, unfolded: unfolded)
         let used = content.parts.map { placed -> CGFloat in
             guard case let .page(stack, _) = placed.part else { return inner }
             return stack.usedWidth.rounded(.up)
         }.max() ?? 0
-        let size = NSSize(width: min(inner, used) + 2 * Self.padding.width, height: content.height + 2 * Self.padding.height)
+        isFoldable = content.height > Self.foldsAfter * Self.line
+        isFolded = isFoldable && !isOpen
+        visibleHeight = isFolded ? (Self.foldedLines * Self.line).rounded() : content.height
+        let footer = isFoldable ? ReplyBox.footer : 0
+        let size = NSSize(
+            width: max(min(inner, used), isFoldable ? 80 : 0) + 2 * Self.padding.width,
+            height: visibleHeight + footer + 2 * Self.padding.height,
+        )
         frame = NSRect(x: width - size.width, y: 0, width: size.width, height: size.height)
         spoken = "You: \(message)"
     }
@@ -76,19 +92,29 @@ final class MessageCard {
 }
 
 /// The card's fill behind a row of its own, which draws the message's parts as a reply's row draws a reply's.
+/// A folded message shows its first lines fading out, above a button that opens it.
 final class MessageCardView: FlippedView, PagedPart {
     let content = ReplyRowView()
+    var toggleFold: () -> Void = {}
+    private let visible = FlippedView()
 
     init(_ card: MessageCard) {
         super.init(frame: card.frame)
         wantsLayer = true
         layer?.cornerRadius = MessageCard.radius
         layer?.cornerCurve = .continuous
-        content.frame = NSRect(
-            origin: NSPoint(x: MessageCard.padding.width, y: MessageCard.padding.height),
-            size: NSSize(width: card.content.width, height: card.content.height),
-        )
-        addSubview(content)
+        visible.frame = NSRect(x: MessageCard.padding.width, y: MessageCard.padding.height, width: card.content.width, height: card.visibleHeight)
+        visible.wantsLayer = true
+        visible.layer?.masksToBounds = true
+        if card.isFolded { visible.layer?.mask = FoldFade.mask(for: visible.bounds) }
+        content.frame = NSRect(origin: .zero, size: NSSize(width: card.content.width, height: card.content.height))
+        visible.addSubview(content)
+        addSubview(visible)
+        if card.isFoldable {
+            let button = FoldFade.button(card.isFolded ? "Show more" : "Show less", target: self, action: #selector(fold))
+            button.setFrameOrigin(NSPoint(x: MessageCard.padding.width - 2, y: visible.frame.maxY + 2))
+            addSubview(button)
+        }
         setAccessibilityElement(true)
         setAccessibilityRole(.staticText)
         setAccessibilityLabel(card.spoken)
@@ -110,6 +136,35 @@ final class MessageCardView: FlippedView, PagedPart {
     func reveal(_ shown: ClosedRange<CGFloat>, keeping kept: ClosedRange<CGFloat>) {
         let top = MessageCard.padding.height
         content.reveal((shown.lowerBound - top) ... (shown.upperBound - top), keeping: (kept.lowerBound - top) ... (kept.upperBound - top))
+    }
+
+    @objc private func fold() {
+        toggleFold()
+    }
+}
+
+/// What a folded message or code box shares: its text fading out at the bottom, and the button that opens or folds it.
+@MainActor
+enum FoldFade {
+    /// An alpha mask, so the fade shows whatever lies behind the text in either appearance.
+    static func mask(for bounds: NSRect) -> CALayer {
+        let mask = CAGradientLayer()
+        mask.frame = bounds
+        mask.colors = [NSColor.black.cgColor, NSColor.black.cgColor, NSColor.clear.cgColor]
+        mask.locations = [0, NSNumber(value: Double(max(0, 1 - 28 / max(bounds.height, 1)))), 1]
+        return mask
+    }
+
+    static func button(_ title: String, target: AnyObject, action: Selector) -> NSButton {
+        let button = NSButton(title: title, target: target, action: action)
+        button.isBordered = false
+        button.attributedTitle = NSAttributedString(string: title, attributes: [
+            .font: NSFont.systemFont(ofSize: NSFont.preferredFont(forTextStyle: .caption1).pointSize, weight: .medium),
+            .foregroundColor: NSColor.controlAccentColor,
+        ])
+        button.sizeToFit()
+        button.frame.size.height = ReplyBox.footer - 4
+        return button
     }
 }
 

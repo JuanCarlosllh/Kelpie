@@ -52,6 +52,23 @@ final class TextStack {
         firstLineHeight = manager.numberOfGlyphs > 0 ? manager.lineFragmentRect(forGlyphAt: 0, effectiveRange: nil).height : 0
     }
 
+    /// How far down the first `count` lines reach, or the whole height when the text has fewer.
+    nonisolated func height(ofLines count: Int) -> CGFloat {
+        var seen = 0
+        for page in pages {
+            var bottom: CGFloat?
+            manager.enumerateLineFragments(forGlyphRange: manager.glyphRange(for: page.container)) { _, used, _, _, stop in
+                seen += 1
+                if seen == count {
+                    bottom = used.maxY
+                    stop.pointee = true
+                }
+            }
+            if let bottom { return (page.top + bottom).rounded(.up) }
+        }
+        return size.height
+    }
+
     /// The container keeps its text view, so showing the layout again brings the same view back.
     func view(of page: Page) -> ReplyTextView {
         if let view = page.container.textView as? ReplyTextView { return view }
@@ -77,18 +94,40 @@ final class ReplyBox {
     /// Nil for a table. A code block without a language reads "code".
     let title: String?
     let text: TextStack
+    /// A code block longer than this many lines folds, and shows the first `foldedLines` of them until it opens.
+    nonisolated static let foldsAfter = 30
+    nonisolated static let foldedLines = 20
+    nonisolated static let footer: CGFloat = 24
+
+    struct Fold: Sendable {
+        let lines: Int
+        let isOpen: Bool
+    }
+
     let copied: String
     let height: CGFloat
     /// How far a table's tinted header row reaches from the box's top. Nil for code.
     let headerBand: CGFloat?
+    /// Nil for a table and for code short enough to show whole.
+    let fold: Fold?
+    /// How much of the text shows, with its padding: all of it, or the first lines of folded code.
+    let visibleHeight: CGFloat
+    /// Which segment of its reply the box is, which names its fold among the reply's.
+    let segment: Int
     private var shown: ReplyBoxView?
 
-    nonisolated init(_ text: NSAttributedString, title: String?) {
+    nonisolated init(_ text: NSAttributedString, title: String?, isOpen: Bool = false, segment: Int = 0) {
         let stack = TextStack(text, wrappingAt: nil)
         self.title = title
         self.text = stack
+        self.segment = segment
         copied = text.string
-        height = (title == nil ? 0 : ReplyStyle.boxHeader + 1) + stack.size.height + 2 * ReplyStyle.boxPadding
+        let lines = title == nil ? 0 : copied.split(separator: "\n", omittingEmptySubsequences: false).count
+        let fold = lines > Self.foldsAfter ? Fold(lines: lines, isOpen: isOpen) : nil
+        self.fold = fold
+        let textHeight = fold.map { $0.isOpen ? stack.size.height : stack.height(ofLines: Self.foldedLines) } ?? stack.size.height
+        visibleHeight = textHeight + 2 * ReplyStyle.boxPadding
+        height = (title == nil ? 0 : ReplyStyle.boxHeader + 1) + visibleHeight + (fold == nil ? 0 : Self.footer)
         headerBand = title == nil ? (ReplyStyle.boxPadding + stack.firstLineHeight).rounded() : nil
     }
 
@@ -120,10 +159,11 @@ final class ReplyLayout {
     let height: CGFloat
     let parts: [Placed]
 
-    nonisolated init(_ segments: [ReplySegment], width: CGFloat) {
+    /// `unfolded` holds the segments of long code that the user opened.
+    nonisolated init(_ segments: [ReplySegment], width: CGFloat, unfolded: Set<Int> = []) {
         var parts: [Placed] = []
         var bottom: CGFloat = 0
-        for segment in segments {
+        for (index, segment) in segments.enumerated() {
             let top = parts.isEmpty ? 0 : bottom + ReplyStyle.blockSpacing
             switch segment {
             case let .text(text):
@@ -131,7 +171,7 @@ final class ReplyLayout {
                 parts += stack.pages.map { Placed(part: .page(stack, $0), top: top + $0.top, height: $0.height) }
                 bottom = top + stack.size.height
             case let .code(language, code):
-                let box = ReplyBox(code, title: language ?? "code")
+                let box = ReplyBox(code, title: language ?? "code", isOpen: unfolded.contains(index), segment: index)
                 parts.append(Placed(part: .box(box), top: top, height: box.height))
                 bottom = top + box.height
             case let .table(table):
@@ -201,7 +241,7 @@ final class ReplyLayouts {
     }()
 
     /// `isOpen` says whether a row that folds shows what it holds.
-    func layout(of entry: ConversationEntry, width: CGFloat, context: ReplyContext, isOpen: Bool) -> ReplyLayout {
+    func layout(of entry: ConversationEntry, width: CGFloat, context: ReplyContext, isOpen: Bool, unfolded: Set<Int> = []) -> ReplyLayout {
         clock += 1
         if let known = layouts[entry.id], known.width == width { return known }
         pending[entry.id] = nil
@@ -209,13 +249,13 @@ final class ReplyLayouts {
         switch entry.item {
         case let .user(text, _):
             let message = MessageImages.split(text).text
-            let card = MessageCard(segments(of: entry, context: context), spoken: message, width: width)
+            let card = MessageCard(segments(of: entry, context: context), spoken: message, width: width, isOpen: isOpen, unfolded: unfolded)
             layout = ReplyLayout(.message(card), height: card.frame.height, width: width)
         case let .tools(calls):
             let tools = ToolsBox(calls, isOpen: isOpen, width: width)
             layout = ReplyLayout(.tools(tools), height: tools.height, width: width)
         default:
-            layout = ReplyLayout(segments(of: entry, context: context), width: width)
+            layout = ReplyLayout(segments(of: entry, context: context), width: width, unfolded: unfolded)
         }
         if entry.opensTurn { layout = ReplyLayout(header: ReplyLayout.turnHeader(speaker: context.speaker, date: entry.item.date), above: layout) }
         layouts[entry.id] = layout
@@ -239,7 +279,7 @@ final class ReplyLayouts {
     }
 
     /// Composes and lays out a reply off the main thread, then hands its height to `prepared`.
-    func prepare(_ entry: ConversationEntry, width: CGFloat, context: ReplyContext) {
+    func prepare(_ entry: ConversationEntry, width: CGFloat, context: ReplyContext, unfolded: Set<Int> = []) {
         let id = entry.id
         guard pending[id] == nil, !hasLayout(of: id, width: width) else { return }
         clock += 1
@@ -251,7 +291,7 @@ final class ReplyLayouts {
         queue.addOperation { [weak self] in
             let inline = ReplyInline(context: context)
             let segments = known ?? ReplyComposer(inline: inline).segments(of: blocks)
-            let body = ReplyLayout(segments, width: width)
+            let body = ReplyLayout(segments, width: width, unfolded: unfolded)
             let layout = header.map { ReplyLayout(header: $0, above: body) } ?? body
             let links = known == nil ? inline.links : nil
             RunLoop.main.perform(inModes: [.common]) {

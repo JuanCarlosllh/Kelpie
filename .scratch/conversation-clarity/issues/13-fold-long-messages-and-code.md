@@ -4,8 +4,8 @@
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Folded and unfolded heights of a long message and a long code block
-- [ ] The state is kept per entry and block
-- [ ] Copy gives the whole block while folded
+- [x] Folded and unfolded heights of a long message and a long code block
+- [x] The state is kept per entry and block
+- [x] Copy gives the whole block while folded
