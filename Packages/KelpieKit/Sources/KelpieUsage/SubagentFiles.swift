@@ -2,6 +2,7 @@ import Foundation
 import KelpieCore
 
 /// Claude Code keeps each subagent's transcript in `<session>/subagents`, with a meta file that names the tool call that launched it.
+/// A forked skill's meta names no call, so the agent ID in the file's name stands for it.
 struct SubagentFiles {
     private struct Meta: Decodable {
         let toolUseId: String?
@@ -20,10 +21,10 @@ struct SubagentFiles {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
         for name in names where name.hasSuffix(".meta.json") {
             let meta = folder.appending(path: name)
-            guard let data = try? Data(contentsOf: meta), let decoded = try? JSONDecoder().decode(Meta.self, from: data), let id = decoded.toolUseId else {
-                continue
-            }
-            let transcript = folder.appending(path: String(name.dropLast(".meta.json".count)) + ".jsonl")
+            guard let data = try? Data(contentsOf: meta), let decoded = try? JSONDecoder().decode(Meta.self, from: data) else { continue }
+            let stem = String(name.dropLast(".meta.json".count))
+            let id = decoded.toolUseId ?? String(stem.dropFirst("agent-".count))
+            let transcript = folder.appending(path: stem + ".jsonl")
             transcripts[id] = transcript
             if decoded.finished == true { finished.insert(id) }
             let size = (try? FileManager.default.attributesOfItem(atPath: transcript.path)[.size] as? NSNumber)?.uint64Value ?? 0

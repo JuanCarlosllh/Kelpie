@@ -66,4 +66,26 @@ struct ClaudeSubagentTests {
         #expect(report("PostToolUse", #""tool_name":"Agent","tool_use_id":"t1","tool_response":"done""#)?.subagent == .finished(call: "t1"))
         #expect(report("PostToolUse", #""tool_name":"Bash","tool_use_id":"t1","tool_response":{"agentId":"a9"}"#)?.subagent == nil)
     }
+
+    /// A skill may run in a subagent of its own, which Claude Code says only once the Skill call returns.
+    @Test func aSkillThatForksStartsASubagentThatItsAgentNames() {
+        let input = #""tool_name":"Skill","tool_use_id":"t5","tool_input":{"skill":"kit:analyze","args":"What is missing?"}"#
+        let forked = report(
+            "PostToolUse", input + #","tool_response":{"success":true,"commandName":"kit:analyze","status":"forked","background":true,"agentId":"a5"}"#,
+        )
+
+        #expect(forked?.subagent == .started(Subagent(id: "t5", type: "skill", task: "/kit:analyze What is missing?", agent: "a5")))
+        #expect(forked?.change == .working)
+        #expect(report("PreToolUse", input)?.subagent == nil)
+        #expect(report("PostToolUse", input + #","tool_response":{"success":true,"commandName":"kit:analyze"}"#)?.subagent == nil)
+    }
+
+    /// A slash command that forks runs no tool, so the start of its subagent is the only word of it.
+    @Test func aSubagentStartNamesItInTheBackground() {
+        let started = report("SubagentStart", #""agent_id":"a5","agent_type":"general-purpose""#)
+
+        #expect(started?.change == .background)
+        #expect(started?.subagent == .spawned(Subagent(id: "a5", type: "general-purpose", agent: "a5")))
+        #expect(report("SubagentStart", #""agent_type":"general-purpose""#) == nil)
+    }
 }

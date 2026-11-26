@@ -24,6 +24,18 @@ public struct Subagent: Codable, Equatable, Sendable, Identifiable {
         Subagent(id: id, type: type, task: task, agent: agent, isRunning: isRunning)
     }
 
+    var resumed: Subagent {
+        Subagent(id: id, type: type, task: task, agent: agent)
+    }
+
+    /// A skill that runs in a subagent of its own has no subagent type to show.
+    public static let skillType = "skill"
+
+    /// Such as "/kit:analyze KEL-1", as Claude Code describes a forked skill.
+    public static func skillTask(_ skill: String?, arguments: String?) -> String {
+        ["/" + (skill ?? skillType), arguments].compactMap(\.self).joined(separator: " ")
+    }
+
     /// Such as "2 of 3 subagents running", or "8 of 12 running" without the noun when space is short.
     public static func summary(of subagents: [Subagent], noun: Bool = true) -> String {
         let running = subagents.count(where: \.isRunning)
@@ -36,6 +48,8 @@ public struct Subagent: Codable, Equatable, Sendable, Identifiable {
 /// A foreground subagent ends with its tool call. A background one returns its ID at once and ends with its stop event.
 public enum SubagentChange: Codable, Equatable, Sendable {
     case started(Subagent)
+    /// A subagent reported its own start. A call that still waits for its subagent's ID already lists it, so nothing is added then.
+    case spawned(Subagent)
     case launched(call: String, agent: String)
     case finished(call: String)
     case stopped(agent: String)
@@ -58,17 +72,27 @@ public extension AgentDetail {
         var list = subagents
         switch change {
         case let .started(subagent):
-            list.removeAll { $0.id == subagent.id }
-            list.append(subagent)
-            while list.count > Self.subagentLimit, let oldest = list.firstIndex(where: { !$0.isRunning }) {
-                list.remove(at: oldest)
+            list.removeAll { $0.id == subagent.id || ($0.agent != nil && $0.agent == subagent.agent) }
+            list = Self.listing(subagent, in: list)
+        case let .spawned(subagent):
+            if list.contains(where: { $0.agent == subagent.agent }) {
+                list = list.map { $0.agent == subagent.agent ? $0.resumed : $0 }
+            } else if !list.contains(where: { $0.isRunning && $0.agent == nil }) {
+                list = Self.listing(subagent, in: list)
             }
-            list = Array(list.suffix(Self.subagentLimit))
         case let .launched(call, agent): list = list.map { $0.id == call ? $0.launched(as: agent) : $0 }
         case let .finished(call): list = list.map { $0.id == call ? $0.finished : $0 }
         case let .stopped(agent): list = list.map { $0.agent == agent ? $0.finished : $0 }
         }
         return with(subagents: list)
+    }
+
+    private static func listing(_ subagent: Subagent, in subagents: [Subagent]) -> [Subagent] {
+        var list = subagents + [subagent]
+        while list.count > subagentLimit, let oldest = list.firstIndex(where: { !$0.isRunning }) {
+            list.remove(at: oldest)
+        }
+        return Array(list.suffix(subagentLimit))
     }
 
     /// A turn that ends has no foreground subagent left, while a background one keeps running into the next turn.

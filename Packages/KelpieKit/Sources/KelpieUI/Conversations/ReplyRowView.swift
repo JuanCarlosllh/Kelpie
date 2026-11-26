@@ -153,6 +153,22 @@ final class ReplyTextView: NSTextView {
 
 /// A scroll view that scrolls only sideways and hands a vertical scroll to the conversation around it.
 final class SidewaysScrollView: NSScrollView {
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        contentView.postsBoundsChangedNotifications = true
+        NotificationCenter.default.addObserver(self, selector: #selector(scrolled), name: NSView.boundsDidChangeNotification, object: contentView)
+    }
+
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) {
+        nil
+    }
+
+    /// A page draws only the columns its box shows and AppKit then takes it for drawn, so the columns that scroll in would stay empty.
+    @objc private func scrolled() {
+        documentView?.subviews.forEach { $0.setNeedsDisplay($0.visibleRect) }
+    }
+
     override func scrollWheel(with event: NSEvent) {
         if abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY) {
             super.scrollWheel(with: event)

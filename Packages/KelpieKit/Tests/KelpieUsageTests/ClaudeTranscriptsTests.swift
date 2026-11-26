@@ -119,4 +119,32 @@ struct ClaudeTranscriptsTests {
         }
         #expect(again.subagentRuns.map(\.step) == ["Grep · roster"])
     }
+
+    /// A forked skill's meta file names no tool call, so only the agent in the file's name ties it to its row.
+    @Test func aRunningForkShowsItsStepAndEndsWithItsMeta() async throws {
+        let launch = assistant("msg_c", #"{"type":"tool_use","id":"t9","name":"Skill","input":{"skill":"kit:analyze","args":"KEL-1"}}"#)
+        let result = #"[{"type":"tool_result","tool_use_id":"t9","content":"launched"}]"#
+        let outcome = #"{"success":true,"commandName":"kit:analyze","status":"forked","background":true,"agentId":"a5"}"#
+        try write(turn + [launch, #"{"type":"user","toolUseResult":\#(outcome),"message":{"role":"user","content":\#(result)}}"#])
+        let subagents = file.deletingPathExtension().appendingPathComponent("subagents")
+        try FileManager.default.createDirectory(at: subagents, withIntermediateDirectories: true)
+        let meta = subagents.appendingPathComponent("agent-a5.meta.json")
+        try Data(#"{"agentType":"general-purpose","description":"/kit:analyze KEL-1"}"#.utf8).write(to: meta)
+        let step = assistant("msg_s", #"{"type":"tool_use","id":"s1","name":"Read","input":{"file_path":"/work/WorkerFile.swift"}}"#)
+        try Data((step + "\n").utf8).write(to: subagents.appendingPathComponent("agent-a5.jsonl"))
+
+        guard case let .read(items, size, _) = await transcripts().conversation(of: "4f2a-session", after: nil) else {
+            Issue.record("the conversation was not read")
+            return
+        }
+        #expect(items.subagentRuns.map(\.step) == ["Read · WorkerFile.swift"])
+        #expect(items.subagentRuns.map(\.state) == [.running])
+
+        try Data(#"{"agentType":"general-purpose","description":"/kit:analyze KEL-1","finished":true}"#.utf8).write(to: meta)
+        guard case let .read(ended, _, _) = await transcripts().conversation(of: "4f2a-session", after: size) else {
+            Issue.record("the end of the fork did not read the conversation again")
+            return
+        }
+        #expect(ended.subagentRuns.map(\.state) == [.finished])
+    }
 }
