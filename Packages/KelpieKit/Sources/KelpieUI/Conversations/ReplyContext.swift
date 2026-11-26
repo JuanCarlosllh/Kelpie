@@ -13,15 +13,34 @@ struct ReplyContext: Equatable, Sendable {
         let jiraStatus: String?
     }
 
-    struct KnownPullRequest: Equatable, Sendable {
+    struct KnownPullRequest: Hashable, Sendable {
         let number: Int
         let path: String
         let status: String
     }
 
+    /// What a chip's text depends on beyond the workers, so new data lays out only the replies that link to it.
+    enum LinkKey: Hashable, Sendable {
+        case pullRequest(String)
+    }
+
     var names: [Name] = []
     var workers: [TerminalID: Worker] = [:]
     var pullRequests: [KnownPullRequest] = []
+
+    /// The same links without the workers, for a conversation other than the orchestrator's.
+    var withoutWorkers: ReplyContext {
+        var context = self
+        context.names = []
+        context.workers = [:]
+        return context
+    }
+
+    /// The links whose data differs from `old`, or nil when the workers changed, which can change any reply.
+    func changedLinks(from old: ReplyContext) -> Set<LinkKey>? {
+        guard names == old.names, workers == old.workers else { return nil }
+        return Set(Set(pullRequests).symmetricDifference(old.pullRequests).map { LinkKey.pullRequest($0.path) })
+    }
 }
 
 extension WorkspaceModel {

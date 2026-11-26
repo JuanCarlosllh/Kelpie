@@ -125,7 +125,7 @@ final class ConversationListView: NSView {
         guard contextChanged || live != self.live || entries != self.entries else { return }
         if entries.last != self.entries.last { noteNewBelow() }
         let kept = anchor
-        if contextChanged { replies.forgetAll() }
+        let relaid = contextChanged ? replies.forgetChanges(from: self.context, to: context) : []
         let old = (rows: rows, heights: heights, exact: exact, indexes: indexes)
         rows = []
         heights = []
@@ -142,7 +142,7 @@ final class ConversationListView: NSView {
             if !isSame { replies.forget(entry.id) }
             rows.append(isSame ? known : Row(entry: entry, liveIsRunning: live[entry.id]))
             heights.append(old.heights[index])
-            exact.append(old.exact[index] && isSame && !(contextChanged && known.isReply))
+            exact.append(old.exact[index] && isSame && !(relaid?.contains(entry.id) ?? known.isReply))
         }
         self.entries = entries
         self.context = context

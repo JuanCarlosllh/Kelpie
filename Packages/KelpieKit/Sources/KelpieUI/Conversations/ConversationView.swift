@@ -91,7 +91,7 @@ struct ConversationView: View {
     /// The list follows its end only while the user reads there. A message the user sends brings it back.
     private func list(_ entries: [ConversationEntry]) -> some View {
         let live = Dictionary(session.subagents.map { ($0.id, $0.isRunning) }) { _, last in last }
-        let context = place == .orchestrator ? model.replyContext : ReplyContext()
+        let context = place == .orchestrator ? model.replyContext : model.replyContext.withoutWorkers
         return ConversationList(entries: entries, context: context, live: live, model: model, session: session, place: place, proxy: proxy)
             .overlay(alignment: .bottom) { NewMessagesButton(proxy: proxy) }
             .onChange(of: session.outbox.messages.last?.id) { _, sent in

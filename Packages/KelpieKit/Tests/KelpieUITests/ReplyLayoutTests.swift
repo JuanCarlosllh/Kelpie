@@ -81,6 +81,50 @@ struct ReplyLayoutTests {
         #expect(open.height > folded.height)
     }
 
+    private static func reply(_ id: String, _ text: String) -> ConversationEntry {
+        ConversationEntry(id: id, item: .reply(text, nil), blocks: MarkdownBlocks.parse(text))
+    }
+
+    private static func context(pullRequestStatus: String, workerNeedsYou: Bool = false) -> ReplyContext {
+        var context = ReplyContext()
+        let worker = TerminalID(rawValue: 3)
+        context.names = [.init(text: "KEL-9", terminal: worker)]
+        context.workers[worker] = .init(needsYou: workerNeedsYou, jiraKey: "KEL-9", jiraStatus: nil)
+        context.pullRequests = [.init(number: 412, path: "acme/kelpie/pull/412", status: pullRequestStatus)]
+        return context
+    }
+
+    private static func text(of layout: ReplyLayout) -> String {
+        layout.parts.compactMap { part -> String? in
+            guard case let .page(stack, page) = part.part else { return nil }
+            return stack.view(of: page).string
+        }.joined()
+    }
+
+    @Test func aChangedPullRequestStatusLaysOutOnlyTheRepliesThatLinkToIt() {
+        let layouts = ReplyLayouts()
+        let linked = Self.reply("r1", "See https://github.com/acme/kelpie/pull/412.")
+        let other = Self.reply("r2", "Nothing linked here.")
+        let before = Self.context(pullRequestStatus: "Checks pending")
+        let after = Self.context(pullRequestStatus: "Merged")
+        let kept = layouts.layout(of: other, width: 500, context: before, isOpen: false)
+        _ = layouts.layout(of: linked, width: 500, context: before, isOpen: false)
+
+        #expect(layouts.forgetChanges(from: before, to: after) == ["r1"])
+        #expect(layouts.layout(of: other, width: 500, context: after, isOpen: false) === kept)
+        #expect(Self.text(of: layouts.layout(of: linked, width: 500, context: after, isOpen: false)).contains("Merged"))
+    }
+
+    @Test func aChangeToTheWorkersLaysOutEveryReply() {
+        let layouts = ReplyLayouts()
+        let before = Self.context(pullRequestStatus: "Merged")
+        let after = Self.context(pullRequestStatus: "Merged", workerNeedsYou: true)
+        let kept = layouts.layout(of: Self.reply("r2", "Nothing linked here."), width: 500, context: before, isOpen: false)
+
+        #expect(layouts.forgetChanges(from: before, to: after) == nil)
+        #expect(layouts.layout(of: Self.reply("r2", "Nothing linked here."), width: 500, context: after, isOpen: false) !== kept)
+    }
+
     @Test func aReplyPreparedInTheBackgroundReportsItsHeightAndIsKeptWhenNear() async {
         let layouts = ReplyLayouts()
         let text = "A reply.\n\n- with\n- a list"

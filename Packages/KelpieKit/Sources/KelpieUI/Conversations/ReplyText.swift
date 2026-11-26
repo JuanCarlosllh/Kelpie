@@ -2,12 +2,18 @@ import AppKit
 import KelpieCore
 
 /// Inline markdown, then the spans `ReplyLinks` finds restyled as chips. Code spans keep their text.
-struct ReplyInline {
+/// It records the links it met, so new data for one of them lays out only the texts that hold it.
+final class ReplyInline {
     private static let workerScheme = "kelpie-worker"
     /// Text without any of these holds no inline markdown, so it skips the parser.
     private static let markup = CharacterSet(charactersIn: "*_`[]~\\<&")
 
     let context: ReplyContext
+    private(set) var links: Set<ReplyContext.LinkKey> = []
+
+    init(context: ReplyContext) {
+        self.context = context
+    }
 
     static func worker(in url: URL) -> TerminalID? {
         guard url.scheme == workerScheme, let number = url.host.flatMap(Int.init) else { return nil }
@@ -91,6 +97,7 @@ struct ReplyInline {
 
     private func pullRequest(_ url: URL, number: Int, font: NSFont) -> NSAttributedString {
         let path = url.path.trimmingCharacters(in: ["/"])
+        links.insert(.pullRequest(path))
         let known = context.pullRequests.first { $0.number == number && $0.path == path }
         let strong = ReplyStyle.font(font, .stronglyEmphasized)
         let chip = link(url, title: "#\(number)", font: strong, fill: ReplyStyle.chipFill)

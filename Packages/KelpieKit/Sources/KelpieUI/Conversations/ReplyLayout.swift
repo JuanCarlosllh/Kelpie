@@ -185,6 +185,8 @@ final class ReplyLayouts {
     /// Tells the list a reply's height, and learns whether the reply is close enough to the screen to keep its layout.
     var prepared: (_ id: String, _ height: CGFloat) -> Bool = { _, _ in false }
     private var texts: [String: (segments: [ReplySegment], used: Int)] = [:]
+    /// The links each composed reply holds. It outlives the reply's text, so a height measured with old data is measured again.
+    private var links: [String: Set<ReplyContext.LinkKey>] = [:]
     /// The list says which to keep, because only it knows which rows are near the screen.
     private var layouts: [String: ReplyLayout] = [:]
     /// The request each reply waits on. A result of an earlier request for it is dropped.
@@ -239,18 +241,21 @@ final class ReplyLayouts {
         let known = texts[id]?.segments
         let blocks = entry.blocks
         queue.addOperation { [weak self] in
-            let segments = known ?? ReplyComposer(inline: ReplyInline(context: context)).segments(of: blocks)
+            let inline = ReplyInline(context: context)
+            let segments = known ?? ReplyComposer(inline: inline).segments(of: blocks)
             let layout = ReplyLayout(segments, width: width)
+            let links = known == nil ? inline.links : nil
             RunLoop.main.perform(inModes: [.common]) {
-                MainActor.assumeIsolated { self?.adopt(layout, segments, of: id, request: request) }
+                MainActor.assumeIsolated { self?.adopt(layout, segments, links: links, of: id, request: request) }
             }
         }
     }
 
-    private func adopt(_ layout: ReplyLayout, _ segments: [ReplySegment], of id: String, request: Int) {
+    private func adopt(_ layout: ReplyLayout, _ segments: [ReplySegment], links: Set<ReplyContext.LinkKey>?, of id: String, request: Int) {
         guard pending[id] == request else { return }
         pending[id] = nil
         keep(segments, of: id)
+        if let links { record(links, of: id) }
         if prepared(id, layout.height) { layouts[id] = layout }
     }
 
@@ -259,9 +264,15 @@ final class ReplyLayouts {
             texts[entry.id]?.used = clock
             return known.segments
         }
-        let segments = ReplyComposer(inline: ReplyInline(context: context)).segments(of: entry.blocks)
+        let inline = ReplyInline(context: context)
+        let segments = ReplyComposer(inline: inline).segments(of: entry.blocks)
         keep(segments, of: entry.id)
+        record(inline.links, of: entry.id)
         return segments
+    }
+
+    private func record(_ used: Set<ReplyContext.LinkKey>, of id: String) {
+        links[id] = used.isEmpty ? nil : used
     }
 
     private func keep(_ segments: [ReplySegment], of id: String) {
@@ -275,11 +286,27 @@ final class ReplyLayouts {
         texts[id] = nil
         layouts[id] = nil
         pending[id] = nil
+        links[id] = nil
+    }
+
+    /// Forgets the replies whose chips read differently with `new`, and answers their ids, or nil when that is every reply.
+    /// A request still on the queue was composed with `old`, so it is dropped and asked again.
+    func forgetChanges(from old: ReplyContext, to new: ReplyContext) -> Set<String>? {
+        guard let changed = new.changedLinks(from: old) else {
+            forgetAll()
+            return nil
+        }
+        guard !changed.isEmpty else { return [] }
+        pending = [:]
+        let ids = Set(links.filter { !$0.value.isDisjoint(with: changed) }.keys)
+        ids.forEach(forget)
+        return ids
     }
 
     /// The workers changed, so every chip may read differently.
     func forgetAll() {
         texts = [:]
+        links = [:]
         forgetLayouts()
     }
 
