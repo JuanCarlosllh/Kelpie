@@ -162,6 +162,17 @@ struct ReplyLayoutTests {
             .contains("In Review"))
     }
 
+    @Test func aReplyWithAKeyOfAProjectJiraLaterConfirmsIsLaidOutAgain() throws {
+        let layouts = ReplyLayouts()
+        let before = Self.jira("To Do")
+        var after = before
+        try after.jiraIssues[#require(JiraIssueKey("OPS-1"))] = .init(summary: "Other", status: "To Do", category: .toDo, icon: nil)
+        _ = layouts.layout(of: Self.reply("r1", "Look at OPS-7 next."), width: 500, context: before, isOpen: false)
+        _ = layouts.layout(of: Self.reply("r2", "Nothing here."), width: 500, context: before, isOpen: false)
+
+        #expect(layouts.forgetChanges(from: before, to: after) == ["r1"])
+    }
+
     @Test func aChangeToTheWorkersLaysOutEveryReply() {
         let layouts = ReplyLayouts()
         let before = Self.context(pullRequestStatus: "Merged")

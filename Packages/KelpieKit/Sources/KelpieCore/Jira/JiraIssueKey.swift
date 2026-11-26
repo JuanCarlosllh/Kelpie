@@ -9,6 +9,11 @@ public struct JiraIssueKey: Hashable, Comparable, Sendable, Codable, CustomStrin
 
     public var description: String { rawValue }
 
+    /// The project a key belongs to, such as `KEL` for `KEL-12`.
+    public var project: String {
+        String(rawValue[..<(rawValue.lastIndex(of: "-") ?? rawValue.endIndex)])
+    }
+
     public init?(_ text: String) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let match = trimmed.wholeMatch(of: Self.whole) else { return nil }

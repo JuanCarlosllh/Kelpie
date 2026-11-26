@@ -79,7 +79,7 @@ extension ReplyLink.Kind {
     var symbol: String? {
         switch self {
         case .worker: nil
-        case .jiraIssue: "ticket"
+        case .jiraIssue, .jiraKey: "ticket"
         case let .gitHub(_, reference):
             switch reference.item {
             case .pullRequest: "arrow.triangle.pull"

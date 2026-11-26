@@ -28,10 +28,12 @@ public struct ReplyLink: Equatable, Sendable {
         case gitHub(URL, GitHubReference)
         case confluence(URL, title: String)
         case web(URL)
+        /// A key written without a link, which reads as an issue only once its tracker knows it.
+        case jiraKey(JiraIssueKey)
 
         public var url: URL? {
             switch self {
-            case .worker: nil
+            case .worker, .jiraKey: nil
             case let .jiraIssue(url, _), let .gitHub(url, _), let .confluence(url, _), let .web(url): url
             }
         }
@@ -54,6 +56,10 @@ public enum ReplyLinks {
                 found.append(ReplyLink(range: range, kind: .worker(terminal)))
             }
         }
+        let keys = (key?.matches(in: text, range: NSRange(text.startIndex..., in: text)) ?? []).compactMap { Range($0.range, in: text) }
+        for range in keys where !found.contains(where: { $0.range.overlaps(range) }) {
+            if let key = JiraIssueKey(String(text[range])) { found.append(ReplyLink(range: range, kind: .jiraKey(key))) }
+        }
         return found.sorted { $0.range.lowerBound < $1.range.lowerBound }
     }
 
@@ -62,7 +68,7 @@ public enum ReplyLinks {
     public static func title(of kind: ReplyLink.Kind) -> String? {
         switch kind {
         case .worker: nil
-        case let .jiraIssue(_, key): key.rawValue
+        case let .jiraIssue(_, key), let .jiraKey(key): key.rawValue
         case let .gitHub(_, reference): title(of: reference)
         case let .confluence(_, title): shortened(title)
         case let .web(url): title(of: url)
@@ -93,6 +99,8 @@ public enum ReplyLinks {
     }
 
     private static let titleLength = 42
+    /// A key as a whole word, so a branch such as `feature/OPS-9-fix` names none.
+    private static let key = try? NSRegularExpression(pattern: "(?<![A-Za-z0-9_-])[A-Z][A-Z0-9_]+-[1-9][0-9]*(?![A-Za-z0-9_-])")
 
     public static func kind(of url: URL) -> ReplyLink.Kind {
         let host = url.host?.lowercased() ?? ""

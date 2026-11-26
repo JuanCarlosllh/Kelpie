@@ -33,6 +33,8 @@ struct ReplyContext: Equatable, Sendable {
         case pullRequest(String)
         case jira(JiraIssueKey)
         case gitHub(GitHubNumber)
+        /// A key of a project Jira has not confirmed yet, which a confirmed project turns into a chip.
+        case jiraProject(String)
     }
 
     var names: [Name] = []
@@ -43,6 +45,11 @@ struct ReplyContext: Equatable, Sendable {
     var jiraIssues: [JiraIssueKey: JiraChip] = [:]
     /// Only links on github.com get these, since only they are asked for.
     var gitHubItems: [GitHubNumber: GitHubItem] = [:]
+
+    /// The projects Jira knows an issue of, whose keys without a link are worth asking about.
+    var jiraProjects: Set<String> {
+        Set(jiraIssues.keys.map(\.project))
+    }
 
     /// The same links without the workers, for a conversation other than the orchestrator's.
     var withoutWorkers: ReplyContext {
@@ -58,6 +65,9 @@ struct ReplyContext: Equatable, Sendable {
         var changed = Set(Set(pullRequests).symmetricDifference(old.pullRequests).map { LinkKey.pullRequest($0.path) })
         for key in Set(jiraIssues.keys).union(old.jiraIssues.keys) where jiraIssues[key] != old.jiraIssues[key] {
             changed.insert(.jira(key))
+        }
+        for project in jiraProjects.symmetricDifference(old.jiraProjects) {
+            changed.insert(.jiraProject(project))
         }
         for number in Set(gitHubItems.keys).union(old.gitHubItems.keys) where gitHubItems[number] != old.gitHubItems[number] {
             changed.insert(.gitHub(number))

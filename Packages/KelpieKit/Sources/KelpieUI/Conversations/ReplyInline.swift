@@ -10,6 +10,7 @@ final class ReplyInline {
 
     let context: ReplyContext
     private(set) var links: Set<ReplyContext.LinkKey> = []
+    private lazy var projects = context.jiraProjects
 
     init(context: ReplyContext) {
         self.context = context
@@ -63,14 +64,16 @@ final class ReplyInline {
                     stop.pointee = true
                 }
             }
-            guard !isCode else { continue }
-            text.replaceCharacters(in: range, with: chip(link.kind, text: String(plain[link.range]), font: font, labelled: first))
+            guard !isCode, let chip = chip(link.kind, text: String(plain[link.range]), font: font, labelled: first) else { continue }
+            text.replaceCharacters(in: range, with: chip)
         }
     }
 
-    private func chip(_ kind: ReplyLink.Kind, text: String, font: NSFont, labelled: Bool) -> NSAttributedString {
+    /// Nil leaves the text as it was, as a key Jira does not know yet does.
+    private func chip(_ kind: ReplyLink.Kind, text: String, font: NSFont, labelled: Bool) -> NSAttributedString? {
         switch kind {
         case let .worker(terminal): return worker(terminal, text: text, font: font, labelled: labelled)
+        case let .jiraKey(key): return jiraKey(key, font: font)
         case let .gitHub(url, reference):
             return gitHub(url, reference, font: font)
         case let .jiraIssue(url, key): return jiraIssue(url, key: key, font: font)
@@ -94,6 +97,19 @@ final class ReplyInline {
             chip.append(Self.suffix(status, font: strong, colour: .secondaryLabelColor))
         }
         return chip
+    }
+
+    /// A key of a project Jira confirmed is asked about, and becomes the issue's chip once Jira knows it.
+    /// A key of any other project only waits for its project, so look-alikes such as UTF-8 cost no request.
+    private func jiraKey(_ key: JiraIssueKey, font: NSFont) -> NSAttributedString? {
+        guard let site = context.jiraSite else { return nil }
+        guard projects.contains(key.project) else {
+            links.insert(.jiraProject(key.project))
+            return nil
+        }
+        links.insert(.jira(key))
+        guard context.jiraIssues[key] != nil, let url = URL(string: "https://\(site)/browse/\(key.rawValue)") else { return nil }
+        return jiraIssue(url, key: key, font: font)
     }
 
     /// A link on the site holds its key, so the issue's data lays it out again. With data it reads as key, summary and status.

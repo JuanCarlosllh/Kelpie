@@ -120,7 +120,7 @@ extension ConversationListView {
                 switch key {
                 case let .jira(issue): links.jira.insert(issue)
                 case let .gitHub(number): links.gitHub.insert(number)
-                case .pullRequest: break
+                case .pullRequest, .jiraProject: break
                 }
             }
         }

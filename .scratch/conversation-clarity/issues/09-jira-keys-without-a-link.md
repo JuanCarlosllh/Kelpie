@@ -4,9 +4,9 @@
 
 **Blocked by:** 06
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] A known key becomes a chip that opens the issue on the site
-- [ ] An unknown key or a key in code stays text
-- [ ] A worker's name wins over a key with the same text
-- [ ] Keys of unconfirmed projects are never asked for
+- [x] A known key becomes a chip that opens the issue on the site
+- [x] An unknown key or a key in code stays text
+- [x] A worker's name wins over a key with the same text
+- [x] Keys of unconfirmed projects are never asked for
