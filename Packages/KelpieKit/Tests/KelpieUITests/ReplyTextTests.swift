@@ -187,6 +187,43 @@ struct ReplyTextTests {
         #expect(table.attribute(.replyRowRule, at: string.range(of: "Done").location, effectiveRange: nil) == nil)
     }
 
+    @Test func checklistItemsShowABoxForTheirStateInPlaceOfTheirBrackets() throws {
+        guard case let .text(text) = try #require(segments("- [x] Done\n- [ ] Todo\n- Plain").first) else { return }
+        let string = text.string as NSString
+        func box(before word: String) -> String? {
+            (text.attribute(.replyChip, at: string.range(of: word).location - 2, effectiveRange: nil) as? ReplyChip)?.symbol
+        }
+
+        #expect(text.string == "\t\u{202F}\tDone\n\t\u{202F}\tTodo\n\t•\tPlain")
+        #expect(box(before: "Done") == "checkmark.square.fill")
+        #expect(box(before: "Todo") == "square")
+    }
+
+    @Test(arguments: [
+        ("NOTE", CalloutKind.note, "Note"), ("tip", .tip, "Tip"), ("IMPORTANT", .important, "Important"),
+        ("WARNING", .warning, "Warning"), ("CAUTION", .caution, "Caution"),
+    ])
+    func aGitHubAlertBecomesACalloutOfItsKind(marker: String, kind: CalloutKind, title: String) throws {
+        let parts = segments("Before.\n\n> [!\(marker)]\n> The migration drops the old cache.\n\nAfter.")
+
+        try #require(parts.count == 3)
+        guard case let .callout(found, text) = parts[1] else {
+            Issue.record("expected a callout between two texts")
+            return
+        }
+        #expect(found == kind)
+        #expect(text.string == "\u{202F}\(title)\u{2028}The migration drops the old cache.")
+        #expect((text.attribute(.replyChip, at: 0, effectiveRange: nil) as? ReplyChip)?.symbol == kind.symbol)
+        #expect(NSImage(systemSymbolName: kind.symbol, accessibilityDescription: nil) != nil)
+    }
+
+    @Test func aQuoteWithoutAMarkerStaysAQuote() throws {
+        guard case let .text(text) = try #require(segments("> Just a [!thought] here.").first) else { return }
+
+        #expect(text.string == "Just a [!thought] here.")
+        #expect(text.attribute(.replyQuote, at: 0, effectiveRange: nil) != nil)
+    }
+
     @Test func aNumberedListHangsItsTextPastTheWidestMarker() throws {
         guard case let .text(text) = try #require(segments((1 ... 12).map { "\($0). item" }.joined(separator: "\n")).first) else { return }
 

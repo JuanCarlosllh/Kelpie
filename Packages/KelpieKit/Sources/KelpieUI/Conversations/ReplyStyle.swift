@@ -41,6 +41,33 @@ extension GitHubItem {
     }
 }
 
+extension CalloutKind {
+    var title: String {
+        rawValue.capitalized
+    }
+
+    var symbol: String {
+        switch self {
+        case .note: "info.circle"
+        case .tip: "lightbulb"
+        case .important: "exclamationmark.bubble"
+        case .warning: "exclamationmark.triangle"
+        case .caution: "exclamationmark.octagon"
+        }
+    }
+
+    /// GitHub's colours for its alerts, from the measured `StatusPalette`.
+    var tint: StatusTint {
+        switch self {
+        case .note: .blue
+        case .tip: .green
+        case .important: .purple
+        case .warning: .orange
+        case .caution: .red
+        }
+    }
+}
+
 extension IssueStatusCategory {
     /// Jira's colours for its categories: grey for to do, blue for in progress, green for done.
     var statusTint: StatusTint {
@@ -161,6 +188,15 @@ enum ReplyStyle {
             let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
             let rgb = StatusPalette.foreground(tint, isDark: isDark, increasedContrast: NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast)
             return NSColor(srgbRed: rgb.red, green: rgb.green, blue: rgb.blue, alpha: 1)
+        }
+    }
+
+    /// Lighter than a status's pill, since a callout's fill sits behind whole lines of text.
+    static func calloutFill(_ tint: StatusTint) -> NSColor {
+        NSColor(name: nil) { appearance in
+            let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            let rgb = StatusPalette.foreground(tint, isDark: isDark, increasedContrast: false)
+            return NSColor(srgbRed: rgb.red, green: rgb.green, blue: rgb.blue, alpha: isDark ? 0.16 : 0.07)
         }
     }
 

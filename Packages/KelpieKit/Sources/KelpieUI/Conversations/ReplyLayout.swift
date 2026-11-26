@@ -147,6 +147,7 @@ final class ReplyLayout {
         case box(ReplyBox)
         case message(MessageCard)
         case tools(ToolsBox)
+        case callout(CalloutBox)
     }
 
     struct Placed: Sendable {
@@ -177,6 +178,10 @@ final class ReplyLayout {
             case let .table(table):
                 let box = ReplyBox(table, title: nil)
                 parts.append(Placed(part: .box(box), top: top, height: box.height))
+                bottom = top + box.height
+            case let .callout(kind, text):
+                let box = CalloutBox(text, kind: kind, width: width)
+                parts.append(Placed(part: .callout(box), top: top, height: box.height))
                 bottom = top + box.height
             }
         }

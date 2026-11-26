@@ -9,6 +9,7 @@ enum ReplySegment: @unchecked Sendable {
     case text(NSAttributedString)
     case code(language: String?, NSAttributedString)
     case table(NSAttributedString)
+    case callout(CalloutKind, NSAttributedString)
 }
 
 /// Joins a reply's paragraphs, headings, lists, quotes and rules into one text, so a selection runs across them.
@@ -31,6 +32,9 @@ struct ReplyComposer {
             case let .table(header, rows):
                 flush()
                 segments.append(.table(NSAttributedString(attributedString: table(header: header, rows: rows))))
+            case let .callout(kind, body):
+                flush()
+                segments.append(.callout(kind, callout(kind, body: body)))
             default:
                 let isFirst = text.length == 0
                 if !isFirst { text.append(Self.separator(after: text)) }
@@ -114,7 +118,7 @@ struct ReplyComposer {
                 $0.maximumLineHeight = 5
                 $0.lineSpacing = 0
             })
-        case .code, .table:
+        case .code, .table, .callout:
             return NSAttributedString()
         }
     }
@@ -132,10 +136,7 @@ struct ReplyComposer {
         for (index, item) in items.enumerated() {
             let indent = CGFloat(item.depth) * ReplyStyle.listIndent
             let hang = indent + markerWidth + ReplyStyle.markerGap
-            let line = NSMutableAttributedString(
-                string: "\t\(item.marker)\t",
-                attributes: [.font: ReplyStyle.marker, .foregroundColor: NSColor.secondaryLabelColor],
-            )
+            let line = Self.marker(of: item)
             line.append(inline.attributed(item.text))
             if index < items.count - 1 { line.append(NSAttributedString(string: "\n", attributes: [.font: ReplyStyle.body])) }
             result.append(styled(line, ReplyStyle.paragraph(spacing: index < items.count - 1 ? 4 : ReplyStyle.blockSpacing) {
@@ -145,6 +146,33 @@ struct ReplyComposer {
             }))
         }
         return result
+    }
+
+    /// A checklist item's box, drawn where its widened space makes room, takes the place of its bullet and brackets.
+    private static func marker(of item: MarkdownBlock.ListItem) -> NSMutableAttributedString {
+        let attributes: [NSAttributedString.Key: Any] = [.font: ReplyStyle.marker, .foregroundColor: NSColor.secondaryLabelColor]
+        guard let checked = item.checked else { return NSMutableAttributedString(string: "\t\(item.marker)\t", attributes: attributes) }
+        let box = ReplyChip(
+            fill: .clear, symbol: checked ? "checkmark.square.fill" : "square", symbolColour: checked ? .controlAccentColor : .secondaryLabelColor,
+        )
+        let line = NSMutableAttributedString(string: "\t", attributes: attributes)
+        line.append(NSAttributedString(string: "\u{202F}", attributes: attributes.merging([.replyChip: box, .kern: ReplyStyle.markerWidth - 4]) { $1 }))
+        line.append(NSAttributedString(string: "\t", attributes: attributes))
+        return line
+    }
+
+    /// Its kind's symbol and name in its colour, then its text, which the callout's box wraps.
+    private func callout(_ kind: CalloutKind, body: String) -> NSAttributedString {
+        let ink = ReplyStyle.ink(kind.tint)
+        let text = NSMutableAttributedString(string: "\u{202F}", attributes: [
+            .font: ReplyStyle.body, .replyChip: ReplyChip(fill: .clear, symbol: kind.symbol, symbolColour: ink), .kern: ReplyStyle.chipIconRoom,
+        ])
+        text.append(NSAttributedString(string: kind.title, attributes: [.font: ReplyStyle.font(ReplyStyle.body, .stronglyEmphasized), .foregroundColor: ink]))
+        if !body.isEmpty {
+            text.append(NSAttributedString(string: "\u{2028}", attributes: [.font: ReplyStyle.body]))
+            text.append(inline.attributed(body))
+        }
+        return styled(text, ReplyStyle.paragraph(spacing: 0))
     }
 
     /// One paragraph per row with a tab between cells, and a tab stop where each column starts, so a copy pastes as a table.

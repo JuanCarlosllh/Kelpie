@@ -131,6 +131,10 @@ final class ReplyRowView: FlippedView {
                 host?.toggleRow(id)
             }
             view = toolsView
+        case let .callout(box):
+            let calloutView = box.view(width: width)
+            calloutView.pageDelegate = self
+            view = calloutView
         }
         view.setFrameOrigin(NSPoint(x: leading, y: top))
         addSubview(view)

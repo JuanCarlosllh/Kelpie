@@ -95,6 +95,20 @@ struct ReplyLayoutTests {
         #expect(try !Self.card("Short.").isFoldable)
     }
 
+    @Test func aCalloutIsABoxAsWideAsTheReplyThatWrapsItsText() {
+        let words = NSAttributedString(string: String(repeating: "word ", count: 120), attributes: [.font: ReplyStyle.body])
+        let layout = ReplyLayout([.text(Self.text(lines: 1)), .callout(.warning, words)], width: 400)
+
+        guard case let .callout(box) = layout.parts.last?.part else {
+            Issue.record("expected a callout box")
+            return
+        }
+        #expect(box.kind == .warning)
+        #expect(box.text.size.width < 400)
+        #expect(box.height > box.text.size.height)
+        #expect(layout.height == layout.parts.last.map { $0.top + $0.height })
+    }
+
     @Test func codeGetsAHeaderAndATableNone() {
         let code = ReplyBox(Self.text(lines: 2), title: "swift")
         let table = ReplyBox(Self.text(lines: 2), title: nil)

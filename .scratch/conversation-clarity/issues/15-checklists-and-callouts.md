@@ -4,8 +4,8 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] List items carry a checked state
-- [ ] A quote starting with a callout marker becomes a callout of its kind
-- [ ] Rendering tests cover both
+- [x] List items carry a checked state
+- [x] A quote starting with a callout marker becomes a callout of its kind
+- [x] Rendering tests cover both

@@ -7,11 +7,14 @@ public enum MarkdownBlock: Equatable, Sendable {
         /// "•" for a bullet, "3." for a numbered item.
         public let marker: String
         public let text: String
+        /// Whether a checklist item, written `[x]` or `[ ]` after its marker, is done. Nil for any other item.
+        public let checked: Bool?
 
-        public init(depth: Int, marker: String, text: String) {
+        public init(depth: Int, marker: String, text: String, checked: Bool? = nil) {
             self.depth = depth
             self.marker = marker
             self.text = text
+            self.checked = checked
         }
     }
 
@@ -20,8 +23,14 @@ public enum MarkdownBlock: Equatable, Sendable {
     case list([ListItem])
     case code(language: String?, String)
     case quote(String)
+    /// A GitHub alert: a quote whose first line is `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` or `[!CAUTION]`.
+    case callout(CalloutKind, String)
     case table(header: [String], rows: [[String]])
     case rule
+}
+
+public enum CalloutKind: String, CaseIterable, Sendable {
+    case note, tip, important, warning, caution
 }
 
 /// Only what Claude Code's replies use. Anything else stays a paragraph.
@@ -135,6 +144,9 @@ private struct BlockReader {
             quote.append(String(match.1))
             index += 1
         }
+        if let first = quote.first, let match = first.wholeMatch(of: /\[!([A-Za-z]+)\]\s*/), let kind = CalloutKind(rawValue: match.1.lowercased()) {
+            return .callout(kind, quote.dropFirst().joined(separator: "\n"))
+        }
         return .quote(quote.joined(separator: "\n"))
     }
 
@@ -146,10 +158,10 @@ private struct BlockReader {
             if let (indent, item) = Self.item(line) {
                 while let last = indents.last, last > indent { indents.removeLast() }
                 if indents.last != indent { indents.append(indent) }
-                items.append(.init(depth: indents.count - 1, marker: item.marker, text: item.text))
+                items.append(.init(depth: indents.count - 1, marker: item.marker, text: item.text, checked: item.checked))
             } else if line.first == " " || line.first == "\t", let last = items.popLast(), !line.trimmingCharacters(in: .whitespaces).isEmpty {
                 let text = last.text + "\n" + line.trimmingCharacters(in: .whitespaces)
-                items.append(.init(depth: last.depth, marker: last.marker, text: text))
+                items.append(.init(depth: last.depth, marker: last.marker, text: text, checked: last.checked))
             } else if !line.trimmingCharacters(in: .whitespaces).isEmpty || !continuesAfterBlank() {
                 break
             }
@@ -167,7 +179,9 @@ private struct BlockReader {
     private static func item(_ line: String) -> (indent: Int, item: MarkdownBlock.ListItem)? {
         guard let match = line.wholeMatch(of: /(\s*)([-*+]|\d{1,3}[.)])\s+(.*)/) else { return nil }
         let marker = match.2.first?.isNumber == true ? match.2.dropLast() + "." : "•"
-        return (match.1.count, .init(depth: 0, marker: String(marker), text: String(match.3).trimmingCharacters(in: .whitespaces)))
+        let text = String(match.3).trimmingCharacters(in: .whitespaces)
+        guard let box = text.prefixMatch(of: /\[([ xX])\]\s+/) else { return (match.1.count, .init(depth: 0, marker: String(marker), text: text)) }
+        return (match.1.count, .init(depth: 0, marker: String(marker), text: String(text[box.range.upperBound...]), checked: box.1 != " "))
     }
 
     private mutating func readTable() -> MarkdownBlock {
