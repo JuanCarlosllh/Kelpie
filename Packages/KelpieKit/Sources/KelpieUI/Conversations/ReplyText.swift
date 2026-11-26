@@ -75,7 +75,8 @@ final class ReplyInline {
         case let .worker(terminal): return worker(terminal, text: text, font: font, labelled: labelled)
         case let .gitHub(url, reference):
             if case let .pullRequest(number) = reference.item { return pullRequest(url, reference, number: number, font: font) }
-        case .jiraIssue, .confluence, .web: break
+        case let .jiraIssue(url, key): return jiraIssue(url, key: key, font: font)
+        case .confluence, .web: break
         }
         guard let url = kind.url else { return NSAttributedString(string: text) }
         return link(url, title: ReplyLinks.title(of: kind) ?? text, font: font, fill: ReplyStyle.chipFill, symbol: kind.symbol)
@@ -97,6 +98,32 @@ final class ReplyInline {
         return chip
     }
 
+    /// A link on the site holds its key, so the issue's data lays it out again. With data it reads as key, summary and status.
+    private func jiraIssue(_ url: URL, key: JiraIssueKey, font: NSFont) -> NSAttributedString {
+        let symbol = ReplyLink.Kind.jiraIssue(url, key).symbol
+        guard let site = context.jiraSite, url.host?.lowercased() == site.lowercased() else {
+            return link(url, title: key.rawValue, font: font, fill: ReplyStyle.chipFill, symbol: symbol)
+        }
+        links.insert(.jira(key))
+        guard let issue = context.jiraIssues[key] else { return link(url, title: key.rawValue, font: font, fill: ReplyStyle.chipFill, symbol: symbol) }
+        let summary = issue.summary.count > Self.summaryLength ? issue.summary.prefix(Self.summaryLength - 1) + "…" : issue.summary
+        let chip = link(url, title: "\(key.rawValue) \(summary)", font: font, fill: ReplyStyle.chipFill, symbol: symbol, image: issue.icon)
+        chip.addAttribute(.font, value: ReplyStyle.font(font, .stronglyEmphasized), range: NSRange(location: 1, length: (key.rawValue as NSString).length))
+        appendLozenge(issue.status, tint: issue.category.statusTint, to: chip)
+        return chip
+    }
+
+    private static let summaryLength = 40
+
+    /// The status joins the chip's pill but not its link, so it keeps its own colour.
+    private func appendLozenge(_ status: String, tint: StatusTint, to chip: NSMutableAttributedString) {
+        guard let pill = chip.attribute(.replyChip, at: 0, effectiveRange: nil) else { return }
+        chip.append(NSAttributedString(string: "\u{2009}\(status)\u{2009}", attributes: [
+            .font: ReplyStyle.lozenge, .foregroundColor: ReplyStyle.ink(tint), .replyChip: pill, .replyLozenge: ReplyLozenge(tint: tint),
+        ]))
+        chip.append(NSAttributedString(string: "\u{2009}", attributes: [.font: ReplyStyle.lozenge, .replyChip: pill]))
+    }
+
     private func pullRequest(_ url: URL, _ reference: GitHubReference, number: Int, font: NSFont) -> NSAttributedString {
         let path = "\(reference.owner)/\(reference.repository)/pull/\(number)"
         links.insert(.pullRequest(path))
@@ -110,12 +137,12 @@ final class ReplyInline {
 
     /// The space that opens a chip never breaks, so a chip at the start of a line leaves no tinted gap on the line before.
     /// It widens to make room for the chip's symbol, which the layout manager draws there, so a copy holds no picture.
-    private func link(_ url: URL, title: String, font: NSFont, fill: NSColor, symbol: String? = nil) -> NSMutableAttributedString {
+    private func link(_ url: URL, title: String, font: NSFont, fill: NSColor, symbol: String? = nil, image: NSImage? = nil) -> NSMutableAttributedString {
         let chip = NSMutableAttributedString(
             string: "\u{202F}\(title)\u{2009}",
-            attributes: [.font: font, .link: url, .replyChip: ReplyChip(fill: fill, symbol: symbol)],
+            attributes: [.font: font, .link: url, .replyChip: ReplyChip(fill: fill, symbol: symbol, image: image)],
         )
-        if symbol != nil { chip.addAttribute(.kern, value: ReplyStyle.chipIconRoom, range: NSRange(location: 0, length: 1)) }
+        if symbol != nil || image != nil { chip.addAttribute(.kern, value: ReplyStyle.chipIconRoom, range: NSRange(location: 0, length: 1)) }
         return chip
     }
 

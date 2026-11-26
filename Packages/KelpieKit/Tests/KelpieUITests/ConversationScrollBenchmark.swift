@@ -52,6 +52,7 @@ struct ConversationScrollBenchmark {
         let bench = ScrollBench(model: model)
         defer { bench.close() }
         bench.window.appearance = NSAppearance(named: environment["KELPIE_BENCH_LIGHT"] == nil ? .darkAqua : .aqua)
+        if scenario == "gallery" { model.conversationJira = ConversationFixture.jira }
         model.orchestratorConversation.state = .items(ConversationFixture.entries(scenario, turns: 12))
         bench.settle()
         for (index, step) in [0.0, -700, -1500, -2600, -3400, -4200].enumerated() {
@@ -236,6 +237,10 @@ enum ConversationFixture {
         if scenario == "gallery" { return gallery }
         return (0 ..< turns).flatMap { scenario == "text" ? longText($0) : complex($0) }
     }
+
+    static let jira = ConversationJira(site: "acme.atlassian.net", issues: [
+        JiraIssueKey("KEL-12")!: .init(summary: "Fix the login timeout on slow networks", status: "In Progress", category: .inProgress, icon: nil),
+    ])
 
     /// One of each thing a conversation draws, for screenshots rather than timing.
     private static var gallery: [ConversationEntry] {

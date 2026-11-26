@@ -1,3 +1,4 @@
+import AppKit
 import KelpieCore
 
 /// What a reply's chips show about the workers, taken from the model once for the whole conversation.
@@ -19,14 +20,26 @@ struct ReplyContext: Equatable, Sendable {
         let status: String
     }
 
+    /// An issue on the Jira site, as a chip shows it. The type's icon is an image that never changes once loaded.
+    struct JiraChip: Equatable, @unchecked Sendable {
+        let summary: String
+        let status: String
+        let category: IssueStatusCategory
+        let icon: NSImage?
+    }
+
     /// What a chip's text depends on beyond the workers, so new data lays out only the replies that link to it.
     enum LinkKey: Hashable, Sendable {
         case pullRequest(String)
+        case jira(JiraIssueKey)
     }
 
     var names: [Name] = []
     var workers: [TerminalID: Worker] = [:]
     var pullRequests: [KnownPullRequest] = []
+    /// Only links on this site get the issues' data, since only its issues are asked for.
+    var jiraSite: String?
+    var jiraIssues: [JiraIssueKey: JiraChip] = [:]
 
     /// The same links without the workers, for a conversation other than the orchestrator's.
     var withoutWorkers: ReplyContext {
@@ -38,12 +51,27 @@ struct ReplyContext: Equatable, Sendable {
 
     /// The links whose data differs from `old`, or nil when the workers changed, which can change any reply.
     func changedLinks(from old: ReplyContext) -> Set<LinkKey>? {
-        guard names == old.names, workers == old.workers else { return nil }
-        return Set(Set(pullRequests).symmetricDifference(old.pullRequests).map { LinkKey.pullRequest($0.path) })
+        guard names == old.names, workers == old.workers, jiraSite == old.jiraSite else { return nil }
+        var changed = Set(Set(pullRequests).symmetricDifference(old.pullRequests).map { LinkKey.pullRequest($0.path) })
+        for key in Set(jiraIssues.keys).union(old.jiraIssues.keys) where jiraIssues[key] != old.jiraIssues[key] {
+            changed.insert(.jira(key))
+        }
+        return changed
     }
 }
 
+/// The issues of the Jira site that conversations' chips may name, by key.
+struct ConversationJira: Equatable {
+    var site: String?
+    var issues: [JiraIssueKey: ReplyContext.JiraChip] = [:]
+}
+
 extension WorkspaceModel {
+    /// The list's keys replace those it reported before. An empty set takes the list's keys away.
+    func mentionJiraKeys(_ keys: Set<JiraIssueKey>, from list: ObjectIdentifier) {
+        window?.mentionJiraKeys(keys, from: list)
+    }
+
     var replyContext: ReplyContext {
         var context = ReplyContext()
         for row in workerRows {
@@ -55,6 +83,8 @@ extension WorkspaceModel {
                 context.pullRequests.append(.init(number: pull.number, path: pull.url.path.trimmingCharacters(in: ["/"]), status: pull.status.label))
             }
         }
+        context.jiraSite = conversationJira.site
+        context.jiraIssues = conversationJira.issues
         return context
     }
 }

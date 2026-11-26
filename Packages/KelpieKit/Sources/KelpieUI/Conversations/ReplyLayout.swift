@@ -190,6 +190,10 @@ final class ReplyLayouts {
         return layout
     }
 
+    func links(of id: String) -> Set<ReplyContext.LinkKey> {
+        links[id] ?? []
+    }
+
     func hasLayout(of id: String, width: CGFloat) -> Bool {
         layouts[id]?.width == width
     }

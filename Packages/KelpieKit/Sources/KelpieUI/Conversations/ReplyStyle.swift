@@ -6,16 +6,40 @@ extension NSAttributedString.Key {
     static let replyQuote = NSAttributedString.Key("kelpie.reply.quote")
     static let replyRule = NSAttributedString.Key("kelpie.reply.rule")
     static let replyChip = NSAttributedString.Key("kelpie.reply.chip")
+    static let replyLozenge = NSAttributedString.Key("kelpie.reply.lozenge")
+}
+
+/// The status inside a chip, on a pill of its own in its category's colour.
+final class ReplyLozenge: NSObject, @unchecked Sendable {
+    let tint: StatusTint
+
+    init(tint: StatusTint) {
+        self.tint = tint
+    }
+}
+
+extension IssueStatusCategory {
+    /// Jira's colours for its categories: grey for to do, blue for in progress, green for done.
+    var statusTint: StatusTint {
+        switch self {
+        case .toDo, .unknown: .gray
+        case .inProgress: .blue
+        case .done: .green
+        }
+    }
 }
 
 /// The pill behind a chip and the symbol before its title. Each chip has its own, so two chips side by side stay two pills.
+/// An image, such as Jira's icon for the issue's type, takes the symbol's place.
 final class ReplyChip: NSObject, @unchecked Sendable {
     let fill: NSColor
     let symbol: String?
+    let image: NSImage?
 
-    init(fill: NSColor, symbol: String? = nil) {
+    init(fill: NSColor, symbol: String? = nil, image: NSImage? = nil) {
         self.fill = fill
         self.symbol = symbol
+        self.image = image
     }
 }
 
@@ -74,10 +98,25 @@ enum ReplyStyle {
     static let boxBorder = tint(0.12)
     static let quoteBar = tint(0.15)
 
-    static let attention = NSColor(name: nil) { appearance in
-        let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-        let rgb = StatusPalette.foreground(.orange, isDark: isDark, increasedContrast: NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast)
-        return NSColor(srgbRed: rgb.red, green: rgb.green, blue: rgb.blue, alpha: 1)
+    static let attention = ink(.orange)
+    /// The status in a chip is smaller than its title, as a label beside it.
+    nonisolated(unsafe) static let lozenge = NSFont.systemFont(ofSize: NSFont.preferredFont(forTextStyle: .subheadline).pointSize, weight: .semibold)
+
+    /// The measured `StatusPalette` colour of a status, dark enough to read in both appearances.
+    static func ink(_ tint: StatusTint) -> NSColor {
+        NSColor(name: nil) { appearance in
+            let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            let rgb = StatusPalette.foreground(tint, isDark: isDark, increasedContrast: NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast)
+            return NSColor(srgbRed: rgb.red, green: rgb.green, blue: rgb.blue, alpha: 1)
+        }
+    }
+
+    static func lozengeFill(_ tint: StatusTint) -> NSColor {
+        NSColor(name: nil) { appearance in
+            let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            let rgb = StatusPalette.foreground(tint, isDark: isDark, increasedContrast: false)
+            return NSColor(srgbRed: rgb.red, green: rgb.green, blue: rgb.blue, alpha: isDark ? 0.3 : 0.14)
+        }
     }
 
     static func heading(_ level: Int) -> NSFont {

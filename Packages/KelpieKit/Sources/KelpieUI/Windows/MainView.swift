@@ -52,6 +52,7 @@ public final class WorkspaceModel {
     /// Stored apart from the board, so a tool start that changes the board's activity redraws only the board.
     private(set) var isControlPanelShown = false
     var workerRows: [WorkerRow] = []
+    var conversationJira = ConversationJira()
     var cloneRequests: [CloneRequest] = []
     var isOrchestratorRunning = false
     var orchestratorAgent: AgentState?

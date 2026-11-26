@@ -24,7 +24,18 @@ extension MainWindow: JiraConfiguring {
         let checkouts = workspace.projects.flatMap { project in
             (workspace.base(of: project.id).map { [$0] } ?? []) + ownedWorktrees(of: project.id)
         }
-        await jiraTasks.refresh(branches: checkouts.compactMap(\.branch))
+        await jiraTasks.refresh(branches: checkouts.compactMap(\.branch), mentioned: jiraTasks.mentioned)
+    }
+
+    func mentionJiraKeys(_ keys: Set<JiraIssueKey>, from list: ObjectIdentifier) {
+        guard jiraTasks.mention(keys, from: list) else { return }
+        Task { await refreshJiraIssues() }
+    }
+
+    var conversationJira: ConversationJira {
+        ConversationJira(site: jiraTasks.account?.site, issues: jiraTasks.issues.mapValues { issue in
+            .init(summary: issue.summary, status: issue.status, category: issue.category, icon: jiraTasks.icon(for: issue))
+        })
     }
 
     func jiraIssue(of worktree: Worktree) -> JiraIssueSnapshot? {

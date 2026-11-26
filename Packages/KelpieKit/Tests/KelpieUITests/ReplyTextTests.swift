@@ -103,6 +103,33 @@ struct ReplyTextTests {
         #expect(NSImage(systemSymbolName: symbol, accessibilityDescription: nil) != nil)
     }
 
+    private static func jiraContext(status: String = "In Progress", category: IssueStatusCategory = .inProgress) -> ReplyContext {
+        var context = ReplyContext()
+        context.jiraSite = "acme.atlassian.net"
+        context.jiraIssues = [JiraIssueKey("KEL-12")!: .init(summary: "Fix login timeout", status: status, category: category, icon: nil)]
+        return context
+    }
+
+    @Test(arguments: [(IssueStatusCategory.toDo, StatusTint.gray), (.inProgress, .blue), (.done, .green)])
+    func aJiraChipOnTheSiteShowsItsSummaryAndAStatusColouredByItsCategory(category: IssueStatusCategory, tint: StatusTint) throws {
+        let text = inline("See https://acme.atlassian.net/browse/KEL-12 now", context: Self.jiraContext(status: "Doing", category: category))
+
+        #expect(text.string == "See \u{202F}KEL-12 Fix login timeout\u{2009}\u{2009}Doing\u{2009}\u{2009} now")
+        let key = (text.string as NSString).range(of: "KEL-12")
+        let status = (text.string as NSString).range(of: "Doing")
+        let chip = try #require(text.attribute(.replyChip, at: key.location, effectiveRange: nil) as? ReplyChip)
+        #expect(text.attribute(.replyChip, at: status.location, effectiveRange: nil) as? ReplyChip === chip)
+        #expect((text.attribute(.replyLozenge, at: status.location, effectiveRange: nil) as? ReplyLozenge)?.tint == tint)
+        #expect(text.attribute(.link, at: key.location, effectiveRange: nil) != nil)
+        #expect(text.attribute(.link, at: status.location, effectiveRange: nil) == nil)
+    }
+
+    @Test func aJiraLinkOnAnotherSiteStaysOffline() {
+        let text = inline("See https://other.atlassian.net/browse/KEL-12 now", context: Self.jiraContext())
+
+        #expect(text.string == "See \u{202F}KEL-12\u{2009} now")
+    }
+
     @Test func aChipMovesToTheNextLineWhole() throws {
         let text =
             NSMutableAttributedString(

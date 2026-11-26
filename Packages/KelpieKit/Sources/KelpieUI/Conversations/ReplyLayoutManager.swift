@@ -31,11 +31,10 @@ final class ReplyLayoutManager: NSLayoutManager {
             drawn = max(NSMaxRange(quote), drawn + 1)
         }
         let canvas = PageCanvas(container: container, glyphs: page, origin: origin)
-        storage.enumerateAttribute(.replyChip, in: shown) { value, range, _ in
-            guard let chip = value as? ReplyChip else { return }
-            let pills = fillPills(range, chip.fill, outset: 0, on: canvas)
-            let opens = range.location == 0 || storage.attribute(.replyChip, at: range.location - 1, effectiveRange: nil) as? ReplyChip !== chip
-            if opens, let symbol = chip.symbol, let first = pills.first { Self.draw(symbol, in: first) }
+        drawChips(in: shown, of: storage, on: canvas)
+        storage.enumerateAttribute(.replyLozenge, in: shown) { value, range, _ in
+            guard let lozenge = value as? ReplyLozenge else { return }
+            fillPills(range, ReplyStyle.lozengeFill(lozenge.tint), outset: 0, on: canvas)
         }
         storage.enumerateAttribute(.replyCode, in: shown) { value, range, _ in
             guard value != nil else { return }
@@ -59,6 +58,21 @@ private struct PageCanvas {
 }
 
 private extension ReplyLayoutManager {
+    /// A chip's pill, and its picture where the chip opens, which may be on an earlier page.
+    func drawChips(in shown: NSRange, of storage: NSTextStorage, on canvas: PageCanvas) {
+        storage.enumerateAttribute(.replyChip, in: shown) { value, range, _ in
+            guard let chip = value as? ReplyChip else { return }
+            let pills = fillPills(range, chip.fill, outset: 0, on: canvas)
+            let opens = range.location == 0 || storage.attribute(.replyChip, at: range.location - 1, effectiveRange: nil) as? ReplyChip !== chip
+            guard opens, let first = pills.first else { return }
+            if let image = chip.image {
+                Self.draw(image, in: first)
+            } else if let symbol = chip.symbol {
+                Self.draw(symbol, in: first)
+            }
+        }
+    }
+
     /// One rounded pill per line the span covers, as tall as its font rather than its line, so line spacing never stretches it.
     @discardableResult
     func fillPills(_ characters: NSRange, _ fill: NSColor, outset: CGFloat, on canvas: PageCanvas) -> [NSRect] {
@@ -91,6 +105,10 @@ private extension ReplyLayoutManager {
         let configuration = NSImage.SymbolConfiguration(pointSize: ReplyStyle.chipIconSize - 1, weight: .semibold)
             .applying(.init(hierarchicalColor: .controlAccentColor))
         guard let image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?.withSymbolConfiguration(configuration) else { return }
+        draw(image, in: pill)
+    }
+
+    static func draw(_ image: NSImage, in pill: NSRect) {
         let side = ReplyStyle.chipIconSize
         let scale = min(1, side / image.size.width, side / image.size.height)
         let size = NSSize(width: image.size.width * scale, height: image.size.height * scale)

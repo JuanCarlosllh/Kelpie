@@ -4,10 +4,10 @@
 
 **Blocked by:** 01, 05
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The Jira refresh asks for conversation keys beside branch keys, and pruning keeps both
-- [ ] A Jira chip with data shows key, summary and a coloured status
-- [ ] Links to other Atlassian hosts stay offline
-- [ ] Without Jira settings no request is sent and chips stay offline
-- [ ] The Jira and issues feature doc says which keys the refresh asks for
+- [x] The Jira refresh asks for conversation keys beside branch keys, and pruning keeps both
+- [x] A Jira chip with data shows key, summary and a coloured status
+- [x] Links to other Atlassian hosts stay offline
+- [x] Without Jira settings no request is sent and chips stay offline
+- [x] The Jira and issues feature doc says which keys the refresh asks for

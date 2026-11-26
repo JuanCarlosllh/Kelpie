@@ -142,6 +142,26 @@ struct ReplyLayoutTests {
         #expect(Self.text(of: layouts.layout(of: linked, width: 500, context: after, isOpen: false)).contains("Merged"))
     }
 
+    private static func jira(_ status: String) -> ReplyContext {
+        var context = ReplyContext()
+        context.jiraSite = "acme.atlassian.net"
+        context.jiraIssues = [JiraIssueKey("KEL-12")!: .init(summary: "Fix it", status: status, category: .inProgress, icon: nil)]
+        return context
+    }
+
+    @Test func newDataForAJiraIssueLaysOutOnlyTheRepliesThatLinkToItOnTheSite() {
+        let layouts = ReplyLayouts()
+        let before = Self.jira("To Do")
+        let after = Self.jira("In Review")
+        for (id, text) in [("r1", "See https://acme.atlassian.net/browse/KEL-12"), ("r2", "See https://other.atlassian.net/browse/KEL-12")] {
+            _ = layouts.layout(of: Self.reply(id, text), width: 500, context: before, isOpen: false)
+        }
+
+        #expect(layouts.forgetChanges(from: before, to: after) == ["r1"])
+        #expect(Self.text(of: layouts.layout(of: Self.reply("r1", "See https://acme.atlassian.net/browse/KEL-12"), width: 500, context: after, isOpen: false))
+            .contains("In Review"))
+    }
+
     @Test func aChangeToTheWorkersLaysOutEveryReply() {
         let layouts = ReplyLayouts()
         let before = Self.context(pullRequestStatus: "Merged")

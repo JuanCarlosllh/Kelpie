@@ -73,6 +73,8 @@ final class ConversationListView: NSView {
     var sizer: NSHostingController<HostedRow>?
     weak var selected: ReplyTextView?
     var isMeasuringScheduled = false
+    /// The Jira keys of the rows near the screen, as the list last told the model.
+    var reportedJiraKeys: Set<JiraIssueKey> = []
     /// When the width last changed. An animated width changes every frame, and each change makes all measuring start over.
     var widthChanged: CFAbsoluteTime = 0
     /// The list follows its end until the user scrolls away from it.
@@ -190,6 +192,7 @@ final class ConversationListView: NSView {
         if window == nil {
             NSObject.cancelPreviousPerformRequests(withTarget: self)
             isMeasuringScheduled = false
+            reportJiraKeys(of: 0 ..< 0)
         } else {
             scheduleMeasuring()
         }
@@ -264,14 +267,6 @@ final class ConversationListView: NSView {
         relayout()
     }
 
-    func heightChanged(of id: String, to height: CGFloat) {
-        guard let index = indexes[id], abs(heights[index] - height.rounded(.up)) > 0.5 else { return }
-        heights[index] = height.rounded(.up)
-        exact[index] = true
-        keepsTop = true
-        relayoutSoon()
-    }
-
     /// A reply came back from the background queue with its height.
     private func prepared(_ id: String, height: CGFloat) -> Bool {
         guard let index = indexes[id] else { return false }
@@ -280,6 +275,7 @@ final class ConversationListView: NSView {
             heights[index] = height
             relayoutSoon()
         }
+        reportJiraKeys()
         return rows(within: Self.nearby).contains(index)
     }
 
@@ -297,6 +293,14 @@ final class ConversationListView: NSView {
 }
 
 extension ConversationListView {
+    func heightChanged(of id: String, to height: CGFloat) {
+        guard let index = indexes[id], abs(heights[index] - height.rounded(.up)) > 0.5 else { return }
+        heights[index] = height.rounded(.up)
+        exact[index] = true
+        keepsTop = true
+        relayoutSoon()
+    }
+
     func scrollToEnd() {
         isPinned = true
         relayout(keeping: .end)
