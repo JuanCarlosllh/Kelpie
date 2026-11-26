@@ -107,6 +107,7 @@ final class MessageCardView: FlippedView, PagedPart {
         visible.wantsLayer = true
         visible.layer?.masksToBounds = true
         if card.isFolded { visible.layer?.mask = FoldFade.mask(for: visible.bounds) }
+        content.showsHoverBar = false
         content.frame = NSRect(origin: .zero, size: NSSize(width: card.content.width, height: card.content.height))
         visible.addSubview(content)
         addSubview(visible)

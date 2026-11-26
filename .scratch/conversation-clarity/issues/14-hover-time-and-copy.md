@@ -4,8 +4,8 @@
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Native and SwiftUI rows show the bar on hover
-- [ ] Copy matches Copy Message
-- [ ] Copy is an accessibility action
+- [x] Native and SwiftUI rows show the bar on hover
+- [x] Copy matches Copy Message
+- [x] Copy is an accessibility action

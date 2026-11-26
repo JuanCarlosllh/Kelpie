@@ -312,8 +312,8 @@ struct ConversationRow: View {
 
     var body: some View {
         switch entry.item {
-        case let .user(text, _):
-            UserBubble(text: text).contextMenu { copy(text) }
+        case let .user(text, date):
+            UserBubble(text: text).contextMenu { copy(text) }.modifier(HoverActions(text: text, date: date))
         case .reply, .tools:
             EmptyView()
         case let .subagent(run):
@@ -330,10 +330,7 @@ struct ConversationRow: View {
 
     /// A message copies as the text the user wrote.
     private func copy(_ text: String) -> some View {
-        Button("Copy Message") {
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(text, forType: .string)
-        }
+        Button("Copy Message") { HoverActions.copy(text) }
     }
 }
 

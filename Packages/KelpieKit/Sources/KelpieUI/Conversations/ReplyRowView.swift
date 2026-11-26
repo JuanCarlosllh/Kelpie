@@ -30,12 +30,22 @@ final class ReplyRowView: FlippedView {
     private(set) var layout: ReplyLayout?
     private var id = ""
     private var copied: String?
+    private var date: Date?
     private var attached: [Int: NSView] = [:]
+    private var hoverBar: HoverBar?
+    /// False for the row inside a message card, whose own row shows the bar.
+    var showsHoverBar = true
 
     /// `copied` is what Copy Message copies: a reply's markdown, so lists and code survive a paste. Nil offers no copy.
-    func show(_ layout: ReplyLayout, id: String, copied: String?) {
+    func show(_ layout: ReplyLayout, id: String, copied: String?, date: Date? = nil) {
         self.id = id
         self.copied = copied
+        self.date = date
+        setAccessibilityCustomActions(copied == nil || !showsHoverBar ? [] : [NSAccessibilityCustomAction(
+            name: "Copy",
+            target: self,
+            selector: #selector(copyAction),
+        )])
         guard layout !== self.layout else { return }
         clear()
         self.layout = layout
@@ -45,6 +55,28 @@ final class ReplyRowView: FlippedView {
         layout = nil
         attached.values.forEach { $0.removeFromSuperview() }
         attached = [:]
+        hoverBar?.removeFromSuperview()
+        hoverBar = nil
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if showsHoverBar, !trackingAreas.contains(where: { $0.owner === self }) {
+            addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self))
+        }
+    }
+
+    override func mouseEntered(with _: NSEvent) {
+        guard showsHoverBar, copied != nil, hoverBar == nil else { return }
+        let bar = HoverBar(time: date?.formatted(date: .omitted, time: .shortened)) { [weak self] in self?.copyMessage() }
+        bar.setFrameOrigin(NSPoint(x: bounds.maxX - bar.frame.width, y: 0))
+        addSubview(bar)
+        hoverBar = bar
+    }
+
+    override func mouseExited(with _: NSEvent) {
+        hoverBar?.removeFromSuperview()
+        hoverBar = nil
     }
 
     /// Adds the parts that reach into `shown` and takes away those outside `kept`, both measured from the row's top.
@@ -121,6 +153,11 @@ final class ReplyRowView: FlippedView {
     @objc private func copyMessage() {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(copied ?? "", forType: .string)
+    }
+
+    @objc private func copyAction() -> Bool {
+        copyMessage()
+        return true
     }
 }
 

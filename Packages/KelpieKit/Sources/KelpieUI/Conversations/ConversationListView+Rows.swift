@@ -139,7 +139,7 @@ extension ConversationListView {
         case let .reply(text, _), let .user(text, _): text
         default: nil
         }
-        view.show(layout(of: row), id: row.entry.id, copied: copied)
+        view.show(layout(of: row), id: row.entry.id, copied: copied, date: row.entry.item.date)
         return view
     }
 
