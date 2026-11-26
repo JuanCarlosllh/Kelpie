@@ -1,7 +1,7 @@
 import AppKit
 import KelpieCore
 
-/// Draws what an attribute cannot: the bar beside a quote, and a rule's line.
+/// Draws what an attribute cannot: the bar beside a quote, a rule's line, and the pills behind chips and inline code.
 final class ReplyLayoutManager: NSLayoutManager {
     override func drawBackground(forGlyphRange glyphsToShow: NSRange, at origin: NSPoint) {
         super.drawBackground(forGlyphRange: glyphsToShow, at: origin)
@@ -21,12 +21,53 @@ final class ReplyLayoutManager: NSLayoutManager {
             }
             drawn = max(NSMaxRange(quote), drawn + 1)
         }
+        let canvas = PageCanvas(container: container, glyphs: page, origin: origin)
+        storage.enumerateAttribute(.replyChip, in: shown) { value, range, _ in
+            guard let chip = value as? ReplyChip else { return }
+            fillPills(range, chip.fill, outset: 0, on: canvas)
+        }
+        storage.enumerateAttribute(.replyCode, in: shown) { value, range, _ in
+            guard value != nil else { return }
+            fillPills(range, ReplyStyle.inlineCodeFill, outset: ReplyStyle.codeOutset, on: canvas)
+        }
         let width = container.size.width < 100_000 ? container.size.width : usedRect(for: container).width
         storage.enumerateAttribute(.replyRule, in: shown) { value, range, _ in
             guard value != nil else { return }
             let line = lineFragmentRect(forGlyphAt: glyphIndexForCharacter(at: range.location), effectiveRange: nil)
             NSColor.separatorColor.setFill()
             NSRect(x: origin.x, y: origin.y + (line.midY - 0.5).rounded(), width: width, height: 1).fill()
+        }
+    }
+}
+
+/// The page a layout manager draws into: its container, the glyphs it holds and where it sits in its view.
+private struct PageCanvas {
+    let container: NSTextContainer
+    let glyphs: NSRange
+    let origin: NSPoint
+}
+
+private extension ReplyLayoutManager {
+    /// One rounded pill per line the span covers, as tall as its font rather than its line, so line spacing never stretches it.
+    func fillPills(_ characters: NSRange, _ fill: NSColor, outset: CGFloat, on canvas: PageCanvas) {
+        let glyphs = NSIntersectionRange(glyphRange(forCharacterRange: characters, actualCharacterRange: nil), canvas.glyphs)
+        guard glyphs.length > 0, let storage = textStorage else { return }
+        fill.setFill()
+        var index = glyphs.location
+        while index < NSMaxRange(glyphs) {
+            var line = NSRange()
+            let fragment = lineFragmentRect(forGlyphAt: index, effectiveRange: &line)
+            let piece = NSIntersectionRange(line, glyphs)
+            guard piece.length > 0 else { break }
+            let span = boundingRect(forGlyphRange: piece, in: canvas.container)
+            let font = storage.attribute(.font, at: characterIndexForGlyph(at: piece.location), effectiveRange: nil) as? NSFont ?? ReplyStyle.body
+            let baseline = fragment.minY + location(forGlyphAt: piece.location).y
+            let pill = NSRect(
+                x: canvas.origin.x + span.minX - outset, y: canvas.origin.y + baseline - font.ascender - 1,
+                width: span.width + 2 * outset, height: font.ascender - font.descender + 2,
+            )
+            NSBezierPath(roundedRect: pill, xRadius: ReplyStyle.pillRadius, yRadius: ReplyStyle.pillRadius).fill()
+            index = NSMaxRange(piece)
         }
     }
 }

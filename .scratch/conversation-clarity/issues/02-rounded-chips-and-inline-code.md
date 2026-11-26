@@ -4,10 +4,10 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Chips carry a chip attribute with their fill instead of a background colour
-- [ ] Inline code keeps its code attribute and gets a rounded tint
-- [ ] The layout manager draws a rounded fill per line fragment of each span
-- [ ] Copying selected text gives the text without extra characters
-- [ ] Rendering tests cover the attributes, and a screenshot confirms the look in light and dark
+- [x] Chips carry a chip attribute with their fill instead of a background colour
+- [x] Inline code keeps its code attribute and gets a rounded tint
+- [x] The layout manager draws a rounded fill per line fragment of each span
+- [x] Copying selected text gives the text without extra characters
+- [x] Rendering tests cover the attributes, and a screenshot confirms the look in light and dark

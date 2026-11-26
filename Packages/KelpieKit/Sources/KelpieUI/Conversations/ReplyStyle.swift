@@ -5,6 +5,16 @@ extension NSAttributedString.Key {
     static let replyCode = NSAttributedString.Key("kelpie.reply.code")
     static let replyQuote = NSAttributedString.Key("kelpie.reply.quote")
     static let replyRule = NSAttributedString.Key("kelpie.reply.rule")
+    static let replyChip = NSAttributedString.Key("kelpie.reply.chip")
+}
+
+/// The pill behind a chip. Each chip has its own, so two chips side by side stay two pills.
+final class ReplyChip: NSObject, @unchecked Sendable {
+    let fill: NSColor
+
+    init(fill: NSColor) {
+        self.fill = fill
+    }
 }
 
 /// The fonts, colours and spacing of a reply, which follow the text styles SwiftUI gives the rows around it.
@@ -18,6 +28,9 @@ enum ReplyStyle {
     static let quoteIndent: CGFloat = 13
     static let columnGap: CGFloat = 16
     static let boxPadding: CGFloat = 10
+    static let pillRadius: CGFloat = 4
+    /// How far inline code's pill reaches past its text on each side.
+    static let codeOutset: CGFloat = 2
     static let boxHeader: CGFloat = 26
 
     /// A font and a paragraph style never change once made, which the compiler cannot see.

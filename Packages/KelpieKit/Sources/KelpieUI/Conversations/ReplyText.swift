@@ -39,10 +39,7 @@ final class ReplyInline {
     private func attributes(of run: AttributedString.Runs.Run, font: NSFont, colour: NSColor) -> [NSAttributedString.Key: Any] {
         let intent = run.inlinePresentationIntent ?? []
         var attributes: [NSAttributedString.Key: Any] = [.font: ReplyStyle.font(font, intent), .foregroundColor: colour]
-        if intent.contains(.code) {
-            attributes[.replyCode] = true
-            attributes[.backgroundColor] = ReplyStyle.inlineCodeFill
-        }
+        if intent.contains(.code) { attributes[.replyCode] = true }
         if intent.contains(.strikethrough) { attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue }
         if let link = run.link { attributes[.link] = link }
         return attributes
@@ -107,7 +104,7 @@ final class ReplyInline {
 
     /// The space that opens a chip never breaks, so a chip at the start of a line leaves no tinted gap on the line before.
     private func link(_ url: URL, title: String, font: NSFont, fill: NSColor) -> NSMutableAttributedString {
-        NSMutableAttributedString(string: "\u{202F}\(title)\u{2009}", attributes: [.font: font, .link: url, .backgroundColor: fill])
+        NSMutableAttributedString(string: "\u{202F}\(title)\u{2009}", attributes: [.font: font, .link: url, .replyChip: ReplyChip(fill: fill)])
     }
 
     private static func suffix(_ text: String, font: NSFont, colour: NSColor) -> NSAttributedString {

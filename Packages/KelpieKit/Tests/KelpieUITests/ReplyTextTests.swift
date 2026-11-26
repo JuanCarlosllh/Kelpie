@@ -37,6 +37,21 @@ struct ReplyTextTests {
         #expect(text.attribute(.replyCode, at: 0, effectiveRange: nil) == nil)
     }
 
+    @Test func inlineCodeAndChipsAreRoundedFillsRatherThanATextBackground() throws {
+        let text = inline("run `make` on https://example.com/a and https://example.com/b")
+        let code = (text.string as NSString).range(of: "make")
+        let first = (text.string as NSString).range(of: "example.com/a")
+        let second = (text.string as NSString).range(of: "example.com/b")
+
+        #expect(text.attribute(.backgroundColor, at: code.location, effectiveRange: nil) == nil)
+        #expect(text.attribute(.backgroundColor, at: first.location, effectiveRange: nil) == nil)
+        var chip = NSRange()
+        let firstChip = try #require(text.attribute(.replyChip, at: first.location, effectiveRange: &chip) as? ReplyChip)
+        let secondChip = try #require(text.attribute(.replyChip, at: second.location, effectiveRange: nil) as? ReplyChip)
+        #expect(firstChip !== secondChip)
+        #expect(NSMaxRange(chip) == NSMaxRange(first) + 1)
+    }
+
     @Test func aLineBreakInsideABlockStaysInItsParagraph() {
         #expect(inline("one\ntwo").string == "one\u{2028}two")
     }
