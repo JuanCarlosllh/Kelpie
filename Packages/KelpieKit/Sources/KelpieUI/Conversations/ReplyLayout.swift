@@ -20,6 +20,8 @@ final class TextStack {
     let size: NSSize
     /// How wide the longest line is, which wrapped text needs to hug it.
     let usedWidth: CGFloat
+    /// How tall the first line is with the spacing below it, where a table's header row ends.
+    let firstLineHeight: CGFloat
 
     /// A nil width never wraps, as code and tables do.
     nonisolated init(_ text: NSAttributedString, wrappingAt width: CGFloat?) {
@@ -47,6 +49,7 @@ final class TextStack {
         self.pages = pages
         size = NSSize(width: width ?? widest.rounded(.up), height: bottom)
         usedWidth = widest
+        firstLineHeight = manager.numberOfGlyphs > 0 ? manager.lineFragmentRect(forGlyphAt: 0, effectiveRange: nil).height : 0
     }
 
     /// The container keeps its text view, so showing the layout again brings the same view back.
@@ -76,6 +79,8 @@ final class ReplyBox {
     let text: TextStack
     let copied: String
     let height: CGFloat
+    /// How far a table's tinted header row reaches from the box's top. Nil for code.
+    let headerBand: CGFloat?
     private var shown: ReplyBoxView?
 
     nonisolated init(_ text: NSAttributedString, title: String?) {
@@ -84,6 +89,7 @@ final class ReplyBox {
         self.text = stack
         copied = text.string
         height = (title == nil ? 0 : ReplyStyle.boxHeader + 1) + stack.size.height + 2 * ReplyStyle.boxPadding
+        headerBand = title == nil ? (ReplyStyle.boxPadding + stack.firstLineHeight).rounded() : nil
     }
 
     func view(width: CGFloat) -> ReplyBoxView {

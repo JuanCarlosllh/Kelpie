@@ -4,9 +4,9 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Headings carry spacing before them
-- [ ] Heading sizes step clearly between levels
-- [ ] Tables draw a header fill and row lines from attributes
-- [ ] A table still copies as tab-separated rows
+- [x] Headings carry spacing before them
+- [x] Heading sizes step clearly between levels
+- [x] Tables draw a header fill and row lines from attributes
+- [x] A table still copies as tab-separated rows

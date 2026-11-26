@@ -7,6 +7,8 @@ extension NSAttributedString.Key {
     static let replyRule = NSAttributedString.Key("kelpie.reply.rule")
     static let replyChip = NSAttributedString.Key("kelpie.reply.chip")
     static let replyLozenge = NSAttributedString.Key("kelpie.reply.lozenge")
+    static let replyTableHeader = NSAttributedString.Key("kelpie.reply.tableHeader")
+    static let replyRowRule = NSAttributedString.Key("kelpie.reply.rowRule")
 }
 
 /// The status inside a chip, on a pill of its own in its category's colour.
@@ -114,12 +116,13 @@ extension ReplyLink.Kind {
 /// Nothing here belongs to the main actor, because replies are composed and laid out on a background queue.
 enum ReplyStyle {
     static let blockSpacing: CGFloat = 8
-    static let lineSpacing: CGFloat = 2
+    static let lineSpacing: CGFloat = 3
     static let listIndent: CGFloat = 18
     static let markerWidth: CGFloat = 14
     static let markerGap: CGFloat = 6
     static let quoteIndent: CGFloat = 13
-    static let columnGap: CGFloat = 16
+    static let columnGap: CGFloat = 24
+    static let rowSpacing: CGFloat = 8
     static let boxPadding: CGFloat = 10
     static let pillRadius: CGFloat = 4
     /// The room a chip's opening space makes for its symbol, and the symbol's size within it.
@@ -143,6 +146,8 @@ enum ReplyStyle {
     /// Behind the user's messages: a shade apart from the background, so the user's turns read as cards, not as bubbles.
     static let messageFill = tint(0.07)
     static let tableBoxFill = tint(0.03)
+    static let tableHeaderFill = tint(0.04)
+    static let rowRule = tint(0.08)
     static let boxBorder = tint(0.12)
     static let quoteBar = tint(0.15)
 
@@ -175,11 +180,21 @@ enum ReplyStyle {
         }
     }
 
+    /// A step of size between levels, and none smaller than the body, so the smallest heading still reads as one.
     private nonisolated(unsafe) static let headings = [
+        NSFont.systemFont(ofSize: NSFont.preferredFont(forTextStyle: .title2).pointSize, weight: .semibold),
         NSFont.systemFont(ofSize: NSFont.preferredFont(forTextStyle: .title3).pointSize, weight: .semibold),
-        NSFont.systemFont(ofSize: NSFont.preferredFont(forTextStyle: .headline).pointSize, weight: .bold),
-        NSFont.systemFont(ofSize: NSFont.preferredFont(forTextStyle: .subheadline).pointSize, weight: .semibold),
+        NSFont.systemFont(ofSize: NSFont.preferredFont(forTextStyle: .headline).pointSize, weight: .semibold),
     ]
+
+    /// The room above a heading that follows other text, on top of the spacing below that text.
+    static func headingSpace(_ level: Int) -> CGFloat {
+        switch level {
+        case 1: 10
+        case 2: 8
+        default: 6
+        }
+    }
 
     /// The label colour at `opacity`, in both appearances, as SwiftUI's `Color.primary.opacity` gives.
     static func tint(_ opacity: CGFloat) -> NSColor {

@@ -155,6 +155,38 @@ struct ReplyTextTests {
         #expect(table.attribute(.replyRule, at: 12, effectiveRange: nil) != nil)
     }
 
+    @Test func headingsStepDownInSizeAndOnlyOneAfterOtherTextHasRoomAboveIt() throws {
+        guard case let .text(text) = try #require(segments("# One\n\nBody text.\n\n## Two\n\nMore.\n\n### Three").first) else { return }
+        let string = text.string as NSString
+        func style(of word: String) -> NSParagraphStyle? {
+            text.attribute(.paragraphStyle, at: string.range(of: word).location, effectiveRange: nil) as? NSParagraphStyle
+        }
+        func size(of word: String) -> CGFloat {
+            (text.attribute(.font, at: string.range(of: word).location, effectiveRange: nil) as? NSFont)?.pointSize ?? 0
+        }
+
+        #expect(size(of: "One") > size(of: "Two"))
+        #expect(size(of: "Two") > size(of: "Three"))
+        #expect(size(of: "Three") >= size(of: "Body"))
+        #expect(style(of: "One")?.paragraphSpacingBefore == 0)
+        #expect(style(of: "Two")?.paragraphSpacingBefore ?? 0 > 0)
+        #expect(style(of: "Three")?.paragraphSpacingBefore ?? 0 > 0)
+        #expect(style(of: "Body")?.lineSpacing ?? 0 > 2)
+    }
+
+    @Test func aTableMarksItsHeaderAndTheLinesBetweenItsRows() throws {
+        guard case let .table(table) = try #require(segments("| Issue | State |\n|---|---|\n| KEL-1 | Open |\n| KEL-2 | Done |").first) else {
+            Issue.record("expected a table")
+            return
+        }
+        let string = table.string as NSString
+
+        #expect(table.attribute(.replyTableHeader, at: 0, effectiveRange: nil) != nil)
+        #expect(table.attribute(.replyTableHeader, at: string.range(of: "KEL-1").location, effectiveRange: nil) == nil)
+        #expect(table.attribute(.replyRowRule, at: NSMaxRange(string.range(of: "Open")), effectiveRange: nil) != nil)
+        #expect(table.attribute(.replyRowRule, at: string.range(of: "Done").location, effectiveRange: nil) == nil)
+    }
+
     @Test func aNumberedListHangsItsTextPastTheWidestMarker() throws {
         guard case let .text(text) = try #require(segments((1 ... 12).map { "\($0). item" }.joined(separator: "\n")).first) else { return }
 

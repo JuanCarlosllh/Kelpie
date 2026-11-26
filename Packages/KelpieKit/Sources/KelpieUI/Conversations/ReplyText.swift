@@ -32,8 +32,9 @@ struct ReplyComposer {
                 flush()
                 segments.append(.table(NSAttributedString(attributedString: table(header: header, rows: rows))))
             default:
-                if text.length > 0 { text.append(Self.separator(after: text)) }
-                text.append(self.text(of: block))
+                let isFirst = text.length == 0
+                if !isFirst { text.append(Self.separator(after: text)) }
+                text.append(self.text(of: block, isFirst: isFirst))
             }
         }
         flush()
@@ -89,12 +90,14 @@ struct ReplyComposer {
         return NSAttributedString(attributedString: text)
     }
 
-    private func text(of block: MarkdownBlock) -> NSAttributedString {
+    private func text(of block: MarkdownBlock, isFirst: Bool) -> NSAttributedString {
         switch block {
         case let .paragraph(text):
             return styled(inline.attributed(text), ReplyStyle.plain)
         case let .heading(level, text):
-            return styled(inline.attributed(text, font: ReplyStyle.heading(level)), ReplyStyle.plain)
+            return styled(inline.attributed(text, font: ReplyStyle.heading(level)), ReplyStyle.paragraph {
+                $0.paragraphSpacingBefore = isFirst ? 0 : ReplyStyle.headingSpace(level)
+            })
         case let .list(items):
             return list(items)
         case let .quote(text):
@@ -167,8 +170,12 @@ struct ReplyComposer {
                 if column > 0 { row.append(NSAttributedString(string: "\t", attributes: Self.filler)) }
                 row.append(cell)
             }
-            if !isLast { row.append(NSAttributedString(string: "\n", attributes: Self.filler)) }
-            result.append(styled(row, ReplyStyle.paragraph(spacing: isLast ? 0 : 6) {
+            if !isLast {
+                let ruled = index > 0 && index < lines.count - 1
+                row.append(NSAttributedString(string: "\n", attributes: ruled ? Self.filler.merging([.replyRowRule: true]) { $1 } : Self.filler))
+            }
+            if index == 0 { row.addAttribute(.replyTableHeader, value: true, range: NSRange(location: 0, length: row.length)) }
+            result.append(styled(row, ReplyStyle.paragraph(spacing: isLast ? 0 : ReplyStyle.rowSpacing) {
                 $0.lineSpacing = 0
                 $0.tabStops = stops
                 $0.lineBreakMode = .byClipping
@@ -183,7 +190,7 @@ struct ReplyComposer {
     /// The line under a table's header, drawn by `ReplyLayoutManager` in a paragraph one point high.
     private static func tableRule(isLast: Bool) -> NSAttributedString {
         let rule = NSMutableAttributedString(string: isLast ? "\u{00A0}" : "\u{00A0}\n", attributes: [.font: NSFont.systemFont(ofSize: 1), .replyRule: true])
-        rule.addAttribute(.paragraphStyle, value: ReplyStyle.paragraph(spacing: isLast ? 0 : 6) {
+        rule.addAttribute(.paragraphStyle, value: ReplyStyle.paragraph(spacing: isLast ? 0 : ReplyStyle.rowSpacing) {
             $0.lineSpacing = 0
             $0.minimumLineHeight = 1
             $0.maximumLineHeight = 1

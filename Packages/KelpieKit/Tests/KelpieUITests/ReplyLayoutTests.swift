@@ -51,6 +51,18 @@ struct ReplyLayoutTests {
         #expect(layout.height == layout.parts[2].top + layout.parts[2].height)
     }
 
+    @Test func aTableBoxTintsItsHeaderRowAndACodeBoxNone() throws {
+        let markdown = "| Issue | State |\n|---|---|\n| KEL-1 | Open |"
+        guard case let .table(text) = try #require(ReplyComposer(inline: ReplyInline(context: ReplyContext())).segments(of: MarkdownBlocks.parse(markdown))
+            .first)
+        else { return }
+
+        let band = try #require(ReplyBox(text, title: nil).headerBand)
+        #expect(band > ReplyStyle.boxPadding)
+        #expect(band < ReplyBox(text, title: nil).height / 2)
+        #expect(ReplyBox(Self.text(lines: 2), title: "swift").headerBand == nil)
+    }
+
     @Test func codeGetsAHeaderAndATableNone() {
         let code = ReplyBox(Self.text(lines: 2), title: "swift")
         let table = ReplyBox(Self.text(lines: 2), title: nil)

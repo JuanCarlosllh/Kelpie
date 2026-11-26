@@ -229,6 +229,7 @@ final class ReplyBoxView: FlippedView, PagedPart {
     private let pages: PageSet
     private let top: CGFloat
     private var copyButton: NSButton?
+    private let band = CALayer()
 
     init(box: ReplyBox, width: CGFloat) {
         self.box = box
@@ -239,6 +240,11 @@ final class ReplyBoxView: FlippedView, PagedPart {
         layer?.cornerRadius = 8
         layer?.cornerCurve = .continuous
         layer?.borderWidth = 1
+        if let header = box.headerBand {
+            layer?.masksToBounds = true
+            band.frame = NSRect(x: 0, y: 0, width: width, height: header)
+            layer?.addSublayer(band)
+        }
         let inset = 2 * ReplyStyle.boxPadding
         content.frame = NSRect(x: 0, y: top, width: box.text.size.width + inset, height: box.text.size.height + inset)
         if content.frame.width <= width {
@@ -275,6 +281,7 @@ final class ReplyBoxView: FlippedView, PagedPart {
     override func updateLayer() {
         layer?.backgroundColor = (box.title == nil ? ReplyStyle.tableBoxFill : ReplyStyle.codeBoxFill).cgColor
         layer?.borderColor = ReplyStyle.boxBorder.cgColor
+        band.backgroundColor = ReplyStyle.tableHeaderFill.cgColor
     }
 
     func reveal(_ shown: ClosedRange<CGFloat>, keeping kept: ClosedRange<CGFloat>) {

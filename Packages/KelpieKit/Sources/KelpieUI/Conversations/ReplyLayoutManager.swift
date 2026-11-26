@@ -41,6 +41,12 @@ final class ReplyLayoutManager: NSLayoutManager {
             fillPills(range, ReplyStyle.inlineCodeFill, outset: ReplyStyle.codeOutset, on: canvas)
         }
         let width = container.size.width < 100_000 ? container.size.width : usedRect(for: container).width
+        storage.enumerateAttribute(.replyRowRule, in: shown) { value, range, _ in
+            guard value != nil else { return }
+            let line = lineFragmentRect(forGlyphAt: glyphIndexForCharacter(at: range.location), effectiveRange: nil)
+            ReplyStyle.rowRule.setFill()
+            NSRect(x: origin.x, y: origin.y + (line.maxY - ReplyStyle.rowSpacing / 2).rounded(), width: width, height: 1).fill()
+        }
         storage.enumerateAttribute(.replyRule, in: shown) { value, range, _ in
             guard value != nil else { return }
             let line = lineFragmentRect(forGlyphAt: glyphIndexForCharacter(at: range.location), effectiveRange: nil)
