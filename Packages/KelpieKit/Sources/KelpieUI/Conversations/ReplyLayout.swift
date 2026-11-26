@@ -171,7 +171,7 @@ final class ReplyLayout {
     enum Part: Sendable {
         case page(TextStack, TextStack.Page)
         case box(ReplyBox)
-        case bubble(BubbleBox)
+        case message(MessageCard)
         case tools(ToolsBox)
     }
 
@@ -248,8 +248,9 @@ final class ReplyLayouts {
         let layout: ReplyLayout
         switch entry.item {
         case let .user(text, _):
-            let bubble = BubbleBox(MessageImages.split(text).text, width: width)
-            layout = ReplyLayout(.bubble(bubble), height: bubble.frame.height, width: width)
+            let message = MessageImages.split(text).text
+            let card = MessageCard(segments(of: entry, context: context), spoken: message, width: width)
+            layout = ReplyLayout(.message(card), height: card.frame.height, width: width)
         case let .tools(calls):
             let tools = ToolsBox(calls, isOpen: isOpen, width: width)
             layout = ReplyLayout(.tools(tools), height: tools.height, width: width)
@@ -306,10 +307,16 @@ final class ReplyLayouts {
             return known.segments
         }
         let inline = ReplyInline(context: context)
-        let segments = ReplyComposer(inline: inline).segments(of: entry.blocks)
+        let segments = ReplyComposer(inline: inline).segments(of: Self.blocks(of: entry))
         keep(segments, of: entry.id)
         record(inline.links, of: entry.id)
         return segments
+    }
+
+    /// A reply's blocks come parsed with its entry. A message is split here, since only its fenced code is markdown.
+    private static func blocks(of entry: ConversationEntry) -> [MarkdownBlock] {
+        guard case let .user(text, _) = entry.item else { return entry.blocks }
+        return MarkdownBlocks.message(MessageImages.split(text).text)
     }
 
     private func record(_ used: Set<ReplyContext.LinkKey>, of id: String) {

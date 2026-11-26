@@ -46,7 +46,7 @@ struct ConversationScrollBenchmark {
         }
     }
 
-    @Test(.enabled(if: environment["KELPIE_BENCH_SHOTS"] != nil), arguments: ["text", "complex"])
+    @Test(.enabled(if: environment["KELPIE_BENCH_SHOTS"] != nil), arguments: ["text", "complex", "gallery"])
     func shots(_ scenario: String) async throws {
         let model = WorkspaceModel()
         let bench = ScrollBench(model: model)
@@ -233,7 +233,55 @@ enum ConversationFixture {
     """.split(separator: " ").map(String.init)
 
     static func entries(_ scenario: String, turns: Int) -> [ConversationEntry] {
-        (0 ..< turns).flatMap { scenario == "text" ? longText($0) : complex($0) }
+        if scenario == "gallery" { return gallery }
+        return (0 ..< turns).flatMap { scenario == "text" ? longText($0) : complex($0) }
+    }
+
+    /// One of each thing a conversation draws, for screenshots rather than timing.
+    private static var gallery: [ConversationEntry] {
+        let reply = """
+        ## Status of KEL-12
+
+        The fix is in https://github.com/acme/kelpie/pull/412 and the issue is https://acme.atlassian.net/browse/KEL-12. \
+        See https://github.com/acme/kelpie/blob/main/Sources/Reader.swift#L42, commit https://github.com/acme/kelpie/commit/8f3a2c1d9e and \
+        https://acme.atlassian.net/wiki/spaces/ENG/pages/123/Release+Checklist, or https://example.com/docs/setup.
+
+        - [x] Rename the reader
+        - [ ] Run `make test` again
+
+        > [!WARNING]
+        > The migration drops the old cache.
+
+        ```swift
+        func refresh() async throws {
+            let value = try await reader.read(line: 42) // keeps its place
+            print("done", value)
+        }
+        ```
+
+        ```diff
+        -let old = 1
+        +let new = 2
+         unchanged
+        ```
+
+        | Issue | State | Pull request |
+        |---|---|---|
+        | KEL-12 | In Progress | https://github.com/acme/kelpie/pull/412 |
+        | KEL-13 | Done | https://github.com/acme/kelpie/pull/413 |
+        """
+        let long = (1 ... 40).map { "line \($0) of a pasted log" }.joined(separator: "\n")
+        return [
+            entry("g0", .user("Can you check **KEL-12** and run `make test`?\nThe link is https://acme.atlassian.net/browse/KEL-12", nil)),
+            entry("g1", .tools([
+                ToolCall(name: "Bash", input: ["command": "make test"]), ToolCall(name: "Read", input: ["file_path": "/a/Reader.swift"]),
+                ToolCall(name: "Edit", input: ["file_path": "/a/Reader.swift"]), ToolCall(name: "mcp__claude_ai_Atlassian__getJiraIssue", input: [:]),
+            ])),
+            entry("g2", .reply(reply, nil), blocks: MarkdownBlocks.parse(reply)),
+            entry("g3", .user("Short one.", nil)),
+            entry("g4", .reply("Done.", nil), blocks: MarkdownBlocks.parse("Done.")),
+            entry("g5", .user("Here is the log:\n```\n\(long)\n```", nil)),
+        ]
     }
 
     private static func sentence(_ seed: Int, words count: Int) -> String {
@@ -256,7 +304,7 @@ enum ConversationFixture {
     private static func complex(_ turn: Int) -> [ConversationEntry] {
         let reply = complexReply(turn)
         var entries = [
-            entry("u\(turn)", .user(sentence(turn, words: 10 + turn % 30), nil)),
+            entry("u\(turn)", .user(message(turn), nil)),
             entry("t\(turn)", .tools((0 ..< 2 + turn % 5).map { ToolCall(name: "Bash", input: ["command": "gh pr view \(400 + $0)"]) })),
             entry("r\(turn)", .reply(reply, nil), blocks: MarkdownBlocks.parse(reply)),
         ]
@@ -270,6 +318,12 @@ enum ConversationFixture {
             entries.append(entry("x\(turn)", .shell("git status --short", output: output, nil)))
         }
         return entries
+    }
+
+    private static func message(_ turn: Int) -> String {
+        guard turn % 3 == 0 else { return sentence(turn, words: 10 + turn % 30) }
+        return "Can you check **KEL-\(100 + turn)** and run `make test` on https://acme.atlassian.net/browse/KEL-\(100 + turn)?\n"
+            + sentence(turn, words: 14)
     }
 
     private static func complexReply(_ turn: Int) -> String {

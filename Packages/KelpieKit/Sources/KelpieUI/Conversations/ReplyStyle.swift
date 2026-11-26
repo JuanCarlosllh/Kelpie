@@ -44,6 +44,8 @@ enum ReplyStyle {
     static let chipFill = tint(0.07)
     static let attentionChipFill = NSColor.systemOrange.withAlphaComponent(0.16)
     static let codeBoxFill = tint(0.05)
+    /// Behind the user's messages: a shade apart from the background, so the user's turns read as cards, not as bubbles.
+    static let messageFill = tint(0.07)
     static let tableBoxFill = tint(0.03)
     static let boxBorder = tint(0.12)
     static let quoteBar = tint(0.15)

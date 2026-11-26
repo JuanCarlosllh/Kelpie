@@ -41,50 +41,57 @@ final class PageSet {
     }
 }
 
-/// The user's message: its text in a bubble that hugs it, at the row's trailing edge.
+/// The user's message: its text and code composed as a reply's are, on a card that hugs them at the row's trailing edge.
 @MainActor
-final class BubbleBox {
-    static let padding = NSSize(width: 12, height: 8)
-    /// The room a bubble leaves at the leading edge, so the two sides of the conversation tell apart.
+final class MessageCard {
+    static let padding = NSSize(width: 14, height: 10)
+    /// The room a card leaves at the leading edge, so the two sides of the conversation tell apart.
     static let lead: CGFloat = 60
+    static let radius: CGFloat = 14
 
-    let text: TextStack
+    let content: ReplyLayout
     let frame: NSRect
     let spoken: String
-    private var shown: BubbleView?
+    private var shown: MessageCardView?
 
-    init(_ message: String, width: CGFloat) {
-        let attributed = NSAttributedString(string: message, attributes: [.font: ReplyStyle.body, .foregroundColor: NSColor.white])
-        text = TextStack(attributed, wrappingAt: max(40, width - Self.lead - 2 * Self.padding.width))
-        let size = NSSize(width: text.usedWidth.rounded(.up) + 2 * Self.padding.width, height: text.size.height + 2 * Self.padding.height)
+    /// A code box or a table spans the card's widest, since it scrolls sideways. Text alone lets the card hug its longest line.
+    init(_ segments: [ReplySegment], spoken message: String, width: CGFloat) {
+        let inner = max(40, width - Self.lead - 2 * Self.padding.width)
+        content = ReplyLayout(segments, width: inner)
+        let used = content.parts.map { placed -> CGFloat in
+            guard case let .page(stack, _) = placed.part else { return inner }
+            return stack.usedWidth.rounded(.up)
+        }.max() ?? 0
+        let size = NSSize(width: min(inner, used) + 2 * Self.padding.width, height: content.height + 2 * Self.padding.height)
         frame = NSRect(x: width - size.width, y: 0, width: size.width, height: size.height)
         spoken = "You: \(message)"
     }
 
-    func view() -> BubbleView {
+    func view() -> MessageCardView {
         if let shown { return shown }
-        let view = BubbleView(self)
+        let view = MessageCardView(self)
         shown = view
         return view
     }
 }
 
-/// The accent colour behind the user's text, with the corner that points at the user less round than the others.
-final class BubbleView: FlippedView, PagedPart {
-    private let shape = CAShapeLayer()
-    private let pages: PageSet
+/// The card's fill behind a row of its own, which draws the message's parts as a reply's row draws a reply's.
+final class MessageCardView: FlippedView, PagedPart {
+    let content = ReplyRowView()
 
-    init(_ box: BubbleBox) {
-        pages = PageSet(box.text, at: NSPoint(x: BubbleBox.padding.width, y: BubbleBox.padding.height)) { page in
-            page.selectedTextAttributes = [.backgroundColor: NSColor.white.withAlphaComponent(0.35), .foregroundColor: NSColor.white]
-        }
-        super.init(frame: box.frame)
+    init(_ card: MessageCard) {
+        super.init(frame: card.frame)
         wantsLayer = true
-        shape.path = Self.outline(bounds, radius: 12, pointed: 4)
-        layer?.addSublayer(shape)
+        layer?.cornerRadius = MessageCard.radius
+        layer?.cornerCurve = .continuous
+        content.frame = NSRect(
+            origin: NSPoint(x: MessageCard.padding.width, y: MessageCard.padding.height),
+            size: NSSize(width: card.content.width, height: card.content.height),
+        )
+        addSubview(content)
         setAccessibilityElement(true)
         setAccessibilityRole(.staticText)
-        setAccessibilityLabel(box.spoken)
+        setAccessibilityLabel(card.spoken)
     }
 
     @available(*, unavailable)
@@ -92,33 +99,17 @@ final class BubbleView: FlippedView, PagedPart {
         nil
     }
 
-    var delegate: NSTextViewDelegate? {
-        get { pages.delegate }
-        set { pages.delegate = newValue }
-    }
-
     override var wantsUpdateLayer: Bool {
         true
     }
 
     override func updateLayer() {
-        shape.fillColor = NSColor.controlAccentColor.cgColor
+        layer?.backgroundColor = ReplyStyle.messageFill.cgColor
     }
 
     func reveal(_ shown: ClosedRange<CGFloat>, keeping kept: ClosedRange<CGFloat>) {
-        pages.reveal(shown, keeping: kept, in: self)
-    }
-
-    /// The view is flipped, so the largest y is the bottom, where the pointed corner sits at the trailing side.
-    private static func outline(_ rect: NSRect, radius: CGFloat, pointed: CGFloat) -> CGPath {
-        let path = CGMutablePath()
-        path.move(to: CGPoint(x: rect.minX + radius, y: rect.minY))
-        path.addArc(tangent1End: CGPoint(x: rect.maxX, y: rect.minY), tangent2End: CGPoint(x: rect.maxX, y: rect.maxY), radius: radius)
-        path.addArc(tangent1End: CGPoint(x: rect.maxX, y: rect.maxY), tangent2End: CGPoint(x: rect.minX, y: rect.maxY), radius: pointed)
-        path.addArc(tangent1End: CGPoint(x: rect.minX, y: rect.maxY), tangent2End: CGPoint(x: rect.minX, y: rect.minY), radius: radius)
-        path.addArc(tangent1End: CGPoint(x: rect.minX, y: rect.minY), tangent2End: CGPoint(x: rect.maxX, y: rect.minY), radius: radius)
-        path.closeSubpath()
-        return path
+        let top = MessageCard.padding.height
+        content.reveal((shown.lowerBound - top) ... (shown.upperBound - top), keeping: (kept.lowerBound - top) ... (kept.upperBound - top))
     }
 }
 

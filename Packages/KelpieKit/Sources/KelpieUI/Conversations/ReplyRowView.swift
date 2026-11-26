@@ -76,11 +76,12 @@ final class ReplyRowView: FlippedView {
             let boxView = box.view(width: width)
             boxView.pageDelegate = self
             view = boxView
-        case let .bubble(bubble):
-            let bubbleView = bubble.view()
-            bubbleView.delegate = self
-            leading = bubble.frame.minX
-            view = bubbleView
+        case let .message(card):
+            let cardView = card.view()
+            cardView.content.host = host
+            cardView.content.show(card.content, id: id, copied: copied)
+            leading = card.frame.minX
+            view = cardView
         case let .tools(tools):
             let toolsView = tools.view(width: width)
             toolsView.toggle = { [weak self] in

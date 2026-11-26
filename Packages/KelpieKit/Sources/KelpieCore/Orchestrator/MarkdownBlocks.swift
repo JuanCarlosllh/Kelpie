@@ -30,6 +30,40 @@ public enum MarkdownBlocks {
         var reader = BlockReader(lines: text.components(separatedBy: .newlines))
         return reader.read()
     }
+
+    /// A message the user typed: fenced code becomes code, and the text around it stays one paragraph each, line breaks and all.
+    public static func message(_ text: String) -> [MarkdownBlock] {
+        var blocks: [MarkdownBlock] = []
+        var prose: [String] = []
+        var code: [String]?
+        var language: String?
+        func flushProse() {
+            let joined = prose.joined(separator: "\n").trimmingCharacters(in: .newlines)
+            if !joined.isEmpty { blocks.append(.paragraph(joined)) }
+            prose = []
+        }
+        for line in text.components(separatedBy: .newlines) {
+            let isFence = line.trimmingCharacters(in: .whitespaces).hasPrefix("```")
+            if let lines = code {
+                if isFence {
+                    blocks.append(.code(language: language, lines.joined(separator: "\n")))
+                    code = nil
+                } else {
+                    code = lines + [line]
+                }
+            } else if isFence {
+                flushProse()
+                let info = line.trimmingCharacters(in: .whitespaces).dropFirst(3).trimmingCharacters(in: .whitespaces)
+                language = info.isEmpty ? nil : info
+                code = []
+            } else {
+                prose.append(line)
+            }
+        }
+        if let lines = code { blocks.append(.code(language: language, lines.joined(separator: "\n"))) }
+        flushProse()
+        return blocks
+    }
 }
 
 private struct BlockReader {

@@ -157,22 +157,19 @@ private struct UserBubble: View {
         VStack(alignment: .trailing, spacing: 3) {
             if !message.images.isEmpty {
                 HStack(spacing: 6) {
-                    Spacer(minLength: 60)
+                    Spacer(minLength: MessageCard.lead)
                     ForEach(message.images, id: \.self) { SentImage(path: $0) }
                 }
                 .opacity(pending == nil ? 1 : 0.7)
             }
             if !message.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 HStack {
-                    Spacer(minLength: 60)
-                    Text(message.text)
+                    Spacer(minLength: MessageCard.lead)
+                    Text(Self.inline(message.text))
                         .textSelection(.enabled)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .foregroundStyle(.white)
-                        .background(Color.accentColor, in: UnevenRoundedRectangle(
-                            topLeadingRadius: 12, bottomLeadingRadius: 12, bottomTrailingRadius: 4, topTrailingRadius: 12, style: .continuous,
-                        ))
+                        .padding(.horizontal, MessageCard.padding.width)
+                        .padding(.vertical, MessageCard.padding.height)
+                        .background(Color(nsColor: ReplyStyle.messageFill), in: .rect(cornerRadius: MessageCard.radius, style: .continuous))
                         .opacity(pending == nil ? 1 : 0.7)
                 }
             }
@@ -184,6 +181,11 @@ private struct UserBubble: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilityText(message))
+    }
+
+    /// The card AppKit draws for a sent message renders inline markdown too, so a message reads the same before and after it lands.
+    private static func inline(_ text: String) -> AttributedString {
+        (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(text)
     }
 
     private func accessibilityText(_ message: (text: String, images: [String])) -> String {
@@ -201,7 +203,7 @@ private struct PendingShell: View {
     var body: some View {
         VStack(alignment: .trailing, spacing: 3) {
             HStack {
-                Spacer(minLength: 60)
+                Spacer(minLength: MessageCard.lead)
                 ShellBubble(command: command.dropFirst().trimmingCharacters(in: .whitespaces)).opacity(0.7)
             }
             Text(isQueued ? "Queued until \(place.speaker) ends its turn" : "Sending to \(place.shell)")

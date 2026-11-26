@@ -14,7 +14,7 @@ struct ShellRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Spacer(minLength: 60)
+                Spacer(minLength: MessageCard.lead)
                 ShellBubble(command: command)
             }
             if let output, !output.isEmpty, output != Self.silent {
@@ -62,14 +62,10 @@ struct ShellBubble: View {
             Text(command).textSelection(.enabled)
         }
         .font(.callout.monospaced())
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(Color.orange.opacity(0.14), in: UnevenRoundedRectangle(
-            topLeadingRadius: 12, bottomLeadingRadius: 12, bottomTrailingRadius: 4, topTrailingRadius: 12, style: .continuous,
-        ))
-        .overlay(UnevenRoundedRectangle(
-            topLeadingRadius: 12, bottomLeadingRadius: 12, bottomTrailingRadius: 4, topTrailingRadius: 12, style: .continuous,
-        ).strokeBorder(Color.orange.opacity(0.6)))
+        .padding(.horizontal, MessageCard.padding.width)
+        .padding(.vertical, MessageCard.padding.height)
+        .background(Color.orange.opacity(0.14), in: .rect(cornerRadius: MessageCard.radius, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: MessageCard.radius, style: .continuous).strokeBorder(Color.orange.opacity(0.6)))
         .accessibilityElement(children: .combine)
         .accessibilityLabel("You ran in the shell: \(command)")
     }

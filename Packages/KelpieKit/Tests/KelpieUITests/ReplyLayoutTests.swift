@@ -59,14 +59,41 @@ struct ReplyLayoutTests {
         #expect(code.copied == "line 0\nline 1")
     }
 
-    @Test func aBubbleHugsItsTextAtTheTrailingEdge() {
-        let short = BubbleBox("Hello", width: 600)
-        let long = BubbleBox(String(repeating: "word ", count: 200), width: 600)
+    private static func card(_ text: String, width: CGFloat = 600) throws -> MessageCard {
+        let layout = ReplyLayouts().layout(of: ConversationEntry(id: "u", item: .user(text, nil)), width: width, context: ReplyContext(), isOpen: false)
+        guard case let .message(card) = try #require(layout.parts.first).part else { throw CardMissing() }
+        #expect(layout.height == card.frame.height)
+        return card
+    }
+
+    private struct CardMissing: Error {}
+
+    @Test func aMessageCardHugsItsTextAtTheTrailingEdge() throws {
+        let short = try Self.card("Hello")
+        let long = try Self.card(String(repeating: "word ", count: 200))
 
         #expect(short.frame.maxX == 600)
         #expect(short.frame.width < 100)
-        #expect(long.frame.minX >= BubbleBox.lead && long.frame.minX < BubbleBox.lead + 40)
+        #expect(long.frame.minX >= MessageCard.lead && long.frame.minX < MessageCard.lead + 40)
         #expect(long.frame.height > short.frame.height)
+    }
+
+    @Test func aMessageCardRendersInlineMarkdownAndKeepsItsLineBreaks() throws {
+        let card = try Self.card("Please check **this** and `that`\n- not a list\n\nThanks")
+
+        #expect(Self.text(of: card.content) == "Please check this and that\u{2028}- not a list\u{2028}\u{2028}Thanks")
+    }
+
+    @Test func aFencedBlockInAMessageIsACodeBoxAcrossTheCard() throws {
+        let card = try Self.card("Try this:\n```swift\nlet a = 1\n```\nThanks")
+
+        #expect(card.content.parts.count == 3)
+        guard case let .box(box) = card.content.parts[1].part else {
+            Issue.record("expected a code box")
+            return
+        }
+        #expect(box.title == "swift")
+        #expect(card.frame.minX == MessageCard.lead)
     }
 
     @Test func toolsUnfoldToALinePerCall() {

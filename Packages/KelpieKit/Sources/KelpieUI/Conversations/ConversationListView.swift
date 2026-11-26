@@ -142,7 +142,7 @@ final class ConversationListView: NSView {
             if !isSame { replies.forget(entry.id) }
             rows.append(isSame ? known : Row(entry: entry, liveIsRunning: live[entry.id]))
             heights.append(old.heights[index])
-            exact.append(old.exact[index] && isSame && !(relaid?.contains(entry.id) ?? known.isReply))
+            exact.append(old.exact[index] && isSame && !(relaid?.contains(entry.id) ?? known.isNative))
         }
         self.entries = entries
         self.context = context
