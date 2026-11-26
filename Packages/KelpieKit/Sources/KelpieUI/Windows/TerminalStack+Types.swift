@@ -1,5 +1,6 @@
 import AppKit
 import KelpieCore
+import SwiftUI
 
 extension TerminalStack {
     /// The orchestrator's workers at one edge, with the preview of one of them when it shows.
@@ -18,6 +19,7 @@ extension TerminalStack {
         /// Nil while the preview shows something other than the terminal.
         let surface: NSView?
         var prompt: AgentPrompt?
+        var terminal: TabID?
     }
 
     enum Page {
@@ -35,4 +37,14 @@ extension CGRect {
     func stripHeight(in bounds: CGRect) -> Double {
         TerminalStack.stripHeight - (minY <= bounds.minY ? 0 : PaneLayout.gap / 2)
     }
+}
+
+struct TerminalStackPane: NSViewRepresentable {
+    let stack: TerminalStack
+
+    func makeNSView(context _: Context) -> TerminalStack {
+        stack
+    }
+
+    func updateNSView(_: TerminalStack, context _: Context) {}
 }

@@ -26,6 +26,8 @@ final class TerminalStack: NSView {
     /// The panes' selected tabs that show their conversation, each over its pane below the strip, as `docs/adr/0008` decides.
     private var conversations: [TabID: ConversationSession] = [:]
     private var conversationHosts: [TabID: NSHostingView<ConversationView>] = [:]
+    private var starting: Set<TabID> = []
+    private let spinners = StartingSpinners()
     private lazy var coverHost = hosting(ConversationView(model: model, session: model.orchestratorConversation, place: .orchestrator))
     private lazy var columnHost = hosting(WorkerColumnView(model: model, showsPreview: false, animation: nil))
     /// The question a previewed worker waits on, between the preview's header and its terminal.
@@ -70,10 +72,11 @@ final class TerminalStack: NSView {
     /// `strips` false, as in the orchestrator's space, draws its one terminal without a tab strip.
     func show(
         _ layout: PaneLayout, views: [TabID: NSView], takesFocus: Bool, column: Column? = nil, covers: Bool = false, strips: Bool = true,
-        conversations: [TabID: ConversationSession] = [:],
+        conversations: [TabID: ConversationSession] = [:], starting: Set<TabID> = [],
     ) {
         panes = layout
         self.views = views
+        self.starting = starting
         showPage(column.map { $0.preview == nil ? .list : .preview })
         self.column = column
         self.covers = covers
@@ -110,7 +113,7 @@ final class TerminalStack: NSView {
         defer { Log.signposts.endInterval("arrange", interval) }
         let regions = regions
         let frames = panes.frames(in: regions.panes)
-        var shown = arrangeColumn(in: regions.column)
+        var (shown, startingFrames) = arrangeColumn(in: regions.column)
         var conversationTabs: Set<TabID> = []
         arrangeCover(in: regions.panes)
         for pane in panes.panes where !covers {
@@ -124,12 +127,15 @@ final class TerminalStack: NSView {
                 conversationTabs.insert(pane.selected)
                 continue
             }
+            let frame = backingAlignedRect(rest, options: .alignAllEdgesNearest)
+            startingFrames[pane.selected] = views[pane.selected] == nil || starting.contains(pane.selected) ? frame : nil
             guard let view = views[pane.selected] else { continue }
-            view.frame = backingAlignedRect(rest, options: .alignAllEdgesNearest)
+            view.frame = frame
             view.isHidden = false
             shown.append(view)
         }
         hideConversations(except: conversationTabs)
+        spinners.place(over: startingFrames, in: self)
         for (id, strip) in strips where covers || !showsStrips || frames.panes[id] == nil {
             strip.removeFromSuperview()
             strips[id] = nil
@@ -152,13 +158,13 @@ final class TerminalStack: NSView {
         }
     }
 
-    /// Returns the previewed worker's surface when it shows, so the stack does not hide it.
-    private func arrangeColumn(in rect: CGRect?) -> [NSView] {
+    /// Returns the previewed worker's surface when it shows, so the stack does not hide it, and its frame while its terminal is blank.
+    private func arrangeColumn(in rect: CGRect?) -> ([NSView], [TabID: CGRect]) {
         guard let column, let rect else {
             if columnHost.superview != nil { columnHost.isHidden = true }
             if edge.superview != nil { edge.isHidden = true }
             arrangePrompt(nil, in: .zero)
-            return []
+            return ([], [:])
         }
         let inner = column.placement.innerEdge
         let widest = min(WorkerColumn.widths.upperBound, columnRoom)
@@ -170,12 +176,13 @@ final class TerminalStack: NSView {
         columnHost.isHidden = false
         guard let surface else {
             arrangePrompt(nil, in: .zero)
-            return []
+            return ([], [:])
         }
         let below = arrangePrompt(column.preview?.prompt, in: parts.remainder)
         surface.frame = backingAlignedRect(below, options: .alignAllEdgesNearest)
         surface.isHidden = false
-        return [surface]
+        guard let terminal = column.preview?.terminal, starting.contains(terminal) else { return ([surface], [:]) }
+        return ([surface], [terminal: surface.frame])
     }
 
     /// Only a move between the list and the preview slides. A column that was hidden shows its page at once.
@@ -364,16 +371,6 @@ private extension CGRect {
         case .down: divided(atDistance: height / 2, from: .maxYEdge).slice
         }
     }
-}
-
-struct TerminalStackPane: NSViewRepresentable {
-    let stack: TerminalStack
-
-    func makeNSView(context _: Context) -> TerminalStack {
-        stack
-    }
-
-    func updateNSView(_: TerminalStack, context _: Context) {}
 }
 
 private final class StillHostingView<Content: View>: NSHostingView<Content> {

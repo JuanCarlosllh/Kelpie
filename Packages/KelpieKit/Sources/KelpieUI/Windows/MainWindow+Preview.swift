@@ -37,7 +37,7 @@ extension MainWindow {
             column.preview = TerminalStack.Guest(surface: nil)
         case let .worker(preview, tab):
             let surface = tab == .terminal ? tabs.views(of: [preview.terminal])[preview.terminal] : nil
-            column.preview = TerminalStack.Guest(surface: surface, prompt: surface == nil ? nil : preview.prompt)
+            column.preview = TerminalStack.Guest(surface: surface, prompt: surface == nil ? nil : preview.prompt, terminal: preview.terminal)
         }
         return column
     }

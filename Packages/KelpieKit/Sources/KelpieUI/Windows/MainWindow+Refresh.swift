@@ -24,6 +24,7 @@ extension MainWindow {
         stack.show(
             layout, views: tabs.views(of: layout.terminals), takesFocus: !keepsSidebarFocus && !controlPanel.isShown, column: workerColumn(),
             covers: coversOrchestrator, strips: workspace.selected != .orchestrator, conversations: paneConversations(in: layout),
+            starting: terminals.blankTerminals,
         )
         syncConversations()
         if !controlPanel.isShown { window.show(WindowTitle(of: workspace.selected, in: workspace)) }
