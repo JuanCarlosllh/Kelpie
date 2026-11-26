@@ -195,7 +195,7 @@ Reading gets easier: more room before each user message, a small line with the a
 - The icon is drawn in room the chip reserves before its title, not as a text attachment, so copying selected text gives the title only.
 - A chip's title uses spaces that do not break, so it wraps as a whole. A title longer than the chip limit ends in an ellipsis. Live data appends the summary or title, and the status as its own coloured part.
 - Status colours follow Jira's categories for Jira and GitHub's states for GitHub. They are defined once in `ReplyStyle` for both appearances and increased contrast, as the attention colour is.
-- Service marks are small monochrome template images bundled in KelpieUI's resources, with SF Symbols for pull requests, issues, commits, files and the globe.
+- Every chip's icon is an SF Symbol: a ticket for Jira, as the branch rows show, a rich text page for Confluence, and symbols for pull requests, issues, commits, files and the globe. Decided during ticket 05 instead of bundled service marks, which would bring brand assets and their terms into the app.
 - The message field's link chip draws from the same title, icon and colours, so a link looks the same before and after sending.
 - The hover card is an AppKit popover that opens after a short hover delay over a chip with live data and closes when the pointer leaves both. A click on the chip still opens the link.
 
@@ -308,7 +308,6 @@ The running tool and the turn marks come from `Conversation`, so they are tested
   11. Folding long messages and code blocks.
   12. Hover time and Copy.
   13. Checklists and callouts.
-- The Atlassian and GitHub marks have brand terms. Use the plain monochrome marks at small size, and list them in the third-party notices if their terms ask for it.
 - The Jira token rules do not change: it never enters the settings file, `state`, the log or a command, and it reaches only the configured site.
 - The transcript format remains internal to Claude Code, so an update can still break the view, and Show Terminal stays the fallback.
 - The glossary calls this the conversation, not the chat. Issues and docs for this work should do the same.

@@ -18,7 +18,7 @@ enum DraftText {
         let result = NSMutableAttributedString()
         var rest = text.startIndex
         for link in ReplyLinks.scan(text, names: []) {
-            guard let url = link.url else { continue }
+            guard let url = link.kind.url else { continue }
             result.append(NSAttributedString(string: String(text[rest ..< link.range.lowerBound]), attributes: attributes))
             result.append(chip(url))
             rest = link.range.upperBound
@@ -47,15 +47,6 @@ enum DraftText {
     }
 }
 
-private extension ReplyLink {
-    var url: URL? {
-        switch kind {
-        case let .web(url), let .pullRequest(url, _): url
-        case .worker: nil
-        }
-    }
-}
-
 /// A link drawn as a rounded label, which the text view moves and deletes as one character.
 final class LinkChip: NSTextAttachment {
     let url: URL
@@ -63,18 +54,18 @@ final class LinkChip: NSTextAttachment {
     init(url: URL, font: NSFont) {
         self.url = url
         super.init(data: nil, ofType: nil)
-        let label = NSAttributedString(string: ReplyLinks.title(of: url), attributes: [
-            .font: NSFont.systemFont(ofSize: font.pointSize - 1, weight: .medium), .foregroundColor: NSColor.labelColor,
+        let kind = ReplyLinks.kind(of: url)
+        let label = NSAttributedString(string: ReplyLinks.title(of: kind) ?? ReplyLinks.title(of: url), attributes: [
+            .font: NSFont.systemFont(ofSize: font.pointSize - 1, weight: .medium), .foregroundColor: NSColor.controlAccentColor,
         ])
-        let symbolName = url.path.contains("/pull/") ? "arrow.triangle.pull" : "link"
-        let symbol = NSImage(systemSymbolName: symbolName, accessibilityDescription: nil)?
-            .withSymbolConfiguration(.init(pointSize: font.pointSize - 3, weight: .semibold).applying(.init(paletteColors: [.secondaryLabelColor])))
+        let symbol = NSImage(systemSymbolName: kind.symbol ?? "link", accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: font.pointSize - 3, weight: .semibold).applying(.init(paletteColors: [.controlAccentColor])))
         let labelSize = label.size()
         let symbolWidth = symbol.map { $0.size.width + 4 } ?? 0
         let size = NSSize(width: ceil(labelSize.width + symbolWidth + 12), height: ceil(font.ascender - font.descender) + 2)
         image = NSImage(size: size, flipped: false) { rect in
-            NSColor.labelColor.withAlphaComponent(0.1).setFill()
-            NSBezierPath(roundedRect: rect, xRadius: 5, yRadius: 5).fill()
+            ReplyStyle.chipFill.setFill()
+            NSBezierPath(roundedRect: rect, xRadius: ReplyStyle.pillRadius, yRadius: ReplyStyle.pillRadius).fill()
             if let symbol {
                 symbol.draw(at: NSPoint(x: 6, y: ((rect.height - symbol.size.height) / 2).rounded()), from: .zero, operation: .sourceOver, fraction: 1)
             }

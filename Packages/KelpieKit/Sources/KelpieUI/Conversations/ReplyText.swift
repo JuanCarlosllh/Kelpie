@@ -72,10 +72,13 @@ final class ReplyInline {
 
     private func chip(_ kind: ReplyLink.Kind, text: String, font: NSFont, labelled: Bool) -> NSAttributedString {
         switch kind {
-        case let .worker(terminal): worker(terminal, text: text, font: font, labelled: labelled)
-        case let .pullRequest(url, number): pullRequest(url, number: number, font: font)
-        case let .web(url): link(url, title: ReplyLinks.title(of: url), font: font, fill: ReplyStyle.chipFill)
+        case let .worker(terminal): return worker(terminal, text: text, font: font, labelled: labelled)
+        case let .gitHub(url, reference):
+            if case let .pullRequest(number) = reference.item { return pullRequest(url, reference, number: number, font: font) }
+        case .jiraIssue, .confluence, .web: break
         }
+        guard let url = kind.url else { return NSAttributedString(string: text) }
+        return link(url, title: ReplyLinks.title(of: kind) ?? text, font: font, fill: ReplyStyle.chipFill, symbol: kind.symbol)
     }
 
     private func worker(_ terminal: TerminalID, text: String, font: NSFont, labelled: Bool) -> NSAttributedString {
@@ -94,19 +97,26 @@ final class ReplyInline {
         return chip
     }
 
-    private func pullRequest(_ url: URL, number: Int, font: NSFont) -> NSAttributedString {
-        let path = url.path.trimmingCharacters(in: ["/"])
+    private func pullRequest(_ url: URL, _ reference: GitHubReference, number: Int, font: NSFont) -> NSAttributedString {
+        let path = "\(reference.owner)/\(reference.repository)/pull/\(number)"
         links.insert(.pullRequest(path))
         let known = context.pullRequests.first { $0.number == number && $0.path == path }
         let strong = ReplyStyle.font(font, .stronglyEmphasized)
-        let chip = link(url, title: "#\(number)", font: strong, fill: ReplyStyle.chipFill)
+        let kind = ReplyLink.Kind.gitHub(url, reference)
+        let chip = link(url, title: ReplyLinks.title(of: kind) ?? "#\(number)", font: strong, fill: ReplyStyle.chipFill, symbol: kind.symbol)
         if let known { chip.append(Self.suffix(known.status, font: strong, colour: .secondaryLabelColor)) }
         return chip
     }
 
     /// The space that opens a chip never breaks, so a chip at the start of a line leaves no tinted gap on the line before.
-    private func link(_ url: URL, title: String, font: NSFont, fill: NSColor) -> NSMutableAttributedString {
-        NSMutableAttributedString(string: "\u{202F}\(title)\u{2009}", attributes: [.font: font, .link: url, .replyChip: ReplyChip(fill: fill)])
+    /// It widens to make room for the chip's symbol, which the layout manager draws there, so a copy holds no picture.
+    private func link(_ url: URL, title: String, font: NSFont, fill: NSColor, symbol: String? = nil) -> NSMutableAttributedString {
+        let chip = NSMutableAttributedString(
+            string: "\u{202F}\(title)\u{2009}",
+            attributes: [.font: font, .link: url, .replyChip: ReplyChip(fill: fill, symbol: symbol)],
+        )
+        if symbol != nil { chip.addAttribute(.kern, value: ReplyStyle.chipIconRoom, range: NSRange(location: 0, length: 1)) }
+        return chip
     }
 
     private static func suffix(_ text: String, font: NSFont, colour: NSColor) -> NSAttributedString {

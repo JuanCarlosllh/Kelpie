@@ -8,12 +8,33 @@ extension NSAttributedString.Key {
     static let replyChip = NSAttributedString.Key("kelpie.reply.chip")
 }
 
-/// The pill behind a chip. Each chip has its own, so two chips side by side stay two pills.
+/// The pill behind a chip and the symbol before its title. Each chip has its own, so two chips side by side stay two pills.
 final class ReplyChip: NSObject, @unchecked Sendable {
     let fill: NSColor
+    let symbol: String?
 
-    init(fill: NSColor) {
+    init(fill: NSColor, symbol: String? = nil) {
         self.fill = fill
+        self.symbol = symbol
+    }
+}
+
+extension ReplyLink.Kind {
+    /// What the chip shows before its title. A worker's chip shows none, since its words already name it.
+    var symbol: String? {
+        switch self {
+        case .worker: nil
+        case .jiraIssue: "ticket"
+        case let .gitHub(_, reference):
+            switch reference.item {
+            case .pullRequest: "arrow.triangle.pull"
+            case .issue: "smallcircle.filled.circle"
+            case .commit: "circle.and.line.horizontal"
+            case .file: "doc.text"
+            }
+        case .confluence: "doc.richtext"
+        case .web: "globe"
+        }
     }
 }
 
@@ -29,6 +50,9 @@ enum ReplyStyle {
     static let columnGap: CGFloat = 16
     static let boxPadding: CGFloat = 10
     static let pillRadius: CGFloat = 4
+    /// The room a chip's opening space makes for its symbol, and the symbol's size within it.
+    static let chipIconRoom: CGFloat = 17
+    static let chipIconSize: CGFloat = 13
     /// How far inline code's pill reaches past its text on each side.
     static let codeOutset: CGFloat = 2
     static let boxHeader: CGFloat = 26

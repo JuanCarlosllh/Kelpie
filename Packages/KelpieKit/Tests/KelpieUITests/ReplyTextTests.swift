@@ -78,10 +78,46 @@ struct ReplyTextTests {
         #expect(text.string == "run kelpie worker show KEL-12 now")
     }
 
-    @Test func aPullRequestLinkReadsAsItsNumberAndStatus() {
-        let text = inline("See https://github.com/acme/kelpie/pull/412.", context: Self.context())
+    @Test func aPullRequestLinkReadsAsItsRepositoryNumberAndStatus() {
+        let text = inline("See https://github.com/acme/kelpie/pull/412/files.", context: Self.context())
 
-        #expect(text.string == "See \u{202F}#412\u{2009} · Checks pending.")
+        #expect(text.string == "See \u{202F}kelpie#412\u{2009} · Checks pending.")
+    }
+
+    @Test(arguments: [
+        ("https://acme.atlassian.net/browse/KEL-12", "KEL-12", "ticket"),
+        ("https://acme.atlassian.net/jira/software/projects/KEL/boards/1?selectedIssue=KEL-7", "KEL-7", "ticket"),
+        ("https://github.com/acme/kelpie/pull/412", "kelpie#412", "arrow.triangle.pull"),
+        ("https://github.com/acme/kelpie/issues/7", "kelpie#7", "smallcircle.filled.circle"),
+        ("https://github.com/acme/kelpie/commit/8f3a2c1d9e0b", "kelpie@8f3a2c1", "circle.and.line.horizontal"),
+        ("https://github.com/acme/kelpie/blob/main/Sources/Reader.swift#L42", "Reader.swift:42", "doc.text"),
+        ("https://acme.atlassian.net/wiki/spaces/ENG/pages/123/Release+Checklist", "Release Checklist", "doc.richtext"),
+        ("https://example.com/docs/setup", "example.com/docs/setup", "globe"),
+    ])
+    func aLinkReadsAsWhatItPointsToWithTheIconOfItsKind(link: String, title: String, symbol: String) throws {
+        let text = inline("See \(link) now")
+
+        #expect(text.string == "See \u{202F}\(title)\u{2009} now")
+        let chip = try #require(text.attribute(.replyChip, at: 4, effectiveRange: nil) as? ReplyChip)
+        #expect(chip.symbol == symbol)
+        #expect(NSImage(systemSymbolName: symbol, accessibilityDescription: nil) != nil)
+    }
+
+    @Test func aChipMovesToTheNextLineWhole() throws {
+        let text =
+            NSMutableAttributedString(
+                attributedString: inline("Some words before https://acme.atlassian.net/wiki/spaces/ENG/pages/1/Release+Checklist+For+November"),
+            )
+        let stack = TextStack(text, wrappingAt: 260)
+        let view = stack.view(of: stack.pages[0])
+        let layout = try #require(view.layoutManager)
+        let chip = (text.string as NSString).range(of: "Release")
+        let end = (text.string as NSString).range(of: "November")
+
+        let first = layout.lineFragmentRect(forGlyphAt: layout.glyphIndexForCharacter(at: chip.location), effectiveRange: nil)
+        let last = layout.lineFragmentRect(forGlyphAt: layout.glyphIndexForCharacter(at: NSMaxRange(end) - 1), effectiveRange: nil)
+        #expect(first.minY == last.minY)
+        #expect(first.minY > 0)
     }
 
     @Test func textBlocksJoinIntoOneSegmentAndABoxSplitsThem() throws {
