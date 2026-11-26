@@ -13,6 +13,14 @@ public protocol WorktreeManaging: Sendable {
     func branches(in folder: String) async throws(WorktreeError) -> [ListedBranch]
     /// The folders right below `parent` in the tree of a local branch or `origin/NAME`, as paths from the root.
     func folders(of base: String, under parent: String, in folder: String) async throws(WorktreeError) -> [String]
+    /// The top of the git checkout that holds `file`, or nil outside git.
+    func checkout(holding file: String) async -> String?
+}
+
+public extension WorktreeManaging {
+    func checkout(holding _: String) async -> String? {
+        nil
+    }
 }
 
 public enum WorktreeError: Error, Equatable, CustomStringConvertible {

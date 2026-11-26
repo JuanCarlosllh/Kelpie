@@ -32,6 +32,8 @@ extension MainWindow {
         model.set(\.selected, to: workspace.selected)
         model.set(\.missing, to: Set(workspace.projects.filter { !folders.exists($0.folder) }.map(\.id)))
         model.set(\.repositories, to: repositoryRows())
+        model.set(\.companions, to: companionLines())
+        model.set(\.companionHomes, to: companionHomes())
         updatePullRequestPanel()
         updateSourceControlPanel()
         updateIssuePanel()

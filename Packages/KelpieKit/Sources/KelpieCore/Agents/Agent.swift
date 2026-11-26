@@ -40,6 +40,8 @@ public struct AgentReport: Codable, Equatable, Sendable {
     public let subagent: SubagentChange?
     /// The text that ended the turn, as the agent hands it to its stop hook.
     public let lastMessage: String?
+    /// The absolute path of a file that a finished tool call changed.
+    public let edited: String?
 
     public init(
         kind: AgentKind,
@@ -52,6 +54,7 @@ public struct AgentReport: Codable, Equatable, Sendable {
         toolUse: String? = nil,
         subagent: SubagentChange? = nil,
         lastMessage: String? = nil,
+        edited: String? = nil,
     ) {
         self.kind = kind
         self.agentSession = agentSession
@@ -63,6 +66,7 @@ public struct AgentReport: Codable, Equatable, Sendable {
         self.toolUse = toolUse
         self.subagent = subagent
         self.lastMessage = lastMessage
+        self.edited = edited
     }
 }
 
@@ -135,7 +139,7 @@ public extension AgentStatus {
         guard let state else { return report.change == .ended && current?.agentSession == report.agentSession ? nil : current }
         let same = current?.agentSession == report.agentSession ? current : nil
         let known = same?.detail ?? AgentDetail()
-        let detail = (report.detail?.merged(into: known, now: now) ?? known).applying(report.subagent).kept(in: state)
+        let detail = (report.detail?.merged(into: known, now: now) ?? known).applying(report.subagent).editing(report.edited).kept(in: state)
         let lastMessage = state == .done ? report.lastMessage ?? same?.lastMessage : nil
         if let same, same.state == state, same.detail == detail, same.lastMessage == lastMessage { return same }
         return AgentStatus(

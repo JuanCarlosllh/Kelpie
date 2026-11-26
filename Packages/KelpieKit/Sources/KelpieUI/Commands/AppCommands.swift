@@ -179,6 +179,9 @@ public enum AppCommands {
         registry.register(.deleteWorktree) { arguments in
             try await window.deleteWorktree(WorktreeDeletionRequest(arguments: arguments))
         }
+        registry.register(.unlinkCompanion) { arguments in
+            try window.unlinkCompanion(CompanionUnlinkRequest(arguments: arguments))
+        }
         registry.register(.openPullRequest) { arguments in
             let target = try PullRequestItem.target(in: arguments)
             try window.openPullRequest(of: target.space, number: target.number, item: target.item)

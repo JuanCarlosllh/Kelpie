@@ -36,10 +36,12 @@ public struct WorkerRow: Equatable, Sendable, Identifiable {
     public let stalled: Date?
     /// The pull requests of the worker's task with what their chips show, by number.
     public let pullRequests: [PullRequest]
+    /// The companion space of each pull request that a companion opened, by the pull request's ID.
+    public let pullRequestSpaces: [String: Space]
 
     public init(
         worker: WorkerSnapshot, since: Date?, approval: PendingApproval? = nil, waitingOn: AgentDetail? = nil, stalled: Date? = nil,
-        pullRequests: [PullRequest] = [],
+        pullRequests: [PullRequest] = [], pullRequestSpaces: [String: Space] = [:],
     ) {
         self.worker = worker
         self.since = since
@@ -47,6 +49,7 @@ public struct WorkerRow: Equatable, Sendable, Identifiable {
         self.waitingOn = waitingOn
         self.stalled = stalled
         self.pullRequests = pullRequests
+        self.pullRequestSpaces = pullRequestSpaces
     }
 
     public var id: TerminalID {

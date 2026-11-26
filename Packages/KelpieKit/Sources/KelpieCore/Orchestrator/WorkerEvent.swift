@@ -13,6 +13,7 @@ public struct WorkerEvent: Codable, Equatable, Sendable {
         case handover
         case clone
         case stalled
+        case companion
     }
 
     public let kind: Kind
@@ -35,9 +36,11 @@ public struct WorkerEvent: Codable, Equatable, Sendable {
     public static func merges(from before: [WorkerSnapshot], to after: [WorkerSnapshot]) -> [WorkerEvent] {
         after.flatMap { worker -> [WorkerEvent] in
             guard let earlier = before.first(where: { $0.terminal == worker.terminal }) else { return [] }
-            let mergedBefore = Set(earlier.everyPullRequest.filter { $0.state == WorkerPullRequest.merged }.map(\.number))
-            return worker.everyPullRequest.filter { $0.state == WorkerPullRequest.merged && !mergedBefore.contains($0.number) }.map {
-                WorkerEvent(.merged, terminal: worker.terminal, details: ["number": String($0.number)])
+            let mergedBefore = Set(earlier.everyPullRequest.filter { $0.state == WorkerPullRequest.merged }.map(\.key))
+            return worker.everyPullRequest.filter { $0.state == WorkerPullRequest.merged && !mergedBefore.contains($0.key) }.map {
+                var details = ["number": String($0.number)]
+                if let project = $0.project { details["project"] = project }
+                return WorkerEvent(.merged, terminal: worker.terminal, details: details)
             }
         }
     }

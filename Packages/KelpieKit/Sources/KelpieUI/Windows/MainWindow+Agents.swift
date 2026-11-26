@@ -10,6 +10,7 @@ extension MainWindow {
             agents.apply(update, to: id)
             let after = agents.live[id]
             noteAgent(after, after: before, of: id)
+            noteEdit(after, after: before, of: id)
             noteWorkerTurn(after, after: before, of: id)
             orchestration?.noteQuestion(session, of: id, after, after: before)
             orchestration?.noteAgent(session, of: id, update, after: before)

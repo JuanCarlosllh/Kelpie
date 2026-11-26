@@ -168,6 +168,7 @@ struct Sidebar: View {
                         .help(project.folder)
                 }
                 Spacer(minLength: 0)
+                if let homes = model.companionHomes[.project(project.id)] { CompanionMark(homes: homes) }
                 if let pullRequest { PullRequestBadge(pullRequest: pullRequest, space: .project(project.id), model: model) }
             }
         case let .base(project, label, pullRequest, jiraIssue):
@@ -194,10 +195,12 @@ struct Sidebar: View {
             OpenJiraIssueButton(row: row, model: model)
             OpenPullRequestButton(row: row, model: model)
             if model.groupBy != .project { ProjectButtons(project: project, model: model) }
+            CompanionHomeButtons(space: row.space, model: model)
         case let .worktree(worktree):
             OpenJiraIssueButton(row: row, model: model)
             OpenPullRequestButton(row: row, model: model)
             DeleteWorktreeButton(path: worktree.path, marked: marked, model: model)
+            CompanionHomeButtons(space: row.space, model: model)
         case .detached, .group:
             EmptyView()
         }
@@ -216,6 +219,7 @@ struct Sidebar: View {
             MoveProjectButtons(project: project.id, model: model, showsEnds: false)
         }
         AgentActions(model: model, space: row.space)
+        CompanionActions(model: model, space: row.space)
         OpenJiraIssueButton(row: row, model: model)
         OpenPullRequestButton(row: row, model: model)
         if row.pullRequest != nil, let space = row.space {
@@ -224,6 +228,7 @@ struct Sidebar: View {
         if case let .worktree(worktree) = row {
             DeleteWorktreeButton(path: worktree.path, marked: marked, model: model)
         }
+        CompanionHomeButtons(space: row.space, model: model)
     }
 
     /// A move outside the project tree with Manual sort would change only the hidden manual order.

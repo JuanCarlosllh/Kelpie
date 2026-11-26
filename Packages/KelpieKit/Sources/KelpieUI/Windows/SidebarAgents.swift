@@ -118,6 +118,11 @@ struct SpaceAgents<Label: View>: View {
                     .padding(.leading, indent)
                     .padding(.bottom, 6)
             }
+            if let space, let lines = model.companions[space] {
+                CompanionList(model: model, home: space, lines: lines)
+                    .padding(.leading, indent)
+                    .padding(.bottom, 6)
+            }
         }
     }
 }

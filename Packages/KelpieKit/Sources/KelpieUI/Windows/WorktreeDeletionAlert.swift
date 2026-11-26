@@ -70,6 +70,35 @@ struct WorktreeDeletionText: Equatable {
 enum WorktreeDeletionAlert {
     /// A sheet that warns of lost work gives Return to Cancel, so a reflex keypress never deletes it.
     static func confirm(_ text: WorktreeDeletionText, in window: NSWindow) async -> Bool {
+        await confirm(text, companions: [], in: window) != nil
+    }
+
+    /// Answers the indexes of the companions whose boxes the user checked, or nil for Cancel.
+    static func confirm(_ text: WorktreeDeletionText, companions: [WorktreeDeletionText], in window: NSWindow) async -> [Int]? {
+        let alert = alert(for: text)
+        let boxes = companions.map { NSButton(checkboxWithTitle: "Also delete the companion “\($0.name)”", target: nil, action: nil) }
+        if !companions.isEmpty { alert.accessoryView = accessory(boxes, companions) }
+        guard await alert.beginSheetModal(for: window) == .alertFirstButtonReturn else { return nil }
+        return boxes.indices.filter { boxes[$0].state == .on }
+    }
+
+    private static func accessory(_ boxes: [NSButton], _ companions: [WorktreeDeletionText]) -> NSView {
+        let rows = zip(boxes, companions).flatMap { box, companion -> [NSView] in
+            let details = NSTextField(wrappingLabelWithString: companion.details.joined(separator: " "))
+            details.font = .preferredFont(forTextStyle: .footnote)
+            details.textColor = .secondaryLabelColor
+            details.preferredMaxLayoutWidth = 280
+            return [box, details]
+        }
+        let stack = NSStackView(views: rows)
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 4
+        stack.frame.size = NSSize(width: 300, height: stack.fittingSize.height)
+        return stack
+    }
+
+    private static func alert(for text: WorktreeDeletionText) -> NSAlert {
         let alert = NSAlert()
         alert.messageText = text.message
         alert.informativeText = text.details.joined(separator: "\n\n")
@@ -81,7 +110,7 @@ enum WorktreeDeletionAlert {
             delete.keyEquivalent = ""
             cancel.keyEquivalent = "\r"
         }
-        return await alert.beginSheetModal(for: window) == .alertFirstButtonReturn
+        return alert
     }
 
     static func report(_ failures: [String], in window: NSWindow) {

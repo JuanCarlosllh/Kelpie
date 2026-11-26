@@ -30,6 +30,7 @@ struct WorktreeRowView: View {
                 if let worker { WorkerMark(step: worker.step) }
                 if let jira = row.jiraIssue { JiraIssueBadge(jira: jira, space: .worktree(row.path), model: model) }
                 if let pullRequest = row.pullRequest { PullRequestBadge(pullRequest: pullRequest, space: .worktree(row.path), model: model) }
+                if let homes { CompanionMark(homes: homes) }
             }
         } icon: {
             Image(systemName: row.isMissing ? "exclamationmark.triangle" : "arrow.triangle.branch")
@@ -63,6 +64,7 @@ struct WorktreeRowView: View {
                     } else if let pullRequest = row.pullRequest {
                         PullRequestBadge(pullRequest: pullRequest, space: .worktree(row.path), model: model)
                     }
+                    if let homes, !row.isDeleting { CompanionMark(homes: homes) }
                 }
             }
         } icon: {
@@ -75,6 +77,10 @@ struct WorktreeRowView: View {
 
     private var worker: WorkerSnapshot? {
         row.isDeleting ? nil : model.worker(in: .worktree(row.path))
+    }
+
+    private var homes: [CompanionHome]? {
+        model.companionHomes[.worktree(row.path)]
     }
 
     private var detail: String {
@@ -122,6 +128,7 @@ struct BaseRowView: View {
                     } else if let pullRequest {
                         PullRequestBadge(pullRequest: pullRequest, space: .project(project.id), model: model)
                     }
+                    if let homes = model.companionHomes[.project(project.id)] { CompanionMark(homes: homes) }
                 }
             }
         } icon: {

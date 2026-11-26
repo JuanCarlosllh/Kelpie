@@ -8,7 +8,9 @@ extension MainWindow {
         let workers = orchestration?.roster.workers ?? []
         let requests = workspace.projects.filter { ids?.contains($0.id) ?? true }.map { project in
             let checkouts = (workspace.base(of: project.id).map { [$0] } ?? []) + ownedWorktrees(of: project.id)
-            let prefixes = workers.filter { $0.project == project.folder }.compactMap { IssuePullRequests.prefix(of: branch(of: $0)) }
+            let own = workers.filter { $0.project == project.folder }.map { branch(of: $0) }
+            let companions = workers.flatMap(projectCompanions(of:)).filter { $0.project.id == project.id }.map(\.branch)
+            let prefixes = (own + companions).compactMap(IssuePullRequests.prefix(of:))
             return PullRequestRequest(project: project, branches: Set(checkouts.compactMap(\.branch)), headPrefixes: Set(prefixes))
         }
         await pullRequestTasks.refresh(requests)
