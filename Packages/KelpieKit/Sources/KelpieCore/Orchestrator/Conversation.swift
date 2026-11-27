@@ -1,38 +1,5 @@
 import Foundation
 
-/// One tool call of the orchestrator that did not go through Kelpie, so it shows in the conversation instead of the activity.
-public struct ToolCall: Equatable, Sendable {
-    public let name: String
-    public let input: [String: String]
-
-    public init(name: String, input: [String: String]) {
-        self.name = name
-        self.input = input
-    }
-
-    /// Such as "Bash · gh pr view 412" or "Atlassian · transitionJiraIssue".
-    public var label: String {
-        let segments = name.components(separatedBy: "__")
-        if segments.first == "mcp", segments.count >= 3, let tool = segments.last {
-            return "\(Self.server(segments[1])) · \(tool)"
-        }
-        let subject = input["command"] ?? input["file_path"].map { ($0 as NSString).lastPathComponent } ?? input["skill"] ?? input["pattern"] ?? input["url"]
-        guard let subject, !subject.isEmpty else { return name }
-        let line = subject.split(whereSeparator: \.isNewline).first.map(String.init) ?? subject
-        return "\(name) · \(line.count > 60 ? line.prefix(59) + "…" : line)"
-    }
-
-    /// `claude_ai_Atlassian` reads as Atlassian.
-    private static func server(_ raw: String) -> String {
-        let trimmed = raw.replacing(/^claude_ai_/, with: "").replacing(/^plugin_[^_]+_/, with: "")
-        return trimmed.isEmpty ? raw : trimmed.replacing("_", with: " ")
-    }
-
-    var isKelpie: Bool {
-        name == "Bash" && (input["command"]?.trimmingCharacters(in: .whitespaces)).map { $0 == "kelpie" || $0.hasPrefix("kelpie ") } == true
-    }
-}
-
 public enum ConversationItem: Equatable, Sendable {
     case user(String, Date?)
     case reply(String, Date?)
@@ -42,6 +9,22 @@ public enum ConversationItem: Equatable, Sendable {
     /// A command the user ran with `!` in Claude Code's shell mode, and its output once it ended.
     case shell(String, output: String?, Date?)
     case compacted(Date?)
+
+    public var isAgents: Bool {
+        switch self {
+        case .reply, .tools, .subagent: true
+        case .user, .shell, .compacted: false
+        }
+    }
+
+    /// When it was said or started. A tool group keeps no time.
+    public var date: Date? {
+        switch self {
+        case let .user(_, date), let .reply(_, date), let .shell(_, _, date), let .compacted(date): date
+        case let .subagent(run): run.started
+        case .tools: nil
+        }
+    }
 }
 
 /// An item with an id that survives the read window sliding past earlier lines, and a reply's blocks parsed once off the main actor.
@@ -49,6 +32,8 @@ public struct ConversationEntry: Equatable, Sendable, Identifiable {
     public let id: String
     public internal(set) var item: ConversationItem
     public let blocks: [MarkdownBlock]
+    /// The first reply, tool group or subagent after the user spoke, where the agent's turn begins.
+    public var opensTurn = false
 
     public init(id: String, item: ConversationItem, blocks: [MarkdownBlock] = []) {
         self.id = id
@@ -72,7 +57,18 @@ public enum Conversation {
             default: continue
             }
         }
-        return builder.finished()
+        return markingTurns(builder.finished())
+    }
+
+    /// Marks each entry of the agent that follows one of the user, or that opens the conversation.
+    public static func markingTurns(_ entries: [ConversationEntry]) -> [ConversationEntry] {
+        var isAgents = false
+        return entries.map { entry in
+            var marked = entry
+            marked.opensTurn = entry.item.isAgents && !isAgents
+            isAgents = entry.item.isAgents
+            return marked
+        }
     }
 
     /// A wake-up, a caveat or a reminder is the harness's, not the user's. A typed slash command is the user's.
@@ -91,6 +87,12 @@ public enum Conversation {
         let pasted = text.replacing(/<pasted_content[^>\n]*>\n?/, with: "").replacing(/\n?<\/pasted_content[^>\n]*>/, with: "")
         let trimmed = pasted.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? nil : trimmed
+    }
+
+    /// The call a running turn works on: the last of a tool group that closes the conversation. Nil once a reply or a message follows.
+    public static func runningTool(in entries: [ConversationEntry]) -> ToolCall? {
+        guard case let .tools(calls) = entries.last?.item else { return nil }
+        return calls.last
     }
 
     /// Claude Code runs a draft that starts with `!` in its shell instead of sending it to the agent.

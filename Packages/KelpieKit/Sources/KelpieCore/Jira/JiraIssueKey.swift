@@ -9,6 +9,11 @@ public struct JiraIssueKey: Hashable, Comparable, Sendable, Codable, CustomStrin
 
     public var description: String { rawValue }
 
+    /// The project a key belongs to, such as `KEL` for `KEL-12`.
+    public var project: String {
+        String(rawValue[..<(rawValue.lastIndex(of: "-") ?? rawValue.endIndex)])
+    }
+
     public init?(_ text: String) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let match = trimmed.wholeMatch(of: Self.whole) else { return nil }
@@ -66,12 +71,15 @@ public struct JiraIssueKey: Hashable, Comparable, Sendable, Codable, CustomStrin
         guard Self.bareHost(host) == Self.bareHost(site) else {
             throw .invalidArguments("the link is not on \(site)")
         }
-        let selected = components.queryItems?.first { $0.name == "selectedIssue" }?.value
-        let fromPath = components.path.split(separator: "/").reversed().lazy.compactMap { JiraIssueKey($0.uppercased()) }.first
-        guard let key = selected.flatMap({ JiraIssueKey($0.uppercased()) }) ?? fromPath else {
-            throw .invalidArguments("the link names no Jira issue")
-        }
+        guard let key = Self.named(by: components) else { throw .invalidArguments("the link names no Jira issue") }
         self = key
+    }
+
+    /// The issue a board's `selectedIssue` names, else the last part of the path that is a key, as in `/browse/KEY`.
+    public static func named(by link: URLComponents) -> JiraIssueKey? {
+        let selected = link.queryItems?.first { $0.name == "selectedIssue" }?.value
+        let fromPath = link.path.split(separator: "/").reversed().lazy.compactMap { JiraIssueKey($0.uppercased()) }.first
+        return selected.flatMap { JiraIssueKey($0.uppercased()) } ?? fromPath
     }
 
     private static func bareHost(_ host: String) -> String {

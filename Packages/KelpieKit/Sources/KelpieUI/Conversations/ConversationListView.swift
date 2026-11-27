@@ -9,7 +9,8 @@ final class ConversationListView: NSView {
     struct Row {
         let entry: ConversationEntry
         let liveIsRunning: Bool?
-        let isReply: Bool
+        /// Composed and laid out on the background queue ahead of the screen: a reply, or a message that AppKit draws.
+        let isComposedAhead: Bool
         /// AppKit draws the rows a conversation is mostly made of. SwiftUI draws the rest, which costs more per row.
         let isNative: Bool
 
@@ -18,14 +19,15 @@ final class ConversationListView: NSView {
             self.liveIsRunning = liveIsRunning
             switch entry.item {
             case .reply:
-                (isReply, isNative) = (true, true)
+                (isComposedAhead, isNative) = (true, true)
             case .tools:
-                (isReply, isNative) = (false, true)
+                (isComposedAhead, isNative) = (false, true)
             case let .user(text, _):
                 let message = MessageImages.split(text)
-                (isReply, isNative) = (false, message.images.isEmpty && !message.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                let drawsNatively = message.images.isEmpty && !message.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                (isComposedAhead, isNative) = (drawsNatively, drawsNatively)
             case .subagent, .shell, .compacted:
-                (isReply, isNative) = (false, false)
+                (isComposedAhead, isNative) = (false, false)
             }
         }
     }
@@ -38,6 +40,8 @@ final class ConversationListView: NSView {
     }
 
     static let spacing: CGFloat = 14
+    /// More room above each of the user's messages, so each turn reads as a unit.
+    static let turnGap: CGFloat = 12
     static let padding: CGFloat = 16
     static let gutter: CGFloat = 20
     /// Rows this far past the screen are built ahead, and rows three times as far are let go.
@@ -73,6 +77,8 @@ final class ConversationListView: NSView {
     var sizer: NSHostingController<HostedRow>?
     weak var selected: ReplyTextView?
     var isMeasuringScheduled = false
+    /// The links of the rows near the screen, as the list last told the model.
+    var reportedLinks = ConversationLinks()
     /// When the width last changed. An animated width changes every frame, and each change makes all measuring start over.
     var widthChanged: CFAbsoluteTime = 0
     /// The list follows its end until the user scrolls away from it.
@@ -125,7 +131,7 @@ final class ConversationListView: NSView {
         guard contextChanged || live != self.live || entries != self.entries else { return }
         if entries.last != self.entries.last { noteNewBelow() }
         let kept = anchor
-        if contextChanged { replies.forgetAll() }
+        let relaid = contextChanged ? replies.forgetChanges(from: self.context, to: context) : []
         let old = (rows: rows, heights: heights, exact: exact, indexes: indexes)
         rows = []
         heights = []
@@ -142,7 +148,7 @@ final class ConversationListView: NSView {
             if !isSame { replies.forget(entry.id) }
             rows.append(isSame ? known : Row(entry: entry, liveIsRunning: live[entry.id]))
             heights.append(old.heights[index])
-            exact.append(old.exact[index] && isSame && !(contextChanged && known.isReply))
+            exact.append(old.exact[index] && isSame && !(relaid?.contains(entry.id) ?? known.isNative))
         }
         self.entries = entries
         self.context = context
@@ -190,6 +196,7 @@ final class ConversationListView: NSView {
         if window == nil {
             NSObject.cancelPreviousPerformRequests(withTarget: self)
             isMeasuringScheduled = false
+            reportLinks(of: 0 ..< 0)
         } else {
             scheduleMeasuring()
         }
@@ -230,7 +237,8 @@ final class ConversationListView: NSView {
     private func stack() {
         var top = Self.padding
         offsets.removeAll(keepingCapacity: true)
-        for height in heights {
+        for (index, height) in heights.enumerated() {
+            if index > 0, rows[index].isUsers { top += Self.turnGap }
             offsets.append(top)
             top += height + Self.spacing
         }
@@ -264,14 +272,6 @@ final class ConversationListView: NSView {
         relayout()
     }
 
-    func heightChanged(of id: String, to height: CGFloat) {
-        guard let index = indexes[id], abs(heights[index] - height.rounded(.up)) > 0.5 else { return }
-        heights[index] = height.rounded(.up)
-        exact[index] = true
-        keepsTop = true
-        relayoutSoon()
-    }
-
     /// A reply came back from the background queue with its height.
     private func prepared(_ id: String, height: CGFloat) -> Bool {
         guard let index = indexes[id] else { return false }
@@ -280,6 +280,7 @@ final class ConversationListView: NSView {
             heights[index] = height
             relayoutSoon()
         }
+        reportLinks()
         return rows(within: Self.nearby).contains(index)
     }
 
@@ -297,6 +298,14 @@ final class ConversationListView: NSView {
 }
 
 extension ConversationListView {
+    func heightChanged(of id: String, to height: CGFloat) {
+        guard let index = indexes[id], abs(heights[index] - height.rounded(.up)) > 0.5 else { return }
+        heights[index] = height.rounded(.up)
+        exact[index] = true
+        keepsTop = true
+        relayoutSoon()
+    }
+
     func scrollToEnd() {
         isPinned = true
         relayout(keeping: .end)
@@ -312,17 +321,32 @@ extension ConversationListView: ReplyRowHost {
         model.previewWorker(terminal)
     }
 
-    func toggleRow(_ id: String) {
+    /// `key` is a row's id, or `<row>#<segment>` for a fold inside it.
+    func toggleRow(_ key: String) {
+        let id = key.split(separator: "#").first.map(String.init) ?? key
         guard let index = indexes[id] else { return }
-        expansion.toggle(id)
+        expansion.toggle(key)
         replies.forget(id)
         exact[index] = false
         relayout(keeping: rowAtTop)
         isPinned = isAtEnd
     }
 
+    func jiraDetails(of key: JiraIssueKey) async -> IssueDetails? {
+        await model.jiraDetails(of: key)
+    }
+
     func selectionBegan(in view: ReplyTextView) {
         if selected !== view { selected?.setSelectedRange(NSRange(location: 0, length: 0)) }
         selected = view
+    }
+}
+
+extension ConversationListView.Row {
+    var isUsers: Bool {
+        switch entry.item {
+        case .user, .shell: true
+        case .reply, .tools, .subagent, .compacted: false
+        }
     }
 }

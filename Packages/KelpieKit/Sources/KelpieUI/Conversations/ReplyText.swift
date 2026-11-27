@@ -1,112 +1,7 @@
 import AppKit
 import KelpieCore
-
-/// Inline markdown, then the spans `ReplyLinks` finds restyled as chips. Code spans keep their text.
-struct ReplyInline {
-    private static let workerScheme = "kelpie-worker"
-    /// Text without any of these holds no inline markdown, so it skips the parser.
-    private static let markup = CharacterSet(charactersIn: "*_`[]~\\<&")
-
-    let context: ReplyContext
-
-    static func worker(in url: URL) -> TerminalID? {
-        guard url.scheme == workerScheme, let number = url.host.flatMap(Int.init) else { return nil }
-        return TerminalID(rawValue: number)
-    }
-
-    /// Only the first mention of a worker says its status, and `labelled` false, as in a table, says none.
-    func attributed(_ text: String, font: NSFont = ReplyStyle.body, colour: NSColor = .labelColor, labelled: Bool = true) -> NSMutableAttributedString {
-        let result = NSMutableAttributedString()
-        if text.rangeOfCharacter(from: Self.markup) == nil {
-            result.append(NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: colour]))
-        } else {
-            let parsed = (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(text)
-            for run in parsed.runs {
-                result.append(NSAttributedString(string: String(parsed[run.range].characters), attributes: attributes(of: run, font: font, colour: colour)))
-            }
-        }
-        addChips(to: result, font: font, labelled: labelled)
-        result.mutableString.replaceOccurrences(of: "\n", with: "\u{2028}", range: NSRange(location: 0, length: result.length))
-        return result
-    }
-
-    private func attributes(of run: AttributedString.Runs.Run, font: NSFont, colour: NSColor) -> [NSAttributedString.Key: Any] {
-        let intent = run.inlinePresentationIntent ?? []
-        var attributes: [NSAttributedString.Key: Any] = [.font: ReplyStyle.font(font, intent), .foregroundColor: colour]
-        if intent.contains(.code) {
-            attributes[.replyCode] = true
-            attributes[.backgroundColor] = ReplyStyle.inlineCodeFill
-        }
-        if intent.contains(.strikethrough) { attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue }
-        if let link = run.link { attributes[.link] = link }
-        return attributes
-    }
-
-    private func addChips(to text: NSMutableAttributedString, font: NSFont, labelled: Bool) {
-        let plain = text.string
-        let links = ReplyLinks.scan(plain, names: context.names.map { ($0.text, $0.terminal) })
-        guard !links.isEmpty else { return }
-        var mentioned: Set<TerminalID> = []
-        let firsts = links.map { link in
-            guard labelled, case let .worker(terminal) = link.kind else { return false }
-            return mentioned.insert(terminal).inserted
-        }
-        for (link, first) in zip(links, firsts).reversed() {
-            let range = NSRange(link.range, in: plain)
-            var isCode = false
-            text.enumerateAttribute(.replyCode, in: range) { value, _, stop in
-                if value != nil {
-                    isCode = true
-                    stop.pointee = true
-                }
-            }
-            guard !isCode else { continue }
-            text.replaceCharacters(in: range, with: chip(link.kind, text: String(plain[link.range]), font: font, labelled: first))
-        }
-    }
-
-    private func chip(_ kind: ReplyLink.Kind, text: String, font: NSFont, labelled: Bool) -> NSAttributedString {
-        switch kind {
-        case let .worker(terminal): worker(terminal, text: text, font: font, labelled: labelled)
-        case let .pullRequest(url, number): pullRequest(url, number: number, font: font)
-        case let .web(url): link(url, title: ReplyLinks.title(of: url), font: font, fill: ReplyStyle.chipFill)
-        }
-    }
-
-    private func worker(_ terminal: TerminalID, text: String, font: NSFont, labelled: Bool) -> NSAttributedString {
-        guard let row = context.workers[terminal], let url = URL(string: "\(Self.workerScheme)://\(terminal.rawValue)") else {
-            return NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: NSColor.labelColor])
-        }
-        let strong = ReplyStyle.font(font, .stronglyEmphasized)
-        let chip = link(url, title: text, font: strong, fill: row.needsYou ? ReplyStyle.attentionChipFill : ReplyStyle.chipFill)
-        if !labelled {
-            return chip
-        } else if row.needsYou {
-            chip.append(Self.suffix("needs you", font: strong, colour: ReplyStyle.attention))
-        } else if let key = row.jiraKey, let status = row.jiraStatus, text.caseInsensitiveCompare(key) == .orderedSame {
-            chip.append(Self.suffix(status, font: strong, colour: .secondaryLabelColor))
-        }
-        return chip
-    }
-
-    private func pullRequest(_ url: URL, number: Int, font: NSFont) -> NSAttributedString {
-        let path = url.path.trimmingCharacters(in: ["/"])
-        let known = context.pullRequests.first { $0.number == number && $0.path == path }
-        let strong = ReplyStyle.font(font, .stronglyEmphasized)
-        let chip = link(url, title: "#\(number)", font: strong, fill: ReplyStyle.chipFill)
-        if let known { chip.append(Self.suffix(known.status, font: strong, colour: .secondaryLabelColor)) }
-        return chip
-    }
-
-    /// The space that opens a chip never breaks, so a chip at the start of a line leaves no tinted gap on the line before.
-    private func link(_ url: URL, title: String, font: NSFont, fill: NSColor) -> NSMutableAttributedString {
-        NSMutableAttributedString(string: "\u{202F}\(title)\u{2009}", attributes: [.font: font, .link: url, .backgroundColor: fill])
-    }
-
-    private static func suffix(_ text: String, font: NSFont, colour: NSColor) -> NSAttributedString {
-        NSAttributedString(string: " · \(text)", attributes: [.font: font, .foregroundColor: colour])
-    }
-}
+import enum KelpieEditor.EditorPalette
+import enum KelpieEditor.FenceHighlights
 
 /// A run of a reply's blocks that one view draws: wrapped text, or a box that scrolls sideways.
 /// Its texts never change once built, so a segment may cross from the queue that composed it.
@@ -114,6 +9,7 @@ enum ReplySegment: @unchecked Sendable {
     case text(NSAttributedString)
     case code(language: String?, NSAttributedString)
     case table(NSAttributedString)
+    case callout(CalloutKind, NSAttributedString)
 }
 
 /// Joins a reply's paragraphs, headings, lists, quotes and rules into one text, so a selection runs across them.
@@ -132,20 +28,52 @@ struct ReplyComposer {
             switch block {
             case let .code(language, code):
                 flush()
-                segments.append(.code(
-                    language: language,
-                    NSAttributedString(string: code, attributes: [.font: ReplyStyle.code, .foregroundColor: NSColor.labelColor]),
-                ))
+                segments.append(.code(language: language, Self.coloured(code, language: language)))
             case let .table(header, rows):
                 flush()
                 segments.append(.table(NSAttributedString(attributedString: table(header: header, rows: rows))))
+            case let .callout(kind, body):
+                flush()
+                segments.append(.callout(kind, callout(kind, body: body)))
             default:
-                if text.length > 0 { text.append(Self.separator(after: text)) }
-                text.append(self.text(of: block))
+                let isFirst = text.length == 0
+                if !isFirst { text.append(Self.separator(after: text)) }
+                text.append(self.text(of: block, isFirst: isFirst))
             }
         }
         flush()
         return segments
+    }
+
+    /// A known language takes the editor's colours. A diff colours its added and removed lines instead, since no grammar reads it.
+    private static func coloured(_ code: String, language: String?) -> NSAttributedString {
+        let text = NSMutableAttributedString(string: code, attributes: [.font: ReplyStyle.code, .foregroundColor: NSColor.labelColor])
+        guard let language else { return text }
+        if language.lowercased() == "diff" {
+            colourDiff(text)
+        } else if let highlights = FenceHighlights.of(code, fence: language) {
+            for highlight in highlights {
+                text.addAttribute(.foregroundColor, value: EditorPalette.color(for: highlight.kind), range: highlight.range)
+            }
+        }
+        return text
+    }
+
+    private static func colourDiff(_ text: NSMutableAttributedString) {
+        let string = text.string as NSString
+        string.enumerateSubstrings(in: NSRange(location: 0, length: string.length), options: .byLines) { line, range, _, _ in
+            guard let line else { return }
+            let colour: NSColor? = if line.hasPrefix("+++") || line.hasPrefix("---") || line.hasPrefix("@@") {
+                .secondaryLabelColor
+            } else if line.hasPrefix("+") {
+                .systemGreen
+            } else if line.hasPrefix("-") {
+                .systemRed
+            } else {
+                nil
+            }
+            if let colour { text.addAttribute(.foregroundColor, value: colour, range: range) }
+        }
     }
 
     /// The break between two blocks belongs to the first, so it carries that block's paragraph style and nothing else.
@@ -166,12 +94,14 @@ struct ReplyComposer {
         return NSAttributedString(attributedString: text)
     }
 
-    private func text(of block: MarkdownBlock) -> NSAttributedString {
+    private func text(of block: MarkdownBlock, isFirst: Bool) -> NSAttributedString {
         switch block {
         case let .paragraph(text):
             return styled(inline.attributed(text), ReplyStyle.plain)
         case let .heading(level, text):
-            return styled(inline.attributed(text, font: ReplyStyle.heading(level)), ReplyStyle.plain)
+            return styled(inline.attributed(text, font: ReplyStyle.heading(level)), ReplyStyle.paragraph {
+                $0.paragraphSpacingBefore = isFirst ? 0 : ReplyStyle.headingSpace(level)
+            })
         case let .list(items):
             return list(items)
         case let .quote(text):
@@ -188,7 +118,7 @@ struct ReplyComposer {
                 $0.maximumLineHeight = 5
                 $0.lineSpacing = 0
             })
-        case .code, .table:
+        case .code, .table, .callout:
             return NSAttributedString()
         }
     }
@@ -206,10 +136,7 @@ struct ReplyComposer {
         for (index, item) in items.enumerated() {
             let indent = CGFloat(item.depth) * ReplyStyle.listIndent
             let hang = indent + markerWidth + ReplyStyle.markerGap
-            let line = NSMutableAttributedString(
-                string: "\t\(item.marker)\t",
-                attributes: [.font: ReplyStyle.marker, .foregroundColor: NSColor.secondaryLabelColor],
-            )
+            let line = Self.marker(of: item)
             line.append(inline.attributed(item.text))
             if index < items.count - 1 { line.append(NSAttributedString(string: "\n", attributes: [.font: ReplyStyle.body])) }
             result.append(styled(line, ReplyStyle.paragraph(spacing: index < items.count - 1 ? 4 : ReplyStyle.blockSpacing) {
@@ -219,6 +146,33 @@ struct ReplyComposer {
             }))
         }
         return result
+    }
+
+    /// A checklist item's box, drawn where its widened space makes room, takes the place of its bullet and brackets.
+    private static func marker(of item: MarkdownBlock.ListItem) -> NSMutableAttributedString {
+        let attributes: [NSAttributedString.Key: Any] = [.font: ReplyStyle.marker, .foregroundColor: NSColor.secondaryLabelColor]
+        guard let checked = item.checked else { return NSMutableAttributedString(string: "\t\(item.marker)\t", attributes: attributes) }
+        let box = ReplyChip(
+            fill: .clear, symbol: checked ? "checkmark.square.fill" : "square", symbolColour: checked ? .controlAccentColor : .secondaryLabelColor,
+        )
+        let line = NSMutableAttributedString(string: "\t", attributes: attributes)
+        line.append(NSAttributedString(string: "\u{202F}", attributes: attributes.merging([.replyChip: box, .kern: ReplyStyle.markerWidth - 4]) { $1 }))
+        line.append(NSAttributedString(string: "\t", attributes: attributes))
+        return line
+    }
+
+    /// Its kind's symbol and name in its colour, then its text, which the callout's box wraps.
+    private func callout(_ kind: CalloutKind, body: String) -> NSAttributedString {
+        let ink = ReplyStyle.ink(kind.tint)
+        let text = NSMutableAttributedString(string: "\u{202F}", attributes: [
+            .font: ReplyStyle.body, .replyChip: ReplyChip(fill: .clear, symbol: kind.symbol, symbolColour: ink), .kern: ReplyStyle.chipIconRoom,
+        ])
+        text.append(NSAttributedString(string: kind.title, attributes: [.font: ReplyStyle.font(ReplyStyle.body, .stronglyEmphasized), .foregroundColor: ink]))
+        if !body.isEmpty {
+            text.append(NSAttributedString(string: "\u{2028}", attributes: [.font: ReplyStyle.body]))
+            text.append(inline.attributed(body))
+        }
+        return styled(text, ReplyStyle.paragraph(spacing: 0))
     }
 
     /// One paragraph per row with a tab between cells, and a tab stop where each column starts, so a copy pastes as a table.
@@ -244,8 +198,11 @@ struct ReplyComposer {
                 if column > 0 { row.append(NSAttributedString(string: "\t", attributes: Self.filler)) }
                 row.append(cell)
             }
-            if !isLast { row.append(NSAttributedString(string: "\n", attributes: Self.filler)) }
-            result.append(styled(row, ReplyStyle.paragraph(spacing: isLast ? 0 : 6) {
+            if !isLast {
+                let ruled = index > 0 && index < lines.count - 1
+                row.append(NSAttributedString(string: "\n", attributes: ruled ? Self.filler.merging([.replyRowRule: true]) { $1 } : Self.filler))
+            }
+            result.append(styled(row, ReplyStyle.paragraph(spacing: isLast ? 0 : ReplyStyle.rowSpacing) {
                 $0.lineSpacing = 0
                 $0.tabStops = stops
                 $0.lineBreakMode = .byClipping
@@ -260,7 +217,7 @@ struct ReplyComposer {
     /// The line under a table's header, drawn by `ReplyLayoutManager` in a paragraph one point high.
     private static func tableRule(isLast: Bool) -> NSAttributedString {
         let rule = NSMutableAttributedString(string: isLast ? "\u{00A0}" : "\u{00A0}\n", attributes: [.font: NSFont.systemFont(ofSize: 1), .replyRule: true])
-        rule.addAttribute(.paragraphStyle, value: ReplyStyle.paragraph(spacing: isLast ? 0 : 6) {
+        rule.addAttribute(.paragraphStyle, value: ReplyStyle.paragraph(spacing: isLast ? 0 : ReplyStyle.rowSpacing) {
             $0.lineSpacing = 0
             $0.minimumLineHeight = 1
             $0.maximumLineHeight = 1

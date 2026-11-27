@@ -21,10 +21,13 @@ final class PullRequestTasks {
     private var settlingID: String?
     private var asking: Set<ProjectID> = []
     private var poll: Task<Void, Never>?
+    let links: GitHubLinkTasks
     var onChange: (() -> Void)?
 
     init(finder: any PullRequestFinding) {
         self.finder = finder
+        links = GitHubLinkTasks(finder: finder)
+        links.onChange = { [weak self] in self?.onChange?() }
     }
 
     func pullRequests(of project: ProjectID) -> [String: PullRequest] {

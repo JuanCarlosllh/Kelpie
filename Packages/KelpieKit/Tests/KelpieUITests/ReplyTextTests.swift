@@ -37,6 +37,21 @@ struct ReplyTextTests {
         #expect(text.attribute(.replyCode, at: 0, effectiveRange: nil) == nil)
     }
 
+    @Test func inlineCodeAndChipsAreRoundedFillsRatherThanATextBackground() throws {
+        let text = inline("run `make` on https://example.com/a and https://example.com/b")
+        let code = (text.string as NSString).range(of: "make")
+        let first = (text.string as NSString).range(of: "example.com/a")
+        let second = (text.string as NSString).range(of: "example.com/b")
+
+        #expect(text.attribute(.backgroundColor, at: code.location, effectiveRange: nil) == nil)
+        #expect(text.attribute(.backgroundColor, at: first.location, effectiveRange: nil) == nil)
+        var chip = NSRange()
+        let firstChip = try #require(text.attribute(.replyChip, at: first.location, effectiveRange: &chip) as? ReplyChip)
+        let secondChip = try #require(text.attribute(.replyChip, at: second.location, effectiveRange: nil) as? ReplyChip)
+        #expect(firstChip !== secondChip)
+        #expect(NSMaxRange(chip) == NSMaxRange(first) + 1)
+    }
+
     @Test func aLineBreakInsideABlockStaysInItsParagraph() {
         #expect(inline("one\ntwo").string == "one\u{2028}two")
     }
@@ -63,12 +78,6 @@ struct ReplyTextTests {
         #expect(text.string == "run kelpie worker show KEL-12 now")
     }
 
-    @Test func aPullRequestLinkReadsAsItsNumberAndStatus() {
-        let text = inline("See https://github.com/acme/kelpie/pull/412.", context: Self.context())
-
-        #expect(text.string == "See \u{202F}#412\u{2009} · Checks pending.")
-    }
-
     @Test func textBlocksJoinIntoOneSegmentAndABoxSplitsThem() throws {
         let parts = segments("# Title\n\nFirst.\n\n- one\n- two\n\n```swift\nlet a = 1\n```\n\nLast.")
 
@@ -81,6 +90,55 @@ struct ReplyTextTests {
         #expect(language == "swift")
         #expect(code.string == "let a = 1")
         #expect(last.string == "Last.")
+    }
+
+    private func code(_ markdown: String) throws -> NSAttributedString {
+        guard case let .code(_, code) = try #require(segments(markdown).first) else { throw CodeMissing() }
+        return code
+    }
+
+    private struct CodeMissing: Error {}
+
+    private func colour(of word: String, in code: NSAttributedString) -> NSColor? {
+        let range = (code.string as NSString).range(of: word)
+        return code.attribute(.foregroundColor, at: range.location, effectiveRange: nil) as? NSColor
+    }
+
+    @Test(arguments: ["swift", "Swift", "js", "javascript"])
+    func aKeywordInAKnownLanguageTakesTheEditorsKeywordColour(language: String) throws {
+        let code = try code("```\(language)\nlet value = 1\n```")
+
+        #expect(colour(of: "let", in: code) == .systemPink)
+        #expect(colour(of: "value", in: code) != .systemPink)
+    }
+
+    @Test(arguments: ["", "brainfuck"])
+    func codeWithoutAKnownLanguageStaysPlain(language: String) throws {
+        let code = try code("```\(language)\nlet value = \"text\"\n```")
+
+        #expect(colour(of: "let", in: code) == .labelColor)
+        #expect(colour(of: "text", in: code) == .labelColor)
+    }
+
+    @Test func codeWithAVeryLongLineStaysPlain() throws {
+        let code = try code("```swift\nlet value = \"\(String(repeating: "x", count: 12000))\"\n```")
+
+        #expect(colour(of: "let", in: code) == .labelColor)
+    }
+
+    @Test func codeLongerThanTheEditorsBudgetStaysPlain() throws {
+        let code = try code("```swift\n" + String(repeating: "let value = 1\n", count: 170_000) + "```")
+
+        #expect(code.length > 2 << 20)
+        #expect(colour(of: "let", in: code) == .labelColor)
+    }
+
+    @Test func aDiffColoursAddedAndRemovedLines() throws {
+        let code = try code("```diff\n-let old = 1\n+let new = 2\n unchanged\n```")
+
+        #expect(colour(of: "old", in: code) == .systemRed)
+        #expect(colour(of: "new", in: code) == .systemGreen)
+        #expect(colour(of: "unchanged", in: code) == .labelColor)
     }
 
     @Test func theLastParagraphOfATextAddsNoSpaceBelowIt() throws {
@@ -102,6 +160,73 @@ struct ReplyTextTests {
         let style = try #require(table.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle)
         #expect(style.tabStops.count == 1)
         #expect(table.attribute(.replyRule, at: 12, effectiveRange: nil) != nil)
+    }
+
+    @Test func headingsStepDownInSizeAndOnlyOneAfterOtherTextHasRoomAboveIt() throws {
+        guard case let .text(text) = try #require(segments("# One\n\nBody text.\n\n## Two\n\nMore.\n\n### Three").first) else { return }
+        let string = text.string as NSString
+        func style(of word: String) -> NSParagraphStyle? {
+            text.attribute(.paragraphStyle, at: string.range(of: word).location, effectiveRange: nil) as? NSParagraphStyle
+        }
+        func size(of word: String) -> CGFloat {
+            (text.attribute(.font, at: string.range(of: word).location, effectiveRange: nil) as? NSFont)?.pointSize ?? 0
+        }
+
+        #expect(size(of: "One") > size(of: "Two"))
+        #expect(size(of: "Two") > size(of: "Three"))
+        #expect(size(of: "Three") >= size(of: "Body"))
+        #expect(style(of: "One")?.paragraphSpacingBefore == 0)
+        #expect(style(of: "Two")?.paragraphSpacingBefore ?? 0 > 0)
+        #expect(style(of: "Three")?.paragraphSpacingBefore ?? 0 > 0)
+        #expect(style(of: "Body")?.lineSpacing ?? 0 > 2)
+    }
+
+    @Test func aTableMarksTheLinesBetweenItsRows() throws {
+        guard case let .table(table) = try #require(segments("| Issue | State |\n|---|---|\n| KEL-1 | Open |\n| KEL-2 | Done |").first) else {
+            Issue.record("expected a table")
+            return
+        }
+        let string = table.string as NSString
+
+        #expect(table.attribute(.replyRowRule, at: NSMaxRange(string.range(of: "Open")), effectiveRange: nil) != nil)
+        #expect(table.attribute(.replyRowRule, at: string.range(of: "Done").location, effectiveRange: nil) == nil)
+    }
+
+    @Test func checklistItemsShowABoxForTheirStateInPlaceOfTheirBrackets() throws {
+        guard case let .text(text) = try #require(segments("- [x] Done\n- [ ] Todo\n- Plain").first) else { return }
+        let string = text.string as NSString
+        func box(before word: String) -> String? {
+            (text.attribute(.replyChip, at: string.range(of: word).location - 2, effectiveRange: nil) as? ReplyChip)?.symbol
+        }
+
+        #expect(text.string == "\t\u{202F}\tDone\n\t\u{202F}\tTodo\n\t•\tPlain")
+        #expect(box(before: "Done") == "checkmark.square.fill")
+        #expect(box(before: "Todo") == "square")
+    }
+
+    @Test(arguments: [
+        ("NOTE", CalloutKind.note, "Note"), ("tip", .tip, "Tip"), ("IMPORTANT", .important, "Important"),
+        ("WARNING", .warning, "Warning"), ("CAUTION", .caution, "Caution"),
+    ])
+    func aGitHubAlertBecomesACalloutOfItsKind(marker: String, kind: CalloutKind, title: String) throws {
+        let parts = segments("Before.\n\n> [!\(marker)]\n> The migration drops the old cache.\n\nAfter.")
+
+        try #require(parts.count == 3)
+        guard case let .callout(found, text) = parts[1] else {
+            Issue.record("expected a callout between two texts")
+            return
+        }
+        #expect(found == kind)
+        #expect(text.string == "\u{202F}\(title)\u{2028}The migration drops the old cache.")
+        #expect((text.attribute(.replyChip, at: 0, effectiveRange: nil) as? ReplyChip)?.symbol == kind.symbol)
+        #expect(NSImage(systemSymbolName: kind.symbol, accessibilityDescription: nil) != nil)
+    }
+
+    @Test func aQuoteWithoutAMarkerStaysAQuote() throws {
+        guard case let .text(text) = try #require(segments("> Just a [!thought] here.").first) else { return }
+
+        #expect(text.string == "Just a [!thought] here.")
+        #expect(text.attribute(.replyQuote, at: 0, effectiveRange: nil) != nil)
     }
 
     @Test func aNumberedListHangsItsTextPastTheWidestMarker() throws {

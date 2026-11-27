@@ -60,6 +60,12 @@ final class RowExpansion {
         if open.remove(id) == nil { open.insert(id) }
     }
 
+    /// The segments of a reply whose long code the user opened, kept as `<row>#<segment>`.
+    func unfolded(of row: String) -> Set<Int> {
+        let prefix = "\(row)#"
+        return Set(open.compactMap { $0.hasPrefix(prefix) ? Int($0.dropFirst(prefix.count)) : nil })
+    }
+
     func binding(for id: String) -> Binding<Bool> {
         Binding {
             self.open.contains(id)
@@ -74,10 +80,11 @@ struct HostedRow: View {
     let entry: ConversationEntry
     let liveIsRunning: Bool?
     let expansion: RowExpansion
+    var speaker = "Claude Code"
     var onHeight: (CGFloat) -> Void = { _ in }
 
     var body: some View {
-        ConversationRow(entry: entry, liveIsRunning: liveIsRunning, expansion: expansion)
+        ConversationRow(entry: entry, liveIsRunning: liveIsRunning, expansion: expansion, speaker: speaker)
             .reportingHeight(onHeight)
             .id(entry.id)
     }

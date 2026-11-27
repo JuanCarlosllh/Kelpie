@@ -84,6 +84,11 @@ enum ConversationPlace: Equatable {
         self == .orchestrator ? "The orchestrator" : "Claude Code"
     }
 
+    /// The speaker as a label names it, such as the header of each of its turns.
+    var speakerName: String {
+        self == .orchestrator ? "Orchestrator" : "Claude Code"
+    }
+
     var shell: String {
         self == .orchestrator ? "the orchestrator's shell" : "this terminal's shell"
     }

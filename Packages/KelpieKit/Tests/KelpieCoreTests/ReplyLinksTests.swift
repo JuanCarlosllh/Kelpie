@@ -14,7 +14,10 @@ struct ReplyLinksTests {
             let span = String(text[link.range])
             return switch link.kind {
             case let .worker(terminal): "worker \(terminal.rawValue): \(span)"
-            case let .pullRequest(url, number): "pr \(number): \(url.absoluteString)"
+            case let .gitHub(url, reference): "github \(reference.repository) \(reference.item): \(url.absoluteString)"
+            case let .jiraIssue(url, key): "jira \(key): \(url.absoluteString)"
+            case let .confluence(_, title): "confluence: \(title)"
+            case let .jiraKey(key): "key: \(key)"
             case let .web(url): "web: \(url.absoluteString)"
             }
         }
@@ -28,7 +31,13 @@ struct ReplyLinksTests {
 
     @Test func aPullRequestLinkKnowsItsNumberAndTrailingPunctuationStaysOut() {
         #expect(found("Opened https://github.com/acme/app/pull/412. See http://127.0.0.1:14319, too") == [
-            "pr 412: https://github.com/acme/app/pull/412", "web: http://127.0.0.1:14319",
+            "github app pullRequest(412): https://github.com/acme/app/pull/412", "web: http://127.0.0.1:14319",
+        ])
+    }
+
+    @Test func aKeyIsAWholeWordOutsideLinksAndNames() {
+        #expect(found("See OPS-7, KEL-1 and https://acme.atlassian.net/browse/OPS-8 on feature/OPS-9-fix or xOPS-10.") == [
+            "key: OPS-7", "worker 2: KEL-1", "jira OPS-8: https://acme.atlassian.net/browse/OPS-8",
         ])
     }
 

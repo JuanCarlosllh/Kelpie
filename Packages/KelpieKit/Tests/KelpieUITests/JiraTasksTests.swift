@@ -330,3 +330,31 @@ struct JiraTasksTests {
         #expect(await finder.issueCalls.isEmpty)
     }
 }
+
+/// Keys that conversations show, which the refresh asks for beside the branches' keys.
+extension JiraTasksTests {
+    // Catches: a key that a conversation shows never asked, or dropped by the next refresh of the branches
+    @Test func keysThatConversationsMentionAreAskedWithTheBranchesAndKeptWhileMentioned() async throws {
+        let ops = try #require(JiraIssueKey("OPS-7"))
+        await tasks.refresh(branches: ["ACME-1/fix"], mentioned: [ops])
+
+        #expect(await finder.issueCalls.map { $0.keys.map(\.rawValue) } == [["ACME-1", "OPS-7"]])
+        await tasks.refresh(branches: ["ACME-1/fix"], mentioned: [ops])
+        #expect(tasks.issues[ops]?.summary == "Fix OPS-7")
+        await tasks.refresh(branches: ["ACME-1/fix"])
+        #expect(tasks.issues[ops] == nil)
+    }
+
+    // Catches: a key mentioned while a request runs waiting for the next worktree refresh
+    @Test func aKeyMentionedWhileARequestRunsIsAskedRightAfterIt() async throws {
+        await finder.hold()
+        let running = Task { await tasks.refresh(branches: ["ACME-1/fix"]) }
+        await settle { await finder.issueCalls.count == 1 }
+
+        try await tasks.refresh(branches: ["ACME-1/fix"], mentioned: [#require(JiraIssueKey("OPS-7"))])
+        await finder.release()
+        await running.value
+
+        #expect(await finder.issueCalls.map { $0.keys.map(\.rawValue) } == [["ACME-1"], ["OPS-7"]])
+    }
+}

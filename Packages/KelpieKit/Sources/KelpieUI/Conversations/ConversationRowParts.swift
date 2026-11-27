@@ -41,50 +41,84 @@ final class PageSet {
     }
 }
 
-/// The user's message: its text in a bubble that hugs it, at the row's trailing edge.
+/// The user's message: its text and code composed as a reply's are, on a card that hugs them at the row's trailing edge.
 @MainActor
-final class BubbleBox {
-    static let padding = NSSize(width: 12, height: 8)
-    /// The room a bubble leaves at the leading edge, so the two sides of the conversation tell apart.
-    static let lead: CGFloat = 60
+final class MessageCard {
+    nonisolated static let padding = NSSize(width: 14, height: 10)
+    /// The room a card leaves at the leading edge, so the two sides of the conversation tell apart.
+    nonisolated static let lead: CGFloat = 60
+    static let radius: CGFloat = 14
 
-    let text: TextStack
+    /// A message taller than this many lines of text folds, and shows `foldedLines` of them until its row opens.
+    nonisolated static let foldsAfter: CGFloat = 12
+    nonisolated static let foldedLines: CGFloat = 8
+    nonisolated(unsafe) static let line = ceil(NSLayoutManager().defaultLineHeight(for: ReplyStyle.body)) + ReplyStyle.lineSpacing
+
+    let content: ReplyLayout
     let frame: NSRect
     let spoken: String
-    private var shown: BubbleView?
+    let isFoldable: Bool
+    let isFolded: Bool
+    /// How much of the content shows: all of it, or the first lines of a folded message.
+    let visibleHeight: CGFloat
+    private var shown: MessageCardView?
 
-    init(_ message: String, width: CGFloat) {
-        let attributed = NSAttributedString(string: message, attributes: [.font: ReplyStyle.body, .foregroundColor: NSColor.white])
-        text = TextStack(attributed, wrappingAt: max(40, width - Self.lead - 2 * Self.padding.width))
-        let size = NSSize(width: text.usedWidth.rounded(.up) + 2 * Self.padding.width, height: text.size.height + 2 * Self.padding.height)
+    /// A code box or a table spans the card's widest, since it scrolls sideways. Text alone lets the card hug its longest line.
+    nonisolated init(_ segments: [ReplySegment], spoken message: String, width: CGFloat, isOpen: Bool = false, unfolded: Set<Int> = []) {
+        let inner = max(40, width - Self.lead - 2 * Self.padding.width)
+        content = ReplyLayout(segments, width: inner, unfolded: unfolded)
+        let used = content.parts.map { placed -> CGFloat in
+            guard case let .page(stack, _) = placed.part else { return inner }
+            return stack.usedWidth.rounded(.up)
+        }.max() ?? 0
+        isFoldable = content.height > Self.foldsAfter * Self.line
+        isFolded = isFoldable && !isOpen
+        visibleHeight = isFolded ? (Self.foldedLines * Self.line).rounded() : content.height
+        let footer = isFoldable ? ReplyBox.footer : 0
+        let size = NSSize(
+            width: max(min(inner, used), isFoldable ? 80 : 0) + 2 * Self.padding.width,
+            height: visibleHeight + footer + 2 * Self.padding.height,
+        )
         frame = NSRect(x: width - size.width, y: 0, width: size.width, height: size.height)
         spoken = "You: \(message)"
     }
 
-    func view() -> BubbleView {
+    func view() -> MessageCardView {
         if let shown { return shown }
-        let view = BubbleView(self)
+        let view = MessageCardView(self)
         shown = view
         return view
     }
 }
 
-/// The accent colour behind the user's text, with the corner that points at the user less round than the others.
-final class BubbleView: FlippedView, PagedPart {
-    private let shape = CAShapeLayer()
-    private let pages: PageSet
+/// The card's fill behind a row of its own, which draws the message's parts as a reply's row draws a reply's.
+/// A folded message shows its first lines fading out, above a button that opens it.
+final class MessageCardView: FlippedView, PagedPart {
+    let content = ReplyRowView()
+    var toggleFold: () -> Void = {}
+    private let visible = FlippedView()
 
-    init(_ box: BubbleBox) {
-        pages = PageSet(box.text, at: NSPoint(x: BubbleBox.padding.width, y: BubbleBox.padding.height)) { page in
-            page.selectedTextAttributes = [.backgroundColor: NSColor.white.withAlphaComponent(0.35), .foregroundColor: NSColor.white]
-        }
-        super.init(frame: box.frame)
+    init(_ card: MessageCard) {
+        super.init(frame: card.frame)
         wantsLayer = true
-        shape.path = Self.outline(bounds, radius: 12, pointed: 4)
-        layer?.addSublayer(shape)
+        layer?.cornerRadius = MessageCard.radius
+        layer?.cornerCurve = .continuous
+        visible.frame = NSRect(x: MessageCard.padding.width, y: MessageCard.padding.height, width: card.content.width, height: card.visibleHeight)
+        visible.wantsLayer = true
+        visible.layer?.masksToBounds = true
+        if card.isFolded { visible.layer?.mask = FoldFade.mask(for: visible.bounds) }
+        content.showsHoverBar = false
+        content.frame = NSRect(origin: .zero, size: NSSize(width: card.content.width, height: card.content.height))
+        visible.addSubview(content)
+        addSubview(visible)
+        if card.isFoldable {
+            let button = FoldFade.button(card.isFolded ? "Show more" : "Show less", target: self, action: #selector(fold))
+            button.setFrameOrigin(NSPoint(x: MessageCard.padding.width - 2, y: visible.frame.maxY + 2))
+            addSubview(button)
+        }
         setAccessibilityElement(true)
         setAccessibilityRole(.staticText)
-        setAccessibilityLabel(box.spoken)
+        setAccessibilityLabel(card.spoken)
     }
 
     @available(*, unavailable)
@@ -92,33 +126,46 @@ final class BubbleView: FlippedView, PagedPart {
         nil
     }
 
-    var delegate: NSTextViewDelegate? {
-        get { pages.delegate }
-        set { pages.delegate = newValue }
-    }
-
     override var wantsUpdateLayer: Bool {
         true
     }
 
     override func updateLayer() {
-        shape.fillColor = NSColor.controlAccentColor.cgColor
+        layer?.backgroundColor = ReplyStyle.messageFill.cgColor
     }
 
     func reveal(_ shown: ClosedRange<CGFloat>, keeping kept: ClosedRange<CGFloat>) {
-        pages.reveal(shown, keeping: kept, in: self)
+        let top = MessageCard.padding.height
+        content.reveal((shown.lowerBound - top) ... (shown.upperBound - top), keeping: (kept.lowerBound - top) ... (kept.upperBound - top))
     }
 
-    /// The view is flipped, so the largest y is the bottom, where the pointed corner sits at the trailing side.
-    private static func outline(_ rect: NSRect, radius: CGFloat, pointed: CGFloat) -> CGPath {
-        let path = CGMutablePath()
-        path.move(to: CGPoint(x: rect.minX + radius, y: rect.minY))
-        path.addArc(tangent1End: CGPoint(x: rect.maxX, y: rect.minY), tangent2End: CGPoint(x: rect.maxX, y: rect.maxY), radius: radius)
-        path.addArc(tangent1End: CGPoint(x: rect.maxX, y: rect.maxY), tangent2End: CGPoint(x: rect.minX, y: rect.maxY), radius: pointed)
-        path.addArc(tangent1End: CGPoint(x: rect.minX, y: rect.maxY), tangent2End: CGPoint(x: rect.minX, y: rect.minY), radius: radius)
-        path.addArc(tangent1End: CGPoint(x: rect.minX, y: rect.minY), tangent2End: CGPoint(x: rect.maxX, y: rect.minY), radius: radius)
-        path.closeSubpath()
-        return path
+    @objc private func fold() {
+        toggleFold()
+    }
+}
+
+/// What a folded message or code box shares: its text fading out at the bottom, and the button that opens or folds it.
+@MainActor
+enum FoldFade {
+    /// An alpha mask, so the fade shows whatever lies behind the text in either appearance.
+    static func mask(for bounds: NSRect) -> CALayer {
+        let mask = CAGradientLayer()
+        mask.frame = bounds
+        mask.colors = [NSColor.black.cgColor, NSColor.black.cgColor, NSColor.clear.cgColor]
+        mask.locations = [0, NSNumber(value: Double(max(0, 1 - 28 / max(bounds.height, 1)))), 1]
+        return mask
+    }
+
+    static func button(_ title: String, target: AnyObject, action: Selector) -> NSButton {
+        let button = NSButton(title: title, target: target, action: action)
+        button.isBordered = false
+        button.attributedTitle = NSAttributedString(string: title, attributes: [
+            .font: NSFont.systemFont(ofSize: NSFont.preferredFont(forTextStyle: .caption1).pointSize, weight: .medium),
+            .foregroundColor: NSColor.controlAccentColor,
+        ])
+        button.sizeToFit()
+        button.frame.size.height = ReplyBox.footer - 4
+        return button
     }
 }
 
@@ -130,6 +177,8 @@ final class ToolsBox {
     static let gap: CGFloat = 4
 
     let title: String
+    /// The symbols of the kinds of tool the calls use, at most three, in the order they first ran.
+    let symbols: [String]
     let isOpen: Bool
     /// Nil while the row is folded.
     let lines: TextStack?
@@ -138,17 +187,10 @@ final class ToolsBox {
 
     init(_ calls: [ToolCall], isOpen: Bool, width: CGFloat) {
         title = Self.summary(of: calls)
+        symbols = Array(calls.map(\.kind.symbol).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }.prefix(3))
         self.isOpen = isOpen
         if isOpen {
-            let style = ReplyStyle.paragraph(spacing: 3) {
-                $0.lineSpacing = 0
-                $0.lineBreakMode = .byTruncatingMiddle
-            }
-            let text = NSMutableAttributedString(
-                string: calls.map(\.label).joined(separator: "\n"),
-                attributes: [.font: ReplyStyle.caption, .foregroundColor: NSColor.secondaryLabelColor, .paragraphStyle: style],
-            )
-            let lines = TextStack(text, wrappingAt: max(40, width - Self.indent))
+            let lines = TextStack(Self.lines(of: calls), wrappingAt: max(40, width - Self.indent))
             self.lines = lines
             height = Self.header + Self.gap + lines.size.height
         } else {
@@ -162,6 +204,32 @@ final class ToolsBox {
         let view = ToolsView(self, width: width)
         shown = view
         return view
+    }
+
+    /// One line per call: its kind's symbol, drawn where the opening space makes room, its name, and what it worked on in monospace.
+    private static func lines(of calls: [ToolCall]) -> NSAttributedString {
+        let style = ReplyStyle.paragraph(spacing: 3) {
+            $0.lineSpacing = 0
+            $0.lineBreakMode = .byTruncatingMiddle
+        }
+        let name: [NSAttributedString.Key: Any] = [
+            .font: NSFont.preferredFont(forTextStyle: .caption1), .foregroundColor: NSColor.secondaryLabelColor, .paragraphStyle: style,
+        ]
+        let text = NSMutableAttributedString()
+        for (index, call) in calls.enumerated() {
+            if index > 0 { text.append(NSAttributedString(string: "\n", attributes: name)) }
+            let marker = ReplyChip(fill: .clear, symbol: call.kind.symbol, symbolColour: .secondaryLabelColor)
+            text.append(NSAttributedString(string: "\u{202F}", attributes: name.merging([.replyChip: marker, .kern: ReplyStyle.chipIconRoom]) { $1 }))
+            text.append(NSAttributedString(string: call.title, attributes: name))
+            if let subject = call.subject {
+                text.append(NSAttributedString(string: "  ", attributes: name))
+                text.append(NSAttributedString(
+                    string: subject,
+                    attributes: name.merging([.font: ReplyStyle.caption, .foregroundColor: NSColor.labelColor]) { $1 },
+                ))
+            }
+        }
+        return text
     }
 
     /// Such as "Used 3 tools · Atlassian, Bash".
@@ -189,6 +257,16 @@ final class ToolsView: FlippedView, PagedPart {
         chevron.contentTintColor = .labelColor
         chevron.frame = NSRect(x: 0, y: 0, width: 9, height: ToolsBox.header)
         addSubview(chevron)
+        var leading = ToolsBox.indent
+        for name in box.symbols {
+            let image = NSImage(systemSymbolName: name, accessibilityDescription: nil) ?? NSImage()
+            let icon = NSImageView(image: image.withSymbolConfiguration(.init(pointSize: 10, weight: .medium)) ?? image)
+            icon.contentTintColor = .secondaryLabelColor
+            icon.frame = NSRect(x: leading, y: 0, width: 13, height: ToolsBox.header)
+            addSubview(icon)
+            leading += 16
+        }
+        if !box.symbols.isEmpty { leading += 2 }
         let label = NSTextField(labelWithString: box.title)
         label.font = NSFont.preferredFont(forTextStyle: .caption1)
         label.textColor = .secondaryLabelColor
@@ -196,8 +274,8 @@ final class ToolsView: FlippedView, PagedPart {
         label.sizeToFit()
         let inset = label.cell?.titleRect(forBounds: label.bounds).minX ?? 0
         label.frame = NSRect(
-            x: ToolsBox.indent - inset, y: ((ToolsBox.header - label.frame.height) / 2).rounded(),
-            width: min(label.frame.width, width - ToolsBox.indent), height: label.frame.height,
+            x: leading - inset, y: ((ToolsBox.header - label.frame.height) / 2).rounded(),
+            width: min(label.frame.width, width - leading), height: label.frame.height,
         )
         addSubview(label)
         setAccessibilityElement(true)

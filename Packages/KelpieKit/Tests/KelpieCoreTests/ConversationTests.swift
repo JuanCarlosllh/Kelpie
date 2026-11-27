@@ -54,6 +54,44 @@ struct ConversationTests {
         ])
     }
 
+    @Test func theFirstEntryOfTheAgentAfterTheUserOpensATurn() {
+        let lines = [
+            user("Go"),
+            tool("m1", "Bash", #"{"command":"make test"}"#),
+            result,
+            text("m2", "Done."),
+            user("More"),
+            text("m3", "Sure."),
+            tool("m4", "Read", #"{"file_path":"/a/b.swift"}"#),
+        ]
+
+        #expect(Conversation.entries(from: lines.map { Data($0.utf8) }).map(\.opensTurn) == [false, true, false, false, true, false])
+    }
+
+    @Test func theRunningToolIsTheLastCallOfAToolGroupThatEndsTheConversation() {
+        let lines = [
+            user("Go"),
+            text("m1", "Starting."),
+            tool("m2", "Read", #"{"file_path":"/a/Reader.swift"}"#),
+            result,
+            tool("m3", "Bash", #"{"command":"make test"}"#),
+        ]
+        let answered = lines + [result, text("m4", "Done.")]
+
+        #expect(Conversation.runningTool(in: Conversation.entries(from: lines.map { Data($0.utf8) }))?.label == "Bash · make test")
+        #expect(Conversation.runningTool(in: Conversation.entries(from: answered.map { Data($0.utf8) })) == nil)
+        #expect(Conversation.runningTool(in: Conversation.entries(from: [Data(user("Go").utf8)])) == nil)
+    }
+
+    @Test(arguments: [
+        ("Bash", ToolKind.shell), ("Read", .read), ("Edit", .edit), ("Write", .edit), ("MultiEdit", .edit), ("Grep", .search),
+        ("Glob", .search), ("WebFetch", .web), ("WebSearch", .web), ("Skill", .skill),
+        ("mcp__claude_ai_Atlassian__getJiraIssue", .mcp), ("TodoWrite", .other),
+    ])
+    func aToolCallKnowsItsKind(name: String, kind: ToolKind) {
+        #expect(ToolCall(name: name, input: [:]).kind == kind)
+    }
+
     @Test func toolsBetweenTwoRepliesCollapseInPlace() {
         let lines = [
             user("Take KEL-142 through review"),

@@ -48,7 +48,7 @@ extension ConversationListView {
         } else if building || hostedRows[row.entry.id] != nil {
             height = fit(hostedSlot(for: row).controller)
         } else {
-            let root = HostedRow(entry: row.entry, liveIsRunning: row.liveIsRunning, expansion: expansion)
+            let root = HostedRow(entry: row.entry, liveIsRunning: row.liveIsRunning, expansion: expansion, speaker: context.speaker)
             let sizer = sizer ?? NSHostingController(rootView: root)
             sizer.rootView = root
             self.sizer = sizer
@@ -62,7 +62,9 @@ extension ConversationListView {
 
     private func hostedSlot(for row: Row) -> HostedSlot {
         let id = row.entry.id
-        let root = HostedRow(entry: row.entry, liveIsRunning: row.liveIsRunning, expansion: expansion) { [weak self] in self?.heightChanged(of: id, to: $0) }
+        let root = HostedRow(entry: row.entry, liveIsRunning: row.liveIsRunning, expansion: expansion, speaker: context.speaker) { [weak self] in
+            self?.heightChanged(of: id, to: $0)
+        }
         if let slot = hostedRows[id] {
             slot.show(root)
             return slot
@@ -109,6 +111,24 @@ extension ConversationListView {
         if tail.view.frame != frame { tail.view.frame = frame }
         let nearby = rows(within: Self.nearby)
         if replies.layoutCount > max(256, 2 * nearby.count) { replies.keepLayouts(of: Set(nearby.map { rows[$0].entry.id })) }
+        reportLinks()
+    }
+
+    /// The window asks Jira and GitHub about what the rows near the screen link to, so their chips can show it.
+    func reportLinks(of shown: Range<Int>? = nil) {
+        var links = ConversationLinks()
+        for index in shown ?? rows(within: Self.nearby) {
+            for key in replies.links(of: rows[index].entry.id) {
+                switch key {
+                case let .jira(issue): links.jira.insert(issue)
+                case let .gitHub(number): links.gitHub.insert(number)
+                case .pullRequest, .jiraProject: break
+                }
+            }
+        }
+        guard links != reportedLinks else { return }
+        reportedLinks = links
+        model.mentionLinks(links, from: ObjectIdentifier(self))
     }
 
     private func replyView(for row: Row) -> ReplyRowView {
@@ -119,12 +139,14 @@ extension ConversationListView {
         case let .reply(text, _), let .user(text, _): text
         default: nil
         }
-        view.show(layout(of: row), id: row.entry.id, copied: copied)
+        view.show(layout(of: row), id: row.entry.id, copied: copied, date: row.entry.item.date)
         return view
     }
 
     private func layout(of row: Row) -> ReplyLayout {
-        replies.layout(of: row.entry, width: columnWidth, context: context, isOpen: expansion.isOpen(row.entry.id))
+        replies.layout(
+            of: row.entry, width: columnWidth, context: context, isOpen: expansion.isOpen(row.entry.id), unfolded: expansion.unfolded(of: row.entry.id),
+        )
     }
 
     /// Replies go to the background queue, nearest first. The other rows are measured here a few milliseconds at a time,
@@ -140,8 +162,8 @@ extension ConversationListView {
 
     /// A reply near the screen whose layout was let go gets it back before it shows.
     private func prepareNearby() {
-        for index in rows(within: Self.nearby) where exact[index] && rows[index].isReply {
-            replies.prepare(rows[index].entry, width: columnWidth, context: context)
+        for index in rows(within: Self.nearby) where exact[index] && rows[index].isComposedAhead {
+            prepare(rows[index])
         }
     }
 
@@ -154,8 +176,8 @@ extension ConversationListView {
         var isWaiting = false
         for distance in 0 ..< rows.count {
             for index in Set([middle - distance, middle + distance]) where rows.indices.contains(index) && !exact[index] {
-                if rows[index].isReply {
-                    replies.prepare(rows[index].entry, width: columnWidth, context: context)
+                if rows[index].isComposedAhead {
+                    prepare(rows[index])
                 } else if CFAbsoluteTimeGetCurrent() < deadline {
                     changed = measure(index, building: false) || changed
                 } else {
@@ -196,5 +218,12 @@ extension ConversationListView {
         case .shell: 58
         case .tools, .subagent, .compacted: 16
         }
+    }
+}
+
+extension ConversationListView {
+    func prepare(_ row: Row) {
+        let id = row.entry.id
+        replies.prepare(row.entry, width: columnWidth, context: context, isOpen: expansion.isOpen(id), unfolded: expansion.unfolded(of: id))
     }
 }

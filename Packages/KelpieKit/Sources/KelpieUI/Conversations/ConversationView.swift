@@ -91,7 +91,8 @@ struct ConversationView: View {
     /// The list follows its end only while the user reads there. A message the user sends brings it back.
     private func list(_ entries: [ConversationEntry]) -> some View {
         let live = Dictionary(session.subagents.map { ($0.id, $0.isRunning) }) { _, last in last }
-        let context = place == .orchestrator ? model.replyContext : ReplyContext()
+        var context = place == .orchestrator ? model.replyContext : model.replyContext.withoutWorkers
+        context.speaker = place.speakerName
         return ConversationList(entries: entries, context: context, live: live, model: model, session: session, place: place, proxy: proxy)
             .overlay(alignment: .bottom) { NewMessagesButton(proxy: proxy) }
             .onChange(of: session.outbox.messages.last?.id) { _, sent in
@@ -135,7 +136,10 @@ struct ConversationTail: View {
                 UserBubble(text: message.text, pending: message.isQueued ? .queued : .sending, speaker: place.speaker)
             }
         }
-        if session.agent == .running, let since = session.since { ThinkingRow(since: since, speaker: place.speakerTitle) }
+        if session.agent == .running, let since = session.since {
+            let tool = session.outbox.messages.isEmpty ? Conversation.runningTool(in: session.items ?? []) : nil
+            ThinkingRow(since: since, speaker: place.speakerTitle, tool: tool)
+        }
         if let waiting = session.waiting {
             AgentPromptCard(prompt: AgentPrompt(terminal: waiting.terminal, detail: waiting.detail, asker: place.asker), model: model)
         }
@@ -157,22 +161,19 @@ private struct UserBubble: View {
         VStack(alignment: .trailing, spacing: 3) {
             if !message.images.isEmpty {
                 HStack(spacing: 6) {
-                    Spacer(minLength: 60)
+                    Spacer(minLength: MessageCard.lead)
                     ForEach(message.images, id: \.self) { SentImage(path: $0) }
                 }
                 .opacity(pending == nil ? 1 : 0.7)
             }
             if !message.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 HStack {
-                    Spacer(minLength: 60)
-                    Text(message.text)
+                    Spacer(minLength: MessageCard.lead)
+                    Text(Self.inline(message.text))
                         .textSelection(.enabled)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .foregroundStyle(.white)
-                        .background(Color.accentColor, in: UnevenRoundedRectangle(
-                            topLeadingRadius: 12, bottomLeadingRadius: 12, bottomTrailingRadius: 4, topTrailingRadius: 12, style: .continuous,
-                        ))
+                        .padding(.horizontal, MessageCard.padding.width)
+                        .padding(.vertical, MessageCard.padding.height)
+                        .background(Color(nsColor: ReplyStyle.messageFill), in: .rect(cornerRadius: MessageCard.radius, style: .continuous))
                         .opacity(pending == nil ? 1 : 0.7)
                 }
             }
@@ -184,6 +185,11 @@ private struct UserBubble: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilityText(message))
+    }
+
+    /// The card AppKit draws for a sent message renders inline markdown too, so a message reads the same before and after it lands.
+    private static func inline(_ text: String) -> AttributedString {
+        (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(text)
     }
 
     private func accessibilityText(_ message: (text: String, images: [String])) -> String {
@@ -201,7 +207,7 @@ private struct PendingShell: View {
     var body: some View {
         VStack(alignment: .trailing, spacing: 3) {
             HStack {
-                Spacer(minLength: 60)
+                Spacer(minLength: MessageCard.lead)
                 ShellBubble(command: command.dropFirst().trimmingCharacters(in: .whitespaces)).opacity(0.7)
             }
             Text(isQueued ? "Queued until \(place.speaker) ends its turn" : "Sending to \(place.shell)")
@@ -238,23 +244,47 @@ private struct SentImage: View {
     }
 }
 
-/// A spinner and the time the turn has run, so the user sees that the agent works between replies.
+/// A spinner, what the turn runs now, and the time it has run, so the user sees what the agent does between replies.
 private struct ThinkingRow: View {
     let since: Date
     let speaker: String
+    /// Nil before the turn has run a tool.
+    let tool: ToolCall?
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             HStack(spacing: 6) {
                 ProgressView().controlSize(.mini)
-                Text("Thinking…")
+                if let tool {
+                    Image(systemName: tool.kind.symbol)
+                    Text(tool.title)
+                    if let subject = tool.subject { Text(subject).font(.callout.monospaced()).lineLimit(1).truncationMode(.middle) }
+                } else {
+                    Text("Thinking…")
+                }
                 Text(AgentBoard.age(from: since, to: context.date)).foregroundStyle(.secondary).monospacedDigit()
             }
             .font(.callout.weight(.medium))
             .foregroundStyle(.secondary)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(speaker) is thinking")
+            .accessibilityLabel(tool.map { "\(speaker) is running \($0.label)" } ?? "\(speaker) is thinking")
         }
+    }
+}
+
+/// The agent's name and the time its turn began, as `ReplyLayout` draws it over the rows AppKit draws.
+private struct TurnHeader: View {
+    let speaker: String
+    let date: Date?
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Text(speaker).fontWeight(.semibold).foregroundStyle(.secondary)
+            if let date { Text(" · \(date.formatted(date: .omitted, time: .shortened))").foregroundStyle(.tertiary) }
+        }
+        .font(.caption)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -279,15 +309,19 @@ struct ConversationRow: View {
     let entry: ConversationEntry
     let liveIsRunning: Bool?
     let expansion: RowExpansion
+    var speaker = "Claude Code"
 
     var body: some View {
         switch entry.item {
-        case let .user(text, _):
-            UserBubble(text: text).contextMenu { copy(text) }
+        case let .user(text, date):
+            UserBubble(text: text).contextMenu { copy(text) }.modifier(HoverActions(text: text, date: date))
         case .reply, .tools:
             EmptyView()
         case let .subagent(run):
-            SubagentRunRow(run: run, liveIsRunning: liveIsRunning, isExpanded: expansion.binding(for: entry.id))
+            VStack(alignment: .leading, spacing: ReplyLayout.headerGap) {
+                if entry.opensTurn { TurnHeader(speaker: speaker, date: run.started) }
+                SubagentRunRow(run: run, liveIsRunning: liveIsRunning, isExpanded: expansion.binding(for: entry.id))
+            }
         case let .shell(command, output, _):
             ShellRow(command: command, output: output, isExpanded: expansion.binding(for: entry.id))
         case .compacted:
@@ -297,10 +331,7 @@ struct ConversationRow: View {
 
     /// A message copies as the text the user wrote.
     private func copy(_ text: String) -> some View {
-        Button("Copy Message") {
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(text, forType: .string)
-        }
+        Button("Copy Message") { HoverActions.copy(text) }
     }
 }
 

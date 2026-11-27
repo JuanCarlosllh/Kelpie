@@ -36,6 +36,11 @@ public final class GitHubPullRequests: PullRequestFinding {
         return await reply.activity(timedBy: runs, emoji: emoji(of: reply.activity.comments))
     }
 
+    public func items(_ numbers: [GitHubNumber]) async throws(PullRequestError) -> [GitHubNumber: GitHubItem] {
+        guard !numbers.isEmpty else { return [:] }
+        return try await GitHubItemResponse.decode(gh(GitHubItemQuery.arguments(numbers), acceptsPartialReply: true), numbers: numbers)
+    }
+
     /// Only the names the comments use, so the activity stays small. Without the table the shortcodes stay as typed.
     private func emoji(of comments: [PullRequestComment]) async -> [String: String] {
         let names = comments.reduce(into: Set<String>()) { $0.formUnion(GitHubEmoji.shortcodes(in: $1.body)) }

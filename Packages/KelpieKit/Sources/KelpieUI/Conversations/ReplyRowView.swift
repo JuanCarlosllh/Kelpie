@@ -8,6 +8,8 @@ protocol ReplyRowHost: AnyObject {
     func toggleRow(_ id: String)
     /// Only one text holds a selection, as in a single text view.
     func selectionBegan(in view: ReplyTextView)
+    /// The details of an issue that a chip's card shows, or nil when Jira cannot answer.
+    func jiraDetails(of key: JiraIssueKey) async -> IssueDetails?
 }
 
 /// A drag that starts on the conversation selects text or does nothing. It never moves the window.
@@ -28,12 +30,24 @@ final class ReplyRowView: FlippedView {
     private(set) var layout: ReplyLayout?
     private var id = ""
     private var copied: String?
+    private var date: Date?
     private var attached: [Int: NSView] = [:]
+    private var hoverBar: HoverBar?
+    /// False for the row inside a message card, whose own row shows the bar.
+    var showsHoverBar = true
 
     /// `copied` is what Copy Message copies: a reply's markdown, so lists and code survive a paste. Nil offers no copy.
-    func show(_ layout: ReplyLayout, id: String, copied: String?) {
+    func show(_ layout: ReplyLayout, id: String, copied: String?, date: Date? = nil) {
         self.id = id
         self.copied = copied
+        self.date = date
+        let offersCopy = copied != nil && showsHoverBar
+        if offersCopy != isAccessibilityElement() {
+            setAccessibilityElement(offersCopy)
+            setAccessibilityRole(offersCopy ? .group : nil)
+            setAccessibilityLabel(offersCopy ? "Message" : nil)
+            setAccessibilityCustomActions(offersCopy ? [NSAccessibilityCustomAction(name: "Copy", target: self, selector: #selector(copyAction))] : [])
+        }
         guard layout !== self.layout else { return }
         clear()
         self.layout = layout
@@ -43,6 +57,28 @@ final class ReplyRowView: FlippedView {
         layout = nil
         attached.values.forEach { $0.removeFromSuperview() }
         attached = [:]
+        hoverBar?.removeFromSuperview()
+        hoverBar = nil
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if showsHoverBar, !trackingAreas.contains(where: { $0.owner === self }) {
+            addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self))
+        }
+    }
+
+    override func mouseEntered(with _: NSEvent) {
+        guard showsHoverBar, copied != nil, hoverBar == nil else { return }
+        let bar = HoverBar(time: date?.formatted(date: .omitted, time: .shortened)) { [weak self] in self?.copyMessage() }
+        bar.setFrameOrigin(NSPoint(x: bounds.maxX - bar.frame.width, y: 0))
+        addSubview(bar)
+        hoverBar = bar
+    }
+
+    override func mouseExited(with _: NSEvent) {
+        hoverBar?.removeFromSuperview()
+        hoverBar = nil
     }
 
     /// Adds the parts that reach into `shown` and takes away those outside `kept`, both measured from the row's top.
@@ -75,12 +111,21 @@ final class ReplyRowView: FlippedView {
         case let .box(box):
             let boxView = box.view(width: width)
             boxView.pageDelegate = self
+            boxView.toggleFold = { [weak self] in
+                guard let self else { return }
+                host?.toggleRow("\(id)#\(box.segment)")
+            }
             view = boxView
-        case let .bubble(bubble):
-            let bubbleView = bubble.view()
-            bubbleView.delegate = self
-            leading = bubble.frame.minX
-            view = bubbleView
+        case let .message(card):
+            let cardView = card.view()
+            cardView.content.host = host
+            cardView.content.show(card.content, id: id, copied: copied)
+            cardView.toggleFold = { [weak self] in
+                guard let self else { return }
+                host?.toggleRow(id)
+            }
+            leading = card.frame.minX
+            view = cardView
         case let .tools(tools):
             let toolsView = tools.view(width: width)
             toolsView.toggle = { [weak self] in
@@ -88,6 +133,10 @@ final class ReplyRowView: FlippedView {
                 host?.toggleRow(id)
             }
             view = toolsView
+        case let .callout(box):
+            let calloutView = box.view(width: width)
+            calloutView.pageDelegate = self
+            view = calloutView
         }
         view.setFrameOrigin(NSPoint(x: leading, y: top))
         addSubview(view)
@@ -110,6 +159,11 @@ final class ReplyRowView: FlippedView {
     @objc private func copyMessage() {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(copied ?? "", forType: .string)
+    }
+
+    @objc private func copyAction() -> Bool {
+        copyMessage()
+        return true
     }
 }
 
@@ -138,11 +192,51 @@ final class ReplyTextView: NSTextView {
         return NSRect(x: columns.minX, y: 0, width: columns.width, height: bounds.height).intersection(bounds)
     }
 
-    override func becomeFirstResponder() -> Bool {
+    /// The row this page belongs to. A page inside a message card answers to the card's own row.
+    var row: ReplyRowView? {
         var view = superview
         while let current = view, !(current is ReplyRowView) { view = current.superview }
-        (view as? ReplyRowView)?.host?.selectionBegan(in: self)
+        return view as? ReplyRowView
+    }
+
+    override func becomeFirstResponder() -> Bool {
+        row?.host?.selectionBegan(in: self)
         return super.becomeFirstResponder()
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if !trackingAreas.contains(where: { $0.owner === self && $0.options.contains(.mouseMoved) }) {
+            addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self))
+        }
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        super.mouseMoved(with: event)
+        ChipCards.shared.pointer(at: chipCard(at: convert(event.locationInWindow, from: nil)), in: self)
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        super.mouseExited(with: event)
+        ChipCards.shared.pointer(at: nil, in: self)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        ChipCards.shared.close()
+        super.mouseDown(with: event)
+    }
+
+    /// The card of the chip under the point, and where the chip is, in this page's coordinates.
+    private func chipCard(at point: NSPoint) -> (card: ReplyCard, rect: NSRect)? {
+        guard let layout = layoutManager, let container = textContainer, let storage = textStorage, storage.length > 0 else { return nil }
+        let inner = NSPoint(x: point.x - textContainerOrigin.x, y: point.y - textContainerOrigin.y)
+        let glyph = layout.glyphIndex(for: inner, in: container)
+        guard layout.boundingRect(forGlyphRange: NSRange(location: glyph, length: 1), in: container).contains(inner) else { return nil }
+        var range = NSRange()
+        let index = layout.characterIndexForGlyph(at: glyph)
+        guard index < storage.length, let card = (storage.attribute(.replyChip, at: index, effectiveRange: &range) as? ReplyChip)?.card else { return nil }
+        let glyphs = layout.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
+        return (card, layout.boundingRect(forGlyphRange: glyphs, in: container).offsetBy(dx: textContainerOrigin.x, dy: textContainerOrigin.y))
     }
 
     override func resignFirstResponder() -> Bool {
@@ -186,6 +280,8 @@ final class ReplyBoxView: FlippedView, PagedPart {
     private let pages: PageSet
     private let top: CGFloat
     private var copyButton: NSButton?
+    private let band = CALayer()
+    var toggleFold: () -> Void = {}
 
     init(box: ReplyBox, width: CGFloat) {
         self.box = box
@@ -196,12 +292,21 @@ final class ReplyBoxView: FlippedView, PagedPart {
         layer?.cornerRadius = 8
         layer?.cornerCurve = .continuous
         layer?.borderWidth = 1
+        if let header = box.headerBand {
+            layer?.masksToBounds = true
+            band.frame = NSRect(x: 0, y: 0, width: width, height: header)
+            layer?.addSublayer(band)
+        }
         let inset = 2 * ReplyStyle.boxPadding
         content.frame = NSRect(x: 0, y: top, width: box.text.size.width + inset, height: box.text.size.height + inset)
-        if content.frame.width <= width {
+        if content.frame.width <= width, box.fold?.isOpen != false {
             addSubview(content)
         } else {
-            let scroll = SidewaysScrollView(frame: NSRect(x: 0, y: top, width: width, height: content.frame.height))
+            let scroll = SidewaysScrollView(frame: NSRect(x: 0, y: top, width: width, height: box.visibleHeight))
+            if box.fold?.isOpen == false {
+                scroll.wantsLayer = true
+                scroll.layer?.mask = FoldFade.mask(for: NSRect(x: 0, y: 0, width: width, height: box.visibleHeight))
+            }
             scroll.drawsBackground = false
             scroll.hasHorizontalScroller = true
             scroll.scrollerStyle = .overlay
@@ -211,6 +316,12 @@ final class ReplyBoxView: FlippedView, PagedPart {
             addSubview(scroll)
         }
         if let title = box.title { addHeader(title) }
+        if let fold = box.fold {
+            let title = fold.isOpen ? "Show fewer lines" : "Show all \(fold.lines) lines"
+            let button = FoldFade.button(title, target: self, action: #selector(foldCode))
+            button.setFrameOrigin(NSPoint(x: ReplyStyle.boxPadding - 2, y: top + box.visibleHeight + 1))
+            addSubview(button)
+        }
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
     }
@@ -232,6 +343,7 @@ final class ReplyBoxView: FlippedView, PagedPart {
     override func updateLayer() {
         layer?.backgroundColor = (box.title == nil ? ReplyStyle.tableBoxFill : ReplyStyle.codeBoxFill).cgColor
         layer?.borderColor = ReplyStyle.boxBorder.cgColor
+        band.backgroundColor = ReplyStyle.tableHeaderFill.cgColor
     }
 
     func reveal(_ shown: ClosedRange<CGFloat>, keeping kept: ClosedRange<CGFloat>) {
@@ -262,6 +374,10 @@ final class ReplyBoxView: FlippedView, PagedPart {
     private static func symbol(_ name: String) -> NSImage {
         let image = NSImage(systemSymbolName: name, accessibilityDescription: nil) ?? NSImage()
         return image.withSymbolConfiguration(.init(pointSize: 11, weight: .regular)) ?? image
+    }
+
+    @objc private func foldCode() {
+        toggleFold()
     }
 
     @objc private func copyCode() {
