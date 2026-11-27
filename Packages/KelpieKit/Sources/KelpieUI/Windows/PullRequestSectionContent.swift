@@ -186,7 +186,8 @@ struct PullRequestSectionContent: Equatable {
 
     private static func row(_ thread: PullRequestThread) -> Row {
         let file = thread.path.split(separator: "/").last.map(String.init) ?? thread.path
-        var parts = [thread.line.map { "\(file):\($0)" } ?? file, thread.isByBot ? "Octo" : thread.author ?? "ghost"]
+        var parts = [thread.line.map { "\(file):\($0)" } ?? file, thread.author ?? "ghost"]
+        if thread.isByBot { parts.append("bot") }
         if thread.isOutdated { parts.append("outdated") }
         if thread.isFileLevel { parts.append("file") }
         return Row(id: thread.id, symbol: "text.bubble", text: parts.joined(separator: " · "), detail: thread.excerpt, tint: .orange, help: thread.path)

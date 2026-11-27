@@ -116,6 +116,7 @@ struct GitHubWireTests {
 
         #expect(Array(arguments.suffix(4)) == ["-f", "ids[]=PR_1", "-f", "ids[]=PR_2"])
         #expect(arguments.contains { $0.hasPrefix("query=") && $0.contains("reviewThreads(first: 100)") })
+        #expect(arguments.contains { $0.contains("comments(first: 1) { nodes { author { __typename login } } }") })
     }
 
     @Test func aRecordedResponseMapsEachAliasBackToItsBranch() throws {
@@ -220,11 +221,12 @@ struct GitHubWireTests {
     }
 
     @Test func threadsAreCountedByWhoOpenedThem() throws {
-        let thread = { (resolved: Bool, login: String?) in
-            let author = login.map { #"{"login":"\#($0)"}"# } ?? "null"
+        let thread = { (resolved: Bool, login: String?, type: String) in
+            let author = login.map { #"{"__typename":"\#(type)","login":"\#($0)"}"# } ?? "null"
             return #"{"isResolved":\#(resolved),"comments":{"nodes":[{"author":\#(author)}]}}"#
         }
-        let threads = [thread(false, "octo-reviewer"), thread(false, "alice"), thread(false, nil), thread(true, "octo-reviewer")]
+        let bot = thread(false, "octo-reviewer", "Bot")
+        let threads = [bot, thread(false, "alice", "User"), thread(false, nil, "User"), thread(true, "octo-reviewer", "Bot")]
         let response = #"{"data":{"nodes":[{"id":"PR_1","reviewThreads":{"nodes":[\#(threads.joined(separator: ","))]}},"#
             + #"{"id":"PR_2","reviewThreads":{"nodes":[]}},null]}}"#
 
@@ -232,6 +234,20 @@ struct GitHubWireTests {
 
         #expect(tallies["PR_1"] == ReviewThreadTally(unresolved: 3, unresolvedByBots: 1))
         #expect(tallies["PR_2"] == ReviewThreadTally(unresolved: 0, unresolvedByBots: 0))
+    }
+
+    @Test(arguments: [
+        (#"{"__typename":"Bot","login":"octo-reviewer"}"#, 1),
+        (#"{"__typename":"User","login":"octo-reviewer"}"#, 0),
+        (#"{"__typename":"User","login":"svc-release-bot"}"#, 1),
+        (#"{"__typename":"Mannequin","login":"alice"}"#, 0),
+        (#"{"login":"octo-reviewer"}"#, 0),
+    ])
+    func aThreadIsABotsByItsAccountTypeOrItsLogin(author: String, byBots: Int) throws {
+        let thread = #"{"isResolved":false,"comments":{"nodes":[{"author":\#(author)}]}}"#
+        let response = #"{"data":{"nodes":[{"id":"PR_1","reviewThreads":{"nodes":[\#(thread)]}}]}}"#
+
+        #expect(try PullRequestResponse.threads(response)["PR_1"] == ReviewThreadTally(unresolved: 1, unresolvedByBots: byBots))
     }
 
     @Test(arguments: [(Int32(127), PullRequestError.ghMissing), (4, .notAuthenticated), (1, .failed), (2, .failed)])

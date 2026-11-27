@@ -39,7 +39,8 @@ struct PullRequestCardContentTests {
 
     /// Threads are only read for blocked pull requests, so unknown must not read as none.
     @Test(arguments: [
-        (ReviewThreadTally?.some(ReviewThreadTally(unresolved: 3, unresolvedByBots: 1)), "3 unresolved comments, 1 by Octo"),
+        (ReviewThreadTally?.some(ReviewThreadTally(unresolved: 3, unresolvedByBots: 1)), "3 unresolved comments, 1 by a bot"),
+        (ReviewThreadTally(unresolved: 4, unresolvedByBots: 2), "4 unresolved comments, 2 by bots"),
         (ReviewThreadTally(unresolved: 1, unresolvedByBots: 0), "1 unresolved comment"),
         (ReviewThreadTally(unresolved: 0, unresolvedByBots: 0), nil),
         (nil, nil),

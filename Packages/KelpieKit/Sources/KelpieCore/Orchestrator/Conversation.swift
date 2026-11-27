@@ -72,13 +72,21 @@ public enum Conversation {
     }
 
     /// A wake-up, a caveat or a reminder is the harness's, not the user's. A typed slash command is the user's.
+    /// So is a long paste, which Claude Code wraps in a `pasted_content` tag, and every long message from Kelpie's input arrives as one.
     static func userText(_ raw: String?) -> String? {
         guard let raw = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else { return nil }
+        guard !raw.hasPrefix("<pasted_content") else { return withoutPasteTags(raw) }
         if let name = tag("command-name", in: raw) {
             let arguments = tag("command-args", in: raw) ?? ""
             return arguments.isEmpty ? name : "\(name) \(arguments)"
         }
-        return raw.hasPrefix("<") ? nil : raw
+        return raw.hasPrefix("<") ? nil : withoutPasteTags(raw)
+    }
+
+    private static func withoutPasteTags(_ text: String) -> String? {
+        let pasted = text.replacing(/<pasted_content[^>\n]*>\n?/, with: "").replacing(/\n?<\/pasted_content[^>\n]*>/, with: "")
+        let trimmed = pasted.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
     }
 
     /// The call a running turn works on: the last of a tool group that closes the conversation. Nil once a reply or a message follows.

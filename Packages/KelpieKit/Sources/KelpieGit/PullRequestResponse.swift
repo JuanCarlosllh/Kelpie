@@ -25,7 +25,7 @@ enum PullRequestResponse {
         guard let nodes = envelope.data?.nodes else { throw .failed }
         return nodes.compactMap(\.self).reduce(into: [:]) { tallies, node in
             let open = node.reviewThreads.nodes.filter { !$0.isResolved }
-            let byBots = open.filter { $0.comments.nodes.first?.author?.login == PullRequestQuery.botLogin }
+            let byBots = open.filter { $0.comments.nodes.first?.author?.isBot == true }
             tallies[node.id] = ReviewThreadTally(unresolved: open.count, unresolvedByBots: byBots.count)
         }
     }
@@ -208,9 +208,23 @@ private struct ReviewThread: Decodable {
 }
 
 private struct ThreadComment: Decodable {
-    let author: Login?
+    let author: ThreadAuthor?
 }
 
 struct Login: Decodable {
     let login: String
+}
+
+struct ThreadAuthor: Decodable {
+    let typename: String?
+    let login: String
+
+    enum CodingKeys: String, CodingKey {
+        case typename = "__typename"
+        case login
+    }
+
+    var isBot: Bool {
+        PullRequestComment.isBot(type: typename, login: login)
+    }
 }
