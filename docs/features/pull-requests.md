@@ -7,6 +7,6 @@ The inspector's Pull Request section shows the pull request of the selected spac
 ## Gotchas
 
 - The pull request card is a child `NSPanel` that cannot become key, so the terminal keeps the keys while it shows. SwiftUI hover may not fire in a window that is never key, so the panel tracks the pointer with an `.activeAlways` tracking area. Mouse moves sent with lldb do not drive tracking areas, so check the glyph hover by hand.
-- `GitProcess.run` stops waiting for the exit when its task is cancelled and returns status -1, which reads as "gh failed". A request that a later `sync()` could cancel must run in a task of its own, as `PullRequestTasks.requestActivity` does.
+- `ToolProcess.run` stops waiting for the exit when its task is cancelled and returns status -1, which reads as "gh failed". A request that a later `sync()` could cancel must run in a task of its own, as `PullRequestTasks.requestActivity` does.
 - gh exits 1 when GitHub answers with `errors` beside its `data`. The activity query reads stdout anyway, and the sidebar query treats it as a failure.
 - Pass `gh api` variables with `-f`. `-F` reads `@file` and turns `123` or `true` into other types, so a branch name would change type. gh exits 4 when signed out.

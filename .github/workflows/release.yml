@@ -63,7 +63,7 @@ jobs:
 
       - run: make bootstrap
 
-      - run: make release VERSION="$VERSION" BUILD_NUMBER="$BUILD_NUMBER"
+      - run: make release VERSION="$VERSION" BUILD_NUMBER="$BUILD_NUMBER" UPDATE_REPOSITORY="$GITHUB_REPOSITORY"
 
       - name: Package
         run: ditto -c -k --keepParent build/Release/Build/Products/Release/Kelpie.app "Kelpie-$VERSION-arm64.zip"

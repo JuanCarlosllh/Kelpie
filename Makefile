@@ -54,6 +54,7 @@ stop:
 release: generate
 	set -o pipefail; xcodebuild -project Kelpie.xcodeproj -scheme Kelpie -configuration Release ARCHS=arm64 $(SIGN) \
 		$(if $(VERSION),MARKETING_VERSION=$(VERSION)) $(if $(BUILD_NUMBER),CURRENT_PROJECT_VERSION=$(BUILD_NUMBER)) \
+		$(if $(UPDATE_REPOSITORY),KELPIE_UPDATE_REPOSITORY=$(UPDATE_REPOSITORY)) \
 		-derivedDataPath $(RELEASE) -clonedSourcePackagesDirPath $(DERIVED)/SourcePackages \
 		-destination 'platform=macOS,arch=arm64' build | xcbeautify --quiet
 

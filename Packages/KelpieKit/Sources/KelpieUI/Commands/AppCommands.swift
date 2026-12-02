@@ -20,6 +20,7 @@ public enum AppCommands {
         registerBrowser(in: registry, window: window)
         registerExtensions(in: registry, window: window)
         registerClaudeUsage(in: registry, window: window)
+        registerUpdates(in: registry, window: window)
         registerControlPanel(in: registry, window: window)
         registerOrchestrator(in: registry, window: window, settings: settings)
         registerSettings(in: registry, settings: settings)

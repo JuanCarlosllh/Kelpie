@@ -223,7 +223,7 @@ public final class GitChanges: ChangeReading {
     }
 
     /// Takes `-C <folder>` first, so the subcommand is the third argument.
-    func git(_ arguments: [String], index: String? = nil, input: Data? = nil, options: [String] = pinned) async throws(ChangeError) -> GitResult {
+    func git(_ arguments: [String], index: String? = nil, input: Data? = nil, options: [String] = pinned) async throws(ChangeError) -> ToolResult {
         var variables = await environment()
         for name in GitWorktrees.redirects {
             variables[name] = nil
@@ -231,9 +231,9 @@ public final class GitChanges: ChangeReading {
         variables["GIT_INDEX_FILE"] = index
         variables["GIT_TERMINAL_PROMPT"] = "0"
         let command = arguments[2]
-        let result: GitResult
+        let result: ToolResult
         do {
-            result = try await GitProcess.run(options + arguments, environment: variables, timeout: Self.timeout, input: input)
+            result = try await ToolProcess.run(options + arguments, tool: "git", environment: variables, timeout: Self.timeout, input: input)
         } catch {
             Log.git.error("git \(command, privacy: .public) did not start: \(String(describing: error), privacy: .private)")
             throw .failed

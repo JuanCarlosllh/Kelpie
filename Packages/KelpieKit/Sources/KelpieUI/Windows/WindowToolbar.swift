@@ -9,12 +9,14 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
     static let claudeUsage = NSToolbarItem.Identifier("dev.kelpie.claude.usage")
     static let waiting = NSToolbarItem.Identifier("dev.kelpie.waiting")
     static let branchReview = NSToolbarItem.Identifier("dev.kelpie.branch.review")
+    static let update = NSToolbarItem.Identifier("dev.kelpie.update")
 
     var toggleSidebar: () -> Void = {}
     var toggleInspector: () -> Void = {}
     var selectInspectorSection: (InspectorSection) -> Void = { _ in }
     var takeStep: (HistoryStep) -> Void = { _ in }
     var reviewBranch: () -> Void = {}
+    var restartToUpdate: () -> Void = {}
     /// Kept here because the first sync shows the history before AppKit asks for the group.
     let back = WindowToolbar.item(for: .back)
     let forward = WindowToolbar.item(for: .forward)
@@ -22,6 +24,7 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
     let usage = WindowToolbar.usageItem()
     let waitingBadge = WindowToolbar.waitingItem()
     let branchReviewButton = WindowToolbar.branchReviewItem()
+    let updateButton = WindowToolbar.updateItem()
     private var canGoBack = false
     private var canGoForward = false
     private var canReviewBranch = false
@@ -35,6 +38,8 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
         }
         branchReviewButton.target = self
         branchReviewButton.action = #selector(branchReviewClicked)
+        updateButton.target = self
+        updateButton.action = #selector(updateClicked)
         sections.target = self
         sections.action = #selector(sectionClicked)
         showInspector(nil)
@@ -71,7 +76,7 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
     /// AppKit keeps one item after the inspector separator while the inspector is hidden, so Review Branch sits before it.
     func toolbarDefaultItemIdentifiers(_: NSToolbar) -> [NSToolbarItem.Identifier] {
         [
-            Self.sidebarToggle, .sidebarTrackingSeparator, Self.history, .flexibleSpace, Self.waiting, Self.claudeUsage,
+            Self.sidebarToggle, .sidebarTrackingSeparator, Self.history, .flexibleSpace, Self.update, Self.waiting, Self.claudeUsage,
             .space, Self.branchReview, .inspectorTrackingSeparator, .flexibleSpace, Self.inspectorSections,
         ]
     }
@@ -88,6 +93,7 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
         case Self.claudeUsage: usage
         case Self.waiting: waitingBadge
         case Self.branchReview: branchReviewButton
+        case Self.update: updateButton
         default: nil
         }
     }
@@ -151,6 +157,24 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
         waitingBadge.isHidden = count == 0 || waitingBadge.view == nil
     }
 
+    /// Shown only while a downloaded update waits, and kept after the others when the toolbar runs short of room.
+    private static func updateItem() -> NSToolbarItem {
+        let item = NSToolbarItem(itemIdentifier: update)
+        item.label = CommandDescriptor.restartToUpdate.title
+        item.title = CommandDescriptor.restartToUpdate.title
+        item.image = NSImage(systemSymbolName: "arrow.down.circle", accessibilityDescription: CommandDescriptor.restartToUpdate.title)
+        item.style = .prominent
+        item.isBordered = true
+        item.visibilityPriority = .high
+        item.isHidden = true
+        return item
+    }
+
+    func showUpdate(_ version: SemanticVersion?) {
+        updateButton.isHidden = version == nil
+        updateButton.toolTip = version.map { "Restart into Kelpie \($0). Terminals keep running." }
+    }
+
     private static func branchReviewItem() -> NSToolbarItem {
         let item = NSToolbarItem(itemIdentifier: branchReview)
         item.label = "Review Branch"
@@ -196,6 +220,10 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
 
     @objc private func branchReviewClicked() {
         reviewBranch()
+    }
+
+    @objc private func updateClicked() {
+        restartToUpdate()
     }
 
     @objc private func historyClicked(_ sender: NSToolbarItem) {

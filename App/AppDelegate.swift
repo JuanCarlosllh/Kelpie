@@ -9,6 +9,7 @@ import KelpieStore
 import KelpieTerminal
 import KelpieThemes
 import KelpieUI
+import KelpieUpdate
 import KelpieUsage
 
 @MainActor
@@ -135,6 +136,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             server = startControlServer()
             await window.refreshWorktrees()
             window.startPullRequestPolling()
+            startUpdates()
         }
     }
 
@@ -283,5 +285,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #else
             .release
         #endif
+    }
+}
+
+extension AppDelegate {
+    private func startUpdates() {
+        switch UpdateInstallation.current(.main) {
+        case let .success(installation) where Self.variant == .release:
+            window.startUpdates(GitHubReleases(installation), installer: HelperInstaller(installation), current: installation.version) { [settings] in
+                UpdateRefresh.isAutomatic(settings.model.values)
+            }
+        case .success:
+            window.updatesUnavailable(.unavailable("a debug build does not update itself"))
+        case let .failure(error):
+            Log.update.info("no automatic updates: \(error.description, privacy: .public)")
+            window.updatesUnavailable(error)
+        }
     }
 }

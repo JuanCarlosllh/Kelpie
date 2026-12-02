@@ -22,6 +22,7 @@ struct Kelpie: ParsableCommand {
             Projects.self,
             Wait.self,
             Hook.self,
+            UpdateInstall.self,
         ],
     )
 }

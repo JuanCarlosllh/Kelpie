@@ -138,7 +138,7 @@ struct GitWorktreesTests {
     }
 
     @Test func aHungGitIsStoppedSoARefreshCannotHangForever() async throws {
-        let result = try await GitProcess.run(["-c", "alias.nap=!exec sleep 1", "nap"], environment: Self.isolated, timeout: .milliseconds(100))
+        let result = try await ToolProcess.run(["-c", "alias.nap=!exec sleep 1", "nap"], tool: "git", environment: Self.isolated, timeout: .milliseconds(100))
 
         #expect(result.timedOut)
     }

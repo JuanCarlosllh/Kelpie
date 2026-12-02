@@ -31,7 +31,7 @@ targets:
         buildPhase: resources
     dependencies:
       - package: KelpieKit
-        products: [KelpieCore, KelpieControl, KelpieUI, KelpieTerminal, KelpieStore, KelpieGit, KelpieJira, KelpieUsage, KelpieSession, KelpieAgents, KelpieThemes]
+        products: [KelpieCore, KelpieControl, KelpieUI, KelpieTerminal, KelpieStore, KelpieGit, KelpieJira, KelpieUsage, KelpieSession, KelpieAgents, KelpieThemes, KelpieUpdate]
     postBuildScripts:
       - name: Embed kelpie-session
         script: scripts/embed-session.sh "$TARGET_BUILD_DIR/$EXECUTABLE_FOLDER_PATH"
@@ -53,6 +53,7 @@ targets:
         ENABLE_HARDENED_RUNTIME: YES
         CODE_SIGN_STYLE: Manual
         KELPIE_SIGN_IDENTITY: "-"
+        KELPIE_UPDATE_REPOSITORY: ""
         CODE_SIGN_IDENTITY: $(KELPIE_SIGN_IDENTITY)
         DEVELOPMENT_TEAM: ""
       configs:
