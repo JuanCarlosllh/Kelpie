@@ -10,7 +10,8 @@ make ghostty     build GhosttyKit from the commit and Zig in ghostty.pin, once p
 make test        swift test on Packages/KelpieKit, no app needed; FILTER=regex runs only the matching suites and tests
 make run         build, launch this checkout's app, return once it answers; prints the ping JSON; in front from a terminal, else in the background
 make stop        quit this checkout's app: app.quit, then TERM, then KILL; the session hosts and their programs keep running
-make install     build the Release configuration in build/Release and copy it to /Applications/Kelpie.app; it keeps its own state, apart from the debug app
+make release     build the Release configuration in build/Release; VERSION and BUILD_NUMBER override the ones in project.yml
+make install     make release, then copy it to /Applications/Kelpie.app; it keeps its own state, apart from the debug app
 make smoke       end to end on a copy of the app with its own socket: the window, real terminals, projects, text reads, exit codes, relaunch, quit
 make lint        swiftformat --lint and swiftlint --strict
 make format      apply swiftformat
@@ -19,6 +20,8 @@ make clean       stop, end this checkout's session hosts, then delete build/, th
 ```
 
 `Kelpie.xcodeproj` is generated from `project.yml` by XcodeGen and is gitignored. Edit `project.yml`, never the project.
+
+Each push to main that changes more than the root Markdown files or `docs/` runs `.github/workflows/release.yml`. It tags `vX.Y.Z` and publishes a zipped arm64 app as a GitHub release. `scripts/next-version.sh` picks the version from the commits since the last tag: `:boom:` bumps major, `:sparkles:` bumps minor, anything else bumps patch. Tags hold the version, so `MARKETING_VERSION` in `project.yml` only seeds the first release.
 
 The user runs Kelpie from this checkout. `make run` stops that app before it launches the new build, `make stop` and `make clean` stop it, and `scripts/end-sessions.sh` ends its sessions, so ask before you run them. Terminals get empty `KELPIE_*` variables, and an empty `KELPIE_SESSIONS` falls back to the folder of the checkout, so `end-sessions.sh` in a Kelpie terminal ends this agent too. `make smoke` runs a copy on its own socket and leaves the user's app alone.
 
