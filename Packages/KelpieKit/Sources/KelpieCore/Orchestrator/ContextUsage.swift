@@ -5,6 +5,10 @@ public struct ContextUsage: Equatable, Sendable {
     public static let standardWindow = 200_000
     public static let extendedWindow = 1_000_000
     public static let historyLimit = 240
+    /// The models before Opus 4.6 and Sonnet 4.6, which hold 1M tokens only when launched with `[1m]`.
+    static let standardModels = [
+        "claude-3", "claude-opus-4-2", "claude-sonnet-4-2", "claude-opus-4-1", "claude-opus-4-5", "claude-sonnet-4-5", "claude-haiku-4-5",
+    ]
 
     /// Nil once a compaction ended the context that the last reply measured, until the next reply.
     public let parts: ContextParts?
@@ -24,8 +28,13 @@ public struct ContextUsage: Equatable, Sendable {
         self.model = model
         self.lastCompaction = lastCompaction
         self.history = history
-        let extended = launchOptions.contains { $0.contains("[1m]") } || self.peak > Self.standardWindow
+        let extended = launchOptions.contains { $0.contains("[1m]") } || self.peak > Self.standardWindow || Self.holdsMillion(model)
         window = extended ? Self.extendedWindow : Self.standardWindow
+    }
+
+    static func holdsMillion(_ model: String?) -> Bool {
+        guard let model, model.hasPrefix("claude-") else { return false }
+        return !standardModels.contains { model.hasPrefix($0) }
     }
 
     public func launched(with options: [String]) -> ContextUsage {

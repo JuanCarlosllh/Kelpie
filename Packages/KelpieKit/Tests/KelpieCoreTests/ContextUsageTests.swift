@@ -3,7 +3,26 @@ import KelpieCore
 import Testing
 
 struct ContextUsageTests {
-    @Test func theWindowIsTheStandardOneUnlessTheLaunchOrTheContextSaysMore() {
+    @Test(arguments: ["claude-opus-5-5", "claude-sonnet-4-6", "claude-haiku-5-5", "claude-fable-5-2", "claude-opus-6"])
+    func aCurrentModelHoldsAMillionTokensFromItsFirstReply(model: String) {
+        #expect(ContextUsage(parts: ContextParts(new: 150_000), peak: 0, model: model).window == ContextUsage.extendedWindow)
+    }
+
+    @Test(arguments: [
+        "claude-haiku-4-5-20251001",
+        "claude-sonnet-4-5-20250929",
+        "claude-opus-4-5-20251101",
+        "claude-sonnet-4-20250514",
+        "claude-3-7-sonnet-20250219"
+    ])
+    func anOlderModelHoldsTheStandardWindowUntilTheLaunchOrTheContextSaysMore(model: String) {
+        #expect(ContextUsage(parts: ContextParts(new: 150_000), peak: 0, model: model).window == ContextUsage.standardWindow)
+        #expect(ContextUsage(parts: ContextParts(new: 150_000), peak: 0, model: model, launchOptions: ["--model", "sonnet[1m]"]).window == ContextUsage
+            .extendedWindow)
+        #expect(ContextUsage(parts: ContextParts(new: 210_000), peak: 0, model: model).window == ContextUsage.extendedWindow)
+    }
+
+    @Test func withoutAReplyTheWindowIsTheStandardOneUnlessTheLaunchOrTheContextSaysMore() {
         #expect(ContextUsage(parts: ContextParts(new: 150_000), peak: 0).window == ContextUsage.standardWindow)
         #expect(ContextUsage(parts: ContextParts(new: 150_000), peak: 0, launchOptions: ["--model", "opus[1m]"]).window == ContextUsage.extendedWindow)
         #expect(ContextUsage(parts: ContextParts(new: 210_000), peak: 0).window == ContextUsage.extendedWindow)
@@ -54,15 +73,15 @@ struct ContextReadTests {
         #expect(usage?.tokens == 30904)
         #expect(usage?.parts == ContextParts(cached: 30000, new: 4, output: 900))
         #expect(usage?.model == "claude-opus-5-5")
-        #expect(usage?.window == ContextUsage.standardWindow)
+        #expect(usage?.window == ContextUsage.extendedWindow)
         #expect(context([#"{"type":"user","message":{"role":"user","content":"Hi"}}"#]) == nil)
     }
 
     @Test func subagentsAndSyntheticRepliesDoNotMeasureTheContext() {
-        let main = ContextLines.reply("m1", input: 4, cached: 50000, output: 100)
+        let main = ContextLines.reply("m1", model: "claude-sonnet-4-5-20250929", input: 4, cached: 50000, output: 100)
         let usage = context([
             main,
-            ContextLines.reply("s1", input: 1, cached: 900_000, output: 1, sidechain: true),
+            ContextLines.reply("s1", model: "claude-sonnet-4-5-20250929", input: 1, cached: 900_000, output: 1, sidechain: true),
             ContextLines.reply("m2", model: "<synthetic>", input: 0, output: 0),
         ])
 
@@ -71,10 +90,12 @@ struct ContextReadTests {
     }
 
     @Test func aCompactionForgetsTheCountUntilTheNextReplyButRemembersTheWindow() {
-        let before = ContextLines.reply("m1", input: 4, cached: 240_000, output: 100)
+        let before = ContextLines.reply("m1", model: "claude-sonnet-4-5-20250929", input: 4, cached: 240_000, output: 100)
 
         #expect(context([before, ContextLines.boundary(before: 249_857)])?.isCompacted == true)
-        let after = context([before, ContextLines.boundary(before: 249_857), ContextLines.reply("m2", input: 4, cached: 30000, output: 100)])
+        let after = context([
+            before, ContextLines.boundary(before: 249_857), ContextLines.reply("m2", model: "claude-sonnet-4-5-20250929", input: 4, cached: 30000, output: 100),
+        ])
         #expect(after?.tokens == 30104)
         #expect(after?.window == ContextUsage.extendedWindow)
     }
