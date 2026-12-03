@@ -87,7 +87,7 @@ public final class GitHubPullRequests: PullRequestFinding {
         return result.output
     }
 
-    private func run(_ tool: String, _ arguments: [String]) async throws(PullRequestError) -> GitResult {
+    private func run(_ tool: String, _ arguments: [String]) async throws(PullRequestError) -> ToolResult {
         var variables = await environment()
         for name in Self.redirects {
             variables[name] = nil
@@ -95,9 +95,9 @@ public final class GitHubPullRequests: PullRequestFinding {
         variables["GIT_TERMINAL_PROMPT"] = "0"
         variables["GH_PROMPT_DISABLED"] = "1"
         variables["GH_NO_UPDATE_NOTIFIER"] = "1"
-        let result: GitResult
+        let result: ToolResult
         do {
-            result = try await GitProcess.run(arguments, tool: tool, environment: variables, timeout: Self.timeout)
+            result = try await ToolProcess.run(arguments, tool: tool, environment: variables, timeout: Self.timeout)
         } catch {
             Log.git.error("\(tool, privacy: .public) did not start: \(String(describing: error), privacy: .private)")
             throw .failed

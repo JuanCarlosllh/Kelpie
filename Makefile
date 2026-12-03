@@ -18,7 +18,7 @@ RELEASE := build/Release
 RELEASE_APP := $(RELEASE)/Build/Products/Release/Kelpie.app
 INSTALLED := /Applications/Kelpie.app
 
-.PHONY: bootstrap ghostty test cli generate build run stop install smoke lint format check clean
+.PHONY: bootstrap ghostty test cli generate build run stop release install smoke lint format check clean
 
 bootstrap:
 	@xcodebuild -version | grep -q '^Xcode 27' || { echo "Kelpie needs Xcode 27, select it with xcode-select" >&2; exit 1; }
@@ -51,10 +51,14 @@ run: build cli
 stop:
 	scripts/stop.sh $(APP)
 
-install: generate
+release: generate
 	set -o pipefail; xcodebuild -project Kelpie.xcodeproj -scheme Kelpie -configuration Release ARCHS=arm64 $(SIGN) \
+		$(if $(VERSION),MARKETING_VERSION=$(VERSION)) $(if $(BUILD_NUMBER),CURRENT_PROJECT_VERSION=$(BUILD_NUMBER)) \
+		$(if $(UPDATE_REPOSITORY),KELPIE_UPDATE_REPOSITORY=$(UPDATE_REPOSITORY)) \
 		-derivedDataPath $(RELEASE) -clonedSourcePackagesDirPath $(DERIVED)/SourcePackages \
 		-destination 'platform=macOS,arch=arm64' build | xcbeautify --quiet
+
+install: release
 	rsync -a --delete $(RELEASE_APP)/ $(INSTALLED)/
 
 smoke:

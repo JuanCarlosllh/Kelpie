@@ -17,6 +17,7 @@ public enum Log {
     public static let usage = Logger(subsystem: subsystem, category: "usage")
     public static let orchestrator = Logger(subsystem: subsystem, category: "orchestrator")
     public static let notifications = Logger(subsystem: subsystem, category: "notifications")
+    public static let update = Logger(subsystem: subsystem, category: "update")
     /// Intervals show in Instruments under Points of Interest.
     public static let signposts = OSSignposter(subsystem: subsystem, category: .pointsOfInterest)
 }

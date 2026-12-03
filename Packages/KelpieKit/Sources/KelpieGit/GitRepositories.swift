@@ -30,7 +30,7 @@ public final class GitRepositories: RepositoryCloning {
         return url.isEmpty ? nil : url
     }
 
-    private func git(_ arguments: [String], timeout: Duration?) async -> GitResult? {
+    private func git(_ arguments: [String], timeout: Duration?) async -> ToolResult? {
         var variables = await environment()
         for name in GitWorktrees.redirects {
             variables[name] = nil
@@ -38,7 +38,7 @@ public final class GitRepositories: RepositoryCloning {
         variables["GIT_TERMINAL_PROMPT"] = "0"
         let command = arguments.first == "-C" ? arguments[2] : arguments[0]
         do {
-            let result = try await GitProcess.run(arguments, environment: variables, timeout: timeout)
+            let result = try await ToolProcess.run(arguments, tool: "git", environment: variables, timeout: timeout)
             if result.status != 0 {
                 Log.git.info("git \(command, privacy: .public) exited \(result.status, privacy: .public): \(result.errors, privacy: .private)")
             }

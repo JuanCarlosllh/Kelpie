@@ -49,7 +49,7 @@ public struct GitFolders: FolderReading {
 
     private func listed(_ arguments: [String], in root: String, _ variables: [String: String]) async -> [String]? {
         do {
-            let result = try await GitProcess.run(["-C", root] + arguments, environment: variables, timeout: Self.listingTimeout)
+            let result = try await ToolProcess.run(["-C", root] + arguments, tool: "git", environment: variables, timeout: Self.listingTimeout)
             guard result.status == 0 else { return nil }
             return result.output.split(separator: "\0").map(String.init)
         } catch {
@@ -95,9 +95,15 @@ public struct GitFolders: FolderReading {
         guard !entries.isEmpty else { return [] }
         let variables = await gitVariables()
         let input = Data(entries.map { $0.isFolder ? "\($0.path)/" : $0.path }.joined(separator: "\0").utf8)
-        let result: GitResult
+        let result: ToolResult
         do {
-            result = try await GitProcess.run(["-C", folder, "check-ignore", "-z", "--stdin"], environment: variables, timeout: Self.timeout, input: input)
+            result = try await ToolProcess.run(
+                ["-C", folder, "check-ignore", "-z", "--stdin"],
+                tool: "git",
+                environment: variables,
+                timeout: Self.timeout,
+                input: input,
+            )
         } catch {
             Log.git.error("git check-ignore did not start: \(String(describing: error), privacy: .private)")
             return []

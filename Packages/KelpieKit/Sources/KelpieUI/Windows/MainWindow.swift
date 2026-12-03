@@ -18,6 +18,7 @@ public final class MainWindow: AppStateReporting, WindowCapturing {
     private(set) lazy var issueTasks = makeIssueTasks()
     let sourceControlTasks: SourceControlTasks
     let claudeUsage = ClaudeUsageTasks()
+    let updates = UpdateTasks()
     let usagePopover = UsagePopover()
     let workspacesRoot: String
     let model: WorkspaceModel

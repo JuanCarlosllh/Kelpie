@@ -50,6 +50,7 @@ let package = Package(
         .library(name: "KelpieAgents", targets: ["KelpieAgents"]),
         .library(name: "KelpieEditor", targets: ["KelpieEditor"]),
         .library(name: "KelpieThemes", targets: ["KelpieThemes"]),
+        .library(name: "KelpieUpdate", targets: ["KelpieUpdate"]),
         .executable(name: "kelpie", targets: ["KelpieCLI"]),
         .executable(name: "kelpie-session", targets: ["KelpieSessionCLI"]),
     ],
@@ -68,6 +69,7 @@ let package = Package(
         .target(name: "KelpiePTY"),
         .target(name: "KelpieSession", dependencies: ["KelpieCore"]),
         .target(name: "KelpieAgents", dependencies: ["KelpieCore"]),
+        .target(name: "KelpieUpdate", dependencies: ["KelpieCore"]),
         .target(name: "KelpieSessionHost", dependencies: ["KelpieCore", "KelpieSession", "KelpiePTY", "GhosttyVt"]),
         .executableTarget(name: "KelpieSessionCLI", dependencies: ["KelpieCore", "KelpieSession", "KelpieSessionHost", "KelpieAgents"]),
         .target(
@@ -90,6 +92,7 @@ let package = Package(
         ),
         .executableTarget(name: "KelpieCLI", dependencies: [
             "KelpieControl",
+            "KelpieUpdate",
             .product(name: "ArgumentParser", package: "swift-argument-parser"),
         ]),
     ] + vendoredGrammars.map { grammar in
@@ -103,7 +106,7 @@ let package = Package(
     } + [
         .testTarget(name: "KelpieCoreTests", dependencies: ["KelpieCore"]),
         .testTarget(name: "KelpieControlTests", dependencies: ["KelpieControl"]),
-        .testTarget(name: "KelpieCLITests", dependencies: ["KelpieCLI"]),
+        .testTarget(name: "KelpieCLITests", dependencies: ["KelpieCLI", "KelpieUpdate"]),
         .testTarget(name: "KelpieTerminalTests", dependencies: ["KelpieTerminal", "GhosttyKit"]),
         .testTarget(name: "KelpieStoreTests", dependencies: ["KelpieStore", "KelpieCore"]),
         .testTarget(name: "KelpieGitTests", dependencies: ["KelpieGit", "KelpieCore"]),
@@ -114,6 +117,7 @@ let package = Package(
         .testTarget(name: "KelpieSessionHostTests", dependencies: ["KelpieSessionHost"]),
         .testTarget(name: "KelpieUITests", dependencies: ["KelpieUI", "KelpieCore", "KelpieEditor", "KelpieStore", "KelpieTerminal", "KelpieGit"]),
         .testTarget(name: "KelpieAgentsTests", dependencies: ["KelpieAgents", "KelpieCore"]),
+        .testTarget(name: "KelpieUpdateTests", dependencies: ["KelpieUpdate", "KelpieCore"]),
         .testTarget(name: "KelpieEditorTests", dependencies: ["KelpieEditor", .product(name: "SwiftTreeSitter", package: "swift-tree-sitter")]),
     ],
 )

@@ -1,6 +1,8 @@
 public extension CommandDescriptor {
     static let closeWindow = CommandDescriptor(id: "window.close", title: "Close Window")
     static let quit = CommandDescriptor(id: "app.quit", title: "Quit Kelpie")
+    static let checkForUpdates = CommandDescriptor(id: "app.checkForUpdates", title: "Check for Updates…")
+    static let restartToUpdate = CommandDescriptor(id: "app.restartToUpdate", title: "Restart to Update")
     static let newTerminal = CommandDescriptor(id: "terminal.new", title: "New Terminal")
     static let newConversation = CommandDescriptor(id: "conversation.new", title: "New Claude Code Conversation")
     static let showTabMode = CommandDescriptor(id: "terminal.view", title: "Show Conversation or Terminal")

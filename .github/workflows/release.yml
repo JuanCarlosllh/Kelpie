@@ -1,0 +1,89 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "*.md"
+      - "docs/**"
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.next.outputs.version }}
+      previous: ${{ steps.next.outputs.previous }}
+      build: ${{ steps.next.outputs.build }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: next
+        run: scripts/next-version.sh >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: version
+    if: needs.version.outputs.version != '' && github.ref == 'refs/heads/main'
+    runs-on: xcode-27
+    timeout-minutes: 120
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      PREVIOUS: ${{ needs.version.outputs.previous }}
+      BUILD_NUMBER: ${{ needs.version.outputs.build }}
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Select Xcode
+        run: |
+          sudo xcode-select -s /Applications/Xcode_27.2.app
+          sudo xcodebuild -runFirstLaunch
+
+      - name: Restore Ghostty
+        uses: actions/cache@v6
+        with:
+          path: |
+            build/ghostty/*.stamp
+            build/ghostty/resources
+            Packages/KelpieKit/Frameworks
+          key: ghostty-${{ hashFiles('ghostty.pin', 'scripts/ghostty.sh') }}
+
+      - run: make bootstrap
+
+      - run: make release VERSION="$VERSION" BUILD_NUMBER="$BUILD_NUMBER" UPDATE_REPOSITORY="$GITHUB_REPOSITORY"
+
+      - name: Package
+        run: ditto -c -k --keepParent build/Release/Build/Products/Release/Kelpie.app "Kelpie-$VERSION-arm64.zip"
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            if [[ -n "$PREVIOUS" ]]; then
+              git log --first-parent --format='- %s' "$PREVIOUS..HEAD"
+            else
+              echo "First release."
+            fi
+            echo
+            echo "Kelpie is not notarized yet. After you move it to Applications, run this once:"
+            echo
+            echo '```'
+            echo "xattr -dr com.apple.quarantine /Applications/Kelpie.app"
+            echo '```'
+          } >notes.md
+          gh release create "v$VERSION" "Kelpie-$VERSION-arm64.zip" \
+            --target "$GITHUB_SHA" --title "Kelpie $VERSION" --notes-file notes.md

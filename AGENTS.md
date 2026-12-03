@@ -10,7 +10,8 @@ make ghostty     build GhosttyKit from the commit and Zig in ghostty.pin, once p
 make test        swift test on Packages/KelpieKit, no app needed; FILTER=regex runs only the matching suites and tests
 make run         build, launch this checkout's app, return once it answers; prints the ping JSON; in front from a terminal, else in the background
 make stop        quit this checkout's app: app.quit, then TERM, then KILL; the session hosts and their programs keep running
-make install     build the Release configuration in build/Release and copy it to /Applications/Kelpie.app; it keeps its own state, apart from the debug app
+make release     build the Release configuration in build/Release; VERSION and BUILD_NUMBER override the ones in project.yml
+make install     make release, then copy it to /Applications/Kelpie.app; it keeps its own state, apart from the debug app
 make smoke       end to end on a copy of the app with its own socket: the window, real terminals, projects, text reads, exit codes, relaunch, quit
 make lint        swiftformat --lint and swiftlint --strict
 make format      apply swiftformat
@@ -19,6 +20,8 @@ make clean       stop, end this checkout's session hosts, then delete build/, th
 ```
 
 `Kelpie.xcodeproj` is generated from `project.yml` by XcodeGen and is gitignored. Edit `project.yml`, never the project.
+
+Each push to main that changes more than the root Markdown files or `docs/` runs `.github/workflows/release.yml`. It tags `vX.Y.Z` and publishes a zipped arm64 app as a GitHub release. `scripts/next-version.sh` picks the version from the commits since the last tag: `:boom:` bumps major, `:sparkles:` bumps minor, anything else bumps patch. Tags hold the version, so `MARKETING_VERSION` in `project.yml` only seeds the first release. Installed copies download each release and restart into it, as `docs/features/updates.md` describes.
 
 The user runs Kelpie from this checkout. `make run` stops that app before it launches the new build, `make stop` and `make clean` stop it, and `scripts/end-sessions.sh` ends its sessions, so ask before you run them. Terminals get empty `KELPIE_*` variables, and an empty `KELPIE_SESSIONS` falls back to the folder of the checkout, so `end-sessions.sh` in a Kelpie terminal ends this agent too. `make smoke` runs a copy on its own socket and leaves the user's app alone.
 
@@ -65,9 +68,10 @@ Each file in `docs/features/` describes one feature: its commands and arguments,
 | `files-and-markdown.md` | The Files section and the markdown reader | `KelpieUI/Files`, `Markdown*` |
 | `browser.md` | Browser tabs and the Web Inspector | `Browser*`, `WebInspector`, `InspectorDock` |
 | `extensions.md` | Chrome extensions in browser tabs: install, the Web Store, buttons and popups, updates and the Extensions settings | KelpieCore/WebExtensions, KelpieUI/WebExtensions, `ExtensionFile`, `ExtensionsPage`, `MainWindow+Extensions` |
-| `pull-requests.md` | The pull request badge, card and section | `PullRequest*`, `GitHubPullRequests`, `CommitStatusHistory`, `GitProcess`, `CommentCard`, `CommentMarkdown` |
+| `pull-requests.md` | The pull request badge, card and section | `PullRequest*`, `GitHubPullRequests`, `CommitStatusHistory`, `ToolProcess`, `CommentCard`, `CommentMarkdown` |
 | `jira-and-issues.md` | Jira settings, the issue badge, worktrees from issues and the Issue section | KelpieJira, `Jira*`, `Issue*`, `KeychainSecrets` |
 | `source-control-and-diffs.md` | The Source Control section, reviews, gutter marks and highlighting | `SourceControl*`, `Diff*`, `SplitDiffView`, `GitChanges*`, `GitChangeOutput*`, `GitFolders`, `Grammar`, `Highlighter` |
+| `updates.md` | The app updating itself: the release check, the download, the restart when idle and its setting | KelpieUpdate, KelpieCore/Updates, `UpdateTasks`, `MainWindow+Updates`, `AppCommands+Updates`, KelpieCLI `UpdateInstall`, `App/Info.plist` |
 | `claude-usage.md` | The Claude usage badge and popover in the title bar | KelpieCore/Usage, KelpieUsage, KelpieUI/Usage, `MainWindow+ClaudeUsage` |
 | `control-panel.md` | The Control Panel board of agents, its filter, swimlanes and cards, the waiting badge and notifications | `AgentBoard`, `BoardCard`, `ToolActivity`, `ControlPanelSnapshot`, `SessionTokens`, `WaitingNotices`, KelpieUI/ControlPanel, `MainWindow+ControlPanel`, `MainWindow+Waiting` |
 | `conversations.md` | Claude Code conversations in any tab and in the orchestrator: the tab mode, the new conversation entry, its setting and images, the input, subagents and prompts | KelpieUI/Conversations, `TabMode`, `TabModes`, `Conversation`, `Outbox`, `ClaudeTranscripts`, `SubagentFiles`, `MessageImages`, `ImageFolder`, `ClaudeCode+Conversation`, `MainWindow+Conversation`, `AppCommands+Conversations`, `ImageSaving`, `ReplyLinks`, `GitHubItem`, `GitHubLinkTasks`, `MainWindow+ChipLinks`, `FenceHighlights` |
@@ -147,6 +151,7 @@ Every user action is a command in `CommandRegistry`. Menus, shortcuts and the so
 - xcodebuild exits 70 until `sudo xcodebuild -runFirstLaunch` has run on the machine.
 - `make run` without `KELPIE_WORKSPACES` creates worktrees in the real `~/kelpie/workspaces`. Set it to a temporary folder for experiments.
 - `make smoke` relaunches the app three times and leaves no hosts behind, because its trap runs `scripts/end-sessions.sh` on the temporary `KELPIE_SESSIONS`. A Unix socket path is limited to 103 bytes, so that folder and the test fixtures live under `/tmp`, never under the long temporary folders of Foundation.
+- Session hosts outlive an app update and keep running the old `kelpie-session`. Keep `SessionFrame` and the arguments of `kelpie-session report` backward compatible, or open terminals drop after an update.
 - The session helper is `Contents/MacOS/kelpie-session`. Keep its name lowercase so `scripts/stop.sh`, which matches `Contents/MacOS/Kelpie`, never kills it.
 - Drive keys and clicks in the running app with lldb: `@import AppKit`, then `sendEvent:` a `keyEventWithType:` or `mouseEventWithType:` event to `[NSApp windowWithWindowNumber:N]`. Read the first responder class the same way.
 - `MainWindow.swift` is at the SwiftLint type and file length limits. Put new behaviour in an extension or a helper type, as `MainWindow+State.swift` and `WorktreeTasks` do.

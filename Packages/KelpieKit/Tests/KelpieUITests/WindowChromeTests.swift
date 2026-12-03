@@ -65,7 +65,7 @@ struct WindowChromeTests {
 
         #expect(try #require(window.toolbar).items.map(\.itemIdentifier) == [
             WindowToolbar.sidebarToggle, .sidebarTrackingSeparator, WindowToolbar.history,
-            .flexibleSpace, WindowToolbar.waiting, WindowToolbar.claudeUsage,
+            .flexibleSpace, WindowToolbar.update, WindowToolbar.waiting, WindowToolbar.claudeUsage,
             .space, WindowToolbar.branchReview, .inspectorTrackingSeparator, .flexibleSpace, WindowToolbar.inspectorSections,
         ])
     }
